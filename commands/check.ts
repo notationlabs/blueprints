@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { defineCommand } from "@pokit/core";
-import { checkBlueprints } from "./_lib/blueprints.ts";
+import { checkBlueprints } from "./_lib/blueprints/checks/index.ts";
+import { FORMATTED_PATHS } from "./_lib/formatting.ts";
 import { SCHEMA, schemaTypes, TYPES, versionMismatch } from "./_lib/schema.ts";
 
 export const command = defineCommand({
@@ -30,8 +31,6 @@ export const command = defineCommand({
     r.reporter.success("The schema package matches the schema");
 
     await r.exec("pnpm exec tsc -p .");
-    await r.exec(
-      "pnpm exec prettier --check schema blueprints services commands tests pok.config.ts",
-    );
+    await r.exec(["pnpm", "exec", "prettier", "--check", ...FORMATTED_PATHS]);
   },
 });

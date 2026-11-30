@@ -1,13 +1,10 @@
-import fs from "node:fs";
 import { compile, type JSONSchema } from "json-schema-to-typescript";
-import * as prettier from "prettier";
+import { formatAs } from "./formatting.ts";
+import { readJson } from "./utils/json.ts";
 
 export const SCHEMA = "schema/blueprint.schema.json";
 export const TYPES = "schema/index.d.ts";
 const PACKAGE = "schema/package.json";
-
-const readJson = (file: string) => JSON.parse(fs.readFileSync(file, "utf8"));
-
 /** Why the package's version isn't the schema's version, if it isn't. */
 export function versionMismatch(): string | undefined {
   const schema = readJson(SCHEMA).version;
@@ -62,8 +59,5 @@ export async function schemaTypes(): Promise<string> {
   const types = await compile(withoutRules(schema) as JSONSchema, "Blueprint", {
     bannerComment: "/* Generated from blueprint.schema.json by `pok types`. */",
   });
-  return prettier.format(types, {
-    ...(await prettier.resolveConfig(TYPES)),
-    filepath: TYPES,
-  });
+  return formatAs(TYPES, types);
 }

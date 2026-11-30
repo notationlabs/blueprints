@@ -1,6 +1,7 @@
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { checkBlueprints } from "./_lib/blueprints.ts";
+import { staleCitations } from "./_lib/blueprints/citations.ts";
+import { readBlueprints } from "./_lib/blueprints/files.ts";
 
 export const command = defineCommand({
   label: "List tests that haven't passed recently",
@@ -13,7 +14,8 @@ export const command = defineCommand({
   },
   run: async (r, { context }) => {
     let total = 0;
-    for (const { filePath, stale } of checkBlueprints(context.days)) {
+    for (const { filePath, blueprint } of readBlueprints()) {
+      const stale = staleCitations(blueprint, context.days);
       if (stale.length === 0) continue;
       total += stale.length;
       r.reporter.warn(

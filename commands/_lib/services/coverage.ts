@@ -1,13 +1,13 @@
-import type { Blueprint } from "../../schema/index.d.ts";
-import { listOperations } from "./api-models/index.ts";
-import { readBlueprints } from "./blueprints.ts";
+import type { Blueprint } from "../../../schema/index.d.ts";
+import { listOperations } from "../api-models/index.ts";
+import { readBlueprints } from "../blueprints/files.ts";
 import {
   type Exclusion,
   listServiceIds,
   readService,
   serviceIdOf,
   servicePath,
-} from "./services.ts";
+} from "./files.ts";
 
 type BlueprintCalls = { id: string; operations: string[] };
 
@@ -28,7 +28,10 @@ export type Coverage = {
  * begins with. `only` limits the result to the services it names.
  */
 export async function coverage(only: string[] = []): Promise<Coverage[]> {
-  const blueprints = Map.groupBy(readBlueprints(), (bp) => serviceIdOf(bp.id));
+  const blueprints = Map.groupBy(
+    readBlueprints().map(({ blueprint }) => blueprint),
+    (bp) => serviceIdOf(bp.id),
+  );
   const ids = [...new Set([...listServiceIds(), ...blueprints.keys()])]
     .filter((id) => only.length === 0 || only.includes(id))
     .sort((a, b) => a.localeCompare(b));

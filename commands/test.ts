@@ -3,7 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { passedFiles, recordVerifiedAt } from "./_lib/record.ts";
+import { recordVerifiedAt } from "./_lib/blueprints/citations.ts";
+import { passedFiles } from "./_lib/tests.ts";
 
 export const command = defineCommand({
   label: "Run tests against the providers' APIs",

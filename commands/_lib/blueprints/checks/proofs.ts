@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import type { Note } from "../../../../schema/index.d.ts";
+import { listTestFiles, testNames } from "../../tests.ts";
+import { isCalendarDate } from "../../utils/date.ts";
+import { getPath, walkObjects } from "../../utils/json.ts";
+import { listCitations } from "../citations.ts";
+import { idFromPath } from "../files.ts";
+import type { Check } from "./subject.ts";
+
+// A note's `path` names a property of the object that holds the note.
+export const notePathsExist: Check = ({ blueprint }) => {
+  const errors: string[] = [];
+  walkObjects(blueprint, (object, pointer) => {
+    const notes: Note[] = Array.isArray(object.notes) ? object.notes : [];
+    for (const note of notes) {
+      if (note.path && getPath(object, note.path) === undefined) {
+        errors.push(`${pointer}: note path does not exist: ${note.path}`);
+      }
+    }
+  });
+  return errors;
+};
+
+export const citationsExist: Check = ({ blueprint }) =>
+  listCitations(blueprint).flatMap(({ pointer, index, test }) => {
+    const at = `${pointer}.tests[${index}]`;
+    const errors: string[] = [];
+    if (!fs.existsSync(test.path)) {
+      errors.push(`${at}.path does not exist: ${test.path}`);
+    } else if (!testNames(test.path).has(test.name)) {
+      errors.push(`${at}.name is not a test in ${test.path}: ${test.name}`);
+    }
+    if (!isCalendarDate(test.verifiedAt)) {
+      errors.push(`${at}.verifiedAt is not a valid date: ${test.verifiedAt}`);
+    }
+    return errors;
+  });
+
+// Each test in the blueprint's test folder is cited by the blueprint.
+export const testsAreCited: Check = ({ filePath, blueprint }) => {
+  const cited = new Set(
+    listCitations(blueprint).map(({ test }) => `${test.path}::${test.name}`),
+  );
+  return listTestFiles(idFromPath(filePath)).flatMap((testPath) =>
+    [...testNames(testPath)]
+      .filter((name) => !cited.has(`${testPath}::${name}`))
+      .map((name) => `uncited test in ${testPath}: ${name}`),
+  );
+};
