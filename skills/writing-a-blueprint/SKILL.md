@@ -13,6 +13,12 @@ The data must be accurate, well-researched and tested.
 
 Read the first-party sources: the provider's docs, its API model, and the code it publishes (its CLI, its SDK, its own Terraform provider). Use third-party code, such as HashiCorp's Terraform provider for AWS, to find behaviours that might not be in the canonical sources. 
 
+The API model is the provider's machine-readable description of its API. It lists every operation, the members of each operation's request and response, and the errors each operation returns:
+- For AWS, it is the service's Smithy model, in `models/<service>/service/<version>/` of https://github.com/aws/api-models-aws.
+- For Cloudflare, it is the OpenAPI document, `openapi.json` in https://github.com/cloudflare/api-schemas.
+
+Read the model for every operation that takes the resource as input, and for every member and error of the operations the blueprint calls. The docs can leave out what the model has.
+
 Collate sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
 
 Trust but verify canonical claims. Only trust third party claims if you can verify them.
