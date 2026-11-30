@@ -203,3 +203,26 @@ test("put of a data protection policy on a missing log group is refused with Res
     status: 400,
   });
 });
+
+test("get and delete of a data protection policy on a missing log group are refused with ResourceNotFoundException", async () => {
+  const name = groupName("dp-missing");
+  const expected = {
+    name: "ResourceNotFoundException",
+    message: `Log group '${name}' for owner '${account}' cannot be found`,
+    status: 400,
+  };
+  expect(
+    await caught(() =>
+      logs.send(
+        new GetDataProtectionPolicyCommand({ logGroupIdentifier: name }),
+      ),
+    ),
+  ).toEqual(expected);
+  expect(
+    await caught(() =>
+      logs.send(
+        new DeleteDataProtectionPolicyCommand({ logGroupIdentifier: name }),
+      ),
+    ),
+  ).toEqual(expected);
+});

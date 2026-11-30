@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   CreateLogGroupCommand,
@@ -55,6 +56,45 @@ test("DescribeLogGroups refuses logGroupIdentifiers together with logGroupNamePr
     name: "InvalidParameterException",
     message:
       "No other input filter parameter can be provided with LogGroupIdentifiers",
+    status: 400,
+  });
+});
+
+// The pattern search shows a new log group a few seconds after the create.
+test("DescribeLogGroups with logGroupNamePattern returns only arn, creationTime, logGroupArn, logGroupClass, logGroupName and metricFilterCount", async () => {
+  let logGroups: LogGroup[] | undefined;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    ({ logGroups } = await logs.send(
+      new DescribeLogGroupsCommand({ logGroupNamePattern: name }),
+    ));
+    if (logGroups?.length) break;
+    await sleep(1000);
+  }
+  expect(logGroups).toEqual([
+    {
+      arn: group.arn,
+      creationTime: group.creationTime,
+      logGroupArn: group.logGroupArn,
+      logGroupClass: "STANDARD",
+      logGroupName: name,
+      metricFilterCount: 0,
+    },
+  ]);
+});
+
+test("DescribeLogGroups refuses logGroupNamePattern together with logGroupNamePrefix", async () => {
+  const error = await caught(() =>
+    logs.send(
+      new DescribeLogGroupsCommand({
+        logGroupNamePattern: name,
+        logGroupNamePrefix: name,
+      }),
+    ),
+  );
+  expect(error).toEqual({
+    name: "InvalidParameterException",
+    message:
+      "LogGroup name prefix and LogGroup name pattern are mutually exclusive parameters.",
     status: 400,
   });
 });

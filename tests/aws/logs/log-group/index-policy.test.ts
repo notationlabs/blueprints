@@ -109,3 +109,18 @@ test("put of a field index policy on a missing log group is refused with Resourc
     status: 400,
   });
 });
+
+test("describe and delete of a field index policy on a missing log group are refused with ResourceNotFoundException", async () => {
+  const name = groupName("index-missing");
+  const expected = {
+    name: "ResourceNotFoundException",
+    message: "Log group cannot be found.",
+    status: 400,
+  };
+  expect(await caught(() => policies(name))).toEqual(expected);
+  expect(
+    await caught(() =>
+      logs.send(new DeleteIndexPolicyCommand({ logGroupIdentifier: name })),
+    ),
+  ).toEqual(expected);
+});
