@@ -1,0 +1,1348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Blueprint",
+  "description": "How a resource is managed through its provider's API.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "provider",
+    "service",
+    "name",
+    "title",
+    "summary",
+    "identity",
+    "related",
+    "fields",
+    "calls",
+    "operations",
+    "errors",
+    "limits"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "description": "The resource's identifier in this repository.",
+      "type": "string",
+      "pattern": "^[a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+$"
+    },
+    "version": {
+      "description": "The blueprint's semantic version. It changes when a fact in the blueprint changes.",
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+    },
+    "provider": {
+      "description": "The name of the provider e.g. Cloudflare, AWS",
+      "type": "string"
+    },
+    "service": {
+      "description": "The name of service e.g. R2, Lambda.",
+      "type": "string"
+    },
+    "name": {
+      "description": "The resource's name in the provider's API model.",
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "summary": {
+      "description": "A short description of what the resource does.",
+      "type": "string"
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "notes"],
+      "properties": {
+        "key": {
+          "description": "The field or fields whose combined values are unique to one resource.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fieldPath"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/fieldPath"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "reuseDelay": {
+          "description": "How long before you can create a resource with the same identifier",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seconds"],
+          "properties": {
+            "seconds": {
+              "description": "The number of seconds. 0 when the identifier can be used at once.",
+              "type": "number",
+              "minimum": 0
+            },
+            "error": {
+              "description": "The error that the create operation returns during that time.",
+              "$ref": "#/$defs/errorRef"
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          }
+        },
+        "notes": {
+          "description": "Other behaviours of the identity.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    },
+    "related": {
+      "description": "The other resources that a field of this resource references.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": {
+            "description": "The `id` of the other resource.",
+            "type": "string",
+            "pattern": "^[a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+$"
+          },
+          "name": {
+            "description": "The provider's name for the other resource.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fields": {
+      "description": "Every value that the provider stores on the resource.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/field"
+      }
+    },
+    "calls": {
+      "description": "The API calls to create, read, change or delete the resource.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/call"
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/error"
+      }
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/limit"
+      }
+    }
+  },
+  "$defs": {
+    "source": {
+      "description": "The URL of the provider's docs, API model or source code.",
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "calls": {
+      "description": "The API calls capable of performing an operation.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "note": {
+      "description": "A behaviour of the provider that a program has to handle when it creates, reads, updates or deletes the resource, and that the blueprint doesn't record anywhere else.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["behaviour"],
+      "properties": {
+        "behaviour": {
+          "type": "string",
+          "description": "The behaviour."
+        },
+        "path": {
+          "description": "The path of the property that the note is about, relative to the parent object of `notes`.",
+          "type": "string"
+        },
+        "proof": {
+          "$ref": "#/$defs/proof"
+        },
+        "assumed": {
+          "description": "There is reasonable uncertainty that the cited source or test proves the behaviour.",
+          "const": true
+        },
+        "unknown": {
+          "description": "No source or test supports the behaviour.",
+          "const": true
+        },
+        "blockedBy": {
+          "description": "The kind of obstacle that prevents testing the behaviour.",
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "const": "credentials-lack-permission",
+                  "description": "The test account's credentials lack a permission that the test needs."
+                },
+                {
+                  "const": "account-lacks-feature",
+                  "description": "The test account doesn't have a feature that the test needs, such as a paid plan."
+                },
+                {
+                  "const": "needs-other-partition",
+                  "description": "The behaviour occurs only in another partition of the provider, such as AWS GovCloud."
+                },
+                {
+                  "const": "needs-other-region",
+                  "description": "The behaviour occurs only in a region that the test account can't use."
+                },
+                {
+                  "const": "provider-error-not-reproducible",
+                  "description": "A test can't make the provider return the error."
+                },
+                {
+                  "const": "would-exhaust-shared-rate-limit",
+                  "description": "The test would use up a rate limit that other tests share."
+                },
+                {
+                  "const": "needs-long-wait",
+                  "description": "The test would have to wait longer than a test run allows."
+                },
+                {
+                  "const": "needs-older-resource",
+                  "description": "The behaviour occurs only on a resource that was created before a past date."
+                }
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "reason": {
+          "description": "The details of the obstacle.",
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "required": ["proof"]
+            },
+            {
+              "required": ["unknown"]
+            }
+          ]
+        },
+        {
+          "if": {
+            "required": ["assumed"]
+          },
+          "then": {
+            "required": ["proof"],
+            "not": {
+              "required": ["unknown"]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["unknown"]
+          },
+          "then": {
+            "required": ["blockedBy", "reason"],
+            "not": {
+              "anyOf": [
+                {
+                  "required": ["path"]
+                },
+                {
+                  "required": ["proof"]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "condition": {
+      "description": "A condition on the value of another field.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "properties": {
+        "field": {
+          "description": "The other field.",
+          "$ref": "#/$defs/fieldPath"
+        },
+        "is": {
+          "description": "The condition is true when the other field has one of these values.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "not": {
+          "description": "The condition is true when the other field has none of these values.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "set": {
+          "description": "The condition is true when the other field has a value.",
+          "const": true
+        },
+        "unset": {
+          "description": "The condition is true when the other field has no value.",
+          "const": true
+        },
+        "proof": {
+          "$ref": "#/$defs/proof"
+        }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": ["is"]
+            },
+            {
+              "required": ["not"]
+            },
+            {
+              "required": ["set"]
+            },
+            {
+              "required": ["unset"]
+            }
+          ]
+        }
+      ]
+    },
+    "field": {
+      "description": "A value that the provider stores on the resource, and can be set or retrieved by calls that address the resource by its identifier.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "role", "notes"],
+      "properties": {
+        "name": {
+          "description": "The property's name in the provider's API model.",
+          "type": "string",
+          "pattern": "^[^.\\[\\]]+$"
+        },
+        "description": {
+          "description": "What the field is for.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The type of the field's value.",
+          "type": "string",
+          "pattern": "^(string|integer|long|boolean|enum|object|binary|list<(string|integer|long|boolean|enum|object|binary)>|map<string, (string|integer|long|boolean|enum|object|binary)>)$"
+        },
+        "fields": {
+          "description": "The properties of the object, or of each entry of the list or map. Each of these fields states its own calls.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        },
+        "values": {
+          "description": "The values the provider accepts.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "constraint": {
+          "description": "Any rule that the field's value must comply with, such as its length, its pattern, its range or its number of entries.",
+          "type": "string"
+        },
+        "references": {
+          "description": "The related resource that the field's value identifies.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["resource", "field"],
+          "properties": {
+            "resource": {
+              "description": "The `id` of a resource in `related`.",
+              "type": "string"
+            },
+            "field": {
+              "description": "The field of the other resource whose value this field takes.",
+              "$ref": "#/$defs/fieldPath"
+            },
+            "whenMissing": {
+              "description": "How the provider responds to a call when the referenced resource doesn't exist.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["result"],
+              "properties": {
+                "result": {
+                  "oneOf": [
+                    {
+                      "const": "refused",
+                      "description": "The call fails."
+                    },
+                    {
+                      "const": "accepted",
+                      "description": "The call succeeds."
+                    }
+                  ]
+                },
+                "calls": {
+                  "description": "The calls that fail or succeed. Omit `calls` when the result is the same for every call that sets the field.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                "error": {
+                  "description": "The error that a refused call returns.",
+                  "$ref": "#/$defs/errorRef"
+                },
+                "proof": {
+                  "$ref": "#/$defs/proof"
+                }
+              }
+            },
+            "whenDeleted": {
+              "description": "How the resource behaves after the referenced resource is deleted.",
+              "$ref": "#/$defs/note"
+            }
+          }
+        },
+        "sensitive": {
+          "description": "The value is a secret.",
+          "const": true
+        },
+        "role": {
+          "description": "Who sets the field.",
+          "oneOf": [
+            {
+              "const": "input",
+              "description": "A caller can set it."
+            },
+            {
+              "const": "output",
+              "description": "Only the provider sets it."
+            }
+          ]
+        },
+        "required": {
+          "description": "The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["call"],
+            "properties": {
+              "call": {
+                "description": "The call that refuses the request. It is one of the field's `createCall` or `changeCall`.",
+                "type": "string"
+              },
+              "error": {
+                "description": "The error that the call returns when the request leaves out the field.",
+                "$ref": "#/$defs/errorRef"
+              },
+              "proof": {
+                "$ref": "#/$defs/proof"
+              }
+            }
+          }
+        },
+        "requiredWhen": {
+          "$ref": "#/$defs/condition"
+        },
+        "uniqueBy": {
+          "description": "The provider refuses a request in which two entries of the list have the same values of these fields.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fields"],
+            "properties": {
+              "fields": {
+                "description": "The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              },
+              "error": {
+                "description": "The error that the provider returns.",
+                "$ref": "#/$defs/errorRef"
+              },
+              "proof": {
+                "$ref": "#/$defs/proof"
+              }
+            }
+          }
+        },
+        "acceptedWhen": {
+          "description": "The provider accepts the field only under this condition.",
+          "$ref": "#/$defs/condition"
+        },
+        "refuses": {
+          "description": "The inputs that the provider refuses for the field.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/refusal"
+          }
+        },
+        "createCall": {
+          "description": "The call that sets the field when the resource is created.",
+          "$ref": "#/$defs/calls"
+        },
+        "changeCall": {
+          "description": "The call that changes the field.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/calls"
+            },
+            {
+              "type": "null",
+              "description": "The field can't be changed."
+            }
+          ]
+        },
+        "omittedEntries": {
+          "description": "What the call in `changeCall` does to the entries of a map or list field that the request leaves out.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entries"],
+          "properties": {
+            "entries": {
+              "oneOf": [
+                {
+                  "const": "kept",
+                  "description": "The entries remain."
+                },
+                {
+                  "const": "removed",
+                  "description": "The call removes the entries."
+                }
+              ]
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          }
+        },
+        "precondition": {
+          "description": "A caller can send the value of the field that it last read. The provider refuses the call when the resource's value is different.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["calls"],
+          "properties": {
+            "calls": {
+              "description": "The calls that accept the value.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "error": {
+              "description": "The error that a refused call returns.",
+              "$ref": "#/$defs/errorRef"
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          }
+        },
+        "unsetCall": {
+          "description": "The call that removes the field's value.",
+          "$ref": "#/$defs/calls"
+        },
+        "unsetRequest": {
+          "description": "What a caller sends in the `unsetCall` request to remove the field's value.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "description": "The value that the caller sets the field to, as JSON.",
+              "type": "string"
+            },
+            "omit": {
+              "description": "The request leaves the field out.",
+              "const": true
+            },
+            "removes": {
+              "description": "The call does nothing other than remove the value, like a call that deletes a policy.",
+              "const": true
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          },
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "required": ["value"]
+                },
+                {
+                  "required": ["omit"]
+                },
+                {
+                  "required": ["removes"]
+                }
+              ]
+            }
+          ]
+        },
+        "readCall": {
+          "description": "The call that returns the field. Omit `readCall` when the provider doesn't return the field.",
+          "$ref": "#/$defs/calls"
+        },
+        "default": {
+          "description": "What the read operation returns for a field that no caller has set.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "description": "The value that the read operation returns.",
+              "type": "string"
+            },
+            "omitted": {
+              "description": "The read response leaves the field out.",
+              "const": true
+            },
+            "assigned": {
+              "description": "A value chosen by the provider.",
+              "const": true
+            },
+            "note": {
+              "type": "string"
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          },
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "required": ["value"]
+                },
+                {
+                  "required": ["omitted"]
+                },
+                {
+                  "required": ["assigned"]
+                }
+              ]
+            }
+          ]
+        },
+        "unlisted": {
+          "description": "A call returns the field and the provider's API model doesn't list it.",
+          "const": true
+        },
+        "blocks": {
+          "description": "The calls that fail while an output field has one of the listed values.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["values", "calls"],
+          "properties": {
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "calls": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          }
+        },
+        "notes": {
+          "description": "Other behaviours of the field.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      },
+      "dependentRequired": {
+        "unsetCall": ["unsetRequest"],
+        "unsetRequest": ["unsetCall"]
+      },
+      "if": {
+        "required": ["type"],
+        "properties": {
+          "type": {
+            "pattern": "^(object|list<object>|map<string, object>)$"
+          }
+        }
+      },
+      "then": {
+        "required": ["fields"]
+      },
+      "else": {
+        "not": {
+          "required": ["fields"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["uniqueBy"]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "list<object>"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "step": {
+      "description": "One call of an operation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["call"],
+      "properties": {
+        "call": {
+          "type": "string",
+          "description": "The name of one call."
+        },
+        "when": {
+          "description": "The condition under which the call is made, such as `tags are removed`. Omit `when` when the call is always made.",
+          "type": "string"
+        },
+        "wait": {
+          "description": "A wait that follows the step's call. The caller repeats a read call until a field has an expected value.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["call", "field", "until"],
+          "properties": {
+            "call": {
+              "description": "The name of the read call that the caller repeats.",
+              "type": "string"
+            },
+            "field": {
+              "description": "The field whose value the caller checks in each response.",
+              "$ref": "#/$defs/fieldPath"
+            },
+            "until": {
+              "description": "The values that end the wait and mean that the step's call has taken effect.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "fails": {
+              "description": "The values that end the wait and mean that the operation failed.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          }
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "steps", "notes"],
+      "properties": {
+        "name": {
+          "oneOf": [
+            {
+              "const": "create",
+              "description": "The operation that creates the resource."
+            },
+            {
+              "const": "read",
+              "description": "The operation that reads one resource."
+            },
+            {
+              "const": "update",
+              "description": "The operation that changes the resource."
+            },
+            {
+              "const": "delete",
+              "description": "The operation that deletes the resource."
+            },
+            {
+              "const": "list",
+              "description": "The operation that lists the resources."
+            }
+          ]
+        },
+        "steps": {
+          "description": "The calls of the operation, in the order in which they are made.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "minItems": 1
+        },
+        "whenExists": {
+          "description": "What the provider does with a create request when a resource with the same identifier already exists.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sameInput": {
+              "description": "What the provider does when the create request has the same values as the existing resource.",
+              "$ref": "#/$defs/createResult"
+            },
+            "otherInput": {
+              "description": "What the provider does when the create request has different values from the existing resource.",
+              "$ref": "#/$defs/createResult"
+            },
+            "error": {
+              "description": "The error that a refused call returns.",
+              "$ref": "#/$defs/errorRef"
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          },
+          "minProperties": 1
+        },
+        "readLag": {
+          "description": "How long after the operation the read operation can still return the old state.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seconds"],
+          "properties": {
+            "seconds": {
+              "description": "The number of seconds. 0 when the read operation shows the new state at once.",
+              "type": "number",
+              "minimum": 0
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          }
+        },
+        "notes": {
+          "description": "Other behaviours of the operation.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.",
+          "type": "string"
+        },
+        "message": {
+          "description": "A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.",
+          "type": "string"
+        },
+        "status": {
+          "description": "The HTTP status.",
+          "type": "integer"
+        },
+        "calls": {
+          "description": "The names of the calls that return the error. Omit `calls` when every call can return the error.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "unlisted": {
+          "description": "A call returns the error and the provider's API model doesn't list the error for that call.",
+          "const": true
+        },
+        "proof": {
+          "$ref": "#/$defs/proof"
+        },
+        "callMayHaveApplied": {
+          "description": "Whether a call that returned the error can have changed the resource.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value"],
+          "properties": {
+            "value": {
+              "description": "`true` when the call can have changed the resource. `false` when it changed nothing.",
+              "type": "boolean"
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          }
+        },
+        "notes": {
+          "description": "Other behaviours of the error.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      },
+      "description": "An error that the provider returns. One entry per code and kind.",
+      "unevaluatedProperties": false,
+      "oneOf": [
+        {
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "const": "refused"
+            },
+            "reason": {
+              "description": "The reason that the provider refuses the call.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/errorKind",
+              "not": {
+                "const": "refused"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "errorKind": {
+      "description": "The kind of error.",
+      "oneOf": [
+        {
+          "const": "refused",
+          "description": "The provider doesn't allow the call in the resource's current state."
+        },
+        {
+          "const": "not found",
+          "description": "The resource doesn't exist."
+        },
+        {
+          "const": "already exists",
+          "description": "A resource has the identifier."
+        },
+        {
+          "const": "retry",
+          "description": "The same call can succeed later."
+        },
+        {
+          "const": "quota",
+          "description": "A limit is reached."
+        },
+        {
+          "const": "invalid input",
+          "description": "A value in the request is not valid."
+        },
+        {
+          "const": "permission",
+          "description": "The caller isn't allowed to make the call."
+        },
+        {
+          "const": "unknown",
+          "description": "The cause isn't known."
+        }
+      ]
+    },
+    "errorRef": {
+      "description": "An error in `errors`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/error/properties/code"
+        },
+        "kind": {
+          "$ref": "#/$defs/errorKind"
+        },
+        "message": {
+          "$ref": "#/$defs/error/properties/message"
+        }
+      }
+    },
+    "limit": {
+      "description": "A limit that applies to a call or to the resource as a whole.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "what", "max"],
+      "properties": {
+        "kind": {
+          "description": "What the limit applies to.",
+          "oneOf": [
+            {
+              "const": "resource",
+              "description": "The limit applies to the resource as a whole."
+            },
+            {
+              "const": "call",
+              "description": "The limit applies to a call."
+            }
+          ]
+        },
+        "what": {
+          "description": "What is counted or measured.",
+          "type": "string"
+        },
+        "max": {
+          "description": "The largest amount that the provider allows, with its unit.",
+          "type": "string"
+        },
+        "error": {
+          "description": "The error that the provider returns when a request passes the limit.",
+          "$ref": "#/$defs/errorRef"
+        },
+        "adjustable": {
+          "description": "Whether the provider raises the limit when the account's owner asks.",
+          "type": "boolean"
+        },
+        "proof": {
+          "$ref": "#/$defs/proof"
+        }
+      }
+    },
+    "mapping": {
+      "description": "A mapping between a call's request or response and a field.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "field"],
+      "properties": {
+        "path": {
+          "description": "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`.",
+          "type": "string"
+        },
+        "field": {
+          "description": "The field that the path maps to.",
+          "$ref": "#/$defs/fieldPath"
+        },
+        "text": {
+          "description": "A description of what is sent or returned under the path.",
+          "type": "string"
+        },
+        "in": {
+          "description": "The part of the HTTP request that contains the property. Omit `in` when the property is in the body.",
+          "$ref": "#/$defs/requestPart"
+        }
+      }
+    },
+    "unmapped": {
+      "description": "A path in a call's request or response that maps to no field.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "type"],
+      "properties": {
+        "path": {
+          "description": "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The type of the value.",
+          "type": "string"
+        },
+        "text": {
+          "description": "A description of what is sent or returned under the path.",
+          "type": "string"
+        },
+        "in": {
+          "description": "The part of the HTTP request that contains the property. Omit `in` when the property is in the body.",
+          "$ref": "#/$defs/requestPart"
+        }
+      }
+    },
+    "requestPart": {
+      "oneOf": [
+        {
+          "const": "path",
+          "description": "A segment of the URL's path."
+        },
+        {
+          "const": "query",
+          "description": "A parameter of the URL's query string."
+        },
+        {
+          "const": "header",
+          "description": "An HTTP header."
+        },
+        {
+          "const": "part",
+          "description": "A part of a multipart body."
+        }
+      ]
+    },
+    "call": {
+      "description": "A call to the provider's API.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sends", "returns"],
+      "properties": {
+        "name": {
+          "description": "The call's name in the provider's API model, such as `CreateQueue`. For REST APIs, the HTTP method and path, such as `GET /accounts/{account_id}/workers/scripts`.",
+          "type": "string"
+        },
+        "sends": {
+          "description": "The names in the call's request. Each one is a mapping or an unmapped name.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/mapping"
+              },
+              {
+                "$ref": "#/$defs/unmapped"
+              }
+            ]
+          }
+        },
+        "returns": {
+          "description": "The names in the call's response. Each one is a mapping or an unmapped name.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/mapping"
+              },
+              {
+                "$ref": "#/$defs/unmapped"
+              }
+            ]
+          }
+        },
+        "pages": {
+          "description": "The name in the request that takes the token for the next page.",
+          "type": "string"
+        },
+        "omitted": {
+          "description": "What the call does to a field that the request leaves out.",
+          "oneOf": [
+            {
+              "const": "kept",
+              "description": "The field keeps its value."
+            },
+            {
+              "const": "removed",
+              "description": "The call removes the value."
+            }
+          ]
+        },
+        "notFound": {
+          "description": "What the call returns when the resource doesn't exist.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "description": "The error that the call returns.",
+              "$ref": "#/$defs/errorRef"
+            },
+            "empty": {
+              "description": "The name in the response whose value is an empty list.",
+              "type": "string"
+            },
+            "succeeds": {
+              "description": "The call succeeds.",
+              "const": true
+            },
+            "proof": {
+              "$ref": "#/$defs/proof"
+            }
+          },
+          "allOf": [
+            {
+              "oneOf": [
+                {
+                  "required": ["error"]
+                },
+                {
+                  "required": ["empty"]
+                },
+                {
+                  "required": ["succeeds"]
+                }
+              ]
+            }
+          ]
+        },
+        "permission": {
+          "description": "The permissions that the caller needs for the call, such as `events:PutRule; iam:PassRole with RoleArn`.",
+          "type": "string"
+        },
+        "proof": {
+          "description": "The sources and tests that prove the call's `sends`, `returns`, `pages`, `omitted` and `permission`.",
+          "$ref": "#/$defs/proof"
+        },
+        "notes": {
+          "description": "Other behaviours of the call.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/note"
+          }
+        }
+      }
+    },
+    "test": {
+      "description": "A test in this repository. A test outranks a source that disagrees with it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "name", "verifiedAt"],
+      "properties": {
+        "path": {
+          "description": "The path in this repository of the test file.",
+          "type": "string",
+          "pattern": "^tests/"
+        },
+        "name": {
+          "description": "The name of the test in the file that proves the claim.",
+          "type": "string"
+        },
+        "verifiedAt": {
+          "description": "The date the test last passed.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      }
+    },
+    "refusal": {
+      "description": "Values of the field that the provider refuses.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "error"],
+      "properties": {
+        "input": {
+          "description": "The values of the field that the provider refuses.",
+          "type": "string"
+        },
+        "when": {
+          "description": "The condition on another field under which the provider refuses the values.",
+          "$ref": "#/$defs/condition"
+        },
+        "calls": {
+          "description": "The calls in which the provider refuses the values. Omit `calls` when the provider refuses the values in every call that sets the field.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "error": {
+          "description": "The error that the provider returns.",
+          "$ref": "#/$defs/errorRef"
+        },
+        "proof": {
+          "$ref": "#/$defs/proof"
+        }
+      },
+      "if": {
+        "required": ["proof"],
+        "properties": {
+          "proof": {
+            "required": ["tests"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "required": ["message"]
+          }
+        }
+      }
+    },
+    "createResult": {
+      "oneOf": [
+        {
+          "const": "refused",
+          "description": "The call fails."
+        },
+        {
+          "const": "kept",
+          "description": "The call succeeds and changes nothing."
+        },
+        {
+          "const": "changed",
+          "description": "The call succeeds and changes the resource."
+        }
+      ]
+    },
+    "proof": {
+      "description": "The sources and tests that prove a behaviour.",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": ["source"]
+        },
+        {
+          "required": ["tests"]
+        }
+      ],
+      "dependentRequired": {
+        "contradicts": ["tests"]
+      },
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "tests": {
+          "description": "The tests that prove the behaviour.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/test"
+          },
+          "minItems": 1
+        },
+        "contradicts": {
+          "description": "The source of a claim that a test disproves.",
+          "$ref": "#/$defs/source"
+        }
+      }
+    },
+    "fieldPath": {
+      "description": "The path to a field. The path of a field inside another field is the outer field's path, a dot and the field's name. A list or map field's path is followed by `[]` before the names of the fields in its entries, such as `cors.rules[].allowed.origins`.",
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+---
+name: writing-a-blueprint
+description: Write or update a blueprint, the JSON file that describes how a resource is managed through its provider's API.
+---
+
+Your task is to write `blueprints/<id>.json`. 
+
+The blueprint must conform to `blueprint.schema.json`.
+
+The data must be accurate, well-researched and tested.
+
+## 1. Gather source information
+
+Read the first-party sources: the provider's docs, its API model, and the code it publishes (its CLI, its SDK, its own Terraform provider). Use third-party code, such as HashiCorp's Terraform provider for AWS, to find behaviours that might not be in the canonical sources. 
+
+Collate sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
+
+Trust but verify canonical claims. Only trust third party claims if you can verify them.
+
+## 2. Test assumptions
+
+Ensure that the documented API surface area is verified. Every behaviour that a consumer might rely on to manage a resource should be proved with tests (insofar as it is possible to test the behaviour).
+
+Once a behvaiour is proved, there is no need to prove it in alternative ways.
+
+Use subagents, working in parallel, to provide proof of any unverified claims. You may batch tasks for similar classes of test. Each subagent should follow `skills/proving-a-behaviour/SKILL.md`. Once they have completed their proof, record their findings in the blueprint.
+
+## 3. Version
+
+When the blueprint is updated, bump the version:
+- `MAJOR` for breaking semantic/identity/field changes 
+- `MINOR` for new facts/fields/errors
+- `PATCH` for clarifications or typo fixes
+
+For new blueprints, set `version` to `"1.0.0"`.
+
+## 4. Check your own work
+
+Once you have recorded all the data, check that it conforms to the schema. Ensure that each record is in the correct place, that the same behaviour is not recorded in multiple places, and that notes are only recorded in cases that don't fit the schema.
+
+## 5. Validate the blueprint
+
+Run `pnpm format`, then `pnpm check` to ensure the blueprint is valid against the schema.
+
+Ask a subagent to cross-check your work with the prompt: "Use skills/reviewing-a-blueprint/SKILL.md to review {blueprint ID}."
