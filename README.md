@@ -1,6 +1,8 @@
 # Blueprints
 
-Blueprints document the ground truth of how infrastructure resources (such as a Cloudflare worker or an AWS S3 Bucket) are managed through their respective providers' API. They serve as a reference for building infrastructure-as-code components, and as a source for generating schemas, type definitions and SDKs.
+Blueprints are JSON files that capture the ground truth of how a provider's API manages an infrastructure resource (such as a Cloudflare Worker or an AWS S3 bucket). 
+
+They serve as a reference for building infrastructure-as-code components, and as a source for generating schemas, type definitions and SDKs.
 
 Blueprints are written against a comprehensive [schema](./schema/blueprint.schema.json) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
 
