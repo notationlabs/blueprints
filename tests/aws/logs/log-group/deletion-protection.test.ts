@@ -4,23 +4,46 @@ import {
   DeleteLogGroupCommand,
   PutLogGroupDeletionProtectionCommand,
 } from "@aws-sdk/client-cloudwatch-logs";
-import { caught, describe as read, destroy, groupName, logs } from "./helpers.ts";
+import {
+  caught,
+  describe as read,
+  destroy,
+  groupName,
+  logs,
+} from "./helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
   for (const name of names) await destroy(name);
 });
 
-const protect = (logGroupIdentifier: string, deletionProtectionEnabled: boolean) =>
-  logs.send(new PutLogGroupDeletionProtectionCommand({ logGroupIdentifier, deletionProtectionEnabled }));
+const protect = (
+  logGroupIdentifier: string,
+  deletionProtectionEnabled: boolean,
+) =>
+  logs.send(
+    new PutLogGroupDeletionProtectionCommand({
+      logGroupIdentifier,
+      deletionProtectionEnabled,
+    }),
+  );
 
 test("a protected log group refuses DeleteLogGroup, and deletes once protection is turned off", async () => {
   const name = groupName("protection");
   names.push(name);
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name, deletionProtectionEnabled: true }));
+  await logs.send(
+    new CreateLogGroupCommand({
+      logGroupName: name,
+      deletionProtectionEnabled: true,
+    }),
+  );
   expect((await read(name))!.deletionProtectionEnabled).toBe(true);
 
-  expect(await caught(() => logs.send(new DeleteLogGroupCommand({ logGroupName: name })))).toEqual({
+  expect(
+    await caught(() =>
+      logs.send(new DeleteLogGroupCommand({ logGroupName: name })),
+    ),
+  ).toEqual({
     name: "InvalidParameterException",
     message:
       "LogGroup has delete protection enabled. Disable delete protection before attempting to delete the resource.",
@@ -61,7 +84,9 @@ test("PutLogGroupDeletionProtection refuses the arn that ends in :*", async () =
 });
 
 test("PutLogGroupDeletionProtection on a missing log group is refused with ResourceNotFoundException", async () => {
-  expect(await caught(() => protect(groupName("protection-missing"), false))).toEqual({
+  expect(
+    await caught(() => protect(groupName("protection-missing"), false)),
+  ).toEqual({
     name: "ResourceNotFoundException",
     message: "The specified log group does not exist.",
     status: 400,

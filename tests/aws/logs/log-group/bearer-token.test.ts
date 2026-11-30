@@ -3,7 +3,13 @@ import {
   CreateLogGroupCommand,
   PutBearerTokenAuthenticationCommand,
 } from "@aws-sdk/client-cloudwatch-logs";
-import { caught, describe as read, destroy, groupName, logs } from "./helpers.ts";
+import {
+  caught,
+  describe as read,
+  destroy,
+  groupName,
+  logs,
+} from "./helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -16,11 +22,17 @@ test("PutBearerTokenAuthentication turns bearerTokenAuthenticationEnabled on and
   await logs.send(new CreateLogGroupCommand({ logGroupName: name }));
   expect((await read(name))!.bearerTokenAuthenticationEnabled).toBe(false);
   await logs.send(
-    new PutBearerTokenAuthenticationCommand({ logGroupIdentifier: name, bearerTokenAuthenticationEnabled: true }),
+    new PutBearerTokenAuthenticationCommand({
+      logGroupIdentifier: name,
+      bearerTokenAuthenticationEnabled: true,
+    }),
   );
   expect((await read(name))!.bearerTokenAuthenticationEnabled).toBe(true);
   await logs.send(
-    new PutBearerTokenAuthenticationCommand({ logGroupIdentifier: name, bearerTokenAuthenticationEnabled: false }),
+    new PutBearerTokenAuthenticationCommand({
+      logGroupIdentifier: name,
+      bearerTokenAuthenticationEnabled: false,
+    }),
   );
   expect((await read(name))!.bearerTokenAuthenticationEnabled).toBe(false);
 });
@@ -29,7 +41,10 @@ test("PutBearerTokenAuthentication refuses a missing group with ResourceNotFound
   const name = groupName("bearer-token-missing");
   const error = await caught(() =>
     logs.send(
-      new PutBearerTokenAuthenticationCommand({ logGroupIdentifier: name, bearerTokenAuthenticationEnabled: true }),
+      new PutBearerTokenAuthenticationCommand({
+        logGroupIdentifier: name,
+        bearerTokenAuthenticationEnabled: true,
+      }),
     ),
   );
   expect(error).toEqual({

@@ -6,9 +6,23 @@ import {
   CreateLogGroupCommand,
   DescribeLogGroupsCommand,
 } from "@aws-sdk/client-cloudwatch-logs";
-import { CreateRoleCommand, DeleteRoleCommand, IAMClient } from "@aws-sdk/client-iam";
-import { AssumeRoleCommand, GetCallerIdentityCommand, STSClient } from "@aws-sdk/client-sts";
-import { caught, describe as read, destroy, groupName, region } from "./helpers.ts";
+import {
+  CreateRoleCommand,
+  DeleteRoleCommand,
+  IAMClient,
+} from "@aws-sdk/client-iam";
+import {
+  AssumeRoleCommand,
+  GetCallerIdentityCommand,
+  STSClient,
+} from "@aws-sdk/client-sts";
+import {
+  caught,
+  describe as read,
+  destroy,
+  groupName,
+  region,
+} from "./helpers.ts";
 
 const iam = new IAMClient({ region });
 const sts = new STSClient({ region });
@@ -30,7 +44,13 @@ beforeAll(async () => {
       RoleName: roleName,
       AssumeRolePolicyDocument: JSON.stringify({
         Version: "2012-10-17",
-        Statement: [{ Effect: "Allow", Principal: { AWS: caller.Arn }, Action: "sts:AssumeRole" }],
+        Statement: [
+          {
+            Effect: "Allow",
+            Principal: { AWS: caller.Arn },
+            Action: "sts:AssumeRole",
+          },
+        ],
       }),
     }),
   );
@@ -63,13 +83,18 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const name of names) await destroy(name);
-  if (roleCreated) await iam.send(new DeleteRoleCommand({ RoleName: roleName }));
+  if (roleCreated)
+    await iam.send(new DeleteRoleCommand({ RoleName: roleName }));
 });
 
 test("a principal with no logs permissions is refused CreateLogGroup with AccessDeniedException (400), and no group is made", async () => {
   const name = groupName("denied-create");
   names.push(name);
-  expect(await caught(() => denied.send(new CreateLogGroupCommand({ logGroupName: name })))).toEqual({
+  expect(
+    await caught(() =>
+      denied.send(new CreateLogGroupCommand({ logGroupName: name })),
+    ),
+  ).toEqual({
     name: "AccessDeniedException",
     message:
       `User: arn:aws:sts::${account}:assumed-role/${roleName}/${sessionName} is not authorized to perform: ` +
@@ -81,7 +106,9 @@ test("a principal with no logs permissions is refused CreateLogGroup with Access
 });
 
 test("a principal with no logs permissions is refused DescribeLogGroups with AccessDeniedException (400)", async () => {
-  expect(await caught(() => denied.send(new DescribeLogGroupsCommand({})))).toEqual({
+  expect(
+    await caught(() => denied.send(new DescribeLogGroupsCommand({}))),
+  ).toEqual({
     name: "AccessDeniedException",
     message:
       `User: arn:aws:sts::${account}:assumed-role/${roleName}/${sessionName} is not authorized to perform: ` +
@@ -99,7 +126,9 @@ test("a made-up access key is refused with UnrecognizedClientException (400)", a
       secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
     },
   });
-  expect(await caught(() => unknown.send(new DescribeLogGroupsCommand({})))).toEqual({
+  expect(
+    await caught(() => unknown.send(new DescribeLogGroupsCommand({}))),
+  ).toEqual({
     name: "UnrecognizedClientException",
     message: "The security token included in the request is invalid.",
     status: 400,

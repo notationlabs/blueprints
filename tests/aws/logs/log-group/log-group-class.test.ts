@@ -11,16 +11,27 @@ import {
   PutRetentionPolicyCommand,
   type LogGroupClass,
 } from "@aws-sdk/client-cloudwatch-logs";
-import { caught, describe as read, destroy, groupName, logs } from "./helpers.ts";
+import {
+  caught,
+  describe as read,
+  destroy,
+  groupName,
+  logs,
+} from "./helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
   for (const name of names) await destroy(name);
 });
 
-async function create(name: string, logGroupClass: LogGroupClass): Promise<string> {
+async function create(
+  name: string,
+  logGroupClass: LogGroupClass,
+): Promise<string> {
   names.push(name);
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name, logGroupClass }));
+  await logs.send(
+    new CreateLogGroupCommand({ logGroupName: name, logGroupClass }),
+  );
   return name;
 }
 
@@ -30,8 +41,16 @@ const dataProtectionPolicy = JSON.stringify({
   Name: "policy",
   Version: "2021-06-01",
   Statement: [
-    { Sid: "audit", DataIdentifier: [email], Operation: { Audit: { FindingsDestination: {} } } },
-    { Sid: "redact", DataIdentifier: [email], Operation: { Deidentify: { MaskConfig: {} } } },
+    {
+      Sid: "audit",
+      DataIdentifier: [email],
+      Operation: { Audit: { FindingsDestination: {} } },
+    },
+    {
+      Sid: "redact",
+      DataIdentifier: [email],
+      Operation: { Deidentify: { MaskConfig: {} } },
+    },
   ],
 });
 
@@ -47,8 +66,16 @@ const notForDelivery = {
 };
 
 test("CreateLogGroup accepts the four classes and DescribeLogGroups returns each class as given", async () => {
-  for (const logGroupClass of ["STANDARD", "INFREQUENT_ACCESS", "ESSENTIALS", "DELIVERY"] as const) {
-    const name = await create(groupName(`class-${logGroupClass.toLowerCase()}`), logGroupClass);
+  for (const logGroupClass of [
+    "STANDARD",
+    "INFREQUENT_ACCESS",
+    "ESSENTIALS",
+    "DELIVERY",
+  ] as const) {
+    const name = await create(
+      groupName(`class-${logGroupClass.toLowerCase()}`),
+      logGroupClass,
+    );
     expect((await read(name))!.logGroupClass).toBe(logGroupClass);
   }
 });
@@ -56,7 +83,12 @@ test("CreateLogGroup accepts the four classes and DescribeLogGroups returns each
 test("CreateLogGroup refuses an unknown class and creates no group", async () => {
   const name = groupName("class-unknown");
   const error = await caught(() =>
-    logs.send(new CreateLogGroupCommand({ logGroupName: name, logGroupClass: "FOO" as LogGroupClass })),
+    logs.send(
+      new CreateLogGroupCommand({
+        logGroupName: name,
+        logGroupClass: "FOO" as LogGroupClass,
+      }),
+    ),
   );
   expect(error).toEqual({
     name: "InvalidParameterException",
@@ -71,19 +103,33 @@ test("CreateLogGroup refuses an unknown class and creates no group", async () =>
 // until every group appears under its own class.
 test("filtering DescribeLogGroups by INFREQUENT_ACCESS or by ESSENTIALS returns groups of both classes", async () => {
   const prefix = groupName("class-filter");
-  const classes = ["STANDARD", "INFREQUENT_ACCESS", "ESSENTIALS", "DELIVERY"] as const;
-  for (const logGroupClass of classes) await create(`${prefix}/${logGroupClass}`, logGroupClass);
+  const classes = [
+    "STANDARD",
+    "INFREQUENT_ACCESS",
+    "ESSENTIALS",
+    "DELIVERY",
+  ] as const;
+  for (const logGroupClass of classes)
+    await create(`${prefix}/${logGroupClass}`, logGroupClass);
 
   async function filter(logGroupClass: LogGroupClass) {
     const { logGroups } = await logs.send(
-      new DescribeLogGroupsCommand({ logGroupNamePrefix: prefix, logGroupClass }),
+      new DescribeLogGroupsCommand({
+        logGroupNamePrefix: prefix,
+        logGroupClass,
+      }),
     );
-    return (logGroups ?? []).map((group) => [group.logGroupName, group.logGroupClass]).sort();
+    return (logGroups ?? [])
+      .map((group) => [group.logGroupName, group.logGroupClass])
+      .sort();
   }
   for (let attempt = 0; ; attempt++) {
-    const counts = await Promise.all(classes.map(async (c) => (await filter(c)).length));
+    const counts = await Promise.all(
+      classes.map(async (c) => (await filter(c)).length),
+    );
     if (counts.join() === "1,2,2,1") break;
-    if (attempt === 30) throw new Error(`class filter counts stayed at ${counts}`);
+    if (attempt === 30)
+      throw new Error(`class filter counts stayed at ${counts}`);
     await sleep(2000);
   }
 
@@ -93,8 +139,12 @@ test("filtering DescribeLogGroups by INFREQUENT_ACCESS or by ESSENTIALS returns 
   ];
   expect(await filter("INFREQUENT_ACCESS")).toEqual(both);
   expect(await filter("ESSENTIALS")).toEqual(both);
-  expect(await filter("STANDARD")).toEqual([[`${prefix}/STANDARD`, "STANDARD"]]);
-  expect(await filter("DELIVERY")).toEqual([[`${prefix}/DELIVERY`, "DELIVERY"]]);
+  expect(await filter("STANDARD")).toEqual([
+    [`${prefix}/STANDARD`, "STANDARD"],
+  ]);
+  expect(await filter("DELIVERY")).toEqual([
+    [`${prefix}/DELIVERY`, "DELIVERY"],
+  ]);
 });
 
 test("a DELIVERY group reports retentionInDays 2 and refuses PutRetentionPolicy and DeleteRetentionPolicy", async () => {
@@ -102,31 +152,62 @@ test("a DELIVERY group reports retentionInDays 2 and refuses PutRetentionPolicy 
   expect((await read(name))!.retentionInDays).toBe(2);
   for (const days of [1, 7]) {
     const error = await caught(() =>
-      logs.send(new PutRetentionPolicyCommand({ logGroupName: name, retentionInDays: days })),
+      logs.send(
+        new PutRetentionPolicyCommand({
+          logGroupName: name,
+          retentionInDays: days,
+        }),
+      ),
     );
     expect(error).toEqual(notForDelivery);
   }
-  const error = await caught(() => logs.send(new DeleteRetentionPolicyCommand({ logGroupName: name })));
+  const error = await caught(() =>
+    logs.send(new DeleteRetentionPolicyCommand({ logGroupName: name })),
+  );
   expect(error).toEqual(notForDelivery);
   expect((await read(name))!.retentionInDays).toBe(2);
 });
 
 test("INFREQUENT_ACCESS and ESSENTIALS groups refuse PutIndexPolicy and accept data protection, bearer token authentication and deletion protection", async () => {
   const standard = await create(groupName("class-standard-calls"), "STANDARD");
-  await logs.send(new PutIndexPolicyCommand({ logGroupIdentifier: standard, policyDocument: indexPolicy }));
+  await logs.send(
+    new PutIndexPolicyCommand({
+      logGroupIdentifier: standard,
+      policyDocument: indexPolicy,
+    }),
+  );
 
   for (const logGroupClass of ["INFREQUENT_ACCESS", "ESSENTIALS"] as const) {
-    const name = await create(groupName(`class-${logGroupClass.toLowerCase()}-calls`), logGroupClass);
+    const name = await create(
+      groupName(`class-${logGroupClass.toLowerCase()}-calls`),
+      logGroupClass,
+    );
     const error = await caught(() =>
-      logs.send(new PutIndexPolicyCommand({ logGroupIdentifier: name, policyDocument: indexPolicy })),
+      logs.send(
+        new PutIndexPolicyCommand({
+          logGroupIdentifier: name,
+          policyDocument: indexPolicy,
+        }),
+      ),
     );
     expect(error).toEqual(standardOnly);
-    await logs.send(new PutDataProtectionPolicyCommand({ logGroupIdentifier: name, policyDocument: dataProtectionPolicy }));
     await logs.send(
-      new PutBearerTokenAuthenticationCommand({ logGroupIdentifier: name, bearerTokenAuthenticationEnabled: true }),
+      new PutDataProtectionPolicyCommand({
+        logGroupIdentifier: name,
+        policyDocument: dataProtectionPolicy,
+      }),
     );
     await logs.send(
-      new PutLogGroupDeletionProtectionCommand({ logGroupIdentifier: name, deletionProtectionEnabled: true }),
+      new PutBearerTokenAuthenticationCommand({
+        logGroupIdentifier: name,
+        bearerTokenAuthenticationEnabled: true,
+      }),
+    );
+    await logs.send(
+      new PutLogGroupDeletionProtectionCommand({
+        logGroupIdentifier: name,
+        deletionProtectionEnabled: true,
+      }),
     );
     const group = await read(name);
     expect(group!.dataProtectionStatus).toBe("ACTIVATED");
@@ -138,22 +219,40 @@ test("INFREQUENT_ACCESS and ESSENTIALS groups refuse PutIndexPolicy and accept d
 test("a DELIVERY group refuses PutIndexPolicy, PutDataProtectionPolicy and PutBearerTokenAuthentication and accepts deletion protection", async () => {
   const name = await create(groupName("class-delivery-calls"), "DELIVERY");
   expect(
-    await caught(() => logs.send(new PutIndexPolicyCommand({ logGroupIdentifier: name, policyDocument: indexPolicy }))),
-  ).toEqual(standardOnly);
-  expect(
     await caught(() =>
-      logs.send(new PutDataProtectionPolicyCommand({ logGroupIdentifier: name, policyDocument: dataProtectionPolicy })),
+      logs.send(
+        new PutIndexPolicyCommand({
+          logGroupIdentifier: name,
+          policyDocument: indexPolicy,
+        }),
+      ),
     ),
   ).toEqual(standardOnly);
   expect(
     await caught(() =>
       logs.send(
-        new PutBearerTokenAuthenticationCommand({ logGroupIdentifier: name, bearerTokenAuthenticationEnabled: true }),
+        new PutDataProtectionPolicyCommand({
+          logGroupIdentifier: name,
+          policyDocument: dataProtectionPolicy,
+        }),
+      ),
+    ),
+  ).toEqual(standardOnly);
+  expect(
+    await caught(() =>
+      logs.send(
+        new PutBearerTokenAuthenticationCommand({
+          logGroupIdentifier: name,
+          bearerTokenAuthenticationEnabled: true,
+        }),
       ),
     ),
   ).toEqual(notForDelivery);
   await logs.send(
-    new PutLogGroupDeletionProtectionCommand({ logGroupIdentifier: name, deletionProtectionEnabled: true }),
+    new PutLogGroupDeletionProtectionCommand({
+      logGroupIdentifier: name,
+      deletionProtectionEnabled: true,
+    }),
   );
   const group = await read(name);
   expect(group!.deletionProtectionEnabled).toBe(true);

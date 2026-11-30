@@ -1,6 +1,15 @@
 import { afterAll, expect, test } from "vitest";
-import { CreateLogGroupCommand, ListTagsForResourceCommand } from "@aws-sdk/client-cloudwatch-logs";
-import { caught, describe as read, destroy, groupName, logs } from "./helpers.ts";
+import {
+  CreateLogGroupCommand,
+  ListTagsForResourceCommand,
+} from "@aws-sdk/client-cloudwatch-logs";
+import {
+  caught,
+  describe as read,
+  destroy,
+  groupName,
+  logs,
+} from "./helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -16,11 +25,17 @@ const alreadyExists = {
 test("creating a log group whose name exists is refused with the same or different input, and the group is unchanged", async () => {
   const name = groupName("create-existing");
   names.push(name);
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name, tags: { a: "1" } }));
+  await logs.send(
+    new CreateLogGroupCommand({ logGroupName: name, tags: { a: "1" } }),
+  );
   const before = await read(name);
 
   expect(
-    await caught(() => logs.send(new CreateLogGroupCommand({ logGroupName: name, tags: { a: "1" } }))),
+    await caught(() =>
+      logs.send(
+        new CreateLogGroupCommand({ logGroupName: name, tags: { a: "1" } }),
+      ),
+    ),
   ).toEqual(alreadyExists);
   expect(
     await caught(() =>
@@ -39,6 +54,8 @@ test("creating a log group whose name exists is refused with the same or differe
   expect(after).toEqual(before);
   expect(after!.logGroupClass).toBe("STANDARD");
   expect(after!.deletionProtectionEnabled).toBe(false);
-  const { tags } = await logs.send(new ListTagsForResourceCommand({ resourceArn: after!.logGroupArn }));
+  const { tags } = await logs.send(
+    new ListTagsForResourceCommand({ resourceArn: after!.logGroupArn }),
+  );
   expect(tags).toEqual({ a: "1" });
 });

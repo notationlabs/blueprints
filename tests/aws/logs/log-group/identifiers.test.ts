@@ -1,6 +1,16 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { CreateLogGroupCommand, DescribeLogGroupsCommand, type LogGroup } from "@aws-sdk/client-cloudwatch-logs";
-import { caught, describe as read, destroy, groupName, logs } from "./helpers.ts";
+import {
+  CreateLogGroupCommand,
+  DescribeLogGroupsCommand,
+  type LogGroup,
+} from "@aws-sdk/client-cloudwatch-logs";
+import {
+  caught,
+  describe as read,
+  destroy,
+  groupName,
+  logs,
+} from "./helpers.ts";
 
 const name = groupName("identifiers");
 let group: LogGroup;
@@ -14,7 +24,9 @@ afterAll(async () => {
 });
 
 const byIdentifier = (identifier: string) =>
-  logs.send(new DescribeLogGroupsCommand({ logGroupIdentifiers: [identifier] }));
+  logs.send(
+    new DescribeLogGroupsCommand({ logGroupIdentifiers: [identifier] }),
+  );
 
 test("DescribeLogGroups logGroupIdentifiers accepts the name and the logGroupArn", async () => {
   expect((await byIdentifier(name)).logGroups).toEqual([group]);
@@ -32,11 +44,17 @@ test("DescribeLogGroups logGroupIdentifiers refuses the arn that ends in :*", as
 
 test("DescribeLogGroups refuses logGroupIdentifiers together with logGroupNamePrefix", async () => {
   const error = await caught(() =>
-    logs.send(new DescribeLogGroupsCommand({ logGroupIdentifiers: [name], logGroupNamePrefix: name })),
+    logs.send(
+      new DescribeLogGroupsCommand({
+        logGroupIdentifiers: [name],
+        logGroupNamePrefix: name,
+      }),
+    ),
   );
   expect(error).toEqual({
     name: "InvalidParameterException",
-    message: "No other input filter parameter can be provided with LogGroupIdentifiers",
+    message:
+      "No other input filter parameter can be provided with LogGroupIdentifiers",
     status: 400,
   });
 });

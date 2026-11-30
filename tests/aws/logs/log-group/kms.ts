@@ -1,11 +1,18 @@
-import { CreateKeyCommand, KMSClient, ScheduleKeyDeletionCommand, type KeyMetadata } from "@aws-sdk/client-kms";
+import {
+  CreateKeyCommand,
+  KMSClient,
+  ScheduleKeyDeletionCommand,
+  type KeyMetadata,
+} from "@aws-sdk/client-kms";
 import { GetCallerIdentityCommand, STSClient } from "@aws-sdk/client-sts";
 import { region } from "./helpers.ts";
 
 export const kms = new KMSClient({ region });
 
 export async function accountId(): Promise<string> {
-  const { Account } = await new STSClient({ region }).send(new GetCallerIdentityCommand({}));
+  const { Account } = await new STSClient({ region }).send(
+    new GetCallerIdentityCommand({}),
+  );
   return Account!;
 }
 
@@ -30,10 +37,18 @@ export async function createKey(
       Sid: "logs",
       Effect: "Allow",
       Principal: { Service: `logs.${region}.amazonaws.com` },
-      Action: ["kms:Encrypt*", "kms:Decrypt*", "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:Describe*"],
+      Action: [
+        "kms:Encrypt*",
+        "kms:Decrypt*",
+        "kms:ReEncrypt*",
+        "kms:GenerateDataKey*",
+        "kms:Describe*",
+      ],
       Resource: "*",
       Condition: {
-        ArnLike: { "kms:EncryptionContext:aws:logs:arn": `arn:aws:logs:${region}:${account}:log-group:*` },
+        ArnLike: {
+          "kms:EncryptionContext:aws:logs:arn": `arn:aws:logs:${region}:${account}:log-group:*`,
+        },
       },
     });
   }
@@ -41,7 +56,9 @@ export async function createKey(
     new CreateKeyCommand({
       Description: "blueprints aws/logs/log-group test",
       Policy: JSON.stringify({ Version: "2012-10-17", Statement: statements }),
-      ...(options.keySpec ? { KeySpec: options.keySpec, KeyUsage: "ENCRYPT_DECRYPT" } : {}),
+      ...(options.keySpec
+        ? { KeySpec: options.keySpec, KeyUsage: "ENCRYPT_DECRYPT" }
+        : {}),
     }),
   );
   return KeyMetadata!;
@@ -50,7 +67,9 @@ export async function createKey(
 // Schedules deletion of a key. Ignores a key already pending deletion.
 export async function scheduleDeletion(keyId: string): Promise<void> {
   try {
-    await kms.send(new ScheduleKeyDeletionCommand({ KeyId: keyId, PendingWindowInDays: 7 }));
+    await kms.send(
+      new ScheduleKeyDeletionCommand({ KeyId: keyId, PendingWindowInDays: 7 }),
+    );
   } catch (error: any) {
     if (error.name !== "KMSInvalidStateException") throw error;
   }
