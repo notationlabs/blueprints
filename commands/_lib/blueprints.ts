@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import type { Blueprint, ErrorRef, Field } from "../../schema/index.d.ts";
+import type { Blueprint, ErrorRef, Field, Step } from "../../schema/index.d.ts";
 
 // A JSON object of a blueprint, read without its type.
 type Json = Record<string, any>;
@@ -12,6 +12,31 @@ const TESTS_DIR = "tests";
 function asArray<T>(value: T | T[] | null | undefined): T[] {
   if (value == null) return [];
   return Array.isArray(value) ? value : [value];
+}
+
+// Returns the calls of one cycle in the steps' `after` edges, or null when there is none.
+function findCycle(steps: Step[]): string[] | null {
+  const after = new Map(steps.map((s) => [s.call, s.after?.calls ?? []]));
+  const done = new Set<string>();
+  const path: string[] = [];
+  const visit = (call: string): string[] | null => {
+    const index = path.indexOf(call);
+    if (index !== -1) return [...path.slice(index), call];
+    if (done.has(call) || !after.has(call)) return null;
+    path.push(call);
+    for (const prev of after.get(call)!) {
+      const cycle = visit(prev);
+      if (cycle) return cycle;
+    }
+    path.pop();
+    done.add(call);
+    return null;
+  };
+  for (const step of steps) {
+    const cycle = visit(step.call);
+    if (cycle) return cycle;
+  }
+  return null;
 }
 
 function isValidCalendarDate(dateStr: string) {
@@ -365,6 +390,32 @@ function checkBlueprint(filePath: string, staleDays: number | null) {
           );
         }
       }
+    }
+
+    // `after` names calls, so a call can be a step of an operation only once.
+    const stepCalls = new Set<string>();
+    for (const step of op.steps) {
+      if (stepCalls.has(step.call)) {
+        errors.push(
+          `operation ${op.name} has more than one step for call: ${step.call}`,
+        );
+      }
+      stepCalls.add(step.call);
+    }
+    for (const step of op.steps) {
+      for (const call of step.after?.calls ?? []) {
+        if (!stepCalls.has(call)) {
+          errors.push(
+            `operation ${op.name} step ${step.call} is after a call that is not a step of the operation: ${call}`,
+          );
+        }
+      }
+    }
+    const cycle = findCycle(op.steps);
+    if (cycle) {
+      errors.push(
+        `operation ${op.name} has steps that are after each other: ${cycle.join(" -> ")}`,
+      );
     }
   }
 

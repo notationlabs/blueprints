@@ -23,6 +23,8 @@ Ensure that the documented API surface area is verified. Every behaviour that a 
 
 Once a behvaiour is proved, there is no need to prove it in alternative ways.
 
+The steps of an operation have no order. When one call must complete before another, for example because the second call fails until the first has taken effect, record it in the later step's `after`, with proof. Do not add `after` for an ordering that no test or source shows.
+
 Use subagents, working in parallel, to provide proof of any unverified claims. You may batch tasks for similar classes of test. Each subagent should follow `skills/proving-a-behaviour/SKILL.md`. Once they have completed their proof, record their findings in the blueprint.
 
 ## 3. Version

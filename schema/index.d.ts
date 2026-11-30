@@ -559,7 +559,7 @@ export interface Unmapped {
 export interface Operation {
   name: "create" | "read" | "update" | "delete" | "list";
   /**
-   * The calls of the operation, in the order in which they are made.
+   * The calls of the operation. The order of the list has no meaning. A step's `after` gives the calls that must precede it.
    *
    * @minItems 1
    */
@@ -600,6 +600,18 @@ export interface Step {
    * The condition under which the call is made, such as `tags are removed`. Omit `when` when the call is always made.
    */
   when?: string;
+  /**
+   * The calls of the same operation that must complete before this step's call. A call that is not made because of its `when` condition does not hold the step back. Omit `after` when no ordering is known.
+   */
+  after?: {
+    /**
+     * The names of the calls.
+     *
+     * @minItems 1
+     */
+    calls: [string, ...string[]];
+    proof: Proof;
+  };
   /**
    * A wait that follows the step's call. The caller repeats a read call until a field has an expected value.
    */

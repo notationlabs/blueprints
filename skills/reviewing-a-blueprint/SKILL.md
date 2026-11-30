@@ -15,3 +15,4 @@ Checklist:
 6. Each claim has a test or a first-party source. There are no claims that rely solely on third-party sources.
 7. The tests provide actual proof of the blueprint claims that reference them.
 8. Each test proves a behaviour that consumers rely on to manage the resource, and does not duplicate what other tests already prove.
+9. Each `after` in an operation's steps is a real ordering, and its proof shows that the later call fails or behaves differently when made first.
