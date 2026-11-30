@@ -1,4 +1,4 @@
-/* Generated from blueprint.schema.json 1.0.0 by `pok types`. */
+/* Generated from blueprint.schema.json by `pok types`. */
 
 /**
  * The path to a field. The path of a field inside another field is the outer field's path, a dot and the field's name. A list or map field's path is followed by `[]` before the names of the fields in its entries, such as `cors.rules[].allowed.origins`.

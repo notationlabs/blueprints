@@ -60,7 +60,7 @@ function withoutRules(value: unknown): unknown {
 export async function schemaTypes(): Promise<string> {
   const schema = readJson(SCHEMA);
   const types = await compile(withoutRules(schema) as JSONSchema, "Blueprint", {
-    bannerComment: `/* Generated from blueprint.schema.json ${schema.version} by \`pok types\`. */`,
+    bannerComment: "/* Generated from blueprint.schema.json by `pok types`. */",
   });
   return prettier.format(types, {
     ...(await prettier.resolveConfig(TYPES)),
