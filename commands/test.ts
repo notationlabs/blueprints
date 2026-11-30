@@ -6,9 +6,7 @@ import { z } from "zod";
 import { passedFiles, recordVerifiedAt } from "./_lib/record.ts";
 
 export const command = defineCommand({
-  label: "Run the tests against the providers' APIs",
-  description:
-    "Credentials come from .env, which pok loads. Without --record the blueprints are left alone, so that tests can run while another process edits a blueprint.",
+  label: "Run tests against the providers' APIs",
   context: {
     files: {
       from: "args",

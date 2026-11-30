@@ -3,7 +3,7 @@ import { z } from "zod";
 import { checkBlueprints } from "./_lib/blueprints.ts";
 
 export const command = defineCommand({
-  label: "List the cited tests that haven't passed recently",
+  label: "List tests that haven't passed recently",
   context: {
     days: {
       from: "flag",

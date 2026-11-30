@@ -4,7 +4,7 @@ import { checkBlueprints } from "./_lib/blueprints.ts";
 import { SCHEMA, schemaTypes, TYPES, versionMismatch } from "./_lib/schema.ts";
 
 export const command = defineCommand({
-  label: "Check the blueprints, the schema package and formatting",
+  label: "Check blueprints, schema and formatting",
   run: async (r) => {
     await r.exec(
       `pnpm exec ajv validate --spec=draft2020 --strict=false -s ${SCHEMA} -d 'blueprints/*/*/*.json'`,
