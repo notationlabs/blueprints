@@ -5,7 +5,7 @@ description: Write or update a blueprint, the JSON file that describes how a res
 
 Your task is to write `blueprints/<id>.json`. 
 
-The blueprint must conform to `blueprint.schema.json`.
+The blueprint must conform to `schema/blueprint.schema.json`.
 
 The data must be accurate, well-researched and tested.
 
@@ -40,6 +40,6 @@ Once you have recorded all the data, check that it conforms to the schema. Ensur
 
 ## 5. Validate the blueprint
 
-Run `pnpm format`, then `pnpm check` to ensure the blueprint is valid against the schema.
+Run `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
 
 Ask a subagent to cross-check your work with the prompt: "Use skills/reviewing-a-blueprint/SKILL.md to review {blueprint ID}."

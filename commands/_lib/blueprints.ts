@@ -1,16 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import type { Blueprint, ErrorRef, Field } from "../../schema/index.d.ts";
+
+// A JSON object of a blueprint, read without its type.
+type Json = Record<string, any>;
 
 const BLUEPRINTS_DIR = "blueprints";
 const TESTS_DIR = "tests";
 
-function asArray(value) {
+function asArray<T>(value: T | T[] | null | undefined): T[] {
   if (value == null) return [];
   return Array.isArray(value) ? value : [value];
 }
 
-function isValidCalendarDate(dateStr) {
+function isValidCalendarDate(dateStr: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
   if (!match) return false;
   const year = Number(match[1]);
@@ -24,7 +28,11 @@ function isValidCalendarDate(dateStr) {
   );
 }
 
-function walkObjects(value, visit, pointer = "") {
+export function walkObjects(
+  value: unknown,
+  visit: (obj: Json, pointer: string) => void,
+  pointer = "",
+) {
   if (!value || typeof value !== "object") return;
   if (Array.isArray(value)) {
     value.forEach((item, index) =>
@@ -32,14 +40,17 @@ function walkObjects(value, visit, pointer = "") {
     );
     return;
   }
-  visit(value, pointer);
+  visit(value as Json, pointer);
   for (const [key, child] of Object.entries(value)) {
     walkObjects(child, visit, pointer ? `${pointer}.${key}` : key);
   }
 }
 
 // Every field, including the fields inside other fields, each with its path, such as `cors.rules[].allowed.origins`.
-function fieldPaths(fields, prefix = "") {
+function fieldPaths(
+  fields: Field[],
+  prefix = "",
+): { path: string; field: Field }[] {
   return fields.flatMap((field) => {
     const fieldPath = prefix + field.name;
     const entries = /^(list|map)</.test(field.type) ? "[]" : "";
@@ -52,17 +63,17 @@ function fieldPaths(fields, prefix = "") {
 
 // The names given to `test` or `it` in a test file. The name of a
 // `test.each(table)(name, …)` follows the table.
-function testNames(testPath) {
+function testNames(testPath: string) {
   const source = fs.readFileSync(testPath, "utf8");
   const call =
     /(?:\b(?:test|it)(?:\.\w+)*|\]\))\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
   return new Set(
-    [...source.matchAll(call)].map((m) => m[2].replace(/\\(.)/g, "$1")),
+    [...source.matchAll(call)].map((m) => m[2]!.replace(/\\(.)/g, "$1")),
   );
 }
 
-function listBlueprintFiles(dir = BLUEPRINTS_DIR) {
-  const files = [];
+export function listBlueprintFiles(dir = BLUEPRINTS_DIR): string[] {
+  const files: string[] = [];
   for (const entry of fs.readdirSync(dir).sort()) {
     const full = path.join(dir, entry);
     if (fs.statSync(full).isDirectory()) {
@@ -74,14 +85,16 @@ function listBlueprintFiles(dir = BLUEPRINTS_DIR) {
   return files;
 }
 
-function withoutVersionAndDates(bp) {
+function withoutVersionAndDates(bp: Blueprint) {
   return JSON.stringify(bp, (key, value) =>
-    key === "version" || key === "verifiedAt" ? undefined : value,
+    key === "version" || key === "verifiedAt" || key === "$schema"
+      ? undefined
+      : value,
   );
 }
 
 // The blueprint as of the last commit, or null for a new file.
-function committedBlueprint(filePath) {
+function committedBlueprint(filePath: string): Blueprint | null {
   try {
     const raw = execFileSync("git", ["show", `HEAD:${filePath}`], {
       encoding: "utf8",
@@ -94,7 +107,7 @@ function committedBlueprint(filePath) {
   }
 }
 
-function checkVersionBump(bp, filePath) {
+function checkVersionBump(bp: Blueprint, filePath: string): string[] {
   const committed = committedBlueprint(filePath.split(path.sep).join("/"));
   if (!committed || committed.version !== bp.version) return [];
   if (withoutVersionAndDates(committed) === withoutVersionAndDates(bp)) {
@@ -103,8 +116,8 @@ function checkVersionBump(bp, filePath) {
   return [`changed since the last commit, but version is still ${bp.version}`];
 }
 
-function checkBlueprint(filePath, staleDays) {
-  const bp = JSON.parse(fs.readFileSync(filePath, "utf8"));
+function checkBlueprint(filePath: string, staleDays: number | null) {
+  const bp: Blueprint = JSON.parse(fs.readFileSync(filePath, "utf8"));
   const errors = checkVersionBump(bp, filePath);
   const pathId = path
     .relative(BLUEPRINTS_DIR, filePath)
@@ -114,7 +127,7 @@ function checkBlueprint(filePath, staleDays) {
   if (bp.id !== pathId) {
     errors.push(`id is ${bp.id}, but the file's path gives ${pathId}`);
   }
-  const stale = [];
+  const stale: { testPath: string; verifiedAt: string; ageDays: number }[] = [];
   const todayUtc = Date.now();
 
   const callNames = new Set();
@@ -142,7 +155,7 @@ function checkBlueprint(filePath, staleDays) {
     opNames.add(op.name);
   }
 
-  const hasError = (ref) =>
+  const hasError = (ref: ErrorRef) =>
     bp.errors.some((e) => e.code === ref.code && e.kind === ref.kind);
 
   // Entries that share a code differ in kind. At most one of them has no message.
@@ -270,7 +283,7 @@ function checkBlueprint(filePath, staleDays) {
     for (const [prop, cond] of [
       ["requiredWhen", field.requiredWhen],
       ["acceptedWhen", field.acceptedWhen],
-    ]) {
+    ] as const) {
       if (cond && !fieldNames.has(cond.field)) {
         errors.push(
           `field ${fieldPath}.${prop} references unknown field: ${cond.field}`,
@@ -278,21 +291,21 @@ function checkBlueprint(filePath, staleDays) {
       }
     }
 
-    const fieldErrorRefs = [
-      ...asArray(field.required).map((entry, index) => [
-        `required[${index}].error`,
-        entry.error,
-      ]),
-      ...asArray(field.uniqueBy).map((rule, index) => [
-        `uniqueBy[${index}].error`,
-        rule.error,
-      ]),
-      ["precondition.error", field.precondition?.error],
-      ["references.whenMissing.error", field.references?.whenMissing?.error],
-      ...asArray(field.refuses).map((refusal, index) => [
-        `refuses[${index}].error`,
-        refusal.error,
-      ]),
+    const fieldErrorRefs: (readonly [string, ErrorRef | undefined])[] = [
+      ...asArray(field.required).map(
+        (entry, index) => [`required[${index}].error`, entry.error] as const,
+      ),
+      ...asArray(field.uniqueBy).map(
+        (rule, index) => [`uniqueBy[${index}].error`, rule.error] as const,
+      ),
+      ["precondition.error", field.precondition?.error] as const,
+      [
+        "references.whenMissing.error",
+        field.references?.whenMissing?.error,
+      ] as const,
+      ...asArray(field.refuses).map(
+        (refusal, index) => [`refuses[${index}].error`, refusal.error] as const,
+      ),
     ];
     for (const [prop, ref] of fieldErrorRefs) {
       if (ref && !hasError(ref)) {
@@ -304,7 +317,7 @@ function checkBlueprint(filePath, staleDays) {
   }
 
   // A read call's returns map the field, a field that contains it, or a field inside it.
-  const contains = (outer, inner) =>
+  const contains = (outer: string, inner: string) =>
     inner === outer ||
     inner.startsWith(`${outer}.`) ||
     inner.startsWith(`${outer}[].`);
@@ -314,7 +327,7 @@ function checkBlueprint(filePath, staleDays) {
       if (!call) continue;
       const mapped = call.returns.some(
         (m) =>
-          m.field &&
+          "field" in m &&
           (contains(m.field, fieldPath) || contains(fieldPath, m.field)),
       );
       if (!mapped) {
@@ -366,7 +379,7 @@ function checkBlueprint(filePath, staleDays) {
       );
     }
     for (const mapping of [...call.sends, ...call.returns]) {
-      if (mapping.field && !fieldNames.has(mapping.field)) {
+      if ("field" in mapping && !fieldNames.has(mapping.field)) {
         errors.push(
           `call ${call.name} mapping ${mapping.path} references unknown field: ${mapping.field}`,
         );
@@ -402,7 +415,7 @@ function checkBlueprint(filePath, staleDays) {
     for (const note of Array.isArray(obj.notes) ? obj.notes : []) {
       const answer = (note.path ?? "")
         .split(".")
-        .reduce((value, key) => value?.[key], obj);
+        .reduce((value: Json | undefined, key: string) => value?.[key], obj);
       if (note.path && answer === undefined) {
         errors.push(`${pointer}: note path does not exist: ${note.path}`);
       }
@@ -454,11 +467,13 @@ function checkBlueprint(filePath, staleDays) {
 
 // Each id is unique. A reference to a resource that has a blueprint names one
 // of that blueprint's fields.
-function checkReferences(checked) {
-  const byId = new Map();
+function checkReferences(
+  checked: { filePath: string; bp: Blueprint; errors: string[] }[],
+) {
+  const byId = new Map<string, { filePath: string; bp: Blueprint }>();
   for (const { filePath, bp, errors } of checked) {
     if (byId.has(bp.id)) {
-      errors.push(`id ${bp.id} is also the id of ${byId.get(bp.id).filePath}`);
+      errors.push(`id ${bp.id} is also the id of ${byId.get(bp.id)!.filePath}`);
     } else {
       byId.set(bp.id, { filePath, bp });
     }
@@ -478,64 +493,12 @@ function checkReferences(checked) {
   }
 }
 
-function parseStaleDays(argv) {
-  const idx = argv.indexOf("--stale-days");
-  if (idx === -1) return null;
-  const raw = argv[idx + 1];
-  const days = Number(raw);
-  if (!Number.isInteger(days) || days < 0) {
-    console.error(`Invalid --stale-days value: ${raw}`);
-    process.exit(2);
-  }
-  return days;
-}
-
-const staleDays = parseStaleDays(process.argv.slice(2));
-const blueprintFiles = listBlueprintFiles();
-
-let totalErrors = 0;
-let totalStale = 0;
-
-const checked = blueprintFiles.map((filePath) => ({
-  filePath,
-  ...checkBlueprint(filePath, staleDays),
-}));
-checkReferences(checked);
-
-for (const { filePath, errors, stale } of checked) {
-  if (staleDays !== null) {
-    if (stale.length > 0) {
-      console.log(`${filePath}:`);
-      for (const item of stale) {
-        console.log(
-          `  - ${item.testPath} (verifiedAt ${item.verifiedAt}, ${item.ageDays}d ago)`,
-        );
-      }
-      totalStale += stale.length;
-    }
-    continue;
-  }
-
-  if (errors.length > 0) {
-    console.error(`${filePath}:`);
-    for (const err of errors) {
-      console.error(`  - ${err}`);
-    }
-    totalErrors += errors.length;
-  }
-}
-
-if (staleDays !== null) {
-  if (totalStale === 0) {
-    console.log(`All blueprint tests verified within ${staleDays} days.`);
-  } else {
-    console.log(`\n${totalStale} test file(s) older than ${staleDays} days.`);
-  }
-} else if (totalErrors > 0) {
-  console.error(`\n${totalErrors} semantic error(s) found.`);
-  process.exit(1);
-} else {
-  console.log(
-    `Checked ${blueprintFiles.length} blueprints: no semantic errors.`,
-  );
+/** Each blueprint's errors, and the tests it cites that are older than `staleDays`. */
+export function checkBlueprints(staleDays: number | null = null) {
+  const checked = listBlueprintFiles().map((filePath) => ({
+    filePath,
+    ...checkBlueprint(filePath, staleDays),
+  }));
+  checkReferences(checked);
+  return checked;
 }

@@ -1,19 +1,20 @@
 import fs from "node:fs";
-import { compile } from "json-schema-to-typescript";
+import { compile, type JSONSchema } from "json-schema-to-typescript";
+import * as prettier from "prettier";
 
-const here = (file) => new URL(file, import.meta.url);
-const schema = JSON.parse(
-  fs.readFileSync(here("../blueprint.schema.json"), "utf8"),
-);
-const pkg = JSON.parse(fs.readFileSync(here("package.json"), "utf8"));
-if (pkg.version !== schema.version) {
-  console.error(
-    `schema/package.json has version ${pkg.version}, but blueprint.schema.json has version ${schema.version}. Give the package the schema's version.`,
-  );
-  process.exit(1);
+export const SCHEMA = "schema/blueprint.schema.json";
+export const TYPES = "schema/index.d.ts";
+const PACKAGE = "schema/package.json";
+
+const readJson = (file: string) => JSON.parse(fs.readFileSync(file, "utf8"));
+
+/** Why the package's version isn't the schema's version, if it isn't. */
+export function versionMismatch(): string | undefined {
+  const schema = readJson(SCHEMA).version;
+  const pkg = readJson(PACKAGE).version;
+  if (pkg === schema) return undefined;
+  return `${PACKAGE} has version ${pkg}, but ${SCHEMA} has version ${schema}. Give the package the schema's version.`;
 }
-// `pnpm check` runs only the version check.
-if (process.argv.includes("--check")) process.exit(0);
 
 // json2ts turns an object with `allOf` into an untyped object. The schema uses
 // `allOf` only for rules between properties, which don't change the types.
@@ -22,12 +23,12 @@ if (process.argv.includes("--check")) process.exit(0);
 // it, so only the `$ref` is kept. An `anyOf` or `oneOf` whose branches only
 // list required keys is a rule too. The other branches are closed, as their
 // parent is, so that json2ts doesn't let them take any key.
-const onlyRequired = (branches) =>
+const onlyRequired = (branches: object[]) =>
   branches.every((branch) => Object.keys(branch).join() === "required");
-function withoutRules(value) {
+function withoutRules(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutRules);
   if (!value || typeof value !== "object") return value;
-  if (value.$ref) return { $ref: value.$ref };
+  if ("$ref" in value) return { $ref: value.$ref };
   return Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => key !== "allOf" && key !== "not")
@@ -39,7 +40,7 @@ function withoutRules(value) {
         key === "oneOf" || key === "anyOf"
           ? [
               key,
-              child.map((branch) =>
+              child.map((branch: Record<string, unknown>) =>
                 branch.properties && !("additionalProperties" in branch)
                   ? { ...branch, additionalProperties: false }
                   : branch,
@@ -55,13 +56,14 @@ function withoutRules(value) {
   );
 }
 
-fs.copyFileSync(
-  here("../blueprint.schema.json"),
-  here("blueprint.schema.json"),
-);
-fs.writeFileSync(
-  here("index.d.ts"),
-  await compile(withoutRules(schema), "Blueprint", {
-    bannerComment: `/* Generated from blueprint.schema.json ${schema.version} by build.mjs. */`,
-  }),
-);
+/** The types of a blueprint, generated from the schema. */
+export async function schemaTypes(): Promise<string> {
+  const schema = readJson(SCHEMA);
+  const types = await compile(withoutRules(schema) as JSONSchema, "Blueprint", {
+    bannerComment: `/* Generated from blueprint.schema.json ${schema.version} by \`pok types\`. */`,
+  });
+  return prettier.format(types, {
+    ...(await prettier.resolveConfig(TYPES)),
+    filepath: TYPES,
+  });
+}

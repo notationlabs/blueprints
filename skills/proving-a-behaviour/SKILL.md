@@ -10,8 +10,8 @@ In the test:
 - Ensure the test actually proves the behaviour and does not report false positives or false negatives.
 - Ensure resources being tested are created inside the test and torn down after.
 
-Run the test with `pnpm test <file>`, which loads credentials from `.env`.
+Run the test with `pok test <file>`, which loads credentials from `.env`.
 
-If the test must wait longer than the 10 minute default timeout, name it `<behaviour>.slow.test.ts`. `pnpm test` skips slow tests. Run them with `pnpm test:slow [file]`.
+If the test must wait longer than the 10 minute default timeout, name it `<behaviour>.slow.test.ts`. `pok test` skips slow tests. Run them with `pok test --slow [file]`.
 
 Report the behaviour the test showed and the test file's path.

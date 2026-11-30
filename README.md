@@ -2,7 +2,7 @@
 
 Blueprints document the ground truth of how infrastructure resources (such as a Cloudflare worker or an AWS S3 Bucket) are managed through their respective providers' API. They serve as a reference for building infrastructure-as-code components, and as a source for generating schemas, type definitions and SDKs.
 
-Blueprints are written against a comprehensive [schema](./blueprint.schema.json) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
+Blueprints are written against a comprehensive [schema](./schema/blueprint.schema.json) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
 
 The blueprint schema captures:
 - how a resource is identitied 
@@ -26,7 +26,7 @@ Blueprints contain citations to canonical sources (such as the provider's docs) 
 
 ## Schema package
 
-`schema/` publishes the schema and its TypeScript types as `@notation/blueprint-schema`. The schema's `version` is a semantic version. Its major version changes when a blueprint that was valid becomes invalid. The package's version is always the schema's version, and `pnpm check` fails when the two differ. Run `pnpm --filter @notation/blueprint-schema build` to write the types.
+`schema/` publishes the schema and its TypeScript types as `@notation/blueprints-schema`. The schema's `version` is a semantic version. Its major version changes when a blueprint that was valid becomes invalid. The package's version is always the schema's version. Run `pok types` after changing the schema. `pok check` fails when the versions differ or the types are out of date.
 
 ## Licence 
 
