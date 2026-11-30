@@ -1,5 +1,5 @@
-import { asArray } from "../../../utils/array.ts";
-import { isWithin } from "../fields.ts";
+import { asArray } from "../../utils/array.ts";
+import { isWithin } from "../queries/fields.ts";
 import type { Check } from "./subject.ts";
 
 // A required call is one that sends the field.

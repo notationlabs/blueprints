@@ -1,6 +1,6 @@
-import type { Blueprint } from "../../../../schema/index.d.ts";
-import { idFromPath } from "../files.ts";
-import { committedBlueprint } from "../history.ts";
+import type { Blueprint } from "../../../schema/index.d.ts";
+import { idFromPath } from "../files/blueprints.ts";
+import { committedBlueprint } from "../files/git.ts";
 import type { Check } from "./subject.ts";
 
 export const idMatchesPath: Check = ({ filePath, blueprint }) => {

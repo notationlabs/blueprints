@@ -1,7 +1,7 @@
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { staleCitations } from "../lib/blueprints/citations.ts";
-import { readBlueprints } from "../lib/blueprints/files.ts";
+import { staleCitations } from "../lib/reports/stale.ts";
+import { readBlueprints } from "../lib/files/blueprints.ts";
 
 export const command = defineCommand({
   label: "List tests that haven't passed recently",

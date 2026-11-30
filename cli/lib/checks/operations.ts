@@ -1,4 +1,4 @@
-import { findCycle } from "../../../utils/graph.ts";
+import { findCycle } from "../../utils/graph.ts";
 import type { Check } from "./subject.ts";
 
 export const afterNamesSteps: Check = ({ blueprint }) =>

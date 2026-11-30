@@ -1,4 +1,4 @@
-import { readBlueprints } from "../files.ts";
+import { readBlueprints } from "../files/blueprints.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
 import {
   readCallsMap,

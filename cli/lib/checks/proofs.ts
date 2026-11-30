@@ -1,10 +1,10 @@
 import fs from "node:fs";
-import type { Note } from "../../../../schema/index.d.ts";
-import { listTestFiles, testNames } from "../../tests.ts";
-import { isCalendarDate } from "../../../utils/date.ts";
-import { getPath, walkObjects } from "../../../utils/json.ts";
-import { listCitations } from "../citations.ts";
-import { idFromPath } from "../files.ts";
+import type { Note } from "../../../schema/index.d.ts";
+import { listTestFiles, testNames } from "../files/tests.ts";
+import { isCalendarDate } from "../../utils/date.ts";
+import { getPath, walkObjects } from "../../utils/json.ts";
+import { listCitations } from "../queries/citations.ts";
+import { idFromPath } from "../files/blueprints.ts";
 import type { Check } from "./subject.ts";
 
 // A note's `path` names a property of the object that holds the note.

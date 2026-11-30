@@ -1,6 +1,6 @@
-import type { Blueprint, ErrorRef } from "../../../../schema/index.d.ts";
-import { type NestedField, nestedFields } from "../fields.ts";
-import type { BlueprintFile } from "../files.ts";
+import type { Blueprint, ErrorRef } from "../../../schema/index.d.ts";
+import { type NestedField, nestedFields } from "../queries/fields.ts";
+import type { BlueprintFile } from "../files/blueprints.ts";
 
 /** A blueprint with the indexes that the checks look names up in. */
 export type Subject = {

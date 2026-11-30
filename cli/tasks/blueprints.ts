@@ -1,6 +1,6 @@
 import { defineTask } from "@pokit/core";
-import { checkBlueprints } from "../lib/blueprints/checks/index.ts";
-import { SCHEMA } from "../lib/schema.ts";
+import { checkBlueprints } from "../lib/checks/index.ts";
+import { SCHEMA } from "../lib/files/schema.ts";
 
 export const validateBlueprintsTask = defineTask({
   label: "Validate the blueprints against the schema",

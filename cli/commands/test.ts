@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { recordVerifiedAt } from "../lib/blueprints/citations.ts";
-import { passedFiles } from "../lib/tests.ts";
+import { recordVerifiedAt } from "../lib/writers/verified-at.ts";
+import { passedFiles } from "../lib/files/tests.ts";
 import { vitestTask } from "../tasks/vitest.ts";
 
 export const command = defineCommand({

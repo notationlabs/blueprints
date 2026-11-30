@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
-import { SCHEMA, schemaTypes, TYPES, versionMismatch } from "../lib/schema.ts";
+import { SCHEMA, TYPES, versionMismatch } from "../lib/files/schema.ts";
+import { schemaTypes } from "../lib/writers/schema-types.ts";
 
 export const writeSchemaTypesTask = defineTask({
   label: "Generate the schema types",

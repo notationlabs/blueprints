@@ -1,13 +1,13 @@
 import type { Blueprint } from "../../../schema/index.d.ts";
-import { listOperations } from "../api-models/index.ts";
-import { readBlueprints } from "../blueprints/files.ts";
+import { listOperations } from "../providers/index.ts";
+import { readBlueprints } from "../files/blueprints.ts";
 import {
   type Exclusion,
   listServiceIds,
   readService,
   serviceIdOf,
   servicePath,
-} from "./files.ts";
+} from "../files/services.ts";
 
 type BlueprintCalls = { id: string; operations: string[] };
 

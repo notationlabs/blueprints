@@ -1,6 +1,6 @@
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { type Coverage, coverage } from "../lib/services/coverage.ts";
+import { type Coverage, coverage } from "../lib/reports/coverage.ts";
 
 const list = (items: string[]) => items.map((item) => `    - ${item}`);
 

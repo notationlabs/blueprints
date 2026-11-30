@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { ApiModel } from "../api-models/index.ts";
+import { ApiModel } from "../providers/index.ts";
 
 const SERVICES_DIR = "services";
 
