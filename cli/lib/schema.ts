@@ -1,6 +1,6 @@
 import { compile, type JSONSchema } from "json-schema-to-typescript";
-import { formatAs } from "./formatting.ts";
-import { readJson } from "./utils/json.ts";
+import { formatAs } from "../utils/prettier.ts";
+import { readJson } from "../utils/json.ts";
 
 export const SCHEMA = "schema/blueprint.schema.json";
 export const TYPES = "schema/index.d.ts";

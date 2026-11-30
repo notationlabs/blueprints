@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { reachable } from "../utils/graph.ts";
-import { fetchJsonCached } from "../utils/http.ts";
+import { reachable } from "../../utils/graph.ts";
+import { fetchJsonCached } from "../../utils/http.ts";
 
 export const Model = z.strictObject({
   /** The URL of a Smithy model in its JSON form. */

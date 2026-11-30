@@ -1,5 +1,5 @@
 import type { ErrorRef } from "../../../../schema/index.d.ts";
-import { asArray } from "../../utils/array.ts";
+import { asArray } from "../../../utils/array.ts";
 import { type Check, errorKey, type Subject } from "./subject.ts";
 
 // A name in one part of a blueprint of a call, field or error in another part.

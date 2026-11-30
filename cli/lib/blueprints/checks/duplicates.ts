@@ -1,4 +1,4 @@
-import { repeats } from "../../utils/array.ts";
+import { repeats } from "../../../utils/array.ts";
 import { type Check, errorKey } from "./subject.ts";
 
 export const uniqueNames: Check = ({ blueprint, fields }) => [

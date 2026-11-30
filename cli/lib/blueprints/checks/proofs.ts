@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import type { Note } from "../../../../schema/index.d.ts";
 import { listTestFiles, testNames } from "../../tests.ts";
-import { isCalendarDate } from "../../utils/date.ts";
-import { getPath, walkObjects } from "../../utils/json.ts";
+import { isCalendarDate } from "../../../utils/date.ts";
+import { getPath, walkObjects } from "../../../utils/json.ts";
 import { listCitations } from "../citations.ts";
 import { idFromPath } from "../files.ts";
 import type { Check } from "./subject.ts";

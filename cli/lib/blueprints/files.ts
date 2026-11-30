@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Blueprint } from "../../../schema/index.d.ts";
-import { formatAs } from "../formatting.ts";
-import { readJson } from "../utils/json.ts";
+import { formatAs } from "../../utils/prettier.ts";
+import { readJson } from "../../utils/json.ts";
 
 const BLUEPRINTS_DIR = "blueprints";
 

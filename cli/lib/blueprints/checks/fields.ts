@@ -1,4 +1,4 @@
-import { asArray } from "../../utils/array.ts";
+import { asArray } from "../../../utils/array.ts";
 import { isWithin } from "../fields.ts";
 import type { Check } from "./subject.ts";
 

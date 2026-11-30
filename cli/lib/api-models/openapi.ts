@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchJsonCached } from "../utils/http.ts";
+import { fetchJsonCached } from "../../utils/http.ts";
 
 export const Model = z.strictObject({
   /** The URL of an OpenAPI document. */

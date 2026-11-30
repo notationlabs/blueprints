@@ -2,7 +2,7 @@ import { defineConfig } from "@pokit/core";
 import { release } from "pok-plugins";
 
 export default defineConfig({
-  commandsDir: "./commands",
+  commandsDir: "./cli/commands",
   appName: "blueprints",
   plugins: [
     release({

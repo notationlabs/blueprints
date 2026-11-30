@@ -3,8 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { recordVerifiedAt } from "./_lib/blueprints/citations.ts";
-import { passedFiles } from "./_lib/tests.ts";
+import { recordVerifiedAt } from "../lib/blueprints/citations.ts";
+import { passedFiles } from "../lib/tests.ts";
+import { vitestTask } from "../tasks/vitest.ts";
 
 export const command = defineCommand({
   label: "Run tests against the providers' APIs",
@@ -33,16 +34,7 @@ export const command = defineCommand({
     );
     let failure: unknown;
     try {
-      await r.exec([
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--reporter=default",
-        "--reporter=json",
-        `--outputFile.json=${report}`,
-        ...context.files,
-      ]);
+      await r.run(vitestTask, { files: context.files, reportPath: report });
     } catch (error) {
       failure = error;
     }

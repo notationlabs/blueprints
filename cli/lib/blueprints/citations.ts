@@ -1,6 +1,6 @@
 import type { Blueprint, Test } from "../../../schema/index.d.ts";
-import { daysSince, isCalendarDate, today } from "../utils/date.ts";
-import { walkObjects } from "../utils/json.ts";
+import { daysSince, isCalendarDate, today } from "../../utils/date.ts";
+import { walkObjects } from "../../utils/json.ts";
 import { readBlueprints, writeBlueprint } from "./files.ts";
 
 /** A test that a blueprint cites as proof, at `${pointer}.tests[${index}]`. */

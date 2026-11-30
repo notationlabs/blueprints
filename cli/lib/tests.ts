@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { readJson } from "./utils/json.ts";
+import { readJson } from "../utils/json.ts";
 
 const TESTS_DIR = "tests";
 
