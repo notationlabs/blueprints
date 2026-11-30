@@ -24,6 +24,10 @@ The blueprint schema captures:
 
 Blueprints contain citations to canonical sources (such as the provider's docs) and references to tests that verify documented behaviours against live APIs, as well as transparently labelling when a fact is unknown or it contradicts the provider's own docs.
 
+## Schema package
+
+`schema/` publishes the schema and its TypeScript types as `@notation/blueprint-schema`. The schema's `version` is a semantic version. Its major version changes when a blueprint that was valid becomes invalid. The package's version is always the schema's version, and `pnpm check` fails when the two differ. Run `pnpm --filter @notation/blueprint-schema build` to write the types.
+
 ## Licence 
 
 MIT
