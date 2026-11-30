@@ -26,7 +26,7 @@ Blueprints contain citations to canonical sources (such as the provider's docs) 
 
 ## Schema package
 
-`schema/` publishes the schema and its TypeScript types as `@notation/blueprints-schema`. The schema's `version` is a semantic version. Its major version changes when a blueprint that was valid becomes invalid. The package's version is always the schema's version. Run `pok types` after changing the schema. `pok check` fails when the versions differ or the types are out of date.
+`schema/` publishes the schema and its TypeScript types as `@notation/blueprints-schema`. The schema's `version` is a semantic version. Its major version changes when a blueprint that was valid becomes invalid. Run `pok types` after changing the schema. `pok version <major|minor|patch>` bumps the package and the schema to the same version, commits, tags and pushes. `pok publish` runs `pok check`, then publishes the package. `pok check` fails when the versions differ or the types are out of date.
 
 ## Licence 
 
