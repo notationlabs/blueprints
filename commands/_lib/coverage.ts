@@ -10,16 +10,19 @@ const CACHE_DIR = "node_modules/.cache/blueprints";
 const CACHE_MS = 24 * 60 * 60 * 1000;
 
 const Service = z.strictObject({
-  /** Where the list of the provider's operations comes from. */
-  operations: z.union([
+  /** The provider's API model, which the list of operations is read from. */
+  model: z.union([
     z.strictObject({
-      /** An installed SDK package that exports one `<Operation>Command` per operation. */
-      sdk: z.string(),
+      /** The URL of a Smithy model in its JSON form. */
+      smithy: z.url(),
     }),
     z.strictObject({
-      /** The URL of the provider's OpenAPI document. */
+      /** The URL of an OpenAPI document. */
       openapi: z.url(),
-      /** The service's operations are the ones whose paths begin with one of these. */
+      /**
+       * The document describes more services than this one. The service's
+       * operations are the ones whose paths begin with one of these.
+       */
       paths: z.array(z.string()).min(1),
     }),
   ]),
@@ -47,42 +50,97 @@ export type Coverage = {
   problems: string[];
 };
 
-// Two documents can give the same path parameter different names.
+// An OpenAPI path parameter's name has no meaning, and two documents can give
+// the same parameter different names.
 const key = (operation: string) => operation.replace(/\{[^}]*\}/g, "{}");
 
-async function sdkOperations(pkg: string): Promise<string[]> {
-  const exports = Object.keys(await import(pkg));
-  return exports
-    .filter((name) => /^[A-Z]\w*Command$/.test(name))
-    .map((name) => name.slice(0, -"Command".length));
-}
-
-async function openapiOperations(url: string, prefixes: string[]) {
+async function fetchJson(url: string): Promise<any> {
   const hash = crypto.createHash("sha256").update(url).digest("hex");
   const cached = path.join(CACHE_DIR, `${hash.slice(0, 16)}.json`);
-  let all: string[];
   if (
     fs.existsSync(cached) &&
     Date.now() - fs.statSync(cached).mtimeMs < CACHE_MS
   ) {
-    all = JSON.parse(fs.readFileSync(cached, "utf8"));
-  } else {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url} returned ${response.status}`);
-    const doc = (await response.json()) as {
-      paths: Record<string, Record<string, unknown>>;
-    };
-    all = Object.entries(doc.paths).flatMap(([route, methods]) =>
-      Object.keys(methods)
-        .filter((method) => /^(get|put|post|delete|patch)$/.test(method))
-        .map((method) => `${method.toUpperCase()} ${route}`),
-    );
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
-    fs.writeFileSync(cached, JSON.stringify(all));
+    return JSON.parse(fs.readFileSync(cached, "utf8"));
   }
-  return all.filter((operation) =>
-    prefixes.some((prefix) => operation.split(" ")[1]!.startsWith(prefix)),
-  );
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} returned ${response.status}`);
+  const text = await response.text();
+  fs.mkdirSync(CACHE_DIR, { recursive: true });
+  fs.writeFileSync(cached, text);
+  return JSON.parse(text);
+}
+
+type SmithyRef = { target: string };
+type SmithyShape = {
+  type: string;
+  operations?: SmithyRef[];
+  collectionOperations?: SmithyRef[];
+  resources?: SmithyRef[];
+} & { [lifecycle in (typeof SMITHY_LIFECYCLE)[number]]?: SmithyRef };
+const SMITHY_LIFECYCLE = [
+  "create",
+  "put",
+  "read",
+  "update",
+  "delete",
+  "list",
+] as const;
+
+// A service's operations are the ones bound to the service shape and to the
+// resources under it. A model can also hold operation shapes that are bound to
+// nothing, and those are not part of the service.
+async function smithyOperations(url: string): Promise<string[]> {
+  const shapes: Record<string, SmithyShape> = (await fetchJson(url)).shapes;
+  const services = Object.values(shapes).filter((s) => s.type === "service");
+  if (services.length !== 1) {
+    throw new Error(`${url} has ${services.length} service shapes, not 1`);
+  }
+  const operations = new Set<string>();
+  const seen = new Set<SmithyShape>();
+  const walk = (shape: SmithyShape) => {
+    if (seen.has(shape)) return;
+    seen.add(shape);
+    const bound = [
+      ...(shape.operations ?? []),
+      ...(shape.collectionOperations ?? []),
+      ...SMITHY_LIFECYCLE.flatMap((name) => shape[name] ?? []),
+    ];
+    for (const { target } of bound) operations.add(target.split("#")[1]!);
+    for (const { target } of shape.resources ?? []) {
+      const resource = shapes[target];
+      if (!resource) throw new Error(`${url} has no shape ${target}`);
+      walk(resource);
+    }
+  };
+  walk(services[0]!);
+  return [...operations];
+}
+
+const OPENAPI_METHODS = [
+  "get",
+  "put",
+  "post",
+  "delete",
+  "options",
+  "head",
+  "patch",
+  "trace",
+];
+
+async function openapiOperations(
+  url: string,
+  prefixes: string[],
+): Promise<string[]> {
+  const paths: Record<string, Record<string, unknown>> = (await fetchJson(url))
+    .paths;
+  return Object.entries(paths)
+    .filter(([route]) => prefixes.some((prefix) => route.startsWith(prefix)))
+    .flatMap(([route, item]) =>
+      OPENAPI_METHODS.filter((method) => method in item).map(
+        (method) => `${method.toUpperCase()} ${route}`,
+      ),
+    );
 }
 
 function listServiceIds(): string[] {
@@ -121,12 +179,9 @@ async function serviceCoverage(
     JSON.parse(fs.readFileSync(filePath, "utf8")),
   );
   const operations = (
-    "sdk" in service.operations
-      ? await sdkOperations(service.operations.sdk)
-      : await openapiOperations(
-          service.operations.openapi,
-          service.operations.paths,
-        )
+    "smithy" in service.model
+      ? await smithyOperations(service.model.smithy)
+      : await openapiOperations(service.model.openapi, service.model.paths)
   ).sort();
 
   const problems: string[] = [];
