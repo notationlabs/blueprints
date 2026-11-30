@@ -31,7 +31,7 @@ export const command = defineCommand({
 
     await r.exec("pnpm exec tsc -p .");
     await r.exec(
-      "pnpm exec prettier --check schema blueprints commands tests pok.config.ts",
+      "pnpm exec prettier --check schema blueprints services commands tests pok.config.ts",
     );
   },
 });

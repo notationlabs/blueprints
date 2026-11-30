@@ -44,4 +44,6 @@ Once you have recorded all the data, check that it conforms to the schema. Ensur
 
 Run `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
 
+Run `pok coverage <provider>/<service>`. It lists the provider's operations that are in no blueprint's `calls` and are not excluded in `services/<provider>/<service>.json`. If the service has no file there, write one. For each operation that is unaccounted for, decide whether it manages this resource. If it does, add it to the blueprint. If no blueprint will ever call it, for example because it is deprecated, add it to the service file's `excluded` with the reason. Leave the operations of resources that have no blueprint yet as unaccounted for.
+
 Ask a subagent to cross-check your work with the prompt: "Use skills/reviewing-a-blueprint/SKILL.md to review {blueprint ID}."
