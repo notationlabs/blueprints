@@ -110,6 +110,12 @@ export function listBlueprintFiles(dir = BLUEPRINTS_DIR): string[] {
   return files;
 }
 
+export function readBlueprints(): Blueprint[] {
+  return listBlueprintFiles().map((filePath) =>
+    JSON.parse(fs.readFileSync(filePath, "utf8")),
+  );
+}
+
 function withoutVersionAndDates(bp: Blueprint) {
   return JSON.stringify(bp, (key, value) =>
     key === "version" || key === "verifiedAt" || key === "$schema"

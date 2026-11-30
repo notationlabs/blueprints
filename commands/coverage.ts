@@ -1,8 +1,33 @@
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { coverage } from "./_lib/coverage.ts";
+import { type Coverage, coverage } from "./_lib/coverage.ts";
 
 const list = (items: string[]) => items.map((item) => `    - ${item}`);
+
+function render(service: Coverage) {
+  const excluded = service.excluded.flatMap((e) => e.operations);
+  return [
+    `${service.id}: ${service.operations.length} operations, ${service.unaccounted.length} unaccounted for`,
+    ...service.blueprints.map((bp) => `  ${bp.operations.length} in ${bp.id}`),
+    `  ${excluded.length} excluded`,
+    ...service.excluded.map((e) => `    - ${e.operations.length}: ${e.reason}`),
+    ...(service.unaccounted.length > 0
+      ? [
+          `  ${service.unaccounted.length} unaccounted for`,
+          ...list(service.unaccounted),
+        ]
+      : []),
+    ...(service.problems.length > 0
+      ? ["  problems", ...list(service.problems)]
+      : []),
+  ].join("\n");
+}
+
+function level(service: Coverage) {
+  if (service.problems.length > 0) return "error";
+  if (service.unaccounted.length > 0) return "warn";
+  return "success";
+}
 
 export const command = defineCommand({
   label: "Report provider operations that no blueprint has",
@@ -14,38 +39,8 @@ export const command = defineCommand({
     },
   },
   run: async (r, { context }) => {
-    const services = (await coverage()).filter(
-      ({ id }) =>
-        context.services.length === 0 || context.services.includes(id),
-    );
-    for (const service of services) {
-      const excluded = service.excluded.flatMap((e) => e.operations);
-      const lines = [
-        `${service.id}: ${service.operations.length} operations, ${service.unaccounted.length} unaccounted for`,
-        ...service.blueprints.map(
-          (bp) => `  ${bp.operations.length} in ${bp.id}`,
-        ),
-        `  ${excluded.length} excluded`,
-        ...service.excluded.map(
-          (e) => `    - ${e.operations.length}: ${e.reason}`,
-        ),
-      ];
-      if (service.unaccounted.length > 0) {
-        lines.push(
-          `  ${service.unaccounted.length} unaccounted for`,
-          ...list(service.unaccounted),
-        );
-      }
-      if (service.problems.length > 0) {
-        lines.push("  problems", ...list(service.problems));
-      }
-      const report =
-        service.problems.length > 0
-          ? r.reporter.error
-          : service.unaccounted.length > 0
-            ? r.reporter.warn
-            : r.reporter.success;
-      report.call(r.reporter, lines.join("\n"));
+    for (const service of await coverage(context.services)) {
+      r.reporter[level(service)](render(service));
     }
   },
 });
