@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
 import {
   api,
@@ -49,7 +50,10 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
 
   const listed = {
     domain,
-    status: { ssl: "pending", ownership: "pending" },
+    status: {
+      ssl: expect.stringMatching(/^(initializing|pending)$/),
+      ownership: "pending",
+    },
     zoneId,
     zoneName: "test-zone.example",
     enabled: true,
@@ -111,4 +115,60 @@ test("a default bucket and an eu bucket of the same name list only their own cus
   expect(defaultList.body.result.domains.map((d: any) => d.domain)).toEqual([
     defaultDomain,
   ]);
+});
+
+// The check that a domain is attached once covers one jurisdiction only.
+test("a domain attached to an eu bucket can also be attached to a default bucket, and the eu attachment's status becomes unknown", async () => {
+  const euBucket = await makeBucket("cdom-xj-eu", "eu");
+  buckets.push([euBucket, "eu"]);
+  const defaultBucket = await makeBucket("cdom-xj");
+  buckets.push([defaultBucket, "default"]);
+  const domain = domainName("xj");
+  const euItem = `/${euBucket}/domains/custom/${domain}`;
+
+  expect(
+    await api("POST", `/${euBucket}/domains/custom`, {
+      body: { domain, zoneId, enabled: true },
+      headers: eu,
+    }),
+  ).toEqual(ok({ domain, enabled: true, zoneId }));
+  expect(
+    await api("POST", `/${defaultBucket}/domains/custom`, {
+      body: { domain, zoneId, enabled: true },
+    }),
+  ).toEqual(ok({ domain, enabled: true, zoneId }));
+
+  let euStatus: unknown;
+  const start = Date.now();
+  while (Date.now() - start < 300_000) {
+    const res = await api("GET", euItem, { headers: eu });
+    expect(res.status).toBe(200);
+    euStatus = res.body.result.status;
+    if (res.body.result.status.ssl === "unknown") break;
+    await sleep(5000);
+  }
+  expect(euStatus).toEqual({ ssl: "unknown", ownership: "unknown" });
+
+  const defaultItem = await api(
+    "GET",
+    `/${defaultBucket}/domains/custom/${domain}`,
+  );
+  expect(defaultItem.status).toBe(200);
+  expect(defaultItem.body.result.status.ssl).not.toBe("unknown");
+
+  // The eu attachment is still listed, so the domain can't be attached to it again.
+  expect(
+    await api("POST", `/${euBucket}/domains/custom`, {
+      body: { domain, zoneId, enabled: true },
+      headers: eu,
+    }),
+  ).toEqual({
+    status: 409,
+    body: {
+      success: false,
+      errors: [{ code: 10052, message: "Domain already in use." }],
+      messages: [],
+      result: null,
+    },
+  });
 });

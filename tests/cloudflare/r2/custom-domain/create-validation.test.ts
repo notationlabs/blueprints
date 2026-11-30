@@ -42,7 +42,7 @@ test("a POST without enabled is refused with 400 code 10040 and attaches nothing
   expect(list.body.result).toEqual({ domains: [] });
 });
 
-test("a POST with a missing or wrongly typed domain, zoneId or enabled is refused with 400 code 10040 and attaches nothing", async () => {
+test("a POST without domain or zoneId, or with a wrongly typed domain, zoneId or enabled, is refused with 400 code 10040 and attaches nothing", async () => {
   const name = await makeBucket("cd-bad");
   buckets.push(name);
 

@@ -49,36 +49,6 @@ test("an attached custom domain is returned by the POST and read at once by GET 
   expect(item.body.result).not.toHaveProperty("ciphers");
 });
 
-test("a POST with minTLS and ciphers returns and stores them", async () => {
-  const name = await makeBucket("cd-tls");
-  buckets.push(name);
-  const domain = domainName("tls");
-  const ciphers = ["ECDHE-RSA-AES128-GCM-SHA256"];
-
-  const created = await api("POST", `/${name}/domains/custom`, {
-    body: { domain, zoneId, enabled: true, minTLS: "1.2", ciphers },
-  });
-  expect(created).toEqual(
-    ok({ domain, minTLS: "1.2", ciphers, enabled: true, zoneId }),
-  );
-
-  const item = await api("GET", `/${name}/domains/custom/${domain}`);
-  expect(item).toEqual(
-    ok({
-      domain,
-      status: {
-        ssl: expect.stringMatching(/^(initializing|pending)$/),
-        ownership: "pending",
-      },
-      zoneId,
-      zoneName,
-      minTLS: "1.2",
-      ciphers,
-      enabled: true,
-    }),
-  );
-});
-
 test("a POST with enabled false attaches the domain disabled", async () => {
   const name = await makeBucket("cd-off");
   buckets.push(name);

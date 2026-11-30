@@ -199,3 +199,50 @@ test("a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400", asyn
   ).toEqual(notWellFormed);
   expect((await api("GET", `${path}/${refused}`)).status).toBe(404);
 });
+
+test("a POST with an unknown cipher name fails with 500 and attaches nothing", async () => {
+  const bucket = await makeBucket("cd-ciph-pbad");
+  buckets.push(bucket);
+  const path = `/${bucket}/domains/custom`;
+  const domain = domainName("cd-ciph-pbad");
+
+  expect(
+    await api("POST", path, {
+      body: {
+        domain,
+        zoneId,
+        enabled: true,
+        minTLS: "1.2",
+        ciphers: ["NOT-A-CIPHER"],
+      },
+    }),
+  ).toEqual(internalError);
+  expect((await api("GET", `${path}/${domain}`)).status).toBe(404);
+});
+
+test("an empty ciphers list is accepted with minTLS 1.3 by POST and PUT", async () => {
+  const bucket = await makeBucket("cd-ciph-13e");
+  buckets.push(bucket);
+  const path = `/${bucket}/domains/custom`;
+  const domain = domainName("cd-ciph-13e");
+  const item = `${path}/${domain}`;
+
+  const created = await api("POST", path, {
+    body: { domain, zoneId, enabled: true, minTLS: "1.3", ciphers: [] },
+  });
+  expect(created.status).toBe(200);
+
+  expect(
+    await api("PUT", item, { body: { minTLS: "1.3", ciphers: [] } }),
+  ).toEqual(ok({ domain, minTLS: "1.3", ciphers: [], enabled: true }));
+  expect(await api("PUT", item, { body: { ciphers: [] } })).toEqual(
+    ok({ domain, ciphers: [], enabled: true }),
+  );
+  expect(await stored(item)).toEqual({
+    domain,
+    zoneId,
+    zoneName,
+    minTLS: "1.3",
+    enabled: true,
+  });
+});
