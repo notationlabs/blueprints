@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/custom-domain",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "CustomDomain",
@@ -64,9 +64,9 @@
     {
       "name": "jurisdiction",
       "description": "The jurisdiction of the bucket. It is sent in the `cf-r2-jurisdiction` header of every call.",
-      "type": "string",
+      "type": "enum",
       "role": "input",
-      "values": ["default", "eu", "us", "fedramp", "fedramp-high"],
+      "values": ["default", "eu", "us", "fedramp"],
       "createCall": "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
       "changeCall": null,
       "default": {
@@ -299,9 +299,21 @@
           }
         },
         {
-          "behaviour": "The attach adds a DNS record for the domain to the zone.",
+          "behaviour": "The attach adds a proxied DNS record for the domain to the zone, with A and AAAA answers, within seconds. Removing the domain removes the record, and so does deleting the bucket while the domain is attached.",
           "proof": {
-            "source": "https://developers.cloudflare.com/r2/buckets/public-buckets/"
+            "source": "https://developers.cloudflare.com/r2/buckets/public-buckets/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/r2/custom-domain/dns-record.test.ts",
+                "name": "an attach adds a DNS record for the domain; a DELETE of the domain removes it",
+                "verifiedAt": "2026-12-01"
+              },
+              {
+                "path": "tests/cloudflare/r2/custom-domain/dns-record.test.ts",
+                "name": "a delete of the bucket while the domain is attached removes the domain's DNS record",
+                "verifiedAt": "2026-12-01"
+              }
+            ]
           }
         },
         {
@@ -511,7 +523,7 @@
     {
       "name": "minTLS",
       "description": "The lowest TLS version that the domain accepts.",
-      "type": "string",
+      "type": "enum",
       "role": "input",
       "values": ["1.0", "1.1", "1.2", "1.3"],
       "refuses": [
@@ -546,7 +558,7 @@
       ],
       "default": {
         "omitted": true,
-        "note": "The API model says that the domain then accepts TLS 1.0.",
+        "note": "The domain then accepts TLS 1.0, 1.1, 1.2 and 1.3. The test's zone has the zone setting `min_tls_version` 1.0, so the test can't tell whether the domain falls back to that setting.",
         "proof": {
           "source": "https://developers.cloudflare.com/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/",
           "tests": [
@@ -554,6 +566,11 @@
               "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
               "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
               "verifiedAt": "2026-11-30"
+            },
+            {
+              "path": "tests/cloudflare/r2/custom-domain/min-tls-default.slow.test.ts",
+              "name": "an active domain without minTLS accepts TLS 1.0 to 1.3, and a set minTLS makes the edge refuse lower versions with a protocol_version alert",
+              "verifiedAt": "2026-12-01"
             }
           ]
         }
@@ -572,6 +589,18 @@
                 "path": "tests/cloudflare/r2/custom-domain/update.test.ts",
                 "name": "a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS is also left out",
                 "verifiedAt": "2026-11-30"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A set value makes the domain refuse a TLS handshake with a lower version, with a protocol_version alert. A change took effect within 30 seconds of the PUT.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/r2/custom-domain/min-tls-default.slow.test.ts",
+                "name": "an active domain without minTLS accepts TLS 1.0 to 1.3, and a set minTLS makes the edge refuse lower versions with a protocol_version alert",
+                "verifiedAt": "2026-12-01"
               }
             ]
           }
@@ -710,6 +739,11 @@
               "path": "tests/cloudflare/r2/custom-domain/create-read.test.ts",
               "name": "an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers",
               "verifiedAt": "2026-11-30"
+            },
+            {
+              "path": "tests/cloudflare/r2/custom-domain/ciphers-read.test.ts",
+              "name": "GET leaves out the ciphers member when no ciphers are set, after a PUT of an empty list, and after a PUT of minTLS 1.3 with an empty list",
+              "verifiedAt": "2026-12-01"
             }
           ]
         }
@@ -735,6 +769,18 @@
                 "path": "tests/cloudflare/r2/custom-domain/ciphers.test.ts",
                 "name": "a PUT stores ciphers in the order given, and the GET drops duplicates and upper-cases names that the PUT result shows as sent",
                 "verifiedAt": "2026-11-30"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "When the domain has no ciphers, the read leaves out the member. It never returns `null` or an empty list, also after a PUT of an empty list.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/r2/custom-domain/ciphers-read.test.ts",
+                "name": "GET leaves out the ciphers member when no ciphers are set, after a PUT of an empty list, and after a PUT of minTLS 1.3 with an empty list",
+                "verifiedAt": "2026-12-01"
               }
             ]
           }
@@ -768,7 +814,7 @@
         {
           "name": "ssl",
           "description": "The state of the domain's certificate.",
-          "type": "string",
+          "type": "enum",
           "role": "output",
           "values": [
             "initializing",
@@ -800,7 +846,7 @@
         {
           "name": "ownership",
           "description": "The state of the domain's hostname.",
-          "type": "string",
+          "type": "enum",
           "role": "output",
           "values": [
             "pending",
