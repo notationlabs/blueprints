@@ -96,6 +96,7 @@ async function kvNamespacesListed(token: string): Promise<boolean> {
 
 let writeToken: string;
 let readToken: string;
+let metadataReadToken: string;
 let noR2Token: string;
 
 beforeAll(async () => {
@@ -107,6 +108,9 @@ beforeAll(async () => {
 
   writeToken = await createToken("r2-write", ["Workers R2 Storage Write"]);
   readToken = await createToken("r2-read", ["Workers R2 Storage Read"]);
+  metadataReadToken = await createToken("r2-meta-read", [
+    "Workers R2 Storage Metadata Read",
+  ]);
   // A token needs at least one permission. This one holds a permission that
   // has nothing to do with R2, so that the test can tell when it is valid.
   noR2Token = await createToken("kv-read", ["Workers KV Storage Read"]);
@@ -118,6 +122,7 @@ beforeAll(async () => {
     (await api("GET", `/${probe}/domains/custom`, { token })).status === 200;
   await waitUntilValid(listed(writeToken));
   await waitUntilValid(listed(readToken));
+  await waitUntilValid(listed(metadataReadToken));
   await waitUntilValid(() => kvNamespacesListed(noR2Token));
 });
 
@@ -139,6 +144,13 @@ function ok(result: unknown) {
     status: 200,
     body: { success: true, errors: [], messages: [], result },
   };
+}
+
+// The certificate status of a new domain changes between two reads, so the
+// tests compare the GET item without it.
+function withoutStatus(res: { status: number; body: any }) {
+  const { status: _, ...result } = res.body.result;
+  return { status: res.status, body: { ...res.body, result } };
 }
 
 const denied = {
@@ -240,12 +252,54 @@ test("with only Workers R2 Storage Read, GET list and GET item succeed, and POST
   const before = await api("GET", `${path}/${domain}`);
   expect(before.status).toBe(200);
 
-  expect(await api("GET", `${path}/${domain}`, { token })).toEqual(before);
+  expect(
+    withoutStatus(await api("GET", `${path}/${domain}`, { token })),
+  ).toEqual(withoutStatus(before));
   const list = await api("GET", path, { token });
   expect(list.status).toBe(200);
   expect(list.body.result.domains.map((d: any) => d.domain)).toEqual([domain]);
 
   const other = domainName("perm-r2");
+  expect(
+    await api("POST", path, {
+      body: { domain: other, zoneId, enabled: true },
+      token,
+    }),
+  ).toEqual(denied);
+  expect(
+    await api("PUT", `${path}/${domain}`, {
+      body: { enabled: false },
+      token,
+    }),
+  ).toEqual(denied);
+  expect(await api("DELETE", `${path}/${domain}`, { token })).toEqual(denied);
+
+  const after = await api("GET", path);
+  expect(after.body.result.domains.map((d: any) => d.domain)).toEqual([domain]);
+  expect((await api("GET", `${path}/${domain}`)).body.result.enabled).toBe(
+    true,
+  );
+  await api("DELETE", `${path}/${domain}`);
+});
+
+test("with only Workers R2 Storage Metadata Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing", async () => {
+  const token = metadataReadToken;
+  const bucket = await makeBucket("cd-perm");
+  buckets.push(bucket);
+  const path = `/${bucket}/domains/custom`;
+  const domain = domainName("perm-m");
+  await api("POST", path, { body: { domain, zoneId, enabled: true } });
+  const before = await api("GET", `${path}/${domain}`);
+  expect(before.status).toBe(200);
+
+  expect(
+    withoutStatus(await api("GET", `${path}/${domain}`, { token })),
+  ).toEqual(withoutStatus(before));
+  const list = await api("GET", path, { token });
+  expect(list.status).toBe(200);
+  expect(list.body.result.domains.map((d: any) => d.domain)).toEqual([domain]);
+
+  const other = domainName("perm-m2");
   expect(
     await api("POST", path, {
       body: { domain: other, zoneId, enabled: true },
