@@ -8,6 +8,7 @@ import {
   makeBucket,
   pollUntil,
   zoneId,
+  type Lookup,
 } from "./helpers";
 
 const buckets: string[] = [];
@@ -18,6 +19,10 @@ afterAll(async () => {
   }
 });
 
+// The answers appeared and went away within 4 s in the runs seen, so 30 s
+// leaves a wide margin.
+const boundSeconds = 30;
+
 async function attach(bucket: string, domain: string) {
   const res = await api("POST", `/${bucket}/domains/custom`, {
     body: { domain, zoneId, enabled: true },
@@ -25,7 +30,15 @@ async function attach(bucket: string, domain: string) {
   expect(res.status).toBe(200);
 }
 
-test("an attach adds a DNS record for the domain; a DELETE of the domain removes it", async () => {
+// The name answers with IPv4 and IPv6 addresses, not with a CNAME.
+function expectAddresses(answer: Lookup) {
+  expect(answer.state).toBe("records");
+  expect(answer.a.length).toBeGreaterThan(0);
+  expect(answer.aaaa.length).toBeGreaterThan(0);
+  expect(answer.cname).toEqual([]);
+}
+
+test("within 30 s, an attach adds A and AAAA answers for the domain, and a DELETE of the domain removes them", async () => {
   const resolver = await authoritativeResolver();
   const bucket = await makeBucket("cd-dns");
   buckets.push(bucket);
@@ -41,7 +54,8 @@ test("an attach adds a DNS record for the domain; a DELETE of the domain removes
     180,
   );
   console.log(`after attach, ${added.seconds}s`, JSON.stringify(added.last));
-  expect(added.last.state).toBe("records");
+  expectAddresses(added.last);
+  expect(added.seconds).toBeLessThan(boundSeconds);
 
   const deleted = await api("DELETE", `/${bucket}/domains/custom/${domain}`);
   expect(deleted.status).toBe(200);
@@ -56,9 +70,10 @@ test("an attach adds a DNS record for the domain; a DELETE of the domain removes
     JSON.stringify(removed.last),
   );
   expect(removed.last.state).toBe("NXDOMAIN");
+  expect(removed.seconds).toBeLessThan(boundSeconds);
 });
 
-test("a delete of the bucket while the domain is attached removes the domain's DNS record", async () => {
+test("within 30 s, a delete of the bucket while the domain is attached removes the domain's A and AAAA answers", async () => {
   const resolver = await authoritativeResolver();
   const bucket = await makeBucket("cd-dns-b");
   buckets.push(bucket);
@@ -74,7 +89,8 @@ test("a delete of the bucket while the domain is attached removes the domain's D
     180,
   );
   console.log(`after attach, ${added.seconds}s`, JSON.stringify(added.last));
-  expect(added.last.state).toBe("records");
+  expectAddresses(added.last);
+  expect(added.seconds).toBeLessThan(boundSeconds);
 
   const deleted = await api("DELETE", `/${bucket}`);
   expect(deleted.status).toBe(200);
@@ -89,4 +105,5 @@ test("a delete of the bucket while the domain is attached removes the domain's D
     JSON.stringify(removed.last),
   );
   expect(removed.last.state).toBe("NXDOMAIN");
+  expect(removed.seconds).toBeLessThan(boundSeconds);
 });

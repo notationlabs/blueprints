@@ -158,13 +158,19 @@ test("a domain three labels below the zone is accepted", async () => {
   }
 });
 
-test("a wildcard domain fails with 500 and code 10001 and is not attached", async () => {
+test("a wildcard domain fails with 500 and code 10001 on every attempt and is not attached", async () => {
   const bucket = await makeBucket("cdom-zone");
   buckets.push(bucket);
   const domain = `*.${domainName("wild")}`;
-  const res = await attachRefused(bucket, { domain, zoneId, enabled: true });
-  expect(res).toEqual(
-    refusal(500, 10001, "We encountered an internal error. Please try again."),
-  );
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await attachRefused(bucket, { domain, zoneId, enabled: true });
+    expect(res).toEqual(
+      refusal(
+        500,
+        10001,
+        "We encountered an internal error. Please try again.",
+      ),
+    );
+  }
   await expectNoDomains(bucket);
 });

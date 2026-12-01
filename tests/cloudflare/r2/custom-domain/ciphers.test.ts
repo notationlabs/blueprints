@@ -117,7 +117,7 @@ test("a PUT with an empty ciphers list removes the list, and a null or non-array
   });
 });
 
-test("a PUT with an unknown or TLS 1.3 cipher name fails with 500 and changes nothing", async () => {
+test("a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and changes nothing", async () => {
   const { domain, item } = await attach("cd-ciph-bad");
   await api("PUT", item, { body: { minTLS: "1.2", ciphers: [C1] } });
 
@@ -126,9 +126,11 @@ test("a PUT with an unknown or TLS 1.3 cipher name fails with 500 and changes no
     [C1, "NOT-A-CIPHER"],
     ["TLS_AES_128_GCM_SHA256"],
   ]) {
-    expect(await api("PUT", item, { body: { ciphers } })).toEqual(
-      internalError,
-    );
+    for (let attempt = 0; attempt < 3; attempt++) {
+      expect(await api("PUT", item, { body: { ciphers } })).toEqual(
+        internalError,
+      );
+    }
   }
   expect(await stored(item)).toEqual({
     domain,
@@ -140,19 +142,23 @@ test("a PUT with an unknown or TLS 1.3 cipher name fails with 500 and changes no
   });
 });
 
-test("a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 and changes nothing", async () => {
+test("a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every attempt and changes nothing", async () => {
   const { domain, item } = await attach("cd-ciph-13");
   await api("PUT", item, { body: { minTLS: "1.2", ciphers: [C1] } });
 
-  expect(
-    await api("PUT", item, { body: { minTLS: "1.3", ciphers: [C1] } }),
-  ).toEqual(internalError);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    expect(
+      await api("PUT", item, { body: { minTLS: "1.3", ciphers: [C1] } }),
+    ).toEqual(internalError);
+  }
   expect((await stored(item)).minTLS).toBe("1.2");
 
   await api("PUT", item, { body: { minTLS: "1.3" } });
-  expect(await api("PUT", item, { body: { ciphers: [C1] } })).toEqual(
-    internalError,
-  );
+  for (let attempt = 0; attempt < 3; attempt++) {
+    expect(await api("PUT", item, { body: { ciphers: [C1] } })).toEqual(
+      internalError,
+    );
+  }
   expect(await stored(item)).toEqual({
     domain,
     zoneId,
@@ -200,24 +206,42 @@ test("a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400", asyn
   expect((await api("GET", `${path}/${refused}`)).status).toBe(404);
 });
 
-test("a POST with an unknown cipher name fails with 500 and attaches nothing", async () => {
+test("a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing", async () => {
   const bucket = await makeBucket("cd-ciph-pbad");
   buckets.push(bucket);
   const path = `/${bucket}/domains/custom`;
   const domain = domainName("cd-ciph-pbad");
 
-  expect(
-    await api("POST", path, {
-      body: {
-        domain,
-        zoneId,
-        enabled: true,
-        minTLS: "1.2",
-        ciphers: ["NOT-A-CIPHER"],
-      },
-    }),
-  ).toEqual(internalError);
-  expect((await api("GET", `${path}/${domain}`)).status).toBe(404);
+  for (const ciphers of [
+    ["NOT-A-CIPHER"],
+    [C1, "NOT-A-CIPHER"],
+    ["TLS_AES_128_GCM_SHA256"],
+  ]) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      expect(
+        await api("POST", path, {
+          body: { domain, zoneId, enabled: true, minTLS: "1.2", ciphers },
+        }),
+      ).toEqual(internalError);
+    }
+  }
+  expect((await api("GET", path)).body.result.domains).toEqual([]);
+});
+
+test("a POST with a null or non-array ciphers is refused with 400 and attaches nothing", async () => {
+  const bucket = await makeBucket("cd-ciph-ptype");
+  buckets.push(bucket);
+  const path = `/${bucket}/domains/custom`;
+  const domain = domainName("cd-ciph-ptype");
+
+  for (const ciphers of [null, C1, [1]]) {
+    expect(
+      await api("POST", path, {
+        body: { domain, zoneId, enabled: true, minTLS: "1.2", ciphers },
+      }),
+    ).toEqual(notWellFormed);
+  }
+  expect((await api("GET", path)).body.result.domains).toEqual([]);
 });
 
 test("an empty ciphers list is accepted with minTLS 1.3 by POST and PUT", async () => {

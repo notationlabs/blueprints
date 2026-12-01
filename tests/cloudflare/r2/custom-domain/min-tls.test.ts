@@ -87,7 +87,7 @@ test("a PUT with a minTLS outside 1.0 to 1.3 is refused with 400 and changes not
   });
 });
 
-test("a POST accepts and stores minTLS, and refuses an invalid minTLS with 400", async () => {
+test("a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 with 400", async () => {
   const bucket = await makeBucket("cd-tls-post");
   buckets.push(bucket);
   const path = `/${bucket}/domains/custom`;
@@ -115,11 +115,13 @@ test("a POST accepts and stores minTLS, and refuses an invalid minTLS with 400",
   });
 
   const refused = domainName("cd-tls-post");
-  expect(
-    await api("POST", path, {
-      body: { domain: refused, zoneId, enabled: true, minTLS: "1.4" },
-    }),
-  ).toEqual(notWellFormed);
+  for (const minTLS of ["1.4", "TLSv1.2", 1.2, "", "default", null]) {
+    expect(
+      await api("POST", path, {
+        body: { domain: refused, zoneId, enabled: true, minTLS },
+      }),
+    ).toEqual(notWellFormed);
+  }
   expect((await api("GET", `${path}/${refused}`)).status).toBe(404);
 });
 

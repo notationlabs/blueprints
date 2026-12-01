@@ -64,7 +64,7 @@ async function fetchVia(
   });
 }
 
-test("a custom domain becomes active within minutes, serves the bucket, and answers 401 after a PUT of enabled false", async () => {
+test("a custom domain becomes active within 8 minutes, with ownership active no later than ssl, serves the bucket, and answers 401 after a PUT of enabled false", async () => {
   const name = await makeBucket("cd-act");
   buckets.push(name);
   const domain = domainName("act");
@@ -98,6 +98,8 @@ test("a custom domain becomes active within minutes, serves the bucket, and answ
   for (const { ssl, ownership } of seen) {
     expect(["initializing", "pending", "active"]).toContain(ssl);
     expect(["pending", "active"]).toContain(ownership);
+    // A program can wait for `ssl` alone: `ownership` is active by then.
+    if (ssl === "active") expect(ownership).toBe("active");
   }
 
   // 2. Fetch the object over the domain until it is served.

@@ -90,6 +90,10 @@ async function handshakes(
   return result;
 }
 
+// A PUT of minTLS took effect at the edge within 30 s in the runs seen, so
+// 60 s leaves a margin.
+const appliedWithin = 60;
+
 async function waitFor(
   check: () => Promise<boolean>,
   seconds: number,
@@ -101,7 +105,7 @@ async function waitFor(
   return (Date.now() - start) / 1000;
 }
 
-test("an active domain without minTLS accepts TLS 1.0 to 1.3, and a set minTLS makes the edge refuse lower versions with a protocol_version alert", async () => {
+test("an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of a PUT of minTLS the edge refuses lower versions with a protocol_version alert", async () => {
   // The zone's own minimum TLS version. When it is higher than 1.0 the test
   // can't tell the domain's default from the zone's setting.
   const zone = await fetch(
@@ -158,6 +162,7 @@ test("an active domain without minTLS accepts TLS 1.0 to 1.3, and a set minTLS m
     180,
   );
   console.log(`minTLS 1.2 applied after ${tls12After}s`);
+  expect(tls12After).toBeLessThan(appliedWithin);
   const tls12 = await handshakes(resolver, domain);
   console.log("minTLS 1.2", JSON.stringify(tls12));
   expect(tls12).toEqual({
@@ -176,6 +181,7 @@ test("an active domain without minTLS accepts TLS 1.0 to 1.3, and a set minTLS m
     180,
   );
   console.log(`minTLS 1.3 applied after ${tls13After}s`);
+  expect(tls13After).toBeLessThan(appliedWithin);
   const tls13 = await handshakes(resolver, domain);
   console.log("minTLS 1.3", JSON.stringify(tls13));
   expect(tls13).toEqual({
