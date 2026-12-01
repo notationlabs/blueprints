@@ -5,6 +5,7 @@ import {
   domainName,
   makeBucket,
   zoneId,
+  zoneName,
 } from "./helpers";
 
 const buckets: string[] = [];
@@ -46,7 +47,10 @@ test("a domain with uppercase letters is refused with a zone id error", async ()
     }),
   ).toEqual(invalidZone);
 
-  const upperZone = domainName("case").replace("test-zone.example", "test-zone.example");
+  const upperZone = domainName("case").replace(
+    zoneName,
+    zoneName.toUpperCase(),
+  );
   expect(
     await api("POST", path, {
       body: { domain: upperZone, zoneId, enabled: true },

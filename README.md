@@ -26,6 +26,16 @@ The blueprint schema captures:
 
 Blueprints contain citations to canonical sources (such as the provider's docs) and references to tests that verify documented behaviours against live APIs, as well as transparently labelling when a fact is unknown or it contradicts the provider's own docs.
 
+## Running the tests
+
+`pok test <file>` runs a test against a live API. It reads these variables from `.env`:
+
+| Variable | Used by |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | The Cloudflare tests |
+| `CLOUDFLARE_TEST_ZONE_NAME`, `CLOUDFLARE_TEST_ZONE_ID` | The R2 custom domain tests. A zone in the account. The tests attach names under it. |
+| `CLOUDFLARE_TEST_OTHER_ZONE_NAME`, `CLOUDFLARE_TEST_OTHER_ZONE_ID` | The R2 custom domain tests. A second zone in the account. |
+
 ## Licence 
 
 MIT

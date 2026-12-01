@@ -6,6 +6,7 @@ import {
   domainName,
   makeBucket,
   zoneId,
+  zoneName,
   type Jurisdiction,
 } from "./helpers";
 
@@ -55,7 +56,7 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
       ownership: "pending",
     },
     zoneId,
-    zoneName: "test-zone.example",
+    zoneName,
     enabled: true,
   };
   expect(await api("GET", path)).toEqual(noSuchBucket);

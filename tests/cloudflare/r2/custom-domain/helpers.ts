@@ -17,14 +17,23 @@ export {
   type Jurisdiction,
 } from "../bucket/helpers";
 
-// The tests attach names under this zone only. Never attach its apex.
-export const zoneName = "test-zone.example";
-export const zoneId = "00000000000000000000000000000000";
+function zoneSetting(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Set ${name} in .env to run the R2 custom domain tests.`);
+  }
+  return value;
+}
+
+// A zone in the test account. The tests attach names under it, and never its
+// apex.
+export const zoneName = zoneSetting("CLOUDFLARE_TEST_ZONE_NAME");
+export const zoneId = zoneSetting("CLOUDFLARE_TEST_ZONE_ID");
 
 // A second zone in the account. Tests use it only to send a zone that doesn't
 // contain the domain.
-export const otherZoneName = "other-zone.example";
-export const otherZoneId = "11111111111111111111111111111111";
+export const otherZoneName = zoneSetting("CLOUDFLARE_TEST_OTHER_ZONE_NAME");
+export const otherZoneId = zoneSetting("CLOUDFLARE_TEST_OTHER_ZONE_ID");
 
 export function domainName(label: string, zone: string = zoneName): string {
   return `bp-${label}-${randomBytes(4).toString("hex")}.${zone}`;

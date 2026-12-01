@@ -5,6 +5,7 @@ import {
   domainName,
   makeBucket,
   zoneId,
+  zoneName,
 } from "./helpers";
 
 const buckets: string[] = [];
@@ -51,7 +52,7 @@ test("a second POST of an attached domain to the same bucket is refused with 409
     domain,
     status: expect.any(Object),
     zoneId,
-    zoneName: "test-zone.example",
+    zoneName,
     enabled: true,
   });
   const list = await api("GET", path);
