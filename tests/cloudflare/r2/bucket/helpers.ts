@@ -27,17 +27,22 @@ export interface ApiResponse {
 
 // Calls the R2 REST API without the SDK, so that a test can send headers and
 // bodies that the SDK's types don't allow and read the status of a failure.
-// `path` is relative to /accounts/{account_id}/r2/buckets.
+// `path` is relative to /accounts/{account_id}/r2/buckets. `token` replaces
+// the test account's API token.
 export async function api(
   method: string,
   path: string,
-  options: { body?: unknown; headers?: Record<string, string> } = {},
+  options: {
+    body?: unknown;
+    headers?: Record<string, string>;
+    token?: string;
+  } = {},
 ): Promise<ApiResponse> {
   for (;;) {
     const response = await fetch(`${base}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+        Authorization: `Bearer ${options.token ?? process.env.CLOUDFLARE_API_TOKEN}`,
         ...(options.body === undefined
           ? {}
           : { "Content-Type": "application/json" }),
