@@ -166,7 +166,16 @@ test("a field with values inside a list of lists of objects has its value type",
       ...fields(),
       field("grid", {
         type: "list<list<object>>",
-        fields: [field("colour", { type: "enum", values: ["red", "blue"] })],
+        role: "output",
+        readCall: GET,
+        fields: [
+          field("colour", {
+            type: "enum",
+            values: ["red", "blue"],
+            role: "output",
+            readCall: GET,
+          }),
+        ],
       }),
     ],
     calls: [
