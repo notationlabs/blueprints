@@ -1,0 +1,1075 @@
+// Generated from log-group.json by `pok generate`. Do not edit.
+
+import type { BlueprintError } from "../../errors.ts";
+
+/** The values of `logGroupClass`. */
+export type LogGroupClass =
+  "STANDARD" | "INFREQUENT_ACCESS" | "ESSENTIALS" | "DELIVERY";
+
+/** The values of `retentionInDays`. */
+export type RetentionInDays =
+  | 1
+  | 3
+  | 5
+  | 7
+  | 14
+  | 30
+  | 60
+  | 90
+  | 120
+  | 150
+  | 180
+  | 365
+  | 400
+  | 545
+  | 731
+  | 1096
+  | 1827
+  | 2192
+  | 2557
+  | 2922
+  | 3288
+  | 3653;
+
+/** The values of `dataProtectionStatus`. */
+export type DataProtectionStatus =
+  "ACTIVATED" | "DELETED" | "ARCHIVED" | "DISABLED";
+
+/** The values of `indexPolicy.source`. */
+export type IndexPolicySource = "LOG_GROUP" | "ACCOUNT";
+
+/** The values of `transformer.transformerConfig[].listToMap.flattenedElement`. */
+export type TransformerTransformerConfigListToMapFlattenedElement =
+  "first" | "last";
+
+/** The values of `transformer.transformerConfig[].parseToOCSF.eventSource`. */
+export type TransformerTransformerConfigParseToOCSFEventSource =
+  "CloudTrail" | "Route53Resolver" | "VPCFlow" | "EKSAudit" | "AWSWAF";
+
+/** The values of `transformer.transformerConfig[].parseToOCSF.ocsfVersion`. */
+export type TransformerTransformerConfigParseToOCSFOcsfVersion =
+  "V1.1" | "V1.5";
+
+/** The values of `transformer.transformerConfig[].typeConverter.entries[].type`. */
+export type TransformerTransformerConfigTypeConverterEntriesType =
+  "boolean" | "integer" | "double" | "string";
+
+/** The values of `inheritedProperties`. */
+export type InheritedProperties = "ACCOUNT_DATA_PROTECTION";
+
+/** The CloudWatch Logs log group, with the fields of all of its calls. */
+export type LogGroup = {
+  logGroupName: string;
+  logGroupClass?: LogGroupClass;
+  kmsKeyId?: string;
+  tags?: Record<string, string>;
+  retentionInDays?: RetentionInDays;
+  retentionPolicyName?: string;
+  deletionProtectionEnabled?: boolean;
+  bearerTokenAuthenticationEnabled?: boolean;
+  dataProtectionPolicy?: { policyDocument?: string; lastUpdatedTime?: number };
+  dataProtectionStatus?: DataProtectionStatus;
+  indexPolicy?: {
+    policyDocument?: string;
+    lastUpdateTime?: number;
+    source?: IndexPolicySource;
+  };
+  transformer?: {
+    transformerConfig?: Array<{
+      addKeys?: {
+        entries?: Array<{
+          key?: string;
+          value?: string;
+          overwriteIfExists?: boolean;
+        }>;
+      };
+      copyValue?: {
+        entries?: Array<{
+          source?: string;
+          target?: string;
+          overwriteIfExists?: boolean;
+        }>;
+      };
+      csv?: {
+        quoteCharacter?: string;
+        delimiter?: string;
+        columns?: Array<string>;
+        source?: string;
+        destination?: string;
+      };
+      dateTimeConverter?: {
+        source?: string;
+        target?: string;
+        targetFormat?: string;
+        matchPatterns?: Array<string>;
+        sourceTimezone?: string;
+        targetTimezone?: string;
+        locale?: string;
+      };
+      deleteKeys?: { withKeys?: Array<string> };
+      grok?: { source?: string; match?: string };
+      listToMap?: {
+        source?: string;
+        key?: string;
+        valueKey?: string;
+        target?: string;
+        flatten?: boolean;
+        flattenedElement?: TransformerTransformerConfigListToMapFlattenedElement;
+      };
+      lowerCaseString?: { withKeys?: Array<string> };
+      moveKeys?: {
+        entries?: Array<{
+          source?: string;
+          target?: string;
+          overwriteIfExists?: boolean;
+        }>;
+      };
+      parseCloudfront?: { source?: string };
+      parseJSON?: { source?: string; destination?: string };
+      parseKeyValue?: {
+        source?: string;
+        destination?: string;
+        fieldDelimiter?: string;
+        keyValueDelimiter?: string;
+        keyPrefix?: string;
+        nonMatchValue?: string;
+        overwriteIfExists?: boolean;
+      };
+      parseRoute53?: { source?: string };
+      parseToOCSF?: {
+        source?: string;
+        eventSource?: TransformerTransformerConfigParseToOCSFEventSource;
+        ocsfVersion?: TransformerTransformerConfigParseToOCSFOcsfVersion;
+        mappingVersion?: string;
+      };
+      parsePostgres?: { source?: string };
+      parseVPC?: { source?: string };
+      parseWAF?: { source?: string };
+      renameKeys?: {
+        entries?: Array<{
+          key?: string;
+          renameTo?: string;
+          overwriteIfExists?: boolean;
+        }>;
+      };
+      splitString?: {
+        entries?: Array<{ source?: string; delimiter?: string }>;
+      };
+      substituteString?: {
+        entries?: Array<{ source?: string; from?: string; to?: string }>;
+      };
+      trimString?: { withKeys?: Array<string> };
+      typeConverter?: {
+        entries?: Array<{
+          key?: string;
+          type?: TransformerTransformerConfigTypeConverterEntriesType;
+        }>;
+      };
+      upperCaseString?: { withKeys?: Array<string> };
+    }>;
+    creationTime?: number;
+    lastModifiedTime?: number;
+  };
+  resourcePolicy?: {
+    policyDocument?: string;
+    revisionId?: string;
+    lastUpdatedTime?: number;
+  };
+  arn?: string;
+  logGroupArn?: string;
+  creationTime?: number;
+  storedBytes?: number;
+  metricFilterCount?: number;
+  inheritedProperties?: Array<InheritedProperties>;
+};
+
+/** The errors that the blueprint lists for each call. Look one up with `match`. */
+export const errors = {
+  CreateLogGroup: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "already exists",
+      code: "ResourceAlreadyExistsException",
+      status: 400,
+      message: "The specified log group already exists",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "invalid input",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "quota", code: "LimitExceededException" },
+  ],
+  DescribeLogGroups: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  ListLogGroups: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  DeleteLogGroup: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "LogGroup has delete protection enabled. Disable delete protection before attempting to delete the resource.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  PutRetentionPolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  DeleteRetentionPolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  AssociateKmsKey: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "invalid input",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  DisassociateKmsKey: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  TagResource: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "quota",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "The resultant tag set must not have more than 50 user tags.",
+    },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  UntagResource: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  ListTagsForResource: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  PutLogGroupDeletionProtection: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "refused", code: "InvalidOperationException" },
+  ],
+  PutBearerTokenAuthentication: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "refused", code: "InvalidOperationException" },
+  ],
+  PutDataProtectionPolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "quota", code: "LimitExceededException" },
+  ],
+  GetDataProtectionPolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  DeleteDataProtectionPolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  PutIndexPolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "quota", code: "LimitExceededException" },
+  ],
+  DescribeIndexPolicies: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "quota", code: "LimitExceededException" },
+  ],
+  DeleteIndexPolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "quota", code: "LimitExceededException" },
+  ],
+  PutTransformer: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "quota", code: "LimitExceededException" },
+    { kind: "refused", code: "InvalidOperationException" },
+  ],
+  GetTransformer: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "refused", code: "InvalidOperationException" },
+  ],
+  DeleteTransformer: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is only supported on the Standard log class.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "refused", code: "InvalidOperationException" },
+  ],
+  PutResourcePolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "refused",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+    { kind: "quota", code: "LimitExceededException" },
+  ],
+  DescribeResourcePolicies: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+  DeleteResourcePolicy: [
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "refused",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+    },
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+    { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
+    { kind: "retry", code: "ServiceUnavailableException" },
+  ],
+} as const satisfies Record<string, readonly BlueprintError[]>;
