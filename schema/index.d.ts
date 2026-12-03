@@ -528,7 +528,7 @@ export interface Call {
  */
 export interface Mapping {
   /**
-   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`.
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. In a response, `[]` means every entry of a list. In a request, `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`.
    */
   path: string;
   field: FieldPath;
