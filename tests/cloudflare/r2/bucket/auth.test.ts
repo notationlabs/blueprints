@@ -94,10 +94,7 @@ test("calls with no Authorization header are refused with 400 and code 9106, and
   await expectNoBucket(name);
 });
 
-test.each([
-  { label: "list", path: "" },
-  { label: "get", path: `/${missing}` },
-])(
+test.each([{ label: "list" }, { label: "get" }])(
   "$label on an account the token cannot access is refused with 403 and code 10000",
   async ({ label }) => {
     const otherAccount = randomBytes(16).toString("hex");

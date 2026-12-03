@@ -21,6 +21,7 @@ import {
   accountId,
   bucketName,
   failure,
+  putObject,
   removeBucket,
   settle,
 } from "./helpers";
@@ -42,19 +43,6 @@ async function create(name: string, locationHint?: Location) {
 }
 
 const on = (name: string) => ({ account_id: accountId, bucket_name: name });
-
-// The transport sends JSON, so an object upload with a raw body is made here.
-async function putObject(bucket: string, key: string, data: string) {
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${key}`,
-    {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-      body: data,
-    },
-  );
-  return response.status;
-}
 
 const notFound = {
   status: 404,
@@ -110,7 +98,7 @@ test("deleting an empty bucket returns 200 with an empty result, and the bucket 
 test("deleting a bucket that holds an object is refused with 409 10008, and nothing is deleted", async () => {
   const name = bucketName("del-full");
   expect((await create(name)).ok).toBe(true);
-  expect(await putObject(name, "k.txt", "hello")).toBe(200);
+  expect((await putObject(name, "k.txt", "hello")).status).toBe(200);
 
   const res = await failure(deleteBucket(on(name)));
   expect(res.status).toBe(409);

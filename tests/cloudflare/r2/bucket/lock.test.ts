@@ -8,7 +8,13 @@ import {
   putBucketLock,
   type PutBucketLockInput,
 } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers.js";
+import {
+  accountId,
+  bucketName,
+  failure,
+  putObject,
+  removeBucket,
+} from "./helpers.js";
 
 const made: string[] = [];
 let bucket: string;
@@ -22,22 +28,6 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const name of made) await removeBucket(name);
 });
-
-async function upload(name: string, key: string): Promise<number> {
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${name}/objects/${key}`,
-    {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-        "Content-Type": "text/plain",
-      },
-      body: "x",
-    },
-  );
-  await response.text();
-  return response.status;
-}
 
 const on = (name: string) => ({ account_id: accountId, bucket_name: name });
 
@@ -268,7 +258,7 @@ test("a lock rule blocks deleting a matching object, and so deleting the bucket"
       condition: { type: "Age", maxAgeSeconds: 20 },
     },
   ]);
-  expect(await upload(name, "k.txt")).toBe(200);
+  expect((await putObject(name, "k.txt", "x")).status).toBe(200);
 
   const object = { path: { ...on(name), key: "k.txt" } };
   // The refusal comes with HTTP 200; only the body says it failed.

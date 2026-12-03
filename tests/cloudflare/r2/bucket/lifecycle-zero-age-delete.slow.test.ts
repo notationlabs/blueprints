@@ -7,7 +7,7 @@ import {
   putBucketLifecycle,
   type PutBucketLifecycleInput,
 } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, removeBucket } from "./helpers";
+import { accountId, bucketName, putObject, removeBucket } from "./helpers";
 
 const name = bucketName("lc-zero-age");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -36,22 +36,6 @@ afterAll(async () => {
   await removeBucket(name);
 });
 
-// The transport sends a JSON body, so object uploads use fetch directly.
-async function putObject(key: string) {
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${name}/objects/${encodeURIComponent(key)}`,
-    {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-        "Content-Type": "text/plain",
-      },
-      body: "x",
-    },
-  );
-  expect(response.status).toBe(200);
-}
-
 async function listKeys(): Promise<string[]> {
   const list = await call(
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/objects",
@@ -74,7 +58,9 @@ test(
     expect(got.result.rules).toEqual(expect.arrayContaining(rules));
     expect(got.result.rules).toHaveLength(rules.length);
 
-    for (const key of keys) await putObject(key);
+    for (const key of keys) {
+      expect((await putObject(name, key, "x")).status).toBe(200);
+    }
     expect(await listKeys()).toEqual([...keys].sort());
 
     const deadline = Date.now() + pollMinutes * 60_000;

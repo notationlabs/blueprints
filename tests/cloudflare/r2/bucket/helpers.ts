@@ -24,6 +24,31 @@ export function bucketName(label: string): string {
 
 const OBJECTS = "/accounts/{account_id}/r2/buckets/{bucket_name}/objects";
 
+// Uploads an object. The transport sends a JSON body, so this uses fetch.
+export async function putObject(
+  bucket: string,
+  key: string,
+  data: string,
+  jurisdiction?: Jurisdiction,
+) {
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`,
+    {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+        "Content-Type": "text/plain",
+        ...(jurisdiction && { "cf-r2-jurisdiction": jurisdiction }),
+      },
+      body: data,
+    },
+  );
+  return {
+    status: response.status,
+    body: (await response.json()) as { result: { storage_class: string } },
+  };
+}
+
 // Deletes a bucket that a test made. It removes lock rules and objects first,
 // so that the delete isn't refused. A bucket that is already gone is ignored.
 export async function removeBucket(
@@ -40,17 +65,20 @@ export async function removeBucket(
     header: { "cf-r2-jurisdiction": jurisdiction },
   };
   await putBucketLock({ ...input, rules: [] }).catch(() => {});
-  for (;;) {
+  for (let deleted = true; deleted;) {
     const list = await call(`GET ${OBJECTS}`, request).catch(() => undefined);
     const objects = Array.isArray(list?.result)
       ? (list.result as { key: string }[])
       : [];
-    if (objects.length === 0) break;
+    deleted = false;
     for (const { key } of objects) {
       await call(`DELETE ${OBJECTS}/{key}`, {
         ...request,
         path: { ...request.path, key },
-      }).catch(() => {});
+      }).then(
+        () => (deleted = true),
+        () => {},
+      );
     }
   }
   try {

@@ -6,32 +6,19 @@ import {
   putBucket,
   updateBucket,
 } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers.js";
+import {
+  accountId,
+  bucketName,
+  failure,
+  putObject,
+  removeBucket,
+} from "./helpers.js";
 
 const created: string[] = [];
 
 afterAll(async () => {
   for (const name of created) await removeBucket(name);
 });
-
-// The transport sends a JSON body, so object uploads use fetch directly.
-async function putObject(bucket: string, key: string) {
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`,
-    {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-        "Content-Type": "text/plain",
-      },
-      body: "x",
-    },
-  );
-  return {
-    status: response.status,
-    body: (await response.json()) as { result: { storage_class: string } },
-  };
-}
 
 const BUCKET = "/accounts/{account_id}/r2/buckets/{bucket_name}";
 
@@ -74,7 +61,7 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
     storageClass: "InfrequentAccess",
   });
 
-  const before = await putObject(name, "before.txt");
+  const before = await putObject(name, "before.txt", "x");
   expect(before.status).toBe(200);
   expect(before.body.result.storage_class).toBe("InfrequentAccess");
 
@@ -100,14 +87,14 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
   const afterRefusals = await getBucket(on(name));
   expect(afterRefusals.result.storage_class).toBe("Standard");
 
-  const standard = await putObject(name, "standard.txt");
+  const standard = await putObject(name, "standard.txt", "x");
   expect(standard.body.result.storage_class).toBe("Standard");
 
   await updateBucket({
     ...on(name),
     "cf-r2-storage-class": "InfrequentAccess",
   });
-  const after = await putObject(name, "after.txt");
+  const after = await putObject(name, "after.txt", "x");
   expect(after.body.result.storage_class).toBe("InfrequentAccess");
 
   const list = await call(`GET ${BUCKET}/objects`, { path: on(name) });
