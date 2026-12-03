@@ -168,7 +168,7 @@ test("create refuses unknown jurisdictions and treats an empty one as default", 
 });
 
 test("an eu bucket ignores a location hint outside the eu", async () => {
-  const { name, res } = await create("jur-euw", "eu", { locationHint: "wnam" });
+  const { name, res } = await create("jur-euw", "eu", { locationHint: "WNAM" });
   expect(res.ok).toBe(true);
   expect(res.body.result).toMatchObject({
     jurisdiction: "eu",

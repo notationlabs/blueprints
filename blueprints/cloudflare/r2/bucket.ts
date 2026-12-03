@@ -8,7 +8,7 @@ export type Jurisdiction = "default" | "eu" | "us" | "fedramp";
 
 /** The values of `location`. */
 export type Location =
-  "apac" | "eeur" | "enam" | "weur" | "wnam" | "oc" | "auto";
+  "APAC" | "EEUR" | "ENAM" | "WEUR" | "WNAM" | "OC" | "auto";
 
 /** The values of `storage_class`. */
 export type StorageClass = "Standard" | "InfrequentAccess";

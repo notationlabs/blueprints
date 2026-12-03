@@ -13,7 +13,7 @@ afterAll(async () => {
   for (const name of created) await removeBucket(name);
 });
 
-const hints = ["apac", "eeur", "enam", "weur", "wnam", "oc"] as const;
+const regions = ["APAC", "EEUR", "ENAM", "WEUR", "WNAM", "OC"] as const;
 
 const CREATE = "POST /accounts/{account_id}/r2/buckets";
 
@@ -30,29 +30,28 @@ const read = (name: string) =>
 
 const errorsOf = (body: unknown) => (body as { errors: unknown[] }).errors;
 
-test("each location hint is stored and returned in uppercase", async () => {
-  for (const hint of hints) {
-    const name = bucketName(`loc-${hint}`);
-    created.push(name);
+test("each region is accepted as a hint in uppercase and in lowercase, and is stored and returned in uppercase", async () => {
+  for (const region of regions) {
+    const upper = bucketName(`loc-${region.toLowerCase()}`);
+    created.push(upper);
     const bucket = await createBucket({
       account_id: accountId,
-      name,
-      locationHint: hint,
+      name: upper,
+      locationHint: region,
     });
-    // The blueprint's values for `location` are lowercase, but the API returns
-    // uppercase.
-    expect(bucket.result.location as string).toBe(hint.toUpperCase());
-    const got = await read(name);
-    expect(got.result.location as string).toBe(hint.toUpperCase());
+    expect(bucket.result.location).toBe(region);
+    expect((await read(upper)).result.location).toBe(region);
+
+    // The types refuse a lowercase hint, so it goes through the transport.
+    const lower = bucketName(`loc-${region.toLowerCase()}`);
+    created.push(lower);
+    const fromLower = await createWithHint(lower, region.toLowerCase());
+    expect(fromLower.result.location).toBe(region);
+    expect((await read(lower)).result.location).toBe(region);
   }
 });
 
-test("an uppercase hint is accepted; an unknown or empty hint is refused", async () => {
-  const upper = bucketName("loc-upper");
-  created.push(upper);
-  const accepted = await createWithHint(upper, "WNAM");
-  expect(accepted.result.location).toBe("WNAM");
-
+test("an unknown or empty hint is refused", async () => {
   for (const hint of ["xx", ""]) {
     const name = bucketName("loc-bad");
     created.push(name);
@@ -73,7 +72,7 @@ test("without a hint, a location is still assigned", async () => {
   await createBucket({ account_id: accountId, name });
   // The value depends on where the caller is. From the test machine it was WEUR.
   const got = await read(name);
-  expect(hints.map((h) => h.toUpperCase())).toContain(got.result.location);
+  expect(regions).toContain(got.result.location);
 });
 
 test("create accepts auto in lowercase only, and R2 chooses one of the regions", async () => {
@@ -84,7 +83,6 @@ test("create accepts auto in lowercase only, and R2 chooses one of the regions",
     name,
     locationHint: "auto",
   });
-  const regions = hints.map((h) => h.toUpperCase());
   expect(regions).toContain(res.result.location);
   const got = await read(name);
   expect(got.result.location).toBe(res.result.location);
@@ -109,16 +107,16 @@ test("PATCH does not change the location", async () => {
   const res = await createBucket({
     account_id: accountId,
     name,
-    locationHint: "apac",
+    locationHint: "APAC",
   });
-  expect(res.result.location as string).toBe("APAC");
+  expect(res.result.location).toBe("APAC");
 
   const plain = await updateBucket({
     account_id: accountId,
     bucket_name: name,
     "cf-r2-storage-class": "Standard",
   });
-  expect(plain.result.location as string).toBe("APAC");
+  expect(plain.result.location).toBe("APAC");
 
   // The body field is ignored, not refused. The PATCH has no body in the
   // blueprint, so the test sends it through the transport.
@@ -133,5 +131,5 @@ test("PATCH does not change the location", async () => {
   expect(withHint.result.location).toBe("APAC");
 
   const got = await read(name);
-  expect(got.result.location as string).toBe("APAC");
+  expect(got.result.location).toBe("APAC");
 });

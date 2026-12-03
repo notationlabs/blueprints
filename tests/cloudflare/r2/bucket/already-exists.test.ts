@@ -11,7 +11,7 @@ const eu = { "cf-r2-jurisdiction": "eu" } as const;
 const input = {
   account_id: accountId,
   name,
-  locationHint: "enam",
+  locationHint: "ENAM",
   storageClass: "Standard",
 } as const;
 const onName = { account_id: accountId, bucket_name: name };
@@ -53,7 +53,7 @@ test("a second create with different input is refused and leaves the bucket unch
     await failure(createBucket({ ...input, storageClass: "InfrequentAccess" })),
   ).toMatchObject(alreadyOwned);
   expect(
-    await failure(createBucket({ ...input, locationHint: "weur" })),
+    await failure(createBucket({ ...input, locationHint: "WEUR" })),
   ).toMatchObject(alreadyOwned);
 
   const after = await getBucket(onName);

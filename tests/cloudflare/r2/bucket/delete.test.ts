@@ -135,9 +135,9 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
   const first = await createBucket({
     account_id: accountId,
     name,
-    locationHint: "apac",
+    locationHint: "APAC",
   });
-  expect(first.result.location as string).toBe("APAC");
+  expect(first.result.location).toBe("APAC");
 
   await putBucketCors({
     ...on(name),
@@ -195,12 +195,12 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
   expect(res).toMatchObject({ success: true, result: {} });
 
   // The create during the block and the create after it send another hint.
-  const { res: second, waitedMs } = await recreateAfterBlock(name, "wnam");
+  const { res: second, waitedMs } = await recreateAfterBlock(name, "WNAM");
   expect(second.success).toBe(true);
   expect(waitedMs).toBeGreaterThanOrEqual(60_000);
   expect(waitedMs).toBeLessThan(90_000);
   expect(second.result.location).toBe("APAC");
-  expect((await getBucket(on(name))).result.location as string).toBe("APAC");
+  expect((await getBucket(on(name))).result.location).toBe("APAC");
 
   const cors2 = await failure(getBucketCors(on(name)));
   expect(cors2.status).toBe(404);
