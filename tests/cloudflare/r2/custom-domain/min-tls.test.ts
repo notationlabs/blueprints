@@ -5,7 +5,7 @@ import {
   deleteCustomDomain,
   getCustomDomain,
   updateCustomDomain,
-  type MinTLS,
+  type CustomDomainMinTLS,
 } from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
 import {
   accountId,
@@ -65,7 +65,7 @@ test("a PUT accepts and stores each minTLS from 1.0 to 1.3", async () => {
   const item = await attach("cd-tls-ok");
   const { domain } = item;
 
-  for (const minTLS of ["1.0", "1.1", "1.2", "1.3"] as MinTLS[]) {
+  for (const minTLS of ["1.0", "1.1", "1.2", "1.3"] as CustomDomainMinTLS[]) {
     expect(await updateCustomDomain({ ...item, minTLS })).toEqual(
       ok({ domain, minTLS, enabled: true }),
     );

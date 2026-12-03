@@ -15,7 +15,7 @@ import {
   putBucketLock,
   putManagedDomain,
   putSippy,
-  type Location,
+  type BucketLocation,
 } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
@@ -37,7 +37,7 @@ afterAll(async () => {
   }
 });
 
-async function create(name: string, locationHint?: Location) {
+async function create(name: string, locationHint?: BucketLocation) {
   created.add(name);
   return settle(createBucket({ account_id: accountId, name, locationHint }));
 }
@@ -60,7 +60,7 @@ const blockedMessage =
 
 // After a delete, the same name can't be created again for 60 seconds. This
 // waits until the time that the refusal names, then polls until create succeeds.
-async function recreateAfterBlock(name: string, locationHint?: Location) {
+async function recreateAfterBlock(name: string, locationHint?: BucketLocation) {
   const refused = await failure(
     createBucket({ account_id: accountId, name, locationHint }),
   );

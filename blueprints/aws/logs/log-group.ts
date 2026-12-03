@@ -7,7 +7,7 @@ export type LogGroupClass =
   "STANDARD" | "INFREQUENT_ACCESS" | "ESSENTIALS" | "DELIVERY";
 
 /** The values of `retentionInDays`. */
-export type RetentionInDays =
+export type LogGroupRetentionInDays =
   | 1
   | 3
   | 5
@@ -32,30 +32,30 @@ export type RetentionInDays =
   | 3653;
 
 /** The values of `dataProtectionStatus`. */
-export type DataProtectionStatus =
+export type LogGroupDataProtectionStatus =
   "ACTIVATED" | "DELETED" | "ARCHIVED" | "DISABLED";
 
 /** The values of `indexPolicy.source`. */
-export type IndexPolicySource = "LOG_GROUP" | "ACCOUNT";
+export type LogGroupIndexPolicySource = "LOG_GROUP" | "ACCOUNT";
 
 /** The values of `transformer.transformerConfig[].listToMap.flattenedElement`. */
-export type TransformerTransformerConfigListToMapFlattenedElement =
+export type LogGroupTransformerTransformerConfigListToMapFlattenedElement =
   "first" | "last";
 
 /** The values of `transformer.transformerConfig[].parseToOCSF.eventSource`. */
-export type TransformerTransformerConfigParseToOCSFEventSource =
+export type LogGroupTransformerTransformerConfigParseToOCSFEventSource =
   "CloudTrail" | "Route53Resolver" | "VPCFlow" | "EKSAudit" | "AWSWAF";
 
 /** The values of `transformer.transformerConfig[].parseToOCSF.ocsfVersion`. */
-export type TransformerTransformerConfigParseToOCSFOcsfVersion =
+export type LogGroupTransformerTransformerConfigParseToOCSFOcsfVersion =
   "V1.1" | "V1.5";
 
 /** The values of `transformer.transformerConfig[].typeConverter.entries[].type`. */
-export type TransformerTransformerConfigTypeConverterEntriesType =
+export type LogGroupTransformerTransformerConfigTypeConverterEntriesType =
   "boolean" | "integer" | "double" | "string";
 
 /** The values of `inheritedProperties`. */
-export type InheritedProperties = "ACCOUNT_DATA_PROTECTION";
+export type LogGroupInheritedProperties = "ACCOUNT_DATA_PROTECTION";
 
 /** The CloudWatch Logs log group, with the fields of all of its calls. */
 export type LogGroup = {
@@ -63,16 +63,16 @@ export type LogGroup = {
   logGroupClass?: LogGroupClass;
   kmsKeyId?: string;
   tags?: Record<string, string>;
-  retentionInDays?: RetentionInDays;
+  retentionInDays?: LogGroupRetentionInDays;
   retentionPolicyName?: string;
   deletionProtectionEnabled?: boolean;
   bearerTokenAuthenticationEnabled?: boolean;
   dataProtectionPolicy?: { policyDocument?: string; lastUpdatedTime?: number };
-  dataProtectionStatus?: DataProtectionStatus;
+  dataProtectionStatus?: LogGroupDataProtectionStatus;
   indexPolicy?: {
     policyDocument?: string;
     lastUpdateTime?: number;
-    source?: IndexPolicySource;
+    source?: LogGroupIndexPolicySource;
   };
   transformer?: {
     transformerConfig?: Array<{
@@ -114,7 +114,7 @@ export type LogGroup = {
         valueKey?: string;
         target?: string;
         flatten?: boolean;
-        flattenedElement?: TransformerTransformerConfigListToMapFlattenedElement;
+        flattenedElement?: LogGroupTransformerTransformerConfigListToMapFlattenedElement;
       };
       lowerCaseString?: { withKeys?: Array<string> };
       moveKeys?: {
@@ -138,8 +138,8 @@ export type LogGroup = {
       parseRoute53?: { source?: string };
       parseToOCSF?: {
         source?: string;
-        eventSource?: TransformerTransformerConfigParseToOCSFEventSource;
-        ocsfVersion?: TransformerTransformerConfigParseToOCSFOcsfVersion;
+        eventSource?: LogGroupTransformerTransformerConfigParseToOCSFEventSource;
+        ocsfVersion?: LogGroupTransformerTransformerConfigParseToOCSFOcsfVersion;
         mappingVersion?: string;
       };
       parsePostgres?: { source?: string };
@@ -162,7 +162,7 @@ export type LogGroup = {
       typeConverter?: {
         entries?: Array<{
           key?: string;
-          type?: TransformerTransformerConfigTypeConverterEntriesType;
+          type?: LogGroupTransformerTransformerConfigTypeConverterEntriesType;
         }>;
       };
       upperCaseString?: { withKeys?: Array<string> };
@@ -180,7 +180,7 @@ export type LogGroup = {
   creationTime?: number;
   storedBytes?: number;
   metricFilterCount?: number;
-  inheritedProperties?: Array<InheritedProperties>;
+  inheritedProperties?: Array<LogGroupInheritedProperties>;
 };
 
 /** The errors that the blueprint lists for each call. Look one up with `match`. */

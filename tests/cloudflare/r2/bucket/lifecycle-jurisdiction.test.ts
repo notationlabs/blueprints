@@ -10,10 +10,10 @@ import {
   bucketName,
   failure,
   removeBucket,
-  type Jurisdiction,
+  type BucketJurisdiction,
 } from "./helpers";
 
-const created: [string, Jurisdiction][] = [];
+const created: [string, BucketJurisdiction][] = [];
 
 // Every delete runs even when an earlier one fails.
 afterAll(async () => {

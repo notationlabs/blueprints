@@ -17,10 +17,10 @@ import {
   ok,
   zoneId,
   zoneName,
-  type Jurisdiction,
+  type BucketJurisdiction,
 } from "./helpers";
 
-const buckets: [string, Jurisdiction][] = [];
+const buckets: [string, BucketJurisdiction][] = [];
 
 afterAll(async () => {
   for (const [name, jurisdiction] of buckets) {

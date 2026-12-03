@@ -4,55 +4,58 @@ import type { BlueprintError } from "../../errors.ts";
 import { call, type CallOptions } from "../transport.ts";
 
 /** The values of `jurisdiction`. */
-export type Jurisdiction = "default" | "eu" | "us" | "fedramp";
+export type BucketJurisdiction = "default" | "eu" | "us" | "fedramp";
 
 /** The values of `location`. */
-export type Location =
+export type BucketLocation =
   "APAC" | "EEUR" | "ENAM" | "WEUR" | "WNAM" | "OC" | "auto";
 
 /** The values of `storage_class`. */
-export type StorageClass = "Standard" | "InfrequentAccess";
+export type BucketStorageClass = "Standard" | "InfrequentAccess";
 
 /** The values of `cors.rules[].allowed.methods`. */
-export type CorsRulesAllowedMethods =
+export type BucketCorsRulesAllowedMethods =
   "GET" | "PUT" | "POST" | "DELETE" | "HEAD";
 
 /** The values of `lifecycle.rules[].deleteObjectsTransition.condition.type`. */
-export type LifecycleRulesDeleteObjectsTransitionConditionType = "Age" | "Date";
+export type BucketLifecycleRulesDeleteObjectsTransitionConditionType =
+  "Age" | "Date";
 
 /** The values of `lifecycle.rules[].abortMultipartUploadsTransition.condition.type`. */
-export type LifecycleRulesAbortMultipartUploadsTransitionConditionType = "Age";
+export type BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType =
+  "Age";
 
 /** The values of `lifecycle.rules[].storageClassTransitions[].condition.type`. */
-export type LifecycleRulesStorageClassTransitionsConditionType = "Age" | "Date";
+export type BucketLifecycleRulesStorageClassTransitionsConditionType =
+  "Age" | "Date";
 
 /** The values of `lifecycle.rules[].storageClassTransitions[].storageClass`. */
-export type LifecycleRulesStorageClassTransitionsStorageClass =
+export type BucketLifecycleRulesStorageClassTransitionsStorageClass =
   "InfrequentAccess";
 
 /** The values of `lock.rules[].condition.type`. */
-export type LockRulesConditionType = "Age" | "Date" | "Indefinite";
+export type BucketLockRulesConditionType = "Age" | "Date" | "Indefinite";
 
 /** The values of `sippy.source.provider`. */
-export type SippySourceProvider = "aws" | "gcs" | "s3" | "azure";
+export type BucketSippySourceProvider = "aws" | "gcs" | "s3" | "azure";
 
 /** The values of `sippy.destination.provider`. */
-export type SippyDestinationProvider = "r2";
+export type BucketSippyDestinationProvider = "r2";
 
 /** The R2 bucket, with the fields of all of its calls. */
 export type Bucket = {
   account_id: string;
   name: string;
-  jurisdiction: Jurisdiction;
-  location?: Location;
-  storage_class?: StorageClass;
+  jurisdiction: BucketJurisdiction;
+  location?: BucketLocation;
+  storage_class?: BucketStorageClass;
   creation_date?: string;
   cors?: {
     rules?: Array<{
       id?: string;
       allowed?: {
         origins?: Array<string>;
-        methods?: Array<CorsRulesAllowedMethods>;
+        methods?: Array<BucketCorsRulesAllowedMethods>;
         headers?: Array<string>;
       };
       exposeHeaders?: Array<string>;
@@ -66,24 +69,24 @@ export type Bucket = {
       conditions?: { prefix?: string };
       deleteObjectsTransition?: {
         condition?: {
-          type?: LifecycleRulesDeleteObjectsTransitionConditionType;
+          type?: BucketLifecycleRulesDeleteObjectsTransitionConditionType;
           maxAge?: number;
           date?: string;
         };
       };
       abortMultipartUploadsTransition?: {
         condition?: {
-          type?: LifecycleRulesAbortMultipartUploadsTransitionConditionType;
+          type?: BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
           maxAge?: number;
         };
       };
       storageClassTransitions?: Array<{
         condition?: {
-          type?: LifecycleRulesStorageClassTransitionsConditionType;
+          type?: BucketLifecycleRulesStorageClassTransitionsConditionType;
           maxAge?: number;
           date?: string;
         };
-        storageClass?: LifecycleRulesStorageClassTransitionsStorageClass;
+        storageClass?: BucketLifecycleRulesStorageClassTransitionsStorageClass;
       }>;
     }>;
   };
@@ -93,7 +96,7 @@ export type Bucket = {
       enabled?: boolean;
       prefix?: string;
       condition?: {
-        type?: LockRulesConditionType;
+        type?: BucketLockRulesConditionType;
         maxAgeSeconds?: number;
         date?: string;
       };
@@ -104,7 +107,7 @@ export type Bucket = {
   sippy?: {
     enabled?: boolean;
     source?: {
-      provider?: SippySourceProvider;
+      provider?: BucketSippySourceProvider;
       bucket?: string;
       region?: string;
       bucketUrl?: string;
@@ -118,7 +121,7 @@ export type Bucket = {
       sasToken?: string;
     };
     destination?: {
-      provider?: SippyDestinationProvider;
+      provider?: BucketSippyDestinationProvider;
       accessKeyId?: string;
       secretAccessKey?: string;
       account?: string;
@@ -718,10 +721,10 @@ export const errors = {
 
 export type CreateBucketInput = {
   account_id: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   name: string;
-  locationHint?: Location;
-  storageClass?: StorageClass;
+  locationHint?: BucketLocation;
+  storageClass?: BucketStorageClass;
 };
 
 export type CreateBucketOutput = {
@@ -731,9 +734,9 @@ export type CreateBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: Location;
-    storage_class: StorageClass;
-    jurisdiction: Jurisdiction;
+    location: BucketLocation;
+    storage_class: BucketStorageClass;
+    jurisdiction: BucketJurisdiction;
   };
 };
 
@@ -757,8 +760,8 @@ export function createBucket(input: CreateBucketInput, options?: CallOptions) {
 export type PutBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
-  "cf-r2-storage-class"?: StorageClass;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-storage-class"?: BucketStorageClass;
 };
 
 export type PutBucketOutput = {
@@ -768,9 +771,9 @@ export type PutBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: Location;
-    storage_class: StorageClass;
-    jurisdiction: Jurisdiction;
+    location: BucketLocation;
+    storage_class: BucketStorageClass;
+    jurisdiction: BucketJurisdiction;
   };
 };
 
@@ -792,7 +795,7 @@ export function putBucket(input: PutBucketInput, options?: CallOptions) {
 export type GetBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type GetBucketOutput = {
@@ -802,9 +805,9 @@ export type GetBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: Location;
-    storage_class: StorageClass;
-    jurisdiction: Jurisdiction;
+    location: BucketLocation;
+    storage_class: BucketStorageClass;
+    jurisdiction: BucketJurisdiction;
   };
 };
 
@@ -823,8 +826,8 @@ export function getBucket(input: GetBucketInput, options?: CallOptions) {
 export type UpdateBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
-  "cf-r2-storage-class": StorageClass;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-storage-class": BucketStorageClass;
 };
 
 export type UpdateBucketOutput = {
@@ -834,9 +837,9 @@ export type UpdateBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: Location;
-    storage_class: StorageClass;
-    jurisdiction: Jurisdiction;
+    location: BucketLocation;
+    storage_class: BucketStorageClass;
+    jurisdiction: BucketJurisdiction;
   };
 };
 
@@ -858,7 +861,7 @@ export function updateBucket(input: UpdateBucketInput, options?: CallOptions) {
 export type DeleteBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type DeleteBucketOutput = {
@@ -882,7 +885,7 @@ export function deleteBucket(input: DeleteBucketInput, options?: CallOptions) {
 
 export type ListBucketsInput = {
   account_id: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   name_contains?: string;
   per_page?: number;
   order?: string;
@@ -918,12 +921,12 @@ export function listBuckets(input: ListBucketsInput, options?: CallOptions) {
 export type PutBucketCorsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   rules: Array<{
     id?: string;
     allowed: {
       origins: Array<string>;
-      methods: Array<CorsRulesAllowedMethods>;
+      methods: Array<BucketCorsRulesAllowedMethods>;
       headers?: Array<string>;
     };
     exposeHeaders?: Array<string>;
@@ -957,7 +960,7 @@ export function putBucketCors(
 export type GetBucketCorsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type GetBucketCorsOutput = {
@@ -969,7 +972,7 @@ export type GetBucketCorsOutput = {
       id?: string;
       allowed: {
         origins: Array<string>;
-        methods: Array<CorsRulesAllowedMethods>;
+        methods: Array<BucketCorsRulesAllowedMethods>;
         headers?: Array<string>;
       };
       exposeHeaders?: Array<string>;
@@ -996,7 +999,7 @@ export function getBucketCors(
 export type DeleteBucketCorsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type DeleteBucketCorsOutput = {
@@ -1024,31 +1027,31 @@ export function deleteBucketCors(
 export type PutBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   rules: Array<{
     id: string;
     enabled: boolean;
     conditions: { prefix?: string };
     deleteObjectsTransition?: {
       condition: {
-        type: LifecycleRulesDeleteObjectsTransitionConditionType;
+        type: BucketLifecycleRulesDeleteObjectsTransitionConditionType;
         maxAge?: number;
         date?: string;
       };
     };
     abortMultipartUploadsTransition?: {
       condition: {
-        type: LifecycleRulesAbortMultipartUploadsTransitionConditionType;
+        type: BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
         maxAge: number;
       };
     };
     storageClassTransitions?: Array<{
       condition: {
-        type: LifecycleRulesStorageClassTransitionsConditionType;
+        type: BucketLifecycleRulesStorageClassTransitionsConditionType;
         maxAge?: number;
         date?: string;
       };
-      storageClass: LifecycleRulesStorageClassTransitionsStorageClass;
+      storageClass: BucketLifecycleRulesStorageClassTransitionsStorageClass;
     }>;
   }>;
 };
@@ -1079,7 +1082,7 @@ export function putBucketLifecycle(
 export type GetBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type GetBucketLifecycleOutput = {
@@ -1093,24 +1096,24 @@ export type GetBucketLifecycleOutput = {
       conditions: { prefix?: string };
       deleteObjectsTransition: {
         condition: {
-          type: LifecycleRulesDeleteObjectsTransitionConditionType;
+          type: BucketLifecycleRulesDeleteObjectsTransitionConditionType;
           maxAge: number;
           date: string;
         };
       };
       abortMultipartUploadsTransition: {
         condition: {
-          type: LifecycleRulesAbortMultipartUploadsTransitionConditionType;
+          type: BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
           maxAge: number;
         };
       };
       storageClassTransitions: Array<{
         condition: {
-          type: LifecycleRulesStorageClassTransitionsConditionType;
+          type: BucketLifecycleRulesStorageClassTransitionsConditionType;
           maxAge: number;
           date: string;
         };
-        storageClass: LifecycleRulesStorageClassTransitionsStorageClass;
+        storageClass: BucketLifecycleRulesStorageClassTransitionsStorageClass;
       }>;
     }>;
   };
@@ -1134,13 +1137,13 @@ export function getBucketLifecycle(
 export type PutBucketLockInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   rules: Array<{
     id: string;
     enabled: boolean;
     prefix?: string;
     condition: {
-      type: LockRulesConditionType;
+      type: BucketLockRulesConditionType;
       maxAgeSeconds?: number;
       date?: string;
     };
@@ -1173,7 +1176,7 @@ export function putBucketLock(
 export type GetBucketLockInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type GetBucketLockOutput = {
@@ -1186,7 +1189,7 @@ export type GetBucketLockOutput = {
       enabled: boolean;
       prefix?: string;
       condition: {
-        type: LockRulesConditionType;
+        type: BucketLockRulesConditionType;
         maxAgeSeconds: number;
         date: string;
       };
@@ -1212,7 +1215,7 @@ export function getBucketLock(
 export type DeleteBucketLockInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type DeleteBucketLockOutput = {
@@ -1240,7 +1243,7 @@ export function deleteBucketLock(
 export type PutManagedDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   enabled: boolean;
 };
 
@@ -1270,7 +1273,7 @@ export function putManagedDomain(
 export type GetManagedDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type GetManagedDomainOutput = {
@@ -1298,7 +1301,7 @@ export function getManagedDomain(
 export type PutLocalUploadsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   enabled: boolean;
 };
 
@@ -1328,7 +1331,7 @@ export function putLocalUploads(
 export type GetLocalUploadsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type GetLocalUploadsOutput = {
@@ -1354,9 +1357,9 @@ export function getLocalUploads(
 export type PutSippyInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
   source: {
-    provider: SippySourceProvider;
+    provider: BucketSippySourceProvider;
     bucket?: string;
     region?: string;
     bucketUrl?: string;
@@ -1370,7 +1373,7 @@ export type PutSippyInput = {
     sasToken?: string;
   };
   destination: {
-    provider: SippyDestinationProvider;
+    provider: BucketSippyDestinationProvider;
     accessKeyId: string;
     secretAccessKey: string;
   };
@@ -1383,14 +1386,14 @@ export type PutSippyOutput = {
   result: {
     enabled: boolean;
     source: {
-      provider: SippySourceProvider;
+      provider: BucketSippySourceProvider;
       bucket: string;
       region: string;
       bucketUrl: string;
       container: string;
     };
     destination: {
-      provider: SippyDestinationProvider;
+      provider: BucketSippyDestinationProvider;
       account: string;
       bucket: string;
       accessKeyId: string;
@@ -1414,7 +1417,7 @@ export function putSippy(input: PutSippyInput, options?: CallOptions) {
 export type GetSippyInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type GetSippyOutput = {
@@ -1424,14 +1427,14 @@ export type GetSippyOutput = {
   result: {
     enabled: boolean;
     source: {
-      provider: SippySourceProvider;
+      provider: BucketSippySourceProvider;
       bucket: string;
       region: string;
       bucketUrl: string;
       container: string;
     };
     destination: {
-      provider: SippyDestinationProvider;
+      provider: BucketSippyDestinationProvider;
       account: string;
       bucket: string;
       accessKeyId: string;
@@ -1454,7 +1457,7 @@ export function getSippy(input: GetSippyInput, options?: CallOptions) {
 export type DeleteSippyInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: BucketJurisdiction;
 };
 
 export type DeleteSippyOutput = {

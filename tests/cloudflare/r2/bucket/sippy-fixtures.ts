@@ -19,7 +19,7 @@ import {
   S3Client,
   type BucketLocationConstraint,
 } from "@aws-sdk/client-s3";
-import { accountId, type Jurisdiction } from "./helpers";
+import { accountId, type BucketJurisdiction } from "./helpers";
 
 const region = process.env.AWS_REGION!;
 const adminCredentials = {
@@ -186,7 +186,7 @@ const bucketItemWrite = "2efd5506f9c8494dacb1fa10a3e7d5b6";
 // token's ID and the secret access key is the SHA-256 hash of its value.
 export async function createR2Credentials(
   bucket: string,
-  jurisdiction: Jurisdiction = "default",
+  jurisdiction: BucketJurisdiction = "default",
 ): Promise<R2Credentials> {
   const res = await tokenApi("POST", "", {
     name: `bp-sippy-${bucket}`,
@@ -230,7 +230,7 @@ export async function createR2Credentials(
 async function waitForR2Access(
   credentials: R2Credentials,
   bucket: string,
-  jurisdiction: Jurisdiction,
+  jurisdiction: BucketJurisdiction,
 ): Promise<void> {
   const client = r2S3Client(credentials, jurisdiction);
   for (let attempt = 0; ; attempt++) {
@@ -246,7 +246,7 @@ async function waitForR2Access(
 
 export function r2S3Client(
   credentials: R2Credentials,
-  jurisdiction: Jurisdiction = "default",
+  jurisdiction: BucketJurisdiction = "default",
 ): S3Client {
   const host =
     jurisdiction === "default"

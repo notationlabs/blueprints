@@ -6,12 +6,12 @@ import {
   deleteBucket,
   errors,
   putBucketLock,
-  type Jurisdiction,
+  type BucketJurisdiction,
 } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import { accountId } from "../../helpers.ts";
 
 export { accountId, failure, ok, settle, type Failure } from "../../helpers.ts";
-export type { Jurisdiction };
+export type { BucketJurisdiction };
 
 // The Cloudflare SDK, for the object calls that no blueprint has.
 export const client = new Cloudflare({
@@ -28,7 +28,7 @@ export async function putObject(
   bucket: string,
   key: string,
   data: string,
-  jurisdiction?: Jurisdiction,
+  jurisdiction?: BucketJurisdiction,
 ) {
   return call<{ result: { storage_class: string } }>(`PUT ${OBJECTS}/{key}`, {
     path: { account_id: accountId, bucket_name: bucket, key },
@@ -44,7 +44,7 @@ export async function putObject(
 // so that the delete isn't refused. A bucket that is already gone is ignored.
 export async function removeBucket(
   name: string,
-  jurisdiction: Jurisdiction = "default",
+  jurisdiction: BucketJurisdiction = "default",
 ): Promise<void> {
   const input = {
     account_id: accountId,

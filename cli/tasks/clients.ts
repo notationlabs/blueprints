@@ -20,21 +20,33 @@ function orphans(generated: Map<string, string>) {
     );
 }
 
+// An error that lists the blueprints whose clients can't be generated.
+function failure(failed: Map<string, string>) {
+  const lines = [...failed].map(
+    ([filePath, message]) => `  - ${filePath}: ${message}`,
+  );
+  return new Error(
+    `Can't generate the clients of these blueprints. Run \`pok check\` for their errors.\n${lines.join("\n")}`,
+  );
+}
+
 export const writeClientsTask = defineTask({
   label: "Generate the clients",
   run: async (_r, { reporter }) => {
-    const generated = await clients();
+    const { generated, failed } = await clients();
     for (const [filePath, source] of generated) {
       if (read(filePath) !== source) fs.writeFileSync(filePath, source);
     }
     reporter.success(`Wrote ${generated.size} clients`);
+    if (failed.size > 0) throw failure(failed);
   },
 });
 
 export const checkClientsTask = defineTask({
   label: "Check the clients",
   run: async (_r, { reporter }) => {
-    const generated = await clients();
+    const { generated, failed } = await clients();
+    if (failed.size > 0) throw failure(failed);
     const stale = [...generated].filter(
       ([filePath, source]) => read(filePath) !== source,
     );

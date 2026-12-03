@@ -15,10 +15,10 @@ import {
   failure,
   removeBucket,
   settle,
-  type Jurisdiction,
+  type BucketJurisdiction,
 } from "./helpers.js";
 
-const created: { name: string; jurisdiction: Jurisdiction }[] = [];
+const created: { name: string; jurisdiction: BucketJurisdiction }[] = [];
 
 afterAll(async () => {
   for (const b of created) await removeBucket(b.name, b.jurisdiction);
@@ -41,7 +41,7 @@ async function record(name: string, send: Promise<any>) {
 
 async function create(
   label: string,
-  jurisdiction: Jurisdiction | undefined,
+  jurisdiction: BucketJurisdiction | undefined,
   extra: Extra = {},
 ) {
   const name = bucketName(label);

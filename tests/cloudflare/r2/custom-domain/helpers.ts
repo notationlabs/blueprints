@@ -10,7 +10,7 @@ import {
   accountId,
   bucketName,
   removeBucket,
-  type Jurisdiction,
+  type BucketJurisdiction,
 } from "../bucket/helpers.ts";
 
 export {
@@ -21,7 +21,7 @@ export {
   ok,
   settle,
   type Failure,
-  type Jurisdiction,
+  type BucketJurisdiction,
 } from "../bucket/helpers.ts";
 
 function zoneSetting(name: string): string {
@@ -50,7 +50,7 @@ export function domainName(label: string, zone: string = zoneName): string {
 // that is already gone is ignored.
 export async function deleteBucketAndDomains(
   name: string,
-  jurisdiction: Jurisdiction = "default",
+  jurisdiction: BucketJurisdiction = "default",
 ): Promise<void> {
   const input = {
     account_id: accountId,
@@ -68,7 +68,7 @@ export async function deleteBucketAndDomains(
 // cleanup with deleteBucketAndDomains.
 export async function makeBucket(
   label: string,
-  jurisdiction: Jurisdiction = "default",
+  jurisdiction: BucketJurisdiction = "default",
 ): Promise<string> {
   const name = bucketName(label);
   await createBucket({

@@ -3,6 +3,7 @@ import type {
   Call,
   Field,
   Mapping,
+  RequestPart,
   Unmapped,
 } from "../../../schema/index.d.ts";
 import { asArray } from "../../utils/array.ts";
@@ -18,6 +19,9 @@ type Mode =
   | { kind: "resource" }
   | { kind: "request"; call: string }
   | { kind: "response" };
+
+/** A place in a request. A name without `in` is sent in the body. */
+export type RequestPlace = Exclude<RequestPart, "part"> | "body";
 
 const NUMBERS = new Set(["integer", "long", "double", "float", "number"]);
 
@@ -50,6 +54,18 @@ function entryType(type: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The name of the type of a field's values: the resource's name and the
+ * field's path, such as `BucketLocation` for `location` in `Bucket`. The
+ * resource's name keeps the type from having the name of a global, such as
+ * `Location`. A path that already starts with the resource's name, such as
+ * `logGroupClass` in `LogGroup`, isn't given the name twice.
+ */
+export function valueTypeName(resource: string, path: string) {
+  const name = pascal(path);
+  return name.startsWith(resource) ? name : `${resource}${name}`;
+}
+
 /** A named type for each field that has `values`, by the field's path. */
 export function valueTypes(blueprint: Blueprint) {
   const types = new Map<string, { name: string; source: string }>();
@@ -60,7 +76,10 @@ export function valueTypes(blueprint: Blueprint) {
     const literals = field.values.map((value) =>
       NUMBERS.has(scalar) ? String(Number(value)) : JSON.stringify(value),
     );
-    types.set(path, { name: pascal(path), source: literals.join(" | ") });
+    types.set(path, {
+      name: valueTypeName(blueprint.name, path),
+      source: literals.join(" | "),
+    });
   }
   return types;
 }
@@ -90,7 +109,9 @@ function objectType(
 }
 
 // The TypeScript type of a blueprint type such as `list<object>`. `path` and
-// `field` are those of the field that has the type, when there is one.
+// `field` are those of the field that has the type, when there is one. `path`
+// is the field's path as `nestedFields` gives it, which has one `[]` for a
+// list or map field however deep its entries are nested.
 function typeOf(
   type: string,
   path: string,
@@ -100,17 +121,16 @@ function typeOf(
 ): string {
   const entry = entryType(type);
   if (entry) {
-    const inner = typeOf(entry, `${path}[]`, field, mode, values);
+    const inner = typeOf(entry, path, field, mode, values);
     return type.startsWith("list<")
       ? `Array<${inner}>`
       : `Record<string, ${inner}>`;
   }
-  if (field?.values) {
-    return values.get(path.replace(/(\[\])+$/, ""))!.name;
-  }
+  if (field?.values) return values.get(path)!.name;
   if (type === "object") {
     if (!field?.fields) return "Record<string, unknown>";
-    return objectType(field.fields, `${path}.`, mode, values);
+    const entries = entryType(field.type) ? "[]" : "";
+    return objectType(field.fields, `${path}${entries}.`, mode, values);
   }
   if (type === "string" || type === "enum" || type === "timestamp") {
     return "string";
@@ -214,7 +234,17 @@ function mappingType(
   };
 }
 
-/** The request of a REST call: each member, its place and the input's type. */
+// What a name in a request carries: a field's path, or an unmapped type.
+const sourceOf = (send: Mapping | Unmapped) =>
+  "field" in send ? `field ${send.field}` : `unmapped ${send.type}`;
+
+/**
+ * The request of a REST call: the places of each member of the input, and the
+ * input's type. A call can send one name in two places, such as `zone_id` in
+ * the path and in the body, when both places send the same field. The input
+ * then has one member, which goes to both places. Throws when a call sends
+ * the same name in two places for different values.
+ */
 export function requestOf(
   blueprint: Blueprint,
   call: Call,
@@ -225,21 +255,42 @@ export function requestOf(
     kind: "object",
     members: new Map(),
   };
-  const places = new Map<string, string>();
-  for (const send of call.sends) {
-    if (/\[/.test(send.path)) {
-      throw new Error(`${call.name} sends a list entry: ${send.path}`);
+  const places = new Map<string, RequestPlace[]>();
+  const byTop = Map.groupBy(call.sends, (send) => send.path.split(".")[0]!);
+  for (const [top, sends] of byTop) {
+    for (const send of sends) {
+      if (/\[/.test(send.path)) {
+        throw new Error(`${call.name} sends a list entry: ${send.path}`);
+      }
+      if (send.in === "part") {
+        throw new Error(`${call.name} sends a part of a multipart body`);
+      }
     }
-    const place = send.in ?? "body";
-    const top = send.path.split(".")[0]!;
-    if (places.has(top) && places.get(top) !== place) {
-      throw new Error(`${call.name} sends ${top} in two places`);
+    const inPlaces = [
+      ...new Set(sends.map((send) => (send.in ?? "body") as RequestPlace)),
+    ];
+    places.set(top, inPlaces);
+    if (inPlaces.length === 1) {
+      for (const send of sends) {
+        const { type, field } = mappingType(blueprint, send, mode, values);
+        const optional =
+          inPlaces[0] === "path" ? false : !field || isOptional(field, mode);
+        insert(root, send.path, { kind: "leaf", type, optional });
+      }
+      continue;
     }
-    places.set(top, place);
-    const { type, field } = mappingType(blueprint, send, mode, values);
+    const shared =
+      sends.every((send) => send.path === top) &&
+      new Set(sends.map(sourceOf)).size === 1;
+    if (!shared) {
+      throw new Error(
+        `${call.name} sends ${top} in the ${inPlaces.join(" and the ")} with different values. A name in two places must send the same field in each.`,
+      );
+    }
+    const { type, field } = mappingType(blueprint, sends[0]!, mode, values);
     const optional =
-      place === "path" ? false : !field || isOptional(field, mode);
-    insert(root, send.path, { kind: "leaf", type, optional });
+      !inPlaces.includes("path") && (!field || isOptional(field, mode));
+    insert(root, top, { kind: "leaf", type, optional });
   }
   return { places, type: render(root) };
 }

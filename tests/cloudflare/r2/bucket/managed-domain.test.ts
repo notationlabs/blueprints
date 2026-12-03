@@ -12,10 +12,10 @@ import {
   client,
   failure,
   removeBucket,
-  type Jurisdiction,
+  type BucketJurisdiction,
 } from "./helpers";
 
-const created: [string, Jurisdiction][] = [];
+const created: [string, BucketJurisdiction][] = [];
 
 afterAll(async () => {
   for (const [name, jurisdiction] of created) {

@@ -6,7 +6,7 @@ import {
   deleteSippy,
   getSippy,
   putSippy,
-  type Jurisdiction,
+  type BucketJurisdiction,
   type PutSippyInput,
 } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import { accountId, bucketName, ok, removeBucket, settle } from "./helpers";
@@ -27,7 +27,7 @@ const other = bucketName("sippy-other");
 // The eu bucket has the same name as the default-jurisdiction bucket, so that
 // the tests can show that a token for one doesn't work for the other.
 const eu = name;
-const EU: Jurisdiction = "eu";
+const EU: BucketJurisdiction = "eu";
 
 let source: S3Source;
 let source2: S3Source;
@@ -103,7 +103,7 @@ async function answer(promise: Promise<unknown>) {
     : { status: settled.status, body: settled.body };
 }
 
-const bucketOf = (bucket: string, jurisdiction?: Jurisdiction) => ({
+const bucketOf = (bucket: string, jurisdiction?: BucketJurisdiction) => ({
   account_id: accountId,
   bucket_name: bucket,
   "cf-r2-jurisdiction": jurisdiction,
@@ -112,7 +112,7 @@ const bucketOf = (bucket: string, jurisdiction?: Jurisdiction) => ({
 const enable = (
   request: Pick<PutSippyInput, "source" | "destination">,
   bucket = name,
-  jurisdiction?: Jurisdiction,
+  jurisdiction?: BucketJurisdiction,
 ) => answer(putSippy({ ...bucketOf(bucket, jurisdiction), ...request }));
 
 // Sends a body that the types refuse.
@@ -124,10 +124,10 @@ const put = (body: unknown, bucket = name) =>
     }),
   );
 
-const get = (bucket = name, jurisdiction?: Jurisdiction) =>
+const get = (bucket = name, jurisdiction?: BucketJurisdiction) =>
   answer(getSippy(bucketOf(bucket, jurisdiction)));
 
-const del = (bucket = name, jurisdiction?: Jurisdiction) =>
+const del = (bucket = name, jurisdiction?: BucketJurisdiction) =>
   answer(deleteSippy(bucketOf(bucket, jurisdiction)));
 
 const listObjects = async (bucket: string) =>

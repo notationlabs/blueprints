@@ -4,31 +4,34 @@ import type { BlueprintError } from "../../errors.ts";
 import { call, type CallOptions } from "../transport.ts";
 
 /** The values of `jurisdiction`. */
-export type Jurisdiction = "default" | "eu" | "us" | "fedramp";
+export type CustomDomainJurisdiction = "default" | "eu" | "us" | "fedramp";
 
 /** The values of `minTLS`. */
-export type MinTLS = "1.0" | "1.1" | "1.2" | "1.3";
+export type CustomDomainMinTLS = "1.0" | "1.1" | "1.2" | "1.3";
 
 /** The values of `status.ssl`. */
-export type StatusSsl =
+export type CustomDomainStatusSsl =
   "initializing" | "pending" | "active" | "deactivated" | "error" | "unknown";
 
 /** The values of `status.ownership`. */
-export type StatusOwnership =
+export type CustomDomainStatusOwnership =
   "pending" | "active" | "deactivated" | "blocked" | "error" | "unknown";
 
 /** The R2 custom domain, with the fields of all of its calls. */
 export type CustomDomain = {
   account_id: string;
-  jurisdiction: Jurisdiction;
+  jurisdiction: CustomDomainJurisdiction;
   bucket_name: string;
   domain: string;
   zoneId?: string;
   zoneName?: string;
   enabled?: boolean;
-  minTLS?: MinTLS;
+  minTLS?: CustomDomainMinTLS;
   ciphers?: Array<string>;
-  status?: { ssl?: StatusSsl; ownership?: StatusOwnership };
+  status?: {
+    ssl?: CustomDomainStatusSsl;
+    ownership?: CustomDomainStatusOwnership;
+  };
 };
 
 /** The errors that the blueprint lists for each call. Look one up with `match`. */
@@ -169,11 +172,11 @@ export const errors = {
 export type CreateCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
   domain: string;
   zoneId: string;
   enabled: boolean;
-  minTLS?: MinTLS;
+  minTLS?: CustomDomainMinTLS;
   ciphers?: Array<string>;
 };
 
@@ -185,7 +188,7 @@ export type CreateCustomDomainOutput = {
     domain: string;
     enabled: boolean;
     zoneId: string;
-    minTLS?: MinTLS;
+    minTLS?: CustomDomainMinTLS;
     ciphers?: Array<string>;
   };
 };
@@ -215,7 +218,7 @@ export function createCustomDomain(
 export type GetCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
   domain: string;
 };
 
@@ -228,9 +231,12 @@ export type GetCustomDomainOutput = {
     enabled: boolean;
     zoneId: string;
     zoneName: string;
-    minTLS?: MinTLS;
+    minTLS?: CustomDomainMinTLS;
     ciphers?: Array<string>;
-    status: { ssl: StatusSsl; ownership: StatusOwnership };
+    status: {
+      ssl: CustomDomainStatusSsl;
+      ownership: CustomDomainStatusOwnership;
+    };
   };
 };
 
@@ -256,7 +262,7 @@ export function getCustomDomain(
 export type ListCustomDomainsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
 };
 
 export type ListCustomDomainsOutput = {
@@ -269,9 +275,12 @@ export type ListCustomDomainsOutput = {
       enabled: boolean;
       zoneId: string;
       zoneName: string;
-      minTLS?: MinTLS;
+      minTLS?: CustomDomainMinTLS;
       ciphers?: Array<string>;
-      status: { ssl: StatusSsl; ownership: StatusOwnership };
+      status: {
+        ssl: CustomDomainStatusSsl;
+        ownership: CustomDomainStatusOwnership;
+      };
     }>;
   };
 };
@@ -294,10 +303,10 @@ export function listCustomDomains(
 export type UpdateCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
   domain: string;
   enabled?: boolean;
-  minTLS?: MinTLS;
+  minTLS?: CustomDomainMinTLS;
   ciphers?: Array<string>;
 };
 
@@ -308,7 +317,7 @@ export type UpdateCustomDomainOutput = {
   result: {
     domain: string;
     enabled: boolean;
-    minTLS?: MinTLS;
+    minTLS?: CustomDomainMinTLS;
     ciphers?: Array<string>;
   };
 };
@@ -340,7 +349,7 @@ export function updateCustomDomain(
 export type DeleteCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: Jurisdiction;
+  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
   domain: string;
 };
 

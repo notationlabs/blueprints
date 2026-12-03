@@ -7,7 +7,8 @@ import type { Check, Subject } from "./subject.ts";
 type Listing = { subject: Subject; call: Call };
 
 // Each value type is written as its literals rather than its alias name, so
-// that the inputs of two blueprints compare by structure.
+// that the inputs of two blueprints compare by structure. The input is an
+// error when it can't be written.
 const input = ({ subject, call }: Listing) => {
   const values = new Map(
     [...valueTypes(subject.blueprint)].map(([path, { source }]) => [
@@ -15,7 +16,11 @@ const input = ({ subject, call }: Listing) => {
       { name: source, source },
     ]),
   );
-  return requestOf(subject.blueprint, call, values).type;
+  try {
+    return { type: requestOf(subject.blueprint, call, values).type };
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
 };
 
 // Two blueprints of a service can list the same REST call. Every blueprint
@@ -47,14 +52,16 @@ export const functionsAgree: Check = (subject, all) => {
         `call ${name} has different function names in ${ids}: ${[...functions].join(", ")}`,
       );
     }
-    if (
-      listsCall(listings) &&
-      listings.length > 1 &&
-      new Set(listings.map(input)).size > 1
-    ) {
-      errors.push(
-        `call ${name} has different inputs in ${ids}. A call shared by two blueprints must have the same input in each.`,
-      );
+    if (listsCall(listings) && listings.length > 1) {
+      const inputs = listings.map(input);
+      const types = new Set(inputs.flatMap((i) => i.type ?? []));
+      // `clientTypesCanBeWritten` reports an input that can't be written, on
+      // its own blueprint. The other inputs can't be compared with it.
+      if (inputs.every((i) => i.type !== undefined) && types.size > 1) {
+        errors.push(
+          `call ${name} has different inputs in ${ids}. A call shared by two blueprints must have the same input in each.`,
+        );
+      }
     }
     for (const fn of functions) {
       const owner = owners.get(fn!);
