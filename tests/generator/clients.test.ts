@@ -1,9 +1,5 @@
 import { expect, test } from "vitest";
 import type { Blueprint } from "../../schema/index.d.ts";
-import {
-  clientNamesAreSound,
-  clientTypesCanBeWritten,
-} from "../../cli/lib/checks/client.ts";
 import { functionsAgree } from "../../cli/lib/checks/functions.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
@@ -32,15 +28,10 @@ const getThing = (parts = {}) =>
 const fixture = (id: string, parts: Partial<Blueprint> = {}) =>
   blueprint(id, { fields: fields(), calls: [getThing()], ...parts });
 
-// The errors of each check of `subject`, with every blueprint in `all`.
+// The errors of `functionsAgree` for `subject`, with every blueprint in `all`.
 function check(subject: Blueprint, all: Blueprint[]) {
   const subjects = all.map((b) => toSubject(file(b)));
-  const s = subjects[all.indexOf(subject)]!;
-  return [
-    ...functionsAgree(s, subjects),
-    ...clientNamesAreSound(s, subjects),
-    ...clientTypesCanBeWritten(s, subjects),
-  ];
+  return functionsAgree(subjects[all.indexOf(subject)]!, subjects);
 }
 
 test("a call that two blueprints list has its function in the first blueprint's client, and the other client re-exports it", async () => {
@@ -100,15 +91,26 @@ test("a call that two blueprints give different inputs is refused in both", () =
   expect(check(b, [a, b])).toEqual([error]);
 });
 
+test("a call that two blueprints give different outputs is refused in both", () => {
+  const a = fixture("cloudflare/fixture/a", { name: "A" });
+  const b = fixture("cloudflare/fixture/b", {
+    name: "B",
+    calls: [getThing({ returns: [{ path: "result.amount", field: "size" }] })],
+  });
+  const error = `call ${GET} has different outputs in cloudflare/fixture/a, cloudflare/fixture/b. A call shared by two blueprints must have the same output in each.`;
+  expect(check(a, [a, b])).toEqual([error]);
+  expect(check(b, [a, b])).toEqual([error]);
+});
+
 test("two calls with one function name are refused", () => {
   const a = fixture("cloudflare/fixture/a", { name: "A" });
   const b = fixture("cloudflare/fixture/b", {
     name: "B",
     calls: [call(PUT, { function: "getThing", sends: getThing().sends })],
   });
-  expect(check(b, [a, b])).toContainEqual(
-    `calls ${GET} and ${PUT} have the same function name getThing`,
-  );
+  const error = `calls ${GET} and ${PUT} have the same function name getThing`;
+  expect(check(a, [a, b])).toEqual([error]);
+  expect(check(b, [a, b])).toEqual([error]);
 });
 
 test("a call that sends one field in the path and in the body has one input member, sent in both places", async () => {
@@ -137,26 +139,32 @@ test("a call that sends one field in the path and in the body has one input memb
   expect(source).toContain("body: { id: input.id, size: input.size }");
 });
 
-test("a call that sends one name in two places for different values is a check error, and its client isn't generated", async () => {
-  const conflict = call(PUT, {
-    function: "putThing",
-    sends: [
-      { path: "account_id", field: "account_id", in: "path" },
-      { path: "id", field: "id", in: "path" },
-      { path: "id", field: "size" },
+test("a call that sends one name in two places for different values fails to generate its client", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    name: "A",
+    calls: [
+      call(PUT, {
+        function: "putThing",
+        sends: [
+          { path: "account_id", field: "account_id", in: "path" },
+          { path: "id", field: "id", in: "path" },
+          { path: "id", field: "size" },
+        ],
+      }),
     ],
   });
-  const a = fixture("cloudflare/fixture/a", { name: "A", calls: [conflict] });
-  const b = fixture("cloudflare/fixture/b", { name: "B", calls: [conflict] });
-  const error = `can't write the client's types: call ${PUT}: ${PUT} sends id in the path and the body with different values. A name in two places must send the same field in each.`;
-  expect(check(a, [a, b])).toEqual([error]);
-  expect(check(b, [a, b])).toEqual([error]);
-
   const { generated, failed } = await clients([
     file(a),
     file(fixture("cloudflare/fixture/c", { name: "C" })),
   ]);
-  expect([...failed.keys()]).toEqual(["blueprints/cloudflare/fixture/a.json"]);
+  expect(failed).toEqual(
+    new Map([
+      [
+        "blueprints/cloudflare/fixture/a.json",
+        `${PUT} sends id in the path and the body with different values. A name in two places must send the same field in each.`,
+      ],
+    ]),
+  );
   expect([...generated.keys()]).toEqual(["blueprints/cloudflare/fixture/c.ts"]);
 });
 
@@ -211,40 +219,19 @@ test("a value type's name starts with the resource's name, so that it doesn't hi
   expect(source).toContain('export type BucketClass = "A";');
 });
 
-test("names that aren't identifiers, reserved words, globals, or that two things share are check errors", () => {
+test("a client that would declare a name twice fails to generate", async () => {
   const a = fixture("cloudflare/fixture/a", {
     name: "Thing",
-    fields: [
-      ...fields(),
-      field("thing", { type: "enum", values: ["x"] }),
-      field("input", { type: "enum", values: ["x"] }),
-    ],
-    calls: [
-      getThing({ function: "delete" }),
-      call(PUT, { function: "thing", sends: getThing().sends }),
-    ],
+    fields: [...fields(), field("input", { type: "enum", values: ["x"] })],
+    calls: [call(PUT, { function: "thing", sends: getThing().sends })],
   });
-  expect(check(a, [a])).toEqual([
-    `the function of ${GET} has the name delete, which is a reserved word`,
-    `the type of the values of thing, the resource's type have the same name Thing in the client`,
-    `the type of the values of input, the input of ${PUT} have the same name ThingInput in the client`,
-  ]);
-
-  const invalid = fixture("cloudflare/fixture/a", { name: "R2-Thing" });
-  expect(check(invalid, [invalid])).toEqual([
-    `the resource's type has the name "R2-Thing", which isn't a TypeScript identifier`,
-  ]);
-
-  const globals = fixture("cloudflare/fixture/a", {
-    name: "Request",
-    calls: [getThing({ function: "fetch" })],
-  });
-  expect(check(globals, [globals])).toEqual([
-    `the function of ${GET} has the name fetch, which would hide the global fetch in the code that imports it`,
-  ]);
-
-  const used = fixture("cloudflare/fixture/a", { name: "Record" });
-  expect(check(used, [used])).toEqual([
-    "the resource's type has the name Record, which the client uses for the global type",
-  ]);
+  const { failed } = await clients([file(a)]);
+  expect(failed).toEqual(
+    new Map([
+      [
+        "blueprints/cloudflare/fixture/a.json",
+        "the client would declare ThingInput more than once",
+      ],
+    ]),
+  );
 });

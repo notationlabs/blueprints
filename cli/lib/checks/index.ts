@@ -1,5 +1,4 @@
 import { readBlueprints } from "../files/blueprints.ts";
-import { clientNamesAreSound, clientTypesCanBeWritten } from "./client.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
 import {
   readCallsMap,
@@ -39,8 +38,6 @@ const CHECKS: Check[] = [
   referencedFieldsExist,
   functionsAgree,
   pathParamsAreSent,
-  clientNamesAreSound,
-  clientTypesCanBeWritten,
 ];
 
 /** Each blueprint file with its errors. */

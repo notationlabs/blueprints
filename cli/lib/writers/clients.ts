@@ -81,72 +81,6 @@ function functionOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
   ].join("\n");
 }
 
-export type ClientName = {
-  name: string;
-  what: string;
-  kind: "import" | "resource" | "generated";
-};
-
-/**
- * Each name that a blueprint's client declares, imports or re-exports, with
- * what it is. The resource's type has the provider's name for the resource,
- * and the generator makes up the other names that the client declares. The
- * client of a blueprint that lists a REST call has the call's function and its
- * input and output types, whether it owns the call or re-exports them from the
- * owner.
- */
-export function clientNames(blueprint: Blueprint): ClientName[] {
-  const named = (name: string, what: string, kind: ClientName["kind"]) => ({
-    name,
-    what,
-    kind,
-  });
-  const functions = blueprint.calls.filter(hasGeneratedFunction);
-  return [
-    named("BlueprintError", "the import of BlueprintError", "import"),
-    ...(functions.length > 0
-      ? [
-          named("call", "the import of the transport's call", "import"),
-          named("CallOptions", "the import of CallOptions", "import"),
-        ]
-      : []),
-    ...[...valueTypes(blueprint)].map(([fieldPath, { name }]) =>
-      named(name, `the type of the values of ${fieldPath}`, "generated"),
-    ),
-    named(blueprint.name, "the resource's type", "resource"),
-    named("errors", "the errors", "generated"),
-    ...functions.flatMap((c) => {
-      const fn = c.function!;
-      return [
-        named(fn, `the function of ${c.name}`, "generated"),
-        named(`${capitalise(fn)}Input`, `the input of ${c.name}`, "generated"),
-        named(
-          `${capitalise(fn)}Output`,
-          `the output of ${c.name}`,
-          "generated",
-        ),
-      ];
-    }),
-  ];
-}
-
-/**
- * The types of a blueprint's client, without its functions' code. It throws
- * when a type can't be written.
- */
-export function clientTypes(blueprint: Blueprint) {
-  const values = valueTypes(blueprint);
-  resourceType(blueprint, values);
-  for (const call of blueprint.calls.filter(hasGeneratedFunction)) {
-    try {
-      requestOf(blueprint, call, values);
-      responseOf(blueprint, call, values);
-    } catch (error) {
-      throw new Error(`call ${call.name}: ${(error as Error).message}`);
-    }
-  }
-}
-
 // Each REST call of a service has its function in one file. That is the file
 // of the first blueprint, by path, that lists the call.
 function functionOwners(files: BlueprintFile[]) {
@@ -187,6 +121,26 @@ function clientSource(
     }
     imports.push(
       `import { call, type CallOptions } from "${importPath(target, transport)}";`,
+    );
+  }
+  const names = [
+    "BlueprintError",
+    ...(own.length > 0 ? ["call", "CallOptions"] : []),
+    ...[...values.values()].map((v) => v.name),
+    blueprint.name,
+    "errors",
+    ...functions.flatMap((c) => [
+      c.function!,
+      `${capitalise(c.function!)}Input`,
+      `${capitalise(c.function!)}Output`,
+    ]),
+  ];
+  const clashes = [
+    ...new Set(names.filter((name, i) => names.indexOf(name) !== i)),
+  ];
+  if (clashes.length > 0) {
+    throw new Error(
+      `the client would declare ${clashes.join(", ")} more than once`,
     );
   }
   const reexports = shared.map((c) => {

@@ -26,7 +26,7 @@ function failure(failed: Map<string, string>) {
     ([filePath, message]) => `  - ${filePath}: ${message}`,
   );
   return new Error(
-    `Can't generate the clients of these blueprints. Run \`pok check\` for their errors.\n${lines.join("\n")}`,
+    `Can't generate the clients of these blueprints:\n${lines.join("\n")}`,
   );
 }
 

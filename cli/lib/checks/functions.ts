@@ -1,15 +1,15 @@
 import type { Call } from "../../../schema/index.d.ts";
 import { serviceIdOf } from "../files/services.ts";
 import { isRestCall, operationKey } from "../queries/calls.ts";
-import { requestOf, valueTypes } from "../writers/client-types.ts";
+import { requestOf, responseOf, valueTypes } from "../writers/client-types.ts";
 import type { Check, Subject } from "./subject.ts";
 
 type Listing = { subject: Subject; call: Call };
 
-// Each value type is written as its literals rather than its alias name, so
-// that the inputs of two blueprints compare by structure. The input is an
-// error when it can't be written.
-const input = ({ subject, call }: Listing) => {
+// The input and output types of a listed call. Each value type is written as
+// its literals rather than its alias name, so that the types of two blueprints
+// compare by structure. The types are an error when they can't be written.
+const types = ({ subject, call }: Listing) => {
   const values = new Map(
     [...valueTypes(subject.blueprint)].map(([path, { source }]) => [
       path,
@@ -17,60 +17,70 @@ const input = ({ subject, call }: Listing) => {
     ]),
   );
   try {
-    return { type: requestOf(subject.blueprint, call, values).type };
+    return {
+      input: requestOf(subject.blueprint, call, values).type,
+      output: responseOf(subject.blueprint, call, values),
+    };
   } catch (error) {
     return { error: (error as Error).message };
   }
 };
 
 // Two blueprints of a service can list the same REST call. Every blueprint
-// that lists a call gives it the same function name and the same input, and
+// that lists a call gives it the same function name, input and output, and
 // two calls don't share a function name. The subject gets the errors of the
-// calls that it lists.
+// groups that it is in.
 export const functionsAgree: Check = (subject, all) => {
   const service = serviceIdOf(subject.blueprint.id);
-  const groups = Map.groupBy(
-    all
-      .filter((s) => serviceIdOf(s.blueprint.id) === service)
-      .flatMap((s) =>
-        s.blueprint.calls
-          .filter(isRestCall)
-          .map((call): Listing => ({ subject: s, call })),
-      ),
-    ({ call }) => operationKey(call.name),
-  );
-  const listsCall = (listings: Listing[]) =>
-    listings.some((l) => l.subject === subject);
+  const listings = all
+    .filter((s) => serviceIdOf(s.blueprint.id) === service)
+    .flatMap((s) =>
+      s.blueprint.calls
+        .filter(isRestCall)
+        .map((call): Listing => ({ subject: s, call })),
+    );
+  const hasSubject = (group: Listing[]) =>
+    group.some((l) => l.subject === subject);
   const errors: string[] = [];
-  const owners = new Map<string, Listing[]>();
-  for (const listings of groups.values()) {
-    const name = listings[0]!.call.name;
-    const ids = listings.map((l) => l.subject.blueprint.id).join(", ");
-    const functions = new Set(listings.map((l) => l.call.function));
-    if (listsCall(listings) && functions.size > 1) {
+
+  const byCall = Map.groupBy(listings, ({ call }) => operationKey(call.name));
+  for (const group of byCall.values()) {
+    if (!hasSubject(group)) continue;
+    const name = group[0]!.call.name;
+    const ids = group.map((l) => l.subject.blueprint.id).join(", ");
+    const functions = new Set(group.map((l) => l.call.function));
+    if (functions.size > 1) {
       errors.push(
         `call ${name} has different function names in ${ids}: ${[...functions].join(", ")}`,
       );
     }
-    if (listsCall(listings) && listings.length > 1) {
-      const inputs = listings.map(input);
-      const types = new Set(inputs.flatMap((i) => i.type ?? []));
-      // `clientTypesCanBeWritten` reports an input that can't be written, on
-      // its own blueprint. The other inputs can't be compared with it.
-      if (inputs.every((i) => i.type !== undefined) && types.size > 1) {
+    if (group.length < 2) continue;
+    // A blueprint whose types can't be written fails to generate its client,
+    // and its types can't be compared with the others.
+    const written = group.map(types);
+    if (written.some((t) => "error" in t)) continue;
+    for (const part of ["input", "output"] as const) {
+      if (new Set(written.map((t) => t[part])).size > 1) {
         errors.push(
-          `call ${name} has different inputs in ${ids}. A call shared by two blueprints must have the same input in each.`,
+          `call ${name} has different ${part}s in ${ids}. A call shared by two blueprints must have the same ${part} in each.`,
         );
       }
     }
-    for (const fn of functions) {
-      const owner = owners.get(fn!);
-      if (!owner) owners.set(fn!, listings);
-      else if (listsCall(owner) || listsCall(listings)) {
-        errors.push(
-          `calls ${owner[0]!.call.name} and ${name} have the same function name ${fn}`,
-        );
-      }
+  }
+
+  const named = listings.filter((l) => l.call.function !== undefined);
+  const byFunction = Map.groupBy(named, ({ call }) => call.function!);
+  for (const [fn, group] of byFunction) {
+    if (!hasSubject(group)) continue;
+    const calls = [...new Set(group.map((l) => operationKey(l.call.name)))];
+    if (calls.length > 1) {
+      const names = calls.map(
+        (key) =>
+          group.find((l) => operationKey(l.call.name) === key)!.call.name,
+      );
+      errors.push(
+        `calls ${names.join(" and ")} have the same function name ${fn}`,
+      );
     }
   }
   return errors;
