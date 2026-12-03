@@ -187,6 +187,93 @@ export type LogGroup = {
 export const errors = {
   CreateLogGroup: [
     {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'logGroupName' failed to satisfy constraint: Member must not be null",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "Invalid LogGroup or LogStream, both must have length less than or equal to 512.",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Log groups starting with AWS/ are reserved for AWS.",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "2 validation errors detected: Value at 'logGroupName' failed to satisfy constraint: Member must have length greater than or equal to 1; Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'logGroupClass' failed to satisfy constraint: Member must satisfy enum value set: [ESSENTIALS, INFREQUENT_ACCESS, DELIVERY, STANDARD]",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "The specified KMS Key Id could not be found.",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "Invalid key usage specified, only encrypt/decrypt are supported.",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "The specified KMS Key Id is not in active state",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'tags' failed to satisfy constraint: Member must have length greater than or equal to 1",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'tags' failed to satisfy constraint: Member must have length less than or equal to 50",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'tags' failed to satisfy constraint: Map keys must satisfy constraint: [Member must have length less than or equal to 128, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: ^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]+)$]",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Tags starting with 'AWS:' are reserved for AWS use.",
+    },
+    {
       kind: "already exists",
       code: "ResourceAlreadyExistsException",
       status: 400,
@@ -332,6 +419,13 @@ export const errors = {
   ],
   PutRetentionPolicy: [
     {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "Invalid retention value. Valid values are: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]",
+    },
+    {
       kind: "refused",
       code: "ValidationException",
       status: 400,
@@ -405,6 +499,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   AssociateKmsKey: [
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "The specified KMS Key Id could not be found.",
+    },
     { kind: "invalid input", code: "ValidationException", status: 400 },
     {
       kind: "invalid input",
@@ -475,6 +575,33 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   TagResource: [
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'tags' failed to satisfy constraint: Member must have length greater than or equal to 1",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'tags' failed to satisfy constraint: Map keys must satisfy constraint: [Member must have length less than or equal to 128, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: ^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]+)$]",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'tags' failed to satisfy constraint: Map value must satisfy constraint: [Member must have length less than or equal to 256, Member must have length greater than or equal to 0, Member must satisfy regular expression pattern: ^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$]",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Tags starting with 'AWS:' are reserved for AWS use.",
+    },
     {
       kind: "quota",
       code: "InvalidParameterException",
@@ -648,6 +775,19 @@ export const errors = {
   ],
   PutDataProtectionPolicy: [
     {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Policy Version is required",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message:
+        "Log group '{log_group_name}' for owner '{account_id}' cannot be found",
+    },
+    {
       kind: "refused",
       code: "ValidationException",
       status: 400,
@@ -685,6 +825,13 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   GetDataProtectionPolicy: [
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message:
+        "Log group '{log_group_name}' for owner '{account_id}' cannot be found",
+    },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
@@ -716,6 +863,13 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DeleteDataProtectionPolicy: [
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message:
+        "Log group '{log_group_name}' for owner '{account_id}' cannot be found",
+    },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
@@ -747,6 +901,18 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   PutIndexPolicy: [
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Policy document contains invalid JSON format.",
+    },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "Log group cannot be found.",
+    },
     {
       kind: "refused",
       code: "ValidationException",
@@ -785,6 +951,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DescribeIndexPolicies: [
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "Log group cannot be found.",
+    },
     { kind: "quota", code: "LimitExceededException" },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
@@ -817,6 +989,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DeleteIndexPolicy: [
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "Log group cannot be found.",
+    },
     { kind: "quota", code: "LimitExceededException" },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
@@ -849,6 +1027,65 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   PutTransformer: [
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length greater than or equal to 1",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length less than or equal to 20",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "Transformer config should begin with parser. Allowed parsers are {parser_names}",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "Log processor {processor_type} must be in the first position of the processor list",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Transformer config should have a maximum of 1 built in parser",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "Transformer config should have a maximum of 1 {processor_type} processors",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Processor cannot be null",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "Processor can only be of a single type",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "No definition for key '{pattern}' found",
+    },
     {
       kind: "refused",
       code: "ValidationException",
@@ -1035,6 +1272,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DeleteResourcePolicy: [
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "No policy found for ResourceArn",
+    },
     {
       kind: "refused",
       code: "OperationAbortedException",

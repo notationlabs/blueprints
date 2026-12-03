@@ -309,6 +309,13 @@ export const errors = {
   ],
   putBucketCors: [
     {
+      kind: "invalid input",
+      code: "10029",
+      status: 400,
+      message:
+        "CORS rules contain an unrecognized field. Each rule accepts id, allowed.origins, allowed.methods, allowed.headers, exposeHeaders and maxAgeSeconds.",
+    },
+    {
       kind: "not found",
       code: "10006",
       status: 404,
@@ -391,6 +398,33 @@ export const errors = {
     },
   ],
   putBucketLifecycle: [
+    {
+      kind: "invalid input",
+      code: "10061",
+      status: 400,
+      message:
+        "Invalid Lifecycle Configuration: Each rule must have a transition specified.",
+    },
+    {
+      kind: "invalid input",
+      code: "10061",
+      status: 400,
+      message: "Invalid Lifecycle Configuration: Rule IDs must be unique.",
+    },
+    {
+      kind: "invalid input",
+      code: "10061",
+      status: 400,
+      message:
+        "Invalid Bucket Lifecycle Rule Configuration: Rule IDs must not be empty.",
+    },
+    {
+      kind: "invalid input",
+      code: "10061",
+      status: 400,
+      message:
+        "Invalid Lifecycle Configuration: Rule IDs must be at most 255 characters.",
+    },
     {
       kind: "not found",
       code: "10006",
@@ -606,6 +640,18 @@ export const errors = {
     },
   ],
   putSippy: [
+    {
+      kind: "invalid input",
+      code: "10063",
+      status: 400,
+      message: "Invalid upstream credentials",
+    },
+    {
+      kind: "invalid input",
+      code: "10063",
+      status: 400,
+      message: "Invalid R2 credentials",
+    },
     {
       kind: "invalid input",
       code: "10063",

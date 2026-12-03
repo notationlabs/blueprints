@@ -99,3 +99,34 @@ test("a value that isn't an error object matches nothing", () => {
   ).toBeUndefined();
   expect(match(logGroup.PutRetentionPolicy, null)).toBeUndefined();
 });
+
+test("an error that a field's refusal describes matches the refusal's entry", () => {
+  const unique = cloudflare(
+    400,
+    10061,
+    "Invalid Lifecycle Configuration: Rule IDs must be unique.",
+  );
+  expect(match(bucket.putBucketLifecycle, unique)).toEqual({
+    kind: "invalid input",
+    code: "10061",
+    status: 400,
+    message: "Invalid Lifecycle Configuration: Rule IDs must be unique.",
+  });
+
+  const retention = aws(
+    "InvalidParameterException",
+    400,
+    "Invalid retention value. Valid values are: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]",
+  );
+  expect(match(logGroup.PutRetentionPolicy, retention)).toMatchObject({
+    kind: "invalid input",
+    message: retention.message,
+  });
+  // The entry in errors has no message, so it still matches the error on a
+  // call that the refusal doesn't name.
+  expect(match(logGroup.CreateLogGroup, retention)).toEqual({
+    kind: "invalid input",
+    code: "InvalidParameterException",
+    status: 400,
+  });
+});

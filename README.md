@@ -41,7 +41,7 @@ Blueprints contain citations to canonical sources (such as the provider's docs) 
 Each blueprint has a client beside it, such as `blueprints/aws/logs/log-group.ts` beside `log-group.json`. `pok generate` writes the clients from the blueprints. Nobody edits them. `pok test` generates them before it runs the tests, and `pok check` fails when a client is out of date with its blueprint.
 
 A client has:
-- `errors`: the blueprint's errors, grouped by call. Look up an error that a call threw with `match(errors.<call>, error)`. It returns the blueprint's entry, or `undefined` when the blueprint doesn't list the error.
+- `errors`: the blueprint's errors, grouped by call. Look up an error that a call threw with `match(errors.<call>, error)`. It returns the blueprint's entry, or `undefined` when the blueprint doesn't list the error. A call's entries also include each error that another part of the blueprint, such as a field's `refuses`, gives a message of its own. These entries come first, so `match` returns the more specific entry.
 - a type for each field that has a list of accepted values, such as `RetentionInDays`.
 - a type for the resource, with the fields of all of its calls.
 - for a REST API, a function for each call, named by the call's `function` in the blueprint. The function sends its input through the provider's transport, such as `blueprints/cloudflare/transport.ts`. The transport is written by hand.
