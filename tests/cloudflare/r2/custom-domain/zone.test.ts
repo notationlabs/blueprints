@@ -1,13 +1,20 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
 import {
-  api,
+  createCustomDomain,
+  deleteCustomDomain,
+  listCustomDomains,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
+  ok,
   otherZoneId,
+  settle,
   zoneId,
-  type ApiResponse,
+  type Failure,
 } from "./helpers";
 
 const buckets: string[] = [];
@@ -45,23 +52,20 @@ const formatInvalid = refusal(400, 10074, "Domain format is invalid.");
 async function attachRefused(
   bucket: string,
   body: { domain: string; zoneId: string; enabled: boolean },
-): Promise<ApiResponse> {
-  const res = await api("POST", `/${bucket}/domains/custom`, { body });
-  if (res.body.success) {
-    await api(
-      "DELETE",
-      `/${bucket}/domains/custom/${encodeURIComponent(res.body.result.domain)}`,
-    );
+): Promise<Failure> {
+  const input = { account_id: accountId, bucket_name: bucket };
+  const res = await settle(createCustomDomain({ ...input, ...body }));
+  if (res.ok) {
+    await deleteCustomDomain({ ...input, domain: res.body.result.domain });
     throw new Error(`${body.domain} was accepted: ${JSON.stringify(res)}`);
   }
-  return res;
+  return { status: res.status, body: res.body };
 }
 
 async function expectNoDomains(bucket: string): Promise<void> {
-  expect(await api("GET", `/${bucket}/domains/custom`)).toEqual({
-    status: 200,
-    body: { success: true, errors: [], messages: [], result: { domains: [] } },
-  });
+  expect(
+    await listCustomDomains({ account_id: accountId, bucket_name: bucket }),
+  ).toEqual(ok({ domains: [] }));
 }
 
 test("a zone id that doesn't exist is refused with 400 and code 10057", async () => {
@@ -132,28 +136,21 @@ test("a domain with a trailing dot is refused as outside the zone", async () => 
 test("a domain three labels below the zone is accepted", async () => {
   const bucket = await makeBucket("cdom-zone");
   buckets.push(bucket);
+  const input = { account_id: accountId, bucket_name: bucket };
   const domain = `a.b.${domainName("deep")}`;
-  const res = await api("POST", `/${bucket}/domains/custom`, {
-    body: { domain, zoneId, enabled: true },
-  });
+  const res = await settle(
+    createCustomDomain({ ...input, domain, zoneId, enabled: true }),
+  );
   try {
     expect(res).toEqual({
-      status: 200,
-      body: {
-        success: true,
-        errors: [],
-        messages: [],
-        result: { domain, enabled: true, zoneId },
-      },
+      ok: true,
+      body: ok({ domain, enabled: true, zoneId }),
     });
   } finally {
-    if (res.body.success) {
-      expect(
-        await api("DELETE", `/${bucket}/domains/custom/${domain}`),
-      ).toEqual({
-        status: 200,
-        body: { success: true, errors: [], messages: [], result: { domain } },
-      });
+    if (res.ok) {
+      expect(await deleteCustomDomain({ ...input, domain })).toEqual(
+        ok({ domain }),
+      );
     }
   }
 });

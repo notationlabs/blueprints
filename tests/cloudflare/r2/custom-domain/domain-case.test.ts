@@ -1,9 +1,18 @@
 import { test, expect, afterAll } from "vitest";
 import {
-  api,
+  createCustomDomain,
+  deleteCustomDomain,
+  getCustomDomain,
+  listCustomDomains,
+  updateCustomDomain,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   deleteBucketAndDomains,
   domainName,
+  failure,
   makeBucket,
+  ok,
   zoneId,
   zoneName,
 } from "./helpers";
@@ -29,7 +38,7 @@ const notFound = {
 test("a domain with uppercase letters is refused with a zone id error", async () => {
   const bucket = await makeBucket("cd-case");
   buckets.push(bucket);
-  const path = `/${bucket}/domains/custom`;
+  const on = { account_id: accountId, bucket_name: bucket };
   const invalidZone = {
     status: 400,
     body: {
@@ -42,9 +51,9 @@ test("a domain with uppercase letters is refused with a zone id error", async ()
 
   const upperLabel = domainName("case").replace("bp-case", "BP-Case");
   expect(
-    await api("POST", path, {
-      body: { domain: upperLabel, zoneId, enabled: true },
-    }),
+    await failure(
+      createCustomDomain({ ...on, domain: upperLabel, zoneId, enabled: true }),
+    ),
   ).toEqual(invalidZone);
 
   const upperZone = domainName("case").replace(
@@ -52,54 +61,38 @@ test("a domain with uppercase letters is refused with a zone id error", async ()
     zoneName.toUpperCase(),
   );
   expect(
-    await api("POST", path, {
-      body: { domain: upperZone, zoneId, enabled: true },
-    }),
+    await failure(
+      createCustomDomain({ ...on, domain: upperZone, zoneId, enabled: true }),
+    ),
   ).toEqual(invalidZone);
 
-  expect((await api("GET", path)).body.result).toEqual({ domains: [] });
+  expect((await listCustomDomains(on)).result).toEqual({ domains: [] });
 });
 
 test("an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it", async () => {
   const bucket = await makeBucket("cd-case");
   buckets.push(bucket);
-  const path = `/${bucket}/domains/custom`;
+  const on = { account_id: accountId, bucket_name: bucket };
   const domain = domainName("case");
   const upper = domain.toUpperCase();
 
-  const attached = await api("POST", path, {
-    body: { domain, zoneId, enabled: true },
-  });
-  expect(attached.status).toBe(200);
+  await createCustomDomain({ ...on, domain, zoneId, enabled: true });
 
-  expect(await api("GET", `${path}/${upper}`)).toEqual(notFound);
+  expect(await failure(getCustomDomain({ ...on, domain: upper }))).toEqual(
+    notFound,
+  );
 
   // The PUT echoes the name as sent and reports success, but the stored
   // domain stays enabled.
   expect(
-    await api("PUT", `${path}/${upper}`, { body: { enabled: false } }),
-  ).toEqual({
-    status: 200,
-    body: {
-      success: true,
-      errors: [],
-      messages: [],
-      result: { domain: upper, enabled: false },
-    },
-  });
-  const afterPut = await api("GET", `${path}/${domain}`);
-  expect(afterPut.body.result.enabled).toBe(true);
+    await updateCustomDomain({ ...on, domain: upper, enabled: false }),
+  ).toEqual(ok({ domain: upper, enabled: false }));
+  const afterPut = await getCustomDomain({ ...on, domain });
+  expect(afterPut.result.enabled).toBe(true);
 
-  expect(await api("DELETE", `${path}/${upper}`)).toEqual({
-    status: 200,
-    body: {
-      success: true,
-      errors: [],
-      messages: [],
-      result: { domain: upper },
-    },
-  });
-  const afterDelete = await api("GET", `${path}/${domain}`);
-  expect(afterDelete.status).toBe(200);
-  expect(afterDelete.body.result.domain).toBe(domain);
+  expect(await deleteCustomDomain({ ...on, domain: upper })).toEqual(
+    ok({ domain: upper }),
+  );
+  const afterDelete = await getCustomDomain({ ...on, domain });
+  expect(afterDelete.result.domain).toBe(domain);
 });

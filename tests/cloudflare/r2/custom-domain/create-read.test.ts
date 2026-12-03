@@ -1,9 +1,15 @@
 import { test, expect, afterAll } from "vitest";
 import {
-  api,
+  createCustomDomain,
+  getCustomDomain,
+  listCustomDomains,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
+  ok,
   zoneId,
   zoneName,
 } from "./helpers";
@@ -16,26 +22,23 @@ afterAll(async () => {
   }
 });
 
-function ok(result: unknown) {
-  return {
-    status: 200,
-    body: { success: true, errors: [], messages: [], result },
-  };
-}
-
 test("an attached custom domain is returned by the POST and read at once by GET list and GET item, without minTLS or ciphers", async () => {
   const name = await makeBucket("cd-cr");
   buckets.push(name);
   const domain = domainName("cr");
+  const on = { account_id: accountId, bucket_name: name };
 
-  const created = await api("POST", `/${name}/domains/custom`, {
-    body: { domain, zoneId, enabled: true },
+  const created = await createCustomDomain({
+    ...on,
+    domain,
+    zoneId,
+    enabled: true,
   });
   expect(created).toEqual(ok({ domain, enabled: true, zoneId }));
 
   // The reads run straight after the POST. They already show the domain.
-  const list = await api("GET", `/${name}/domains/custom`);
-  const item = await api("GET", `/${name}/domains/custom/${domain}`);
+  const list = await listCustomDomains(on);
+  const item = await getCustomDomain({ ...on, domain });
 
   // A new domain starts with ssl "initializing" or "pending".
   const status = {
@@ -45,21 +48,24 @@ test("an attached custom domain is returned by the POST and read at once by GET 
   const read = { domain, status, zoneId, zoneName, enabled: true };
   expect(list).toEqual(ok({ domains: [read] }));
   expect(item).toEqual(ok(read));
-  expect(item.body.result).not.toHaveProperty("minTLS");
-  expect(item.body.result).not.toHaveProperty("ciphers");
+  expect(item.result).not.toHaveProperty("minTLS");
+  expect(item.result).not.toHaveProperty("ciphers");
 });
 
 test("a POST with enabled false attaches the domain disabled", async () => {
   const name = await makeBucket("cd-off");
   buckets.push(name);
   const domain = domainName("off");
+  const on = { account_id: accountId, bucket_name: name };
 
-  const created = await api("POST", `/${name}/domains/custom`, {
-    body: { domain, zoneId, enabled: false },
+  const created = await createCustomDomain({
+    ...on,
+    domain,
+    zoneId,
+    enabled: false,
   });
   expect(created).toEqual(ok({ domain, enabled: false, zoneId }));
 
-  const item = await api("GET", `/${name}/domains/custom/${domain}`);
-  expect(item.status).toBe(200);
-  expect(item.body.result.enabled).toBe(false);
+  const item = await getCustomDomain({ ...on, domain });
+  expect(item.result.enabled).toBe(false);
 });

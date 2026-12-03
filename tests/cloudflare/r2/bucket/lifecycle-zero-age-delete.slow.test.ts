@@ -1,8 +1,16 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { accountId, api, bucketName, client, deleteBucket } from "./helpers";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  createBucket,
+  getBucketLifecycle,
+  putBucketLifecycle,
+  type PutBucketLifecycleInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, removeBucket } from "./helpers";
 
 const name = bucketName("lc-zero-age");
+const bucket = { account_id: accountId, bucket_name: name };
 const pollMinutes = Number(process.env.LIFECYCLE_POLL_MINUTES ?? 180);
 
 // Each prefix holds one object. "keep/" has no rule and is the control that
@@ -12,7 +20,7 @@ const rules = [
   { id: "zero", prefix: "zero/", maxAge: 0 },
   { id: "neg", prefix: "neg/", maxAge: -1 },
   { id: "one", prefix: "one/", maxAge: 1 },
-].map(({ id, prefix, maxAge }) => ({
+].map(({ id, prefix, maxAge }): PutBucketLifecycleInput["rules"][number] => ({
   id,
   enabled: true,
   conditions: { prefix },
@@ -21,14 +29,14 @@ const rules = [
 const keys = ["zero/a.txt", "neg/a.txt", "one/a.txt", "keep/a.txt"];
 
 beforeAll(async () => {
-  await client.r2.buckets.create({ account_id: accountId, name });
+  await createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
-  await deleteBucket(name);
+  await removeBucket(name);
 });
 
-// The helper's `api` sends a JSON body, so object uploads use fetch directly.
+// The transport sends a JSON body, so object uploads use fetch directly.
 async function putObject(key: string) {
   const response = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${name}/objects/${encodeURIComponent(key)}`,
@@ -45,9 +53,11 @@ async function putObject(key: string) {
 }
 
 async function listKeys(): Promise<string[]> {
-  const list = await api("GET", `/${name}/objects`);
-  expect(list.status).toBe(200);
-  return (list.body.result as { key: string }[]).map(({ key }) => key).sort();
+  const list = await call(
+    "GET /accounts/{account_id}/r2/buckets/{bucket_name}/objects",
+    { path: bucket },
+  );
+  return (list.result as { key: string }[]).map(({ key }) => key).sort();
 }
 
 // R2 runs lifecycle deletes at times it doesn't publish. In one run all three
@@ -58,11 +68,11 @@ test(
   "R2 deletes objects under delete rules with maxAge 0 and -1 by the time it deletes one under maxAge 1, and keeps the control outside the rules",
   { timeout: (pollMinutes + 5) * 60_000 },
   async () => {
-    const put = await api("PUT", `/${name}/lifecycle`, { body: { rules } });
-    expect(put).toMatchObject({ status: 200, body: { success: true } });
-    const got = await api("GET", `/${name}/lifecycle`);
-    expect(got.body.result.rules).toEqual(expect.arrayContaining(rules));
-    expect(got.body.result.rules).toHaveLength(rules.length);
+    const put = await putBucketLifecycle({ ...bucket, rules });
+    expect(put).toMatchObject({ success: true });
+    const got = await getBucketLifecycle(bucket);
+    expect(got.result.rules).toEqual(expect.arrayContaining(rules));
+    expect(got.result.rules).toHaveLength(rules.length);
 
     for (const key of keys) await putObject(key);
     expect(await listKeys()).toEqual([...keys].sort());

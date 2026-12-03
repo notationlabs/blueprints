@@ -1,9 +1,18 @@
 import { test, expect, afterAll } from "vitest";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  api,
+  createCustomDomain,
+  getCustomDomain,
+  listCustomDomains,
+  updateCustomDomain,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   deleteBucketAndDomains,
   domainName,
+  failure,
   makeBucket,
+  ok,
   otherZoneId,
   zoneId,
   zoneName,
@@ -32,59 +41,57 @@ const notWellFormed = {
 const C1 = "ECDHE-RSA-AES128-GCM-SHA256";
 const C2 = "ECDHE-ECDSA-AES128-GCM-SHA256";
 
-function ok(result: unknown) {
-  return {
-    status: 200,
-    body: { success: true, errors: [], messages: [], result },
-  };
-}
+type Item = { account_id: string; bucket_name: string; domain: string };
 
-// Attaches a new domain to a new bucket and returns the domain's item path.
-async function attach(
-  label: string,
-): Promise<{ domain: string; item: string }> {
+// Attaches a new domain to a new bucket and returns the domain's identifiers.
+async function attach(label: string): Promise<Item> {
   const bucket = await makeBucket(label);
   buckets.push(bucket);
+  const item = { account_id: accountId, bucket_name: bucket };
   const domain = domainName(label);
-  const res = await api("POST", `/${bucket}/domains/custom`, {
-    body: { domain, zoneId, enabled: true },
-  });
-  expect(res.status).toBe(200);
-  return { domain, item: `/${bucket}/domains/custom/${domain}` };
+  await createCustomDomain({ ...item, domain, zoneId, enabled: true });
+  return { ...item, domain };
+}
+
+// A PUT with a body that the types refuse, or with no body.
+function rawPut(item: Item, body?: unknown) {
+  return call(
+    "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
+    { path: item, body },
+  );
 }
 
 // The GET result without `status`, which changes while the certificate is issued.
-async function stored(item: string) {
-  const res = await api("GET", item);
-  expect(res.status).toBe(200);
-  const { status, ...rest } = res.body.result;
+async function stored(item: Item) {
+  const { status, ...rest } = (await getCustomDomain(item)).result;
   return rest;
 }
 
 test("a PUT that leaves out `enabled` turns a disabled domain back on", async () => {
-  const { domain, item } = await attach("cd-upd-en");
+  const item = await attach("cd-upd-en");
+  const { domain } = item;
 
-  for (const body of [{}, { minTLS: "1.2" }, { ciphers: [C1] }]) {
-    expect(await api("PUT", item, { body: { enabled: false } })).toEqual(
+  for (const body of [{}, { minTLS: "1.2" as const }, { ciphers: [C1] }]) {
+    expect(await updateCustomDomain({ ...item, enabled: false })).toEqual(
       ok({ domain, enabled: false }),
     );
-    const res = await api("PUT", item, { body });
-    expect(res.status).toBe(200);
-    expect(res.body.result.enabled).toBe(true);
+    const res = await updateCustomDomain({ ...item, ...body });
+    expect(res.result.enabled).toBe(true);
     expect((await stored(item)).enabled).toBe(true);
   }
 });
 
 test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS is also left out", async () => {
-  const { domain, item } = await attach("cd-upd-keep");
+  const item = await attach("cd-upd-keep");
+  const { domain } = item;
   const base = { domain, zoneId, zoneName };
 
   expect(
-    await api("PUT", item, { body: { minTLS: "1.1", ciphers: [C1, C2] } }),
+    await updateCustomDomain({ ...item, minTLS: "1.1", ciphers: [C1, C2] }),
   ).toEqual(ok({ domain, minTLS: "1.1", ciphers: [C1, C2], enabled: true }));
 
   // The result shows only the fields that were sent, plus `enabled`.
-  expect(await api("PUT", item, { body: { enabled: false } })).toEqual(
+  expect(await updateCustomDomain({ ...item, enabled: false })).toEqual(
     ok({ domain, enabled: false }),
   );
   expect(await stored(item)).toEqual({
@@ -94,9 +101,7 @@ test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS
     enabled: false,
   });
 
-  expect(await api("PUT", item, { body: {} })).toEqual(
-    ok({ domain, enabled: true }),
-  );
+  expect(await updateCustomDomain(item)).toEqual(ok({ domain, enabled: true }));
   expect(await stored(item)).toEqual({
     ...base,
     minTLS: "1.1",
@@ -104,7 +109,7 @@ test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS
     enabled: true,
   });
 
-  expect(await api("PUT", item, { body: { ciphers: [C2] } })).toEqual(
+  expect(await updateCustomDomain({ ...item, ciphers: [C2] })).toEqual(
     ok({ domain, ciphers: [C2], enabled: true }),
   );
   expect(await stored(item)).toEqual({
@@ -115,19 +120,19 @@ test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS
   });
 
   // A minTLS without ciphers removes the ciphers, even when minTLS is unchanged.
-  expect(await api("PUT", item, { body: { minTLS: "1.1" } })).toEqual(
+  expect(await updateCustomDomain({ ...item, minTLS: "1.1" })).toEqual(
     ok({ domain, minTLS: "1.1", enabled: true }),
   );
   expect(await stored(item)).toEqual({ ...base, minTLS: "1.1", enabled: true });
 });
 
 test("a PUT with no body is refused with 400 and changes nothing", async () => {
-  const { domain, item } = await attach("cd-upd-nobody");
-  await api("PUT", item, { body: { enabled: false, minTLS: "1.2" } });
+  const item = await attach("cd-upd-nobody");
+  await updateCustomDomain({ ...item, enabled: false, minTLS: "1.2" });
 
-  expect(await api("PUT", item)).toEqual(notWellFormed);
+  expect(await failure(rawPut(item))).toEqual(notWellFormed);
   expect(await stored(item)).toEqual({
-    domain,
+    domain: item.domain,
     zoneId,
     zoneName,
     minTLS: "1.2",
@@ -136,31 +141,35 @@ test("a PUT with no body is refused with 400 and changes nothing", async () => {
 });
 
 test("`enabled` is set to false and back to true, and a non-boolean `enabled` is refused with 400", async () => {
-  const { domain, item } = await attach("cd-upd-bool");
+  const item = await attach("cd-upd-bool");
+  const { domain } = item;
   const base = { domain, zoneId, zoneName };
 
-  expect(await api("PUT", item, { body: { enabled: false } })).toEqual(
+  expect(await updateCustomDomain({ ...item, enabled: false })).toEqual(
     ok({ domain, enabled: false }),
   );
   expect(await stored(item)).toEqual({ ...base, enabled: false });
 
-  expect(await api("PUT", item, { body: { enabled: true } })).toEqual(
+  expect(await updateCustomDomain({ ...item, enabled: true })).toEqual(
     ok({ domain, enabled: true }),
   );
   expect(await stored(item)).toEqual({ ...base, enabled: true });
 
-  await api("PUT", item, { body: { enabled: false } });
+  await updateCustomDomain({ ...item, enabled: false });
   for (const enabled of ["true", "false", 1, null]) {
-    expect(await api("PUT", item, { body: { enabled } })).toEqual(
-      notWellFormed,
-    );
+    expect(await failure(rawPut(item, { enabled }))).toEqual(notWellFormed);
   }
   expect(await stored(item)).toEqual({ ...base, enabled: false });
 });
 
 test("a PUT repeated with the same body gives the same result, and the next GET shows the change", async () => {
-  const { domain, item } = await attach("cd-upd-idem");
-  const body = { enabled: false, minTLS: "1.2", ciphers: [C1, C2] };
+  const item = await attach("cd-upd-idem");
+  const { domain } = item;
+  const body = {
+    enabled: false,
+    minTLS: "1.2" as const,
+    ciphers: [C1, C2],
+  };
   const expected = ok({
     domain,
     minTLS: "1.2",
@@ -168,7 +177,7 @@ test("a PUT repeated with the same body gives the same result, and the next GET 
     enabled: false,
   });
 
-  expect(await api("PUT", item, { body })).toEqual(expected);
+  expect(await updateCustomDomain({ ...item, ...body })).toEqual(expected);
   expect(await stored(item)).toEqual({
     domain,
     zoneId,
@@ -177,7 +186,7 @@ test("a PUT repeated with the same body gives the same result, and the next GET 
     ciphers: [C1, C2],
     enabled: false,
   });
-  expect(await api("PUT", item, { body })).toEqual(expected);
+  expect(await updateCustomDomain({ ...item, ...body })).toEqual(expected);
   expect(await stored(item)).toEqual({
     domain,
     zoneId,
@@ -189,8 +198,8 @@ test("a PUT repeated with the same body gives the same result, and the next GET 
 });
 
 test("a PUT ignores unknown properties and a `domain` or `zoneId` in the body", async () => {
-  const { domain, item } = await attach("cd-upd-extra");
-  const bucket = item.split("/")[1];
+  const item = await attach("cd-upd-extra");
+  const { domain } = item;
   const other = domainName("cd-upd-other");
 
   for (const body of [
@@ -199,9 +208,7 @@ test("a PUT ignores unknown properties and a `domain` or `zoneId` in the body", 
     { zoneId: "0".repeat(32) },
     { domain: other },
   ]) {
-    expect(await api("PUT", item, { body })).toEqual(
-      ok({ domain, enabled: true }),
-    );
+    expect(await rawPut(item, body)).toEqual(ok({ domain, enabled: true }));
   }
   expect(await stored(item)).toEqual({
     domain,
@@ -209,6 +216,6 @@ test("a PUT ignores unknown properties and a `domain` or `zoneId` in the body", 
     zoneName,
     enabled: true,
   });
-  const list = await api("GET", `/${bucket}/domains/custom`);
-  expect(list.body.result.domains.map((d: any) => d.domain)).toEqual([domain]);
+  const list = await listCustomDomains(item);
+  expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
 });

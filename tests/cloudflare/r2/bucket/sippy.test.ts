@@ -1,6 +1,15 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { api, accountId, bucketName, client, deleteBucket } from "./helpers";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  createBucket,
+  deleteSippy,
+  getSippy,
+  putSippy,
+  type Jurisdiction,
+  type PutSippyInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, ok, removeBucket, settle } from "./helpers";
 import {
   addCleanup,
   cleanUp,
@@ -18,7 +27,7 @@ const other = bucketName("sippy-other");
 // The eu bucket has the same name as the default-jurisdiction bucket, so that
 // the tests can show that a token for one doesn't work for the other.
 const eu = name;
-const euHeaders = { "cf-r2-jurisdiction": "eu" };
+const EU: Jurisdiction = "eu";
 
 let source: S3Source;
 let source2: S3Source;
@@ -27,16 +36,16 @@ let r2Other: R2Credentials;
 let r2Eu: R2Credentials;
 
 beforeAll(async () => {
-  await client.r2.buckets.create({ account_id: accountId, name });
-  addCleanup(() => deleteBucket(name));
-  await client.r2.buckets.create({ account_id: accountId, name: other });
-  addCleanup(() => deleteBucket(other));
-  await client.r2.buckets.create({
+  await createBucket({ account_id: accountId, name });
+  addCleanup(() => removeBucket(name));
+  await createBucket({ account_id: accountId, name: other });
+  addCleanup(() => removeBucket(other));
+  await createBucket({
     account_id: accountId,
     name: eu,
     "cf-r2-jurisdiction": "eu",
   });
-  addCleanup(() => deleteBucket(eu, "eu"));
+  addCleanup(() => removeBucket(eu, "eu"));
 
   source = await createS3Source();
   source2 = await createS3Source();
@@ -50,7 +59,7 @@ afterAll(async () => {
 });
 
 const awsSource = (s: S3Source = source) => ({
-  provider: "aws",
+  provider: "aws" as const,
   bucket: s.bucket,
   region: s.region,
   accessKeyId: s.accessKeyId,
@@ -58,7 +67,7 @@ const awsSource = (s: S3Source = source) => ({
 });
 
 const s3Source = (bucketUrl: string) => ({
-  provider: "s3",
+  provider: "s3" as const,
   bucketUrl,
   accessKeyId: source.accessKeyId,
   secretAccessKey: source.secretAccessKey,
@@ -67,34 +76,66 @@ const s3Source = (bucketUrl: string) => ({
 // These accounts don't exist. The shape is valid, so the provider gets as far
 // as checking the credentials.
 const gcsSource = {
-  provider: "gcs",
+  provider: "gcs" as const,
   bucket: "bp-sippy-no-such-bucket",
   clientEmail: "bp-sippy@bp-sippy.iam.gserviceaccount.com",
   privateKey: "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n",
 };
 const azureSource = {
-  provider: "azure",
+  provider: "azure" as const,
   accountName: "bpsippynosuchaccount",
   container: "bp-sippy",
   accountKey: Buffer.from("x".repeat(64)).toString("base64"),
 };
 
 const r2Destination = (c: R2Credentials = r2) => ({
-  provider: "r2",
+  provider: "r2" as const,
   accessKeyId: c.accessKeyId,
   secretAccessKey: c.secretAccessKey,
 });
 
-const put = (body: unknown, bucket = name, headers?: Record<string, string>) =>
-  api("PUT", `/${bucket}/sippy`, { body, headers });
+// The envelope of a success, or Cloudflare's answer to a failure, so that one
+// expected value can describe either.
+async function answer(promise: Promise<unknown>) {
+  const settled = await settle(promise);
+  return settled.ok
+    ? settled.body
+    : { status: settled.status, body: settled.body };
+}
 
-const get = (bucket = name, headers?: Record<string, string>) =>
-  api("GET", `/${bucket}/sippy`, { headers });
-
-const ok = (result: unknown) => ({
-  status: 200,
-  body: { success: true, errors: [], messages: [], result },
+const bucketOf = (bucket: string, jurisdiction?: Jurisdiction) => ({
+  account_id: accountId,
+  bucket_name: bucket,
+  "cf-r2-jurisdiction": jurisdiction,
 });
+
+const enable = (
+  request: Pick<PutSippyInput, "source" | "destination">,
+  bucket = name,
+  jurisdiction?: Jurisdiction,
+) => answer(putSippy({ ...bucketOf(bucket, jurisdiction), ...request }));
+
+// Sends a body that the types refuse.
+const put = (body: unknown, bucket = name) =>
+  answer(
+    call("PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy", {
+      path: { account_id: accountId, bucket_name: bucket },
+      body,
+    }),
+  );
+
+const get = (bucket = name, jurisdiction?: Jurisdiction) =>
+  answer(getSippy(bucketOf(bucket, jurisdiction)));
+
+const del = (bucket = name, jurisdiction?: Jurisdiction) =>
+  answer(deleteSippy(bucketOf(bucket, jurisdiction)));
+
+const listObjects = async (bucket: string) =>
+  (
+    await call("GET /accounts/{account_id}/r2/buckets/{bucket_name}/objects", {
+      path: { account_id: accountId, bucket_name: bucket },
+    })
+  ).result as { key: string }[];
 
 const off = ok({ enabled: false });
 
@@ -145,8 +186,7 @@ function without<T extends Record<string, unknown>>(value: T, key: string) {
 
 async function waitForObject(bucket: string, key: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
-    const list = await api("GET", `/${bucket}/objects`);
-    const keys = (list.body.result as { key: string }[]).map((o) => o.key);
+    const keys = (await listObjects(bucket)).map((o) => o.key);
     if (keys.includes(key)) return;
     expect(attempt).toBeLessThan(15);
     await sleep(2000);
@@ -155,7 +195,7 @@ async function waitForObject(bucket: string, key: string): Promise<void> {
 
 test("a new bucket has Sippy off, and DELETE succeeds when Sippy is off", async () => {
   expect(await get()).toEqual(off);
-  expect(await api("DELETE", `/${name}/sippy`)).toEqual(off);
+  expect(await del()).toEqual(off);
   expect(await get()).toEqual(off);
 });
 
@@ -170,12 +210,11 @@ test("PUT with an AWS source turns Sippy on, and a GET of an object that R2 lack
   // The response and the next GET return the setting without the source's
   // credentials and without the destination's secret.
   expect(
-    await put({ source: awsSource(), destination: r2Destination() }),
+    await enable({ source: awsSource(), destination: r2Destination() }),
   ).toEqual(expected);
   expect(await get()).toEqual(expected);
 
-  const objects = await api("GET", `/${name}/objects`);
-  expect(objects.body.result).toEqual([]);
+  expect(await listObjects(name)).toEqual([]);
 
   expect(await getObjectText(r2S3Client(r2), name, "copied.txt")).toBe(
     "from s3",
@@ -184,14 +223,14 @@ test("PUT with an AWS source turns Sippy on, and a GET of an object that R2 lack
 
   // The same request again succeeds and changes nothing.
   expect(
-    await put({ source: awsSource(), destination: r2Destination() }),
+    await enable({ source: awsSource(), destination: r2Destination() }),
   ).toEqual(expected);
 });
 
 test("PUT replaces the source, and DELETE turns Sippy off so that R2 no longer fetches missing objects", async () => {
   expect(
-    await put({ source: awsSource(), destination: r2Destination() }),
-  ).toEqual(expect.objectContaining({ status: 200 }));
+    await enable({ source: awsSource(), destination: r2Destination() }),
+  ).toEqual(expect.objectContaining({ success: true }));
 
   const replaced = enabledWith({
     provider: "aws",
@@ -199,7 +238,7 @@ test("PUT replaces the source, and DELETE turns Sippy off so that R2 no longer f
     bucket: source2.bucket,
   });
   expect(
-    await put({ source: awsSource(source2), destination: r2Destination() }),
+    await enable({ source: awsSource(source2), destination: r2Destination() }),
   ).toEqual(replaced);
   expect(await get()).toEqual(replaced);
 
@@ -208,7 +247,7 @@ test("PUT replaces the source, and DELETE turns Sippy off so that R2 no longer f
   await waitForObject(name, "kept.txt");
   await putSourceObject(source2.bucket, "after-delete.txt", "late");
 
-  expect(await api("DELETE", `/${name}/sippy`)).toEqual(off);
+  expect(await del()).toEqual(off);
   expect(await get()).toEqual(off);
 
   await expect(
@@ -225,11 +264,11 @@ test("PUT with an S3-compatible source stores the bucket URL as sent", async () 
   ]) {
     const expected = enabledWith({ provider: "s3", bucketUrl: url });
     expect(
-      await put({ source: s3Source(url), destination: r2Destination() }),
+      await enable({ source: s3Source(url), destination: r2Destination() }),
     ).toEqual(expected);
     expect(await get()).toEqual(expected);
   }
-  expect(await api("DELETE", `/${name}/sippy`)).toEqual(off);
+  expect(await del()).toEqual(off);
 });
 
 test("PUT refuses a request that leaves out a required property, and ignores unknown properties", async () => {
@@ -318,7 +357,7 @@ test("PUT refuses a request that leaves out a required property, and ignores unk
       unknown: "x",
     }),
   ).toEqual(expected);
-  expect(await api("DELETE", `/${name}/sippy`)).toEqual(off);
+  expect(await del()).toEqual(off);
 });
 
 test("PUT refuses source credentials that can't read the source, and keeps the current setting", async () => {
@@ -328,7 +367,7 @@ test("PUT refuses source credentials that can't read the source, and keeps the c
     region: source.region,
     bucket: source.bucket,
   });
-  expect(await put({ source: awsSource(), destination })).toEqual(current);
+  expect(await enable({ source: awsSource(), destination })).toEqual(current);
 
   const refused = [
     { ...awsSource(), secretAccessKey: "x".repeat(40) },
@@ -341,26 +380,26 @@ test("PUT refuses source credentials that can't read the source, and keeps the c
     azureSource,
   ];
   for (const src of refused) {
-    expect(await put({ source: src, destination })).toEqual(badUpstream);
+    expect(await enable({ source: src, destination })).toEqual(badUpstream);
   }
   expect(await get()).toEqual(current);
-  expect(await api("DELETE", `/${name}/sippy`)).toEqual(off);
+  expect(await del()).toEqual(off);
 });
 
 test("PUT refuses R2 credentials that can't write the bucket", async () => {
   expect(
-    await put({
+    await enable({
       source: awsSource(),
       destination: { ...r2Destination(), secretAccessKey: "a".repeat(64) },
     }),
   ).toEqual(badR2);
   // A token that can write a different bucket.
   expect(
-    await put({ source: awsSource(), destination: r2Destination(r2Other) }),
+    await enable({ source: awsSource(), destination: r2Destination(r2Other) }),
   ).toEqual(badR2);
   // The source check comes before the destination check.
   expect(
-    await put({
+    await enable({
       source: { ...awsSource(), secretAccessKey: "x".repeat(40) },
       destination: { ...r2Destination(), secretAccessKey: "a".repeat(64) },
     }),
@@ -369,20 +408,20 @@ test("PUT refuses R2 credentials that can't write the bucket", async () => {
 });
 
 test("Sippy on an eu bucket needs the jurisdiction header and a token for the eu bucket, not one for the default bucket of the same name", async () => {
-  expect(await get(eu, euHeaders)).toEqual(off);
+  expect(await get(eu, EU)).toEqual(off);
   expect(await get(name)).toEqual(off);
   // Without the header, the call addresses the default-jurisdiction bucket of
   // the same name, which the eu token can't write.
   expect(
-    await put({ source: awsSource(), destination: r2Destination(r2Eu) }, eu),
+    await enable({ source: awsSource(), destination: r2Destination(r2Eu) }, eu),
   ).toEqual(badR2);
   expect(await get(name)).toEqual(off);
   // A token for the default-jurisdiction bucket of the same name.
   expect(
-    await put(
+    await enable(
       { source: awsSource(), destination: r2Destination(r2) },
       eu,
-      euHeaders,
+      EU,
     ),
   ).toEqual(badR2);
 
@@ -392,24 +431,25 @@ test("Sippy on an eu bucket needs the jurisdiction header and a token for the eu
     r2Eu,
   );
   expect(
-    await put(
+    await enable(
       { source: awsSource(), destination: r2Destination(r2Eu) },
       eu,
-      euHeaders,
+      EU,
     ),
   ).toEqual(expected);
-  expect(await get(eu, euHeaders)).toEqual(expected);
+  expect(await get(eu, EU)).toEqual(expected);
   expect(await get(name)).toEqual(off);
-  expect(await api("DELETE", `/${eu}/sippy`, { headers: euHeaders })).toEqual(
-    off,
-  );
+  expect(await del(eu, EU)).toEqual(off);
 });
 
 test("GET and DELETE on a missing bucket return 10006, and PUT returns 10063", async () => {
   const missing = bucketName("sippy-none");
   expect(await get(missing)).toEqual(noSuchBucket);
-  expect(await api("DELETE", `/${missing}/sippy`)).toEqual(noSuchBucket);
+  expect(await del(missing)).toEqual(noSuchBucket);
   expect(
-    await put({ source: awsSource(), destination: r2Destination() }, missing),
+    await enable(
+      { source: awsSource(), destination: r2Destination() },
+      missing,
+    ),
   ).toEqual(badR2);
 });
