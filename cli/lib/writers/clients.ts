@@ -34,19 +34,22 @@ function importPath(from: string, target: string) {
 // the call's name.
 const errorsKey = (call: Call) => call.function ?? call.name;
 
+// When two entries match an error equally well, `match` takes the earlier one.
+// An entry that names the call comes before an entry for every call, so the
+// more specific entry wins.
 function errorsSource(blueprint: Blueprint) {
   const groups = blueprint.calls.map((call) => {
-    const entries = blueprint.errors
-      .filter((e) => !e.calls || e.calls.includes(call.name))
-      .map((e) => {
-        const entry = {
-          kind: e.kind,
-          code: e.code,
-          status: e.status,
-          message: e.message,
-        };
-        return JSON.stringify(entry);
-      });
+    const named = blueprint.errors.filter((e) => e.calls?.includes(call.name));
+    const general = blueprint.errors.filter((e) => !e.calls);
+    const entries = [...named, ...general].map((e) => {
+      const entry = {
+        kind: e.kind,
+        code: e.code,
+        status: e.status,
+        message: e.message,
+      };
+      return JSON.stringify(entry);
+    });
     return `${key(errorsKey(call))}: [${entries.join(", ")}],`;
   });
   return [

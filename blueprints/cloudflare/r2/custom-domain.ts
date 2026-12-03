@@ -35,22 +35,10 @@ export type CustomDomain = {
 export const errors = {
   createCustomDomain: [
     {
-      kind: "permission",
-      code: "10000",
-      status: 403,
-      message: "Authentication error",
-    },
-    {
       kind: "invalid input",
       code: "10040",
       status: 400,
       message: "The JSON you provided was not well formed.",
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",
@@ -83,8 +71,6 @@ export const errors = {
       status: 500,
       message: "We encountered an internal error. Please try again.",
     },
-  ],
-  getCustomDomain: [
     {
       kind: "permission",
       code: "10000",
@@ -97,11 +83,25 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
+  ],
+  getCustomDomain: [
     {
       kind: "not found",
       code: "10053",
       status: 404,
       message: "Domain not found.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+    {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
     },
   ],
   listCustomDomains: [
@@ -120,22 +120,10 @@ export const errors = {
   ],
   updateCustomDomain: [
     {
-      kind: "permission",
-      code: "10000",
-      status: 403,
-      message: "Authentication error",
-    },
-    {
       kind: "invalid input",
       code: "10040",
       status: 400,
       message: "The JSON you provided was not well formed.",
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",
@@ -143,8 +131,6 @@ export const errors = {
       status: 500,
       message: "We encountered an internal error. Please try again.",
     },
-  ],
-  deleteCustomDomain: [
     {
       kind: "permission",
       code: "10000",
@@ -157,11 +143,25 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
+  ],
+  deleteCustomDomain: [
     {
       kind: "already exists",
       code: "10052",
       status: 409,
       message: "Domain already in use.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+    {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
     },
   ],
 } as const satisfies Record<string, readonly BlueprintError[]>;

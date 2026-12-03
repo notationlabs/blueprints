@@ -132,18 +132,6 @@ export const errors = {
   createBucket: [
     {
       kind: "permission",
-      code: "10000",
-      status: 401,
-      message: "Authentication error",
-    },
-    {
-      kind: "permission",
-      code: "9106",
-      status: 400,
-      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
-      kind: "permission",
       code: "10003",
       status: 403,
       message: "Access Denied",
@@ -169,12 +157,6 @@ export const errors = {
     },
     {
       kind: "invalid input",
-      code: "10040",
-      status: 400,
-      message: "The JSON you provided was not well formed.",
-    },
-    {
-      kind: "invalid input",
       code: "10044",
       status: 400,
       message:
@@ -186,8 +168,6 @@ export const errors = {
       status: 400,
       message: "BadRequest: invalid jurisdiction",
     },
-  ],
-  putBucket: [
     {
       kind: "permission",
       code: "10000",
@@ -200,6 +180,14 @@ export const errors = {
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
+    {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  ],
+  putBucket: [
     {
       kind: "already exists",
       code: "10004",
@@ -213,14 +201,6 @@ export const errors = {
       message: "The specified bucket name is not valid.",
     },
     {
-      kind: "invalid input",
-      code: "10040",
-      status: 400,
-      message: "The JSON you provided was not well formed.",
-    },
-  ],
-  getBucket: [
-    {
       kind: "permission",
       code: "10000",
       status: 401,
@@ -233,10 +213,30 @@ export const errors = {
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  ],
+  getBucket: [
+    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 401,
+      message: "Authentication error",
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
       kind: "invalid input",
@@ -247,18 +247,6 @@ export const errors = {
   ],
   updateBucket: [
     {
-      kind: "permission",
-      code: "10000",
-      status: 401,
-      message: "Authentication error",
-    },
-    {
-      kind: "permission",
-      code: "9106",
-      status: 400,
-      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
       kind: "not found",
       code: "10006",
       status: 404,
@@ -266,18 +254,10 @@ export const errors = {
     },
     {
       kind: "invalid input",
-      code: "10040",
-      status: 400,
-      message: "The JSON you provided was not well formed.",
-    },
-    {
-      kind: "invalid input",
       code: "10062",
       status: 400,
       message: "The storage class specified is not valid.",
     },
-  ],
-  deleteBucket: [
     {
       kind: "permission",
       code: "10000",
@@ -290,6 +270,14 @@ export const errors = {
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
+    {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  ],
+  deleteBucket: [
     {
       kind: "not found",
       code: "10006",
@@ -304,6 +292,18 @@ export const errors = {
         "The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).",
     },
     {
+      kind: "permission",
+      code: "10000",
+      status: 401,
+      message: "Authentication error",
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
+    {
       kind: "invalid input",
       code: "10040",
       status: 400,
@@ -312,6 +312,13 @@ export const errors = {
   ],
   listBuckets: [
     {
+      kind: "invalid input",
+      code: "10023",
+      status: 400,
+      message: "Continuation token is not valid.",
+    },
+    { kind: "invalid input", code: "10029", status: 400, message: "{reason}" },
+    {
       kind: "permission",
       code: "10000",
       status: 401,
@@ -323,13 +330,6 @@ export const errors = {
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
-    {
-      kind: "invalid input",
-      code: "10023",
-      status: 400,
-      message: "Continuation token is not valid.",
-    },
-    { kind: "invalid input", code: "10029", status: 400, message: "{reason}" },
     {
       kind: "invalid input",
       code: "10040",
@@ -338,18 +338,6 @@ export const errors = {
     },
   ],
   putBucketCors: [
-    {
-      kind: "permission",
-      code: "10000",
-      status: 401,
-      message: "Authentication error",
-    },
-    {
-      kind: "permission",
-      code: "9106",
-      status: 400,
-      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
     {
       kind: "not found",
       code: "10006",
@@ -371,6 +359,18 @@ export const errors = {
       message: 'AllowedOrigin "{origin}" can not have more than one wildcard.',
     },
     {
+      kind: "permission",
+      code: "10000",
+      status: 401,
+      message: "Authentication error",
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+    },
+    {
       kind: "invalid input",
       code: "10040",
       status: 400,
@@ -379,28 +379,10 @@ export const errors = {
   ],
   getBucketCors: [
     {
-      kind: "permission",
-      code: "10000",
-      status: 401,
-      message: "Authentication error",
-    },
-    {
-      kind: "permission",
-      code: "9106",
-      status: 400,
-      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
-    },
-    {
-      kind: "invalid input",
-      code: "10040",
-      status: 400,
-      message: "The JSON you provided was not well formed.",
     },
     {
       kind: "refused",
@@ -408,8 +390,6 @@ export const errors = {
       status: 404,
       message: "The CORS configuration does not exist.",
     },
-  ],
-  deleteBucketCors: [
     {
       kind: "permission",
       code: "10000",
@@ -423,10 +403,30 @@ export const errors = {
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  ],
+  deleteBucketCors: [
+    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 401,
+      message: "Authentication error",
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
       kind: "invalid input",
@@ -437,28 +437,10 @@ export const errors = {
   ],
   putBucketLifecycle: [
     {
-      kind: "permission",
-      code: "10000",
-      status: 401,
-      message: "Authentication error",
-    },
-    {
-      kind: "permission",
-      code: "9106",
-      status: 400,
-      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
-    },
-    {
-      kind: "invalid input",
-      code: "10040",
-      status: 400,
-      message: "The JSON you provided was not well formed.",
     },
     {
       kind: "invalid input",
@@ -473,8 +455,6 @@ export const errors = {
       message:
         "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.",
     },
-  ],
-  getBucketLifecycle: [
     {
       kind: "permission",
       code: "10000",
@@ -488,10 +468,30 @@ export const errors = {
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  ],
+  getBucketLifecycle: [
+    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 401,
+      message: "Authentication error",
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
       kind: "invalid input",
@@ -502,28 +502,10 @@ export const errors = {
   ],
   putBucketLock: [
     {
-      kind: "permission",
-      code: "10000",
-      status: 401,
-      message: "Authentication error",
-    },
-    {
-      kind: "permission",
-      code: "9106",
-      status: 400,
-      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
-    },
-    {
-      kind: "invalid input",
-      code: "10040",
-      status: 400,
-      message: "The JSON you provided was not well formed.",
     },
     {
       kind: "quota",
@@ -532,8 +514,6 @@ export const errors = {
       message:
         "The maximum number of bucket lock rules has been exceeded for this bucket.",
     },
-  ],
-  getBucketLock: [
     {
       kind: "permission",
       code: "10000",
@@ -547,10 +527,30 @@ export const errors = {
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  ],
+  getBucketLock: [
+    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 401,
+      message: "Authentication error",
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
       kind: "invalid input",
@@ -561,6 +561,12 @@ export const errors = {
   ],
   deleteBucketLock: [
     {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
+    },
+    {
       kind: "permission",
       code: "10000",
       status: 401,
@@ -571,12 +577,6 @@ export const errors = {
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",
@@ -587,6 +587,12 @@ export const errors = {
   ],
   putManagedDomain: [
     {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
+    },
+    {
       kind: "permission",
       code: "10000",
       status: 401,
@@ -597,12 +603,6 @@ export const errors = {
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",
@@ -613,6 +613,12 @@ export const errors = {
   ],
   getManagedDomain: [
     {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
+    },
+    {
       kind: "permission",
       code: "10000",
       status: 401,
@@ -623,12 +629,6 @@ export const errors = {
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",
@@ -639,28 +639,10 @@ export const errors = {
   ],
   putLocalUploads: [
     {
-      kind: "permission",
-      code: "10000",
-      status: 401,
-      message: "Authentication error",
-    },
-    {
-      kind: "permission",
-      code: "9106",
-      status: 400,
-      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
-    },
-    {
-      kind: "invalid input",
-      code: "10040",
-      status: 400,
-      message: "The JSON you provided was not well formed.",
     },
     {
       kind: "refused",
@@ -668,8 +650,6 @@ export const errors = {
       status: 403,
       message: "Local uploads is not available for this jurisdiction.",
     },
-  ],
-  getLocalUploads: [
     {
       kind: "permission",
       code: "10000",
@@ -683,10 +663,30 @@ export const errors = {
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  ],
+  getLocalUploads: [
+    {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 401,
+      message: "Authentication error",
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 400,
+      message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
     },
     {
       kind: "invalid input",
@@ -697,6 +697,12 @@ export const errors = {
   ],
   putSippy: [
     {
+      kind: "invalid input",
+      code: "10063",
+      status: 400,
+      message: "Invalid {target} credentials",
+    },
+    {
       kind: "permission",
       code: "10000",
       status: 401,
@@ -714,14 +720,14 @@ export const errors = {
       status: 400,
       message: "The JSON you provided was not well formed.",
     },
-    {
-      kind: "invalid input",
-      code: "10063",
-      status: 400,
-      message: "Invalid {target} credentials",
-    },
   ],
   getSippy: [
+    {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
+    },
     {
       kind: "permission",
       code: "10000",
@@ -733,12 +739,6 @@ export const errors = {
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",
@@ -749,6 +749,12 @@ export const errors = {
   ],
   deleteSippy: [
     {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
+    },
+    {
       kind: "permission",
       code: "10000",
       status: 401,
@@ -759,12 +765,6 @@ export const errors = {
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",

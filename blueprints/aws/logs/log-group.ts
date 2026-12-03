@@ -186,18 +186,26 @@ export type LogGroup = {
 /** The errors that the blueprint lists for each call. Look one up with `match`. */
 export const errors = {
   CreateLogGroup: [
+    {
+      kind: "already exists",
+      code: "ResourceAlreadyExistsException",
+      status: 400,
+      message: "The specified log group already exists",
+    },
+    {
+      kind: "invalid input",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
+    },
+    { kind: "quota", code: "LimitExceededException" },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "already exists",
-      code: "ResourceAlreadyExistsException",
-      status: 400,
-      message: "The specified log group already exists",
     },
     {
       kind: "retry",
@@ -214,13 +222,6 @@ export const errors = {
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
     },
     {
-      kind: "invalid input",
-      code: "AccessDeniedException",
-      status: 400,
-      message:
-        "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
-    },
-    {
       kind: "permission",
       code: "UnrecognizedClientException",
       status: 400,
@@ -228,7 +229,6 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "quota", code: "LimitExceededException" },
   ],
   DescribeLogGroups: [
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
@@ -293,7 +293,6 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DeleteLogGroup: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "InvalidParameterException",
@@ -301,6 +300,7 @@ export const errors = {
       message:
         "LogGroup has delete protection enabled. Disable delete protection before attempting to delete the resource.",
     },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -331,13 +331,13 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   PutRetentionPolicy: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -368,13 +368,13 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DeleteRetentionPolicy: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -405,8 +405,15 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   AssociateKmsKey: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
+    },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -426,13 +433,6 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
-    },
-    {
-      kind: "invalid input",
-      code: "AccessDeniedException",
-      status: 400,
-      message:
-        "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
     },
     {
       kind: "permission",
@@ -475,7 +475,6 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   TagResource: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "quota",
       code: "InvalidParameterException",
@@ -483,6 +482,7 @@ export const errors = {
       message: "The resultant tag set must not have more than 50 user tags.",
     },
     { kind: "invalid input", code: "ValidationException", status: 400 },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -513,8 +513,8 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   UntagResource: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     { kind: "invalid input", code: "ValidationException", status: 400 },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -545,8 +545,8 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   ListTagsForResource: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     { kind: "invalid input", code: "ValidationException", status: 400 },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -577,6 +577,7 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   PutLogGroupDeletionProtection: [
+    { kind: "refused", code: "InvalidOperationException" },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
@@ -606,16 +607,16 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "refused", code: "InvalidOperationException" },
   ],
   PutBearerTokenAuthentication: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "refused", code: "InvalidOperationException" },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -644,16 +645,16 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "refused", code: "InvalidOperationException" },
   ],
   PutDataProtectionPolicy: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "quota", code: "LimitExceededException" },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -682,7 +683,6 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "quota", code: "LimitExceededException" },
   ],
   GetDataProtectionPolicy: [
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
@@ -747,13 +747,14 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   PutIndexPolicy: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "quota", code: "LimitExceededException" },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -782,9 +783,9 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "quota", code: "LimitExceededException" },
   ],
   DescribeIndexPolicies: [
+    { kind: "quota", code: "LimitExceededException" },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
@@ -814,9 +815,9 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "quota", code: "LimitExceededException" },
   ],
   DeleteIndexPolicy: [
+    { kind: "quota", code: "LimitExceededException" },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
@@ -846,16 +847,17 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "quota", code: "LimitExceededException" },
   ],
   PutTransformer: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "quota", code: "LimitExceededException" },
+    { kind: "refused", code: "InvalidOperationException" },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -884,17 +886,16 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "quota", code: "LimitExceededException" },
-    { kind: "refused", code: "InvalidOperationException" },
   ],
   GetTransformer: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "refused", code: "InvalidOperationException" },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -923,16 +924,16 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "refused", code: "InvalidOperationException" },
   ],
   DeleteTransformer: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "refused", code: "InvalidOperationException" },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -961,24 +962,9 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "refused", code: "InvalidOperationException" },
   ],
   PutResourcePolicy: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     { kind: "invalid input", code: "ValidationException", status: 400 },
-    {
-      kind: "not found",
-      code: "ResourceNotFoundException",
-      status: 400,
-      message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
     {
       kind: "refused",
       code: "OperationAbortedException",
@@ -986,6 +972,21 @@ export const errors = {
       message:
         "A conflicting operation is currently in progress against this resource. Please try again.",
     },
+    { kind: "quota", code: "LimitExceededException" },
+    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "not found",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "The specified log group does not exist.",
+    },
+    {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
     {
       kind: "permission",
       code: "AccessDeniedException",
@@ -1001,7 +1002,6 @@ export const errors = {
     },
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
-    { kind: "quota", code: "LimitExceededException" },
   ],
   DescribeResourcePolicies: [
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
@@ -1035,6 +1035,13 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DeleteResourcePolicy: [
+    {
+      kind: "refused",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
     { kind: "invalid input", code: "InvalidParameterException", status: 400 },
     {
       kind: "not found",
@@ -1044,13 +1051,6 @@ export const errors = {
     },
     {
       kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
-      kind: "refused",
       code: "OperationAbortedException",
       status: 400,
       message:
