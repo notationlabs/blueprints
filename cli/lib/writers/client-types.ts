@@ -12,8 +12,8 @@ import { nestedFields } from "../queries/fields.ts";
 /**
  * Which members of an object type are optional. In the resource, every member
  * is optional. In a call's request, a member is required when the field's
- * `required` names the call. In a response, a member is optional when the read
- * leaves out a field that no caller has set.
+ * `required` names the call. In a response, a member is optional when the
+ * read can leave the field out, as `readMayOmit` says.
  */
 type Mode =
   | { kind: "resource" }
@@ -86,22 +86,69 @@ export function valueTypes(blueprint: Blueprint) {
 
 export type ValueTypes = ReturnType<typeof valueTypes>;
 
-function isOptional(field: Field, mode: Mode) {
+// Whether the read returns a value for an object field that no caller has
+// set, because a field inside it has a default value.
+function hasDefaultInside(field: Field): boolean {
+  if (field.type !== "object") return false;
+  return (field.fields ?? []).some(
+    (inner) =>
+      inner.default?.value !== undefined ||
+      inner.default?.assigned === true ||
+      hasDefaultInside(inner),
+  );
+}
+
+/**
+ * Whether a read can leave a field out. `nested` is true for a field inside
+ * another field, where "left out" means left out of the outer field's value.
+ *
+ * The field's `default` says what the read returns when no caller has set the
+ * field. Without a `default`:
+ * - The read returns a field that the provider sets.
+ * - The read returns an object field when a field inside it has a default
+ *   value.
+ * - A field with an `unsetCall` can be removed, so the read can leave it out.
+ * - Otherwise the read returns the field when every call that sets it
+ *   requires it. For a top-level field these are its `createCall`s, because a
+ *   `changeCall` that leaves the field out doesn't remove it. A nested field
+ *   is written with the outer field's value, so these are its `createCall`s
+ *   and its `changeCall`s.
+ */
+export function readMayOmit(field: Field, nested: boolean) {
+  if (field.default) return field.default.omitted === true;
+  if (field.role === "output") return false;
+  if (hasDefaultInside(field)) return false;
+  if (field.unsetCall) return true;
+  const setters = [
+    ...asArray(field.createCall),
+    ...(nested ? asArray(field.changeCall) : []),
+  ];
+  const required = new Set(asArray(field.required).map((r) => r.call));
+  return setters.length === 0 || !setters.every((c) => required.has(c));
+}
+
+function isOptional(field: Field, nested: boolean, mode: Mode) {
   if (mode.kind === "resource") return true;
   if (mode.kind === "request") {
     return !asArray(field.required).some((r) => r.call === mode.call);
   }
-  return field.default?.omitted === true;
+  return readMayOmit(field, nested);
 }
 
+// The fields of an object type. A response has only the fields that a call
+// returns, so it leaves out the fields without a `readCall`.
 function objectType(
   fields: Field[],
   prefix: string,
   mode: Mode,
   values: ValueTypes,
 ): string {
-  const members = fields.map((field) => {
-    const optional = isOptional(field, mode) ? "?" : "";
+  const shown =
+    mode.kind === "response"
+      ? fields.filter((field) => asArray(field.readCall).length > 0)
+      : fields;
+  const members = shown.map((field) => {
+    const optional = isOptional(field, prefix !== "", mode) ? "?" : "";
     const type = typeOf(field.type, prefix + field.name, field, mode, values);
     return `${key(field.name)}${optional}: ${type};`;
   });
@@ -157,11 +204,13 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
   return `{ ${members.join(" ")} }`;
 }
 
-// A tree of the names in a request or response. A leaf holds a type.
+// A tree of the names in a request or response. A leaf holds a type. An
+// object or a list is optional when `optional` says so, and else when each of
+// its members is.
 type Node =
   | { kind: "leaf"; type: string; optional: boolean }
-  | { kind: "object"; members: Map<string, Node> }
-  | { kind: "list"; entry: Node };
+  | { kind: "object"; members: Map<string, Node>; optional?: boolean }
+  | { kind: "list"; entry: Node; optional?: boolean };
 
 function render(node: Node): string {
   if (node.kind === "leaf") return node.type;
@@ -173,15 +222,22 @@ function render(node: Node): string {
   return `{ ${members.join(" ")} }`;
 }
 
-// An object is optional when each of its members is.
 function isOptionalNode(node: Node): boolean {
   if (node.kind === "leaf") return node.optional;
+  if (node.optional !== undefined) return node.optional;
   if (node.kind === "list") return isOptionalNode(node.entry);
   return [...node.members.values()].every(isOptionalNode);
 }
 
 // Puts a leaf at a path such as `result.domains[].domain` in the tree.
-function insert(root: Node & { kind: "object" }, path: string, leaf: Node) {
+// `optional` gives, for some segments of the path before the last, whether
+// the object or list at that segment is optional.
+function insert(
+  root: Node & { kind: "object" },
+  path: string,
+  leaf: Node,
+  optional: (boolean | undefined)[] = [],
+) {
   const segments = path.split(".");
   let node: Node = root;
   segments.forEach((segment, i) => {
@@ -200,6 +256,9 @@ function insert(root: Node & { kind: "object" }, path: string, leaf: Node) {
     if (!child) {
       child = wrap({ kind: "object", members: new Map() }, depth);
       node.members.set(name, child);
+    }
+    if (child.kind !== "leaf" && child.optional === undefined) {
+      child.optional = optional[i];
     }
     for (let d = 0; d < depth; d++) {
       if (child.kind !== "list") throw new Error(`can't place ${path}`);
@@ -231,7 +290,38 @@ function mappingType(
   return {
     type: typeOf(found.field.type, found.path, found.field, mode, values),
     field: found.field,
+    nested: found.path.includes("."),
   };
+}
+
+// The field at a path such as `cors.rules[].id`, and each field that it is
+// inside, from the outermost.
+function fieldChain(blueprint: Blueprint, fieldPath: string) {
+  const all = nestedFields(blueprint.fields);
+  const segments = fieldPath.split(".");
+  return segments.map((_, i) => {
+    const prefix = segments
+      .slice(0, i + 1)
+      .join(".")
+      .replace(/(\[\])+$/, "");
+    return all.find((f) => f.path === prefix)!.field;
+  });
+}
+
+// Whether the read can leave out each object or list on a response path,
+// such as `result.source.provider`, that maps a field, such as
+// `sippy.source.provider`. The path's segments match the field and the fields
+// that it is inside, from the end: `source` is `sippy.source`, and `result` is
+// `sippy`. A segment that matches no field, such as `result` for a top-level
+// field, has undefined.
+function responseOptional(blueprint: Blueprint, path: string, field: string) {
+  const chain = fieldChain(blueprint, field);
+  const segments = path.split(".");
+  return segments.map((_, i) => {
+    const j = chain.length - (segments.length - i);
+    if (i === segments.length - 1 || j < 0) return undefined;
+    return readMayOmit(chain[j]!, j > 0);
+  });
 }
 
 // What a name in a request carries: a field's path, or an unmapped type.
@@ -272,9 +362,16 @@ export function requestOf(
     places.set(top, inPlaces);
     if (inPlaces.length === 1) {
       for (const send of sends) {
-        const { type, field } = mappingType(blueprint, send, mode, values);
+        const { type, field, nested } = mappingType(
+          blueprint,
+          send,
+          mode,
+          values,
+        );
         const optional =
-          inPlaces[0] === "path" ? false : !field || isOptional(field, mode);
+          inPlaces[0] === "path"
+            ? false
+            : !field || isOptional(field, !!nested, mode);
         insert(root, send.path, { kind: "leaf", type, optional });
       }
       continue;
@@ -287,15 +384,24 @@ export function requestOf(
         `${call.name} sends ${top} in the ${inPlaces.join(" and the ")} with different values. A name in two places must send the same field in each.`,
       );
     }
-    const { type, field } = mappingType(blueprint, sends[0]!, mode, values);
+    const { type, field, nested } = mappingType(
+      blueprint,
+      sends[0]!,
+      mode,
+      values,
+    );
     const optional =
-      !inPlaces.includes("path") && (!field || isOptional(field, mode));
+      !inPlaces.includes("path") &&
+      (!field || isOptional(field, !!nested, mode));
     insert(root, top, { kind: "leaf", type, optional });
   }
   return { places, type: render(root) };
 }
 
-/** The type of a call's response, from its `returns`. */
+/**
+ * The type of a call's response, from its `returns`. A member is optional
+ * when the read can leave it out, as `readMayOmit` says.
+ */
 export function responseOf(
   blueprint: Blueprint,
   call: Call,
@@ -307,9 +413,11 @@ export function responseOf(
     members: new Map(),
   };
   for (const ret of call.returns) {
-    const { type, field } = mappingType(blueprint, ret, mode, values);
-    const optional = !!field && isOptional(field, mode);
-    insert(root, ret.path, { kind: "leaf", type, optional });
+    const { type, field, nested } = mappingType(blueprint, ret, mode, values);
+    const optional = !!field && isOptional(field, !!nested, mode);
+    const outer =
+      "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
+    insert(root, ret.path, { kind: "leaf", type, optional }, outer);
   }
   return render(root);
 }

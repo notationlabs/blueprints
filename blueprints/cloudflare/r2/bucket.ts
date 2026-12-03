@@ -1226,24 +1226,24 @@ export type GetBucketLifecycleOutput = {
       id: string;
       enabled: boolean;
       conditions: { prefix?: string };
-      deleteObjectsTransition: {
+      deleteObjectsTransition?: {
         condition: {
           type: BucketLifecycleRulesDeleteObjectsTransitionConditionType;
-          maxAge: number;
-          date: string;
+          maxAge?: number;
+          date?: string;
         };
       };
-      abortMultipartUploadsTransition: {
+      abortMultipartUploadsTransition?: {
         condition: {
           type: BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
           maxAge: number;
         };
       };
-      storageClassTransitions: Array<{
+      storageClassTransitions?: Array<{
         condition: {
           type: BucketLifecycleRulesStorageClassTransitionsConditionType;
-          maxAge: number;
-          date: string;
+          maxAge?: number;
+          date?: string;
         };
         storageClass: BucketLifecycleRulesStorageClassTransitionsStorageClass;
       }>;
@@ -1322,8 +1322,8 @@ export type GetBucketLockOutput = {
       prefix?: string;
       condition: {
         type: BucketLockRulesConditionType;
-        maxAgeSeconds: number;
-        date: string;
+        maxAgeSeconds?: number;
+        date?: string;
       };
     }>;
   };
@@ -1517,14 +1517,14 @@ export type PutSippyOutput = {
   messages: Array<Record<string, unknown>>;
   result: {
     enabled: boolean;
-    source: {
+    source?: {
       provider: BucketSippySourceProvider;
-      bucket: string;
-      region: string;
-      bucketUrl: string;
-      container: string;
+      bucket?: string;
+      region?: string;
+      bucketUrl?: string;
+      container?: string;
     };
-    destination: {
+    destination?: {
       provider: BucketSippyDestinationProvider;
       account: string;
       bucket: string;
@@ -1558,14 +1558,14 @@ export type GetSippyOutput = {
   messages: Array<Record<string, unknown>>;
   result: {
     enabled: boolean;
-    source: {
+    source?: {
       provider: BucketSippySourceProvider;
-      bucket: string;
-      region: string;
-      bucketUrl: string;
-      container: string;
+      bucket?: string;
+      region?: string;
+      bucketUrl?: string;
+      container?: string;
     };
-    destination: {
+    destination?: {
       provider: BucketSippyDestinationProvider;
       account: string;
       bucket: string;

@@ -44,7 +44,7 @@ A client has:
 - `errors`: the blueprint's errors, grouped by call. Look up an error that a call threw with `match(errors.<call>, error)`. It returns the blueprint's entry, or `undefined` when the blueprint doesn't list the error. A call's entries also include each error that another part of the blueprint, such as a field's `refuses`, gives a message of its own. These entries come first, so `match` returns the more specific entry. An entry has `callMayHaveApplied` when the blueprint says whether a call that returned the error can have changed the resource. An entry from another part of the blueprint has the `callMayHaveApplied` of the error that it names.
 - a type for each field that has a list of accepted values, such as `LogGroupRetentionInDays`. Its name is the resource's name and the field's path, so that it doesn't hide a global such as `Location`.
 - a type for the resource, with the fields of all of its calls.
-- for a REST API, a function for each call, named by the call's `function` in the blueprint. The function sends its input through the provider's transport, such as `blueprints/cloudflare/transport.ts`. The transport is written by hand.
+- for a REST API, a function for each call, named by the call's `function` in the blueprint. The function sends its input through the provider's transport, such as `blueprints/cloudflare/transport.ts`. The transport is written by hand. A member of the function's output is optional when the read can leave the field out: the field's `default` is `omitted`, or the field has no `default` and a caller can leave it out or remove it.
 
 Code that uses AWS calls the AWS SDK directly. The clients have no functions for AWS calls.
 
