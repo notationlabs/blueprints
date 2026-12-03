@@ -71,31 +71,21 @@ export interface Envelope {
 
 const MAX_MESSAGE = 200;
 
-// The message of an answer that isn't JSON. For an HTML page, such as a 502
-// from Cloudflare's edge, it is the status and the page's title, or the page's
-// text when it has no title. Other text is kept as it is when it is short.
+// The message of an answer that isn't JSON. An HTML page, such as an error
+// page from Cloudflare's edge, or a long text gives the status instead.
 function textMessage(status: number, text: string) {
-  const html = /^\s*</.test(text);
-  const title = html
-    ? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text)?.[1]
-    : undefined;
-  const plain = (title ?? (html ? text.replace(/<[^>]*>/g, " ") : text))
-    .replace(/\s+/g, " ")
-    .trim();
-  if (plain === "") return `HTTP ${status}`;
+  const trimmed = text.trim();
   const short =
-    plain.length > MAX_MESSAGE
-      ? `${plain.slice(0, MAX_MESSAGE).trimEnd()}…`
-      : plain;
-  return html ? `HTTP ${status}: ${short}` : short;
+    trimmed !== "" && trimmed.length <= MAX_MESSAGE && !trimmed.startsWith("<");
+  return short ? trimmed : `HTTP ${status}`;
 }
 
 /**
  * The answer to a call that failed. `body` is the answer as Cloudflare sent
  * it: the JSON envelope, or the whole text when the answer isn't JSON. `code`
  * and `message` come from the first entry of the envelope's `errors`. When the
- * answer isn't JSON, `message` is short: the title of an HTML page, or the
- * first 200 characters of the text.
+ * answer isn't JSON, `message` is the text when it is at most 200 characters
+ * and isn't HTML, and else `HTTP` and the status.
  */
 export class CloudflareError extends Error {
   override name = "CloudflareError";
@@ -199,16 +189,14 @@ function token(options: CallOptions) {
   return token;
 }
 
-// Sends one request and reads the whole answer. The answer to a 429 is
-// discarded when `willRetry` is true. A failure before the whole answer has
-// arrived throws a CloudflareNetworkError, or a CloudflareTimeoutError after
+// Sends one request and reads the whole answer. A failure before the whole
+// answer has arrived throws a CloudflareNetworkError, or a CloudflareTimeoutError after
 // `timeoutMs`. When the caller's signal aborts, it throws the signal's reason.
 async function send(
   name: string,
   href: string,
   init: RequestInit,
   options: CallOptions,
-  willRetry: boolean,
 ) {
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -217,11 +205,6 @@ async function send(
     : timeout;
   try {
     const response = await fetch(href, { ...init, signal });
-    if (response.status === 429 && willRetry) {
-      // The answer is thrown away, so a failure to discard it doesn't matter.
-      await response.body?.cancel().catch(() => {});
-      return { response, text: "" };
-    }
     return { response, text: await response.text() };
   } catch (error) {
     if (options.signal?.aborted) throw options.signal.reason;
@@ -268,9 +251,8 @@ export async function call<Response = Envelope>(
       (request.body === undefined ? undefined : JSON.stringify(request.body)),
   };
   for (let tries = 1; ; tries++) {
-    const willRetry = tries < MAX_TRIES;
-    const { response, text } = await send(name, href, init, options, willRetry);
-    if (response.status === 429 && willRetry) {
+    const { response, text } = await send(name, href, init, options);
+    if (response.status === 429 && tries < MAX_TRIES) {
       const seconds = retryAfter(response.headers.get("retry-after"));
       await sleep(Math.min(seconds, 60) * 1000, options.signal);
       continue;

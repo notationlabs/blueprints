@@ -50,20 +50,18 @@ test("a raw body is sent as it is, with the Content-Type of its header", async (
   );
 });
 
-test("an HTML error page gives a short message, and the page stays on the error", async () => {
-  const page = `<!DOCTYPE html>\n<html><head><title>api.cloudflare.com | 502: Bad gateway</title><style>${"x".repeat(5000)}</style></head><body><h1>Bad gateway</h1></body></html>`;
+test("an HTML error page or a long text gives the status as the message, and the answer stays on the error", async () => {
+  const page = `<!DOCTYPE html>\n<html><head><title>502: Bad gateway</title></head></html>`;
   vi.stubGlobal("fetch", async () => new Response(page, { status: 502 }));
   const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
   expect(error).toBeInstanceOf(CloudflareError);
-  expect(error.message).toBe("HTTP 502: api.cloudflare.com | 502: Bad gateway");
+  expect(error.message).toBe("HTTP 502");
   expect(error.body).toBe(page);
-});
 
-test("an HTML error page without a title gives its text, cut to 200 characters", async () => {
-  const page = `<html><body><p>${"word ".repeat(100)}</p></body></html>`;
-  vi.stubGlobal("fetch", async () => new Response(page, { status: 503 }));
-  const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
-  expect(error.message).toBe(`HTTP 503: ${"word ".repeat(40).trimEnd()}…`);
+  const text = "word ".repeat(100);
+  vi.stubGlobal("fetch", async () => new Response(text, { status: 503 }));
+  const long = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(long.message).toBe("HTTP 503");
 });
 
 test("a short text error answer is the message", async () => {
