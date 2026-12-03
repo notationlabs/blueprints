@@ -46,6 +46,8 @@ A client has:
 - a type for the resource, with the fields of all of its calls.
 - for a REST API, a function for each call, named by the call's `function` in the blueprint. The function sends its input through the provider's transport, such as `blueprints/cloudflare/transport.ts`. The transport is written by hand. A member of the function's output is optional when the read can leave the field out: the field's `default` is `omitted`, or the field has no `default` and a caller can leave it out or remove it.
 
+The Cloudflare transport throws a `CloudflareError` for an answer from Cloudflare that is an error. It throws a `CloudflareNetworkError` when a request fails before Cloudflare answers, and a `CloudflareTimeoutError`, which is also a `CloudflareNetworkError`, when a request has no answer after `timeoutMs`, 120 seconds by default. In both cases the request may or may not have reached Cloudflare. A call stops when its `signal` aborts, also while it waits after a 429.
+
 Code that uses AWS calls the AWS SDK directly. The clients have no functions for AWS calls.
 
 The blueprints and their clients are published as `@notation/blueprints`:
