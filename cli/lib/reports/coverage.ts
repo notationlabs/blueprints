@@ -1,5 +1,6 @@
 import type { Blueprint } from "../../../schema/index.d.ts";
 import { listOperations } from "../providers/index.ts";
+import { operationKey } from "../queries/calls.ts";
 import { readBlueprints } from "../files/blueprints.ts";
 import {
   type Exclusion,
@@ -68,11 +69,6 @@ async function serviceCoverage(
     ...account(operations, calls, service.excluded),
   };
 }
-
-// An OpenAPI path parameter's name has no meaning, and two documents can give
-// the same parameter different names.
-const operationKey = (operation: string) =>
-  operation.replace(/\{[^}]*\}/g, "{}");
 
 // Each operation is accounted for by a blueprint's calls or by the service's
 // exclusions. Each called or excluded operation must be in the provider's

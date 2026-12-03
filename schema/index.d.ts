@@ -483,6 +483,10 @@ export interface Call {
    */
   name: string;
   /**
+   * The name of the function that calls a REST API's call, such as `getCustomDomain`. Every blueprint of a service that lists the call gives it the same name, and no other call of the service has the name.
+   */
+  function?: string;
+  /**
    * The names in the call's request. Each one is a mapping or an unmapped name.
    */
   sends: (Mapping | Unmapped)[];
