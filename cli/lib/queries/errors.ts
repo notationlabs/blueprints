@@ -5,17 +5,9 @@ import type {
   ErrorRef,
   Field,
 } from "../../../schema/index.d.ts";
+import type { BlueprintError as ErrorEntry } from "../../../blueprints/errors.ts";
 import { asArray } from "../../utils/array.ts";
 import { nestedFields } from "./fields.ts";
-
-/** An entry in a client's `errors`. */
-export type ErrorEntry = {
-  kind: string;
-  code?: string;
-  status?: number;
-  message?: string;
-  callMayHaveApplied?: boolean;
-};
 
 // A reference to an error in `errors`, from another part of the blueprint.
 // `calls` is undefined when the reference applies to every call.
