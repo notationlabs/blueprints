@@ -129,7 +129,7 @@ test("deleting a bucket that doesn't exist, or was just deleted, returns 404 100
 });
 
 // This is the only test that waits out the 60-second block on a deleted name.
-test("a deleted name can be created again only after 60 seconds; the new bucket keeps the old location and lock rules, and has the default CORS, lifecycle, r2.dev and Sippy settings", async () => {
+test("a deleted name can be created again only after 60 seconds; the new bucket keeps the old location, and has the default CORS, lifecycle, lock, r2.dev and Sippy settings", async () => {
   const name = bucketName("del-reuse");
   created.add(name);
   const first = await createBucket({
@@ -220,16 +220,10 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
     },
   ]);
 
-  // The lock rules are not deleted with the bucket.
+  // The lock rules are deleted with the bucket. Until 2026-11-29 they were
+  // kept, and the new bucket had them.
   const lock2 = await getBucketLock(on(name));
-  expect(lock2.result.rules).toEqual([
-    {
-      id: "lock30",
-      enabled: true,
-      prefix: "",
-      condition: { type: "Age", maxAgeSeconds: 30 },
-    },
-  ]);
+  expect(lock2.result.rules).toEqual([]);
 
   const managed2 = await getManagedDomain(on(name));
   expect(managed2.result.enabled).toBe(false);
