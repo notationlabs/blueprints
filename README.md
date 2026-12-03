@@ -36,6 +36,28 @@ Blueprints contain citations to canonical sources (such as the provider's docs) 
 | `CLOUDFLARE_TEST_ZONE_NAME`, `CLOUDFLARE_TEST_ZONE_ID` | The R2 custom domain tests. A zone in the account. The tests attach names under it. |
 | `CLOUDFLARE_TEST_OTHER_ZONE_NAME`, `CLOUDFLARE_TEST_OTHER_ZONE_ID` | The R2 custom domain tests. A second zone in the account. |
 
+## Clients
+
+Each blueprint has a client beside it, such as `blueprints/aws/logs/log-group.ts` beside `log-group.json`. `pok generate` writes the clients from the blueprints. Nobody edits them. `pok test` generates them before it runs the tests, and `pok check` fails when a client is out of date with its blueprint.
+
+A client has:
+- `errors`: the blueprint's errors, grouped by call. Look up an error that a call threw with `match(errors.<call>, error)`. It returns the blueprint's entry, or `undefined` when the blueprint doesn't list the error.
+- a type for each field that has a list of accepted values, such as `RetentionInDays`.
+- a type for the resource, with the fields of all of its calls.
+- for a REST API, a function for each call, named by the call's `function` in the blueprint. The function sends its input through the provider's transport, such as `blueprints/cloudflare/transport.ts`. The transport is written by hand.
+
+Code that uses AWS calls the AWS SDK directly. The clients have no functions for AWS calls.
+
+The blueprints and their clients are published as `@notation/blueprints`:
+
+```ts
+import { match } from "@notation/blueprints";
+import { errors, getCustomDomain } from "@notation/blueprints/cloudflare/r2/custom-domain";
+import blueprint from "@notation/blueprints/cloudflare/r2/custom-domain.json" with { type: "json" };
+```
+
+Release it with `pok version --packages blueprints` and `pok publish --packages blueprints`.
+
 ## Licence 
 
 MIT

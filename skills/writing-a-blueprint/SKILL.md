@@ -29,6 +29,8 @@ The steps of an operation have no order. When one call must complete before anot
 
 Use subagents, working in parallel, to provide proof of any unverified claims. You may batch tasks for similar classes of test. Each subagent should follow `skills/proving-a-behaviour/SKILL.md`. Once they have completed their proof, record their findings in the blueprint.
 
+Give each call of a REST API a `function`: a short name in camelCase, such as `getCustomDomain`. Use the same name in every blueprint that lists the call. Use a name that no other call of the service has.
+
 ## 3. Version
 
 When the blueprint is updated, bump the version:
@@ -44,7 +46,7 @@ Once you have recorded all the data, check that it conforms to the schema. Ensur
 
 ## 5. Validate the blueprint
 
-Run `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
+Run `pok generate` to write the blueprint's client, then `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
 
 Run `pok coverage <provider>/<service>`. For each unaccounted operation:
 - it manages this resource: add it to the blueprint

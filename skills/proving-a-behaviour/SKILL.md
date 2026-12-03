@@ -6,7 +6,8 @@ description: Write and run a test that calls a provider's API and shows one beha
 Write one vitest test file, `tests/<id>/<behaviour>.test.ts`, where `<id>` is the blueprint's `id`. The test calls the provider's API and asserts the behaviour you were asked to test.
 
 In the test:
-- Use the provider's SDK. If it is not already installed, install it.
+- For AWS, use the provider's SDK. If it is not already installed, install it.
+- For a REST API, such as Cloudflare's, use the functions of the blueprint's client, in `blueprints/<id>.ts`. To send a value that the client's types refuse, or to make a call that no blueprint has, use the provider's transport, such as `call` in `blueprints/cloudflare/transport.ts`.
 - Ensure the test actually proves the behaviour and does not report false positives or false negatives.
 - Ensure resources being tested are created inside the test and torn down after.
 

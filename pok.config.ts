@@ -7,15 +7,31 @@ export default defineConfig({
   plugins: [
     release({
       packages: {
-        tag: "blueprints-schema@%s",
-        commit: "release: blueprints-schema@%s",
-        packages: [
-          // The package ships its files as they are committed. `pok check`
-          // fails when the types are out of date with the schema.
-          { file: "schema/package.json", build: "pok check" },
-          // The schema's own version is bumped with the package's.
-          { file: "schema/blueprint.schema.json", publish: false },
-        ],
+        schema: {
+          label: "@notation/blueprints-schema",
+          tag: "blueprints-schema@%s",
+          commit: "release: blueprints-schema@%s",
+          packages: [
+            // The package ships its files as they are committed. `pok check`
+            // fails when the types are out of date with the schema.
+            { file: "schema/package.json", build: "pok check" },
+            // The schema's own version is bumped with the package's.
+            { file: "schema/blueprint.schema.json", publish: false },
+          ],
+        },
+        blueprints: {
+          label: "@notation/blueprints",
+          tag: "blueprints@%s",
+          commit: "release: blueprints@%s",
+          packages: [
+            // `pok check` fails when a client is out of date with its
+            // blueprint. The build compiles the clients to `dist`.
+            {
+              file: "blueprints/package.json",
+              build: "pok check && pnpm --filter @notation/blueprints build",
+            },
+          ],
+        },
       },
     }),
   ],
