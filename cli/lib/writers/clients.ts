@@ -97,13 +97,10 @@ export function functionOf(
 }
 
 // Each REST call of a service has its function in one file. That is the file
-// of the first blueprint, by id, that lists the call.
+// of the first blueprint, by path, that lists the call.
 function functionOwners(files: BlueprintFile[]) {
   const owners = new Map<string, string>();
-  const sorted = [...files].sort((a, b) =>
-    a.blueprint.id.localeCompare(b.blueprint.id),
-  );
-  for (const { filePath, blueprint } of sorted) {
+  for (const { filePath, blueprint } of files) {
     for (const call of blueprint.calls.filter(hasGeneratedFunction)) {
       const owner = `${serviceIdOf(blueprint.id)} ${operationKey(call.name)}`;
       if (!owners.has(owner)) owners.set(owner, filePath);

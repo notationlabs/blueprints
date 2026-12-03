@@ -1,89 +1,57 @@
+import type { Call } from "../../../schema/index.d.ts";
 import { serviceIdOf } from "../files/services.ts";
 import { isRestCall, operationKey } from "../queries/calls.ts";
 import { requestOf, valueTypes } from "../writers/client-types.ts";
 import type { Check, Subject } from "./subject.ts";
 
-// The calls of the other blueprints of the subject's service, and of the
-// subject itself.
-function serviceCalls(subject: Subject, all: Subject[]) {
+type Listing = { subject: Subject; call: Call };
+
+const input = ({ subject, call }: Listing) =>
+  requestOf(subject.blueprint, call, valueTypes(subject.blueprint)).type;
+
+// Two blueprints of a service can list the same REST call. Every blueprint
+// that lists a call gives it the same function name and the same input, and
+// two calls don't share a function name. The subject gets the errors of the
+// calls that it lists.
+export const functionsAgree: Check = (subject, all) => {
   const service = serviceIdOf(subject.blueprint.id);
-  return all
-    .filter((s) => serviceIdOf(s.blueprint.id) === service)
-    .flatMap((s) => s.blueprint.calls.map((call) => ({ subject: s, call })));
-}
-
-export const functionsAreRest: Check = ({ blueprint }) =>
-  blueprint.calls
-    .filter((call) => call.function && !isRestCall(call))
-    .map(
-      (call) =>
-        `call ${call.name} has a function, and only a REST call has one: ${call.function}`,
-    );
-
-// The generated client already has these names.
-const TAKEN = new Set(["call", "errors"]);
-
-export const functionNamesAreFree: Check = ({ blueprint }) =>
-  blueprint.calls
-    .filter((call) => call.function && TAKEN.has(call.function))
-    .map(
-      (call) =>
-        `call ${call.name} has a function name that the client already uses: ${call.function}`,
-    );
-
-// A function name belongs to exactly one call in a service.
-export const functionNamesAreUnique: Check = (subject, all) => {
-  const others = serviceCalls(subject, all);
-  return subject.blueprint.calls.flatMap((call) => {
-    if (!call.function) return [];
-    const clashes = others.filter(
-      (other) =>
-        other.call.function === call.function &&
-        operationKey(other.call.name) !== operationKey(call.name),
-    );
-    return clashes.map(
-      (other) =>
-        `call ${call.name} has the function name ${call.function}, which ${other.subject.blueprint.id} gives to ${other.call.name}`,
-    );
-  });
-};
-
-// A call has the same function name in every blueprint that lists it, and
-// the same input.
-export const sharedCallsAgree: Check = (subject, all) => {
-  const others = serviceCalls(subject, all).filter(
-    (other) => other.subject !== subject,
+  const groups = Map.groupBy(
+    all
+      .filter((s) => serviceIdOf(s.blueprint.id) === service)
+      .flatMap((s) =>
+        s.blueprint.calls
+          .filter(isRestCall)
+          .map((call): Listing => ({ subject: s, call })),
+      ),
+    ({ call }) => operationKey(call.name),
   );
-  const input = (s: Subject, name: string) => {
-    const call = s.blueprint.calls.find((c) => c.name === name)!;
-    try {
-      return requestOf(s.blueprint, call, valueTypes(s.blueprint)).type;
-    } catch (error) {
-      return `(${(error as Error).message})`;
+  const listsCall = (listings: Listing[]) =>
+    listings.some((l) => l.subject === subject);
+  const errors: string[] = [];
+  const owners = new Map<string, Listing[]>();
+  for (const listings of groups.values()) {
+    const name = listings[0]!.call.name;
+    const ids = listings.map((l) => l.subject.blueprint.id).join(", ");
+    const functions = new Set(listings.map((l) => l.call.function));
+    if (listsCall(listings) && functions.size > 1) {
+      errors.push(
+        `call ${name} has different function names in ${ids}: ${[...functions].join(", ")}`,
+      );
     }
-  };
-  return subject.blueprint.calls.flatMap((call) =>
-    others
-      .filter(
-        (other) => operationKey(other.call.name) === operationKey(call.name),
-      )
-      .flatMap((other) => {
-        const id = other.subject.blueprint.id;
-        const errors: string[] = [];
-        if (other.call.function !== call.function) {
-          errors.push(
-            `call ${call.name} has the function name ${call.function}, and ${id} gives it ${other.call.function}`,
-          );
-        }
-        if (
-          isRestCall(call) &&
-          input(subject, call.name) !== input(other.subject, other.call.name)
-        ) {
-          errors.push(
-            `call ${call.name} has a different input in ${id}. A call shared by two blueprints must have the same input in both.`,
-          );
-        }
-        return errors;
-      }),
-  );
+    if (listsCall(listings) && new Set(listings.map(input)).size > 1) {
+      errors.push(
+        `call ${name} has different inputs in ${ids}. A call shared by two blueprints must have the same input in each.`,
+      );
+    }
+    for (const fn of functions) {
+      const owner = owners.get(fn!);
+      if (!owner) owners.set(fn!, listings);
+      else if (listsCall(owner) || listsCall(listings)) {
+        errors.push(
+          `calls ${owner[0]!.call.name} and ${name} have the same function name ${fn}`,
+        );
+      }
+    }
+  }
+  return errors;
 };
