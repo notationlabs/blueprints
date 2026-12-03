@@ -92,13 +92,21 @@ function headers(request: Request, token: string | undefined) {
   return result;
 }
 
+function token(options: CallOptions) {
+  if (options.token !== undefined) return options.token;
+  const token = env("CLOUDFLARE_API_TOKEN");
+  if (!token) throw new Error("No Cloudflare API token");
+  return token;
+}
+
 /**
  * Makes a call to Cloudflare's API. `name` is the call's name as a blueprint
  * writes it, such as `GET /accounts/{account_id}/r2/buckets`. Returns the JSON
- * answer. Throws a {@link CloudflareError} when the status isn't 2xx or the
+ * answer, the text when the answer isn't JSON, or undefined when the answer is
+ * empty. Throws a {@link CloudflareError} when the status isn't 2xx or the
  * answer's `success` is false. After a 429 it waits for `retry-after`, or 5
- * seconds when that isn't a number of seconds, and calls again. It throws the
- * 429 after 5 tries.
+ * seconds when that isn't a number of seconds, and calls again. It waits 60
+ * seconds at most, and throws the 429 after 5 tries.
  */
 export async function call<Response = Envelope>(
   name: string,
@@ -108,13 +116,15 @@ export async function call<Response = Envelope>(
   const { method, href } = url(name, request, options.baseUrl ?? BASE_URL);
   const init = {
     method,
-    headers: headers(request, options.token ?? env("CLOUDFLARE_API_TOKEN")),
+    headers: headers(request, token(options)),
     body: request.body === undefined ? undefined : JSON.stringify(request.body),
   };
   for (let tries = 1; ; tries++) {
     const response = await fetch(href, init);
     if (response.status === 429 && tries < MAX_TRIES) {
-      await sleep((Number(response.headers.get("retry-after")) || 5) * 1000);
+      const seconds = Number(response.headers.get("retry-after")) || 5;
+      await response.body?.cancel();
+      await sleep(Math.min(seconds, 60) * 1000);
       continue;
     }
     const text = await response.text();
@@ -124,14 +134,11 @@ export async function call<Response = Envelope>(
     } catch {
       body = text;
     }
-    if (
-      !response.ok ||
-      typeof body !== "object" ||
-      body === null ||
-      body.success === false
-    ) {
+    const refused =
+      typeof body === "object" && body !== null && body.success === false;
+    if (!response.ok || refused) {
       throw new CloudflareError(name, response.status, body);
     }
-    return body as Response;
+    return (text === "" ? undefined : body) as Response;
   }
 }
