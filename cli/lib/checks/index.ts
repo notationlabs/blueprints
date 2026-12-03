@@ -6,7 +6,7 @@ import {
   uniqueByFieldsExist,
 } from "./fields.ts";
 import { idIsUnique, idMatchesPath, versionIsBumped } from "./file.ts";
-import { functionsAgree } from "./functions.ts";
+import { functionsAgree, pathParamsAreSent } from "./functions.ts";
 import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
 import {
@@ -37,6 +37,7 @@ const CHECKS: Check[] = [
   idIsUnique,
   referencedFieldsExist,
   functionsAgree,
+  pathParamsAreSent,
 ];
 
 /** Each blueprint file with its errors. */

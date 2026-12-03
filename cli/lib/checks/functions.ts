@@ -68,3 +68,26 @@ export const functionsAgree: Check = (subject, all) => {
   }
   return errors;
 };
+
+// The placeholders in a REST call's path are the names that its `sends` gives
+// in the path. The function of a call that leaves one out throws on each call.
+export const pathParamsAreSent: Check = ({ blueprint }) =>
+  blueprint.calls.filter(isRestCall).flatMap((call) => {
+    const placeholders = new Set(
+      [...call.name.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!),
+    );
+    const sent = new Set(
+      call.sends.filter((s) => s.in === "path").map((s) => s.path),
+    );
+    return [
+      ...[...placeholders]
+        .filter((name) => !sent.has(name))
+        .map((name) => `call ${call.name} doesn't send its path name ${name}`),
+      ...[...sent]
+        .filter((name) => !placeholders.has(name))
+        .map(
+          (name) =>
+            `call ${call.name} sends ${name} in the path, and its path has no {${name}}`,
+        ),
+    ];
+  });
