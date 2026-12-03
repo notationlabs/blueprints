@@ -1,5 +1,7 @@
 const BASE_URL = "https://api.cloudflare.com/client/v4";
 
+const MAX_TRIES = 5;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type Scalar = string | number | boolean;
@@ -42,7 +44,6 @@ export interface Envelope {
 export class CloudflareError extends Error {
   override name = "CloudflareError";
   readonly code: string | undefined;
-  readonly errors: Message[];
 
   constructor(
     readonly call: string,
@@ -54,7 +55,6 @@ export class CloudflareError extends Error {
       errors[0]?.message ??
       (typeof body === "string" && body !== "" ? body : `HTTP ${status}`);
     super(message);
-    this.errors = errors;
     this.code = errors[0] === undefined ? undefined : String(errors[0].code);
   }
 }
@@ -96,8 +96,9 @@ function headers(request: Request, token: string | undefined) {
  * Makes a call to Cloudflare's API. `name` is the call's name as a blueprint
  * writes it, such as `GET /accounts/{account_id}/r2/buckets`. Returns the JSON
  * answer. Throws a {@link CloudflareError} when the status isn't 2xx or the
- * answer's `success` is false. After a 429 it waits for `retry-after` and
- * calls again.
+ * answer's `success` is false. After a 429 it waits for `retry-after`, or 5
+ * seconds when that isn't a number of seconds, and calls again. It throws the
+ * 429 after 5 tries.
  */
 export async function call<Response = Envelope>(
   name: string,
@@ -110,10 +111,10 @@ export async function call<Response = Envelope>(
     headers: headers(request, options.token ?? env("CLOUDFLARE_API_TOKEN")),
     body: request.body === undefined ? undefined : JSON.stringify(request.body),
   };
-  for (;;) {
+  for (let tries = 1; ; tries++) {
     const response = await fetch(href, init);
-    if (response.status === 429) {
-      await sleep(Number(response.headers.get("retry-after") ?? 5) * 1000);
+    if (response.status === 429 && tries < MAX_TRIES) {
+      await sleep((Number(response.headers.get("retry-after")) || 5) * 1000);
       continue;
     }
     const text = await response.text();
