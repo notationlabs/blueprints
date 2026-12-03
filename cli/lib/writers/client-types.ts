@@ -205,28 +205,30 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
 }
 
 // A tree of the names in a request or response. A leaf holds a type. An
-// object or a list is optional when `optional` says so, and else when each of
-// its members is.
+// object or a list is optional when `optional` says so. Else, in a request,
+// an object is optional when each of its members is, and in a response it is
+// required.
 type Node =
   | { kind: "leaf"; type: string; optional: boolean }
   | { kind: "object"; members: Map<string, Node>; optional?: boolean }
   | { kind: "list"; entry: Node; optional?: boolean };
 
-function render(node: Node): string {
+function render(node: Node, mode: Mode): string {
   if (node.kind === "leaf") return node.type;
-  if (node.kind === "list") return `Array<${render(node.entry)}>`;
+  if (node.kind === "list") return `Array<${render(node.entry, mode)}>`;
   const members = [...node.members].map(
     ([name, child]) =>
-      `${key(name)}${isOptionalNode(child) ? "?" : ""}: ${render(child)};`,
+      `${key(name)}${isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode)};`,
   );
   return `{ ${members.join(" ")} }`;
 }
 
-function isOptionalNode(node: Node): boolean {
+function isOptionalNode(node: Node, mode: Mode): boolean {
   if (node.kind === "leaf") return node.optional;
   if (node.optional !== undefined) return node.optional;
-  if (node.kind === "list") return isOptionalNode(node.entry);
-  return [...node.members.values()].every(isOptionalNode);
+  if (node.kind === "list") return isOptionalNode(node.entry, mode);
+  if (mode.kind === "response") return false;
+  return [...node.members.values()].every((m) => isOptionalNode(m, mode));
 }
 
 // Puts a leaf at a path such as `result.domains[].domain` in the tree.
@@ -312,15 +314,17 @@ function fieldChain(blueprint: Blueprint, fieldPath: string) {
 // such as `result.source.provider`, that maps a field, such as
 // `sippy.source.provider`. The path's segments match the field and the fields
 // that it is inside, from the end: `source` is `sippy.source`, and `result` is
-// `sippy`. A segment that matches no field, such as `result` for a top-level
-// field, has undefined.
+// `sippy`. Only a segment that matches a nested field can be optional. The
+// other segments, such as `result`, wrap the answer or stand for the
+// top-level field, and a successful answer always has them.
 function responseOptional(blueprint: Blueprint, path: string, field: string) {
   const chain = fieldChain(blueprint, field);
   const segments = path.split(".");
   return segments.map((_, i) => {
     const j = chain.length - (segments.length - i);
-    if (i === segments.length - 1 || j < 0) return undefined;
-    return readMayOmit(chain[j]!, j > 0);
+    return i < segments.length - 1 && j > 0
+      ? readMayOmit(chain[j]!, true)
+      : false;
   });
 }
 
@@ -395,7 +399,7 @@ export function requestOf(
       (!field || isOptional(field, !!nested, mode));
     insert(root, top, { kind: "leaf", type, optional });
   }
-  return { places, type: render(root) };
+  return { places, type: render(root, mode) };
 }
 
 /**
@@ -419,5 +423,5 @@ export function responseOf(
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
     insert(root, ret.path, { kind: "leaf", type, optional }, outer);
   }
-  return render(root);
+  return render(root, mode);
 }

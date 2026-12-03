@@ -1099,7 +1099,7 @@ export type GetBucketCorsOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
-  result?: {
+  result: {
     rules?: Array<{
       id?: string;
       allowed: {

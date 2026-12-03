@@ -207,15 +207,19 @@ test("an object on a response path is optional when the read can leave out the f
   );
 });
 
-test("an object on a response path that holds no field is optional when each of its members is", () => {
+test("an object on a response path that holds no field, or that stands for a top-level field, is required", () => {
   const fields = [
-    field("name", set({ required: requiredBy(CREATE) })),
     field("note", set()),
+    field("cors", {
+      ...set({ unsetCall: DELETE }),
+      type: "object",
+      fields: [field("rules", set({ type: "list<string>" }))],
+    }),
   ];
-  expect(response(fields, [{ path: "result.name", field: "name" }])).toBe(
-    "{ result: { name: string } }",
-  );
   expect(response(fields, [{ path: "result.note", field: "note" }])).toBe(
-    "{ result?: { note?: string } }",
+    "{ result: { note?: string } }",
+  );
+  expect(response(fields, [{ path: "result.rules", field: "cors.rules" }])).toBe(
+    "{ result: { rules?: Array<string> } }",
   );
 });
