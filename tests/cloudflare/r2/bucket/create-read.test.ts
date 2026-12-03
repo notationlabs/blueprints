@@ -1,12 +1,28 @@
 import { test, expect, afterAll } from "vitest";
 import { setTimeout as sleep } from "node:timers/promises";
-import { api, bucketName, deleteBucket, type ApiResponse } from "./helpers.js";
+import {
+  createBucket,
+  getBucket,
+  getBucketCors,
+  getBucketLifecycle,
+  getBucketLock,
+  getLocalUploads,
+  getManagedDomain,
+  listBuckets,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import {
+  accountId,
+  bucketName,
+  failure,
+  removeBucket,
+  settle,
+} from "./helpers.js";
 
 const name = bucketName("cr");
 const missing = bucketName("cr-missing");
 
 afterAll(async () => {
-  await deleteBucket(name);
+  await removeBucket(name);
 });
 
 const BUCKET_FIELDS = [
@@ -18,21 +34,23 @@ const BUCKET_FIELDS = [
 ];
 const ISO_MS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
+type Settled = Awaited<ReturnType<typeof settle<any>>>;
+
 interface Poll {
   attempts: number;
   ms: number;
-  response: ApiResponse;
+  response: Settled;
 }
 
-// Repeats a GET until `done` holds, and records how many calls it took and
+// Repeats a read until `done` holds, and records how many calls it took and
 // how many milliseconds after `start` the deciding response arrived.
 async function poll(
-  path: string,
+  read: () => Promise<unknown>,
   start: number,
-  done: (r: ApiResponse) => boolean,
+  done: (r: Settled) => boolean,
 ): Promise<Poll> {
   for (let attempts = 1; ; attempts++) {
-    const response = await api("GET", path);
+    const response = await settle(read());
     if (done(response) || attempts === 20) {
       return { attempts, ms: Date.now() - start, response };
     }
@@ -40,18 +58,24 @@ async function poll(
   }
 }
 
-const notMissing = (r: ApiResponse) =>
-  !r.body.errors?.some((e) => e.code === 10006);
+const notMissing = (r: Settled) =>
+  r.ok ||
+  typeof r.body === "string" ||
+  !r.body.errors.some((e) => e.code === 10006);
+
+const onName = { account_id: accountId, bucket_name: name };
 
 test("a bucket created with only a name can be read at once", async () => {
-  const before = await api("GET", `?name_contains=${name}`);
-  expect(before.body.result.buckets).toEqual([]);
+  const before = await listBuckets({
+    account_id: accountId,
+    name_contains: name,
+  });
+  expect(before.result.buckets).toEqual([]);
 
-  const created = await api("POST", "", { body: { name } });
+  const created = await createBucket({ account_id: accountId, name });
   const start = Date.now();
-  expect(created.status).toBe(200);
-  expect(created.body.success).toBe(true);
-  const bucket = created.body.result;
+  expect(created.success).toBe(true);
+  const bucket = created.result;
   expect(Object.keys(bucket).sort()).toEqual(BUCKET_FIELDS);
   expect(bucket.name).toBe(name);
   expect(bucket.creation_date).toMatch(ISO_MS);
@@ -64,14 +88,18 @@ test("a bucket created with only a name can be read at once", async () => {
 
   const [get, cors, lifecycle, lock, managed, localUploads, list] =
     await Promise.all([
-      poll(`/${name}`, start, notMissing),
-      poll(`/${name}/cors`, start, notMissing),
-      poll(`/${name}/lifecycle`, start, notMissing),
-      poll(`/${name}/lock`, start, notMissing),
-      poll(`/${name}/domains/managed`, start, notMissing),
-      poll(`/${name}/local-uploads`, start, notMissing),
-      poll(`?name_contains=${name}`, start, (r) =>
-        r.body.result?.buckets?.some((b: { name: string }) => b.name === name),
+      poll(() => getBucket(onName), start, notMissing),
+      poll(() => getBucketCors(onName), start, notMissing),
+      poll(() => getBucketLifecycle(onName), start, notMissing),
+      poll(() => getBucketLock(onName), start, notMissing),
+      poll(() => getManagedDomain(onName), start, notMissing),
+      poll(() => getLocalUploads(onName), start, notMissing),
+      poll(
+        () => listBuckets({ account_id: accountId, name_contains: name }),
+        start,
+        (r) =>
+          r.ok &&
+          r.body.result.buckets.some((b: { name: string }) => b.name === name),
       ),
     ]);
 
@@ -80,10 +108,10 @@ test("a bucket created with only a name can be read at once", async () => {
     expect(p.attempts).toBe(1);
   }
 
-  expect(get.response.status).toBe(200);
+  expect(get.response.ok).toBe(true);
   expect(get.response.body.result).toEqual(bucket);
   for (const p of [lifecycle, lock, managed, localUploads, list]) {
-    expect(p.response.status).toBe(200);
+    expect(p.response.ok).toBe(true);
   }
   expect(list.response.body.result.buckets).toEqual([
     { name, creation_date: bucket.creation_date },
@@ -91,14 +119,22 @@ test("a bucket created with only a name can be read at once", async () => {
 });
 
 test("reads of a bucket that does not exist", async () => {
-  const get = await api("GET", `/${missing}`);
+  const get = await failure(
+    getBucket({ account_id: accountId, bucket_name: missing }),
+  );
   expect(get.status).toBe(404);
-  expect(get.body.errors).toEqual([
-    { code: 10006, message: "The specified bucket does not exist." },
-  ]);
+  expect(get.body).toEqual(
+    expect.objectContaining({
+      errors: [
+        { code: 10006, message: "The specified bucket does not exist." },
+      ],
+    }),
+  );
 
-  const list = await api("GET", `?name_contains=${missing}`);
-  expect(list.status).toBe(200);
-  expect(list.body.success).toBe(true);
-  expect(list.body.result).toEqual({ buckets: [] });
+  const list = await listBuckets({
+    account_id: accountId,
+    name_contains: missing,
+  });
+  expect(list.success).toBe(true);
+  expect(list.result).toEqual({ buckets: [] });
 });
