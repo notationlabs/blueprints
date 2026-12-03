@@ -1,0 +1,101 @@
+import { expect, test } from "vitest";
+import { match, type BlueprintError } from "../blueprints/errors.ts";
+import { CloudflareError } from "../blueprints/cloudflare/transport.ts";
+import { errors as bucket } from "../blueprints/cloudflare/r2/bucket.ts";
+import { errors as logGroup } from "../blueprints/aws/logs/log-group.ts";
+
+const cloudflare = (status: number, code: number, message: string) =>
+  new CloudflareError("PUT /", status, {
+    success: false,
+    errors: [{ code, message }],
+    messages: [],
+    result: null,
+  });
+
+const aws = (name: string, status: number, message: string) =>
+  Object.assign(new Error(message), {
+    name,
+    $metadata: { httpStatusCode: status },
+  });
+
+const CONFLICT =
+  "A conflicting operation is currently in progress against this resource. Please try again.";
+
+test("the template with the most literal text wins", () => {
+  const tooMany = cloudflare(
+    400,
+    10061,
+    "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.",
+  );
+  expect(match(bucket.putBucketLifecycle, tooMany)?.kind).toBe("quota");
+
+  const other = cloudflare(
+    400,
+    10061,
+    "Invalid Lifecycle Configuration: rule ids must be unique",
+  );
+  expect(match(bucket.putBucketLifecycle, other)?.kind).toBe("invalid input");
+});
+
+test("a call's own entry wins over the general entry for the same error", () => {
+  const error = aws("OperationAbortedException", 400, CONFLICT);
+  expect(match(logGroup.PutResourcePolicy, error)?.kind).toBe("refused");
+  expect(match(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
+});
+
+test("an entry with a status matches only errors with that status", () => {
+  const message =
+    "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.";
+  expect(
+    match(bucket.putBucketLifecycle, cloudflare(400, 10061, message)),
+  ).toBeDefined();
+  expect(
+    match(bucket.putBucketLifecycle, cloudflare(500, 10061, message)),
+  ).toBeUndefined();
+});
+
+test("an entry without a status matches any status", () => {
+  for (const status of [401, 403]) {
+    const error = cloudflare(status, 10000, "Authentication error");
+    expect(match(bucket.putBucketLifecycle, error)?.kind).toBe("permission");
+  }
+});
+
+test("an entry without a message matches its code when no template does", () => {
+  const entries: BlueprintError[] = [
+    { kind: "retry", code: "Busy", message: "Try again in {seconds} seconds" },
+    { kind: "refused", code: "Busy" },
+  ];
+  expect(match(entries, aws("Busy", 400, "Try again in 5 seconds"))?.kind).toBe(
+    "retry",
+  );
+  expect(match(entries, aws("Busy", 400, "Something else"))?.kind).toBe(
+    "refused",
+  );
+});
+
+test("an entry without a code matches errors without a code by message", () => {
+  const entries: BlueprintError[] = [
+    { kind: "not found", message: "No bucket named {name}" },
+  ];
+  const error = new CloudflareError("GET /", 404, "No bucket named b");
+  expect(match(entries, error)?.kind).toBe("not found");
+  expect(
+    match(entries, cloudflare(404, 1, "No bucket named b")),
+  ).toBeUndefined();
+});
+
+test("an AWS SDK error matches by its name and $metadata status", () => {
+  const error = aws("ServiceUnavailableException", 503, "Unavailable");
+  expect(match(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
+  expect(
+    match(logGroup.PutRetentionPolicy, { name: "ServiceUnavailableException" }),
+  ).toBeUndefined();
+});
+
+test("a value that isn't an error object matches nothing", () => {
+  expect(
+    match(logGroup.PutRetentionPolicy, "ServiceUnavailableException"),
+  ).toBeUndefined();
+  expect(match(logGroup.PutRetentionPolicy, null)).toBeUndefined();
+});
