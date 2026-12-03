@@ -72,14 +72,12 @@ export const functionsAgree: Check = (subject, all) => {
   const byFunction = Map.groupBy(named, ({ call }) => call.function!);
   for (const [fn, group] of byFunction) {
     if (!hasSubject(group)) continue;
-    const calls = [...new Set(group.map((l) => operationKey(l.call.name)))];
+    const calls = [
+      ...Map.groupBy(group, (l) => operationKey(l.call.name)).values(),
+    ].map((same) => same[0]!.call.name);
     if (calls.length > 1) {
-      const names = calls.map(
-        (key) =>
-          group.find((l) => operationKey(l.call.name) === key)!.call.name,
-      );
       errors.push(
-        `calls ${names.join(" and ")} have the same function name ${fn}`,
+        `calls ${calls.join(" and ")} have the same function name ${fn}`,
       );
     }
   }
