@@ -98,7 +98,7 @@ test("deleting an empty bucket returns 200 with an empty result, and the bucket 
 test("deleting a bucket that holds an object is refused with 409 10008, and nothing is deleted", async () => {
   const name = bucketName("del-full");
   expect((await create(name)).ok).toBe(true);
-  expect((await putObject(name, "k.txt", "hello")).status).toBe(200);
+  await putObject(name, "k.txt", "hello");
 
   const res = await failure(deleteBucket(on(name)));
   expect(res.status).toBe(409);

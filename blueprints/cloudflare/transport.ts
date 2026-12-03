@@ -13,6 +13,11 @@ export interface Request {
   header?: Record<string, Scalar | undefined>;
   /** Sent as JSON. */
   body?: unknown;
+  /**
+   * Sent as it is, in place of `body`. The `Content-Type` comes from `header`,
+   * or from fetch for a `FormData` or `Blob`.
+   */
+  raw?: BodyInit;
 }
 
 export interface CallOptions {
@@ -50,7 +55,8 @@ export class CloudflareError extends Error {
     readonly status: number,
     readonly body: Envelope | string,
   ) {
-    const errors = typeof body === "string" ? [] : (body.errors ?? []);
+    const errors =
+      typeof body === "object" && body !== null ? (body.errors ?? []) : [];
     const message =
       errors[0]?.message ??
       (typeof body === "string" && body !== "" ? body : `HTTP ${status}`);
@@ -85,11 +91,19 @@ function url(name: string, request: Request, baseUrl: string) {
 function headers(request: Request, token: string | undefined) {
   const result: Record<string, string> = {};
   if (token) result.Authorization = `Bearer ${token}`;
-  if (request.body !== undefined) result["Content-Type"] = "application/json";
+  if (request.raw === undefined && request.body !== undefined) {
+    result["Content-Type"] = "application/json";
+  }
   for (const [name, value] of Object.entries(request.header ?? {})) {
     if (value !== undefined) result[name] = String(value);
   }
   return result;
+}
+
+function retryAfter(header: string | null) {
+  const seconds =
+    header === null || header.trim() === "" ? NaN : Number(header);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : 5;
 }
 
 function token(options: CallOptions) {
@@ -117,12 +131,14 @@ export async function call<Response = Envelope>(
   const init = {
     method,
     headers: headers(request, token(options)),
-    body: request.body === undefined ? undefined : JSON.stringify(request.body),
+    body:
+      request.raw ??
+      (request.body === undefined ? undefined : JSON.stringify(request.body)),
   };
   for (let tries = 1; ; tries++) {
     const response = await fetch(href, init);
     if (response.status === 429 && tries < MAX_TRIES) {
-      const seconds = Number(response.headers.get("retry-after")) || 5;
+      const seconds = retryAfter(response.headers.get("retry-after"));
       await response.body?.cancel();
       await sleep(Math.min(seconds, 60) * 1000);
       continue;

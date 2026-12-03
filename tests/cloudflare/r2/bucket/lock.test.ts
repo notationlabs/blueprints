@@ -258,7 +258,7 @@ test("a lock rule blocks deleting a matching object, and so deleting the bucket"
       condition: { type: "Age", maxAgeSeconds: 20 },
     },
   ]);
-  expect((await putObject(name, "k.txt", "x")).status).toBe(200);
+  await putObject(name, "k.txt", "x");
 
   const object = { path: { ...on(name), key: "k.txt" } };
   // The refusal comes with HTTP 200; only the body says it failed.

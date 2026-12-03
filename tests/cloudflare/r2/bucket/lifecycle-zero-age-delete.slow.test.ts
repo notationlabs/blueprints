@@ -59,7 +59,7 @@ test(
     expect(got.result.rules).toHaveLength(rules.length);
 
     for (const key of keys) {
-      expect((await putObject(name, key, "x")).status).toBe(200);
+      await putObject(name, key, "x");
     }
     expect(await listKeys()).toEqual([...keys].sort());
 

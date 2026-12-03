@@ -24,29 +24,20 @@ export function bucketName(label: string): string {
 
 const OBJECTS = "/accounts/{account_id}/r2/buckets/{bucket_name}/objects";
 
-// Uploads an object. The transport sends a JSON body, so this uses fetch.
 export async function putObject(
   bucket: string,
   key: string,
   data: string,
   jurisdiction?: Jurisdiction,
 ) {
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`,
-    {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-        "Content-Type": "text/plain",
-        ...(jurisdiction && { "cf-r2-jurisdiction": jurisdiction }),
-      },
-      body: data,
+  return call<{ result: { storage_class: string } }>(`PUT ${OBJECTS}/{key}`, {
+    path: { account_id: accountId, bucket_name: bucket, key },
+    header: {
+      "Content-Type": "text/plain",
+      "cf-r2-jurisdiction": jurisdiction,
     },
-  );
-  return {
-    status: response.status,
-    body: (await response.json()) as { result: { storage_class: string } },
-  };
+    raw: data,
+  });
 }
 
 // Deletes a bucket that a test made. It removes lock rules and objects first,

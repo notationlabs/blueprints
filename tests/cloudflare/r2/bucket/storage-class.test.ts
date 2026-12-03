@@ -62,8 +62,7 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
   });
 
   const before = await putObject(name, "before.txt", "x");
-  expect(before.status).toBe(200);
-  expect(before.body.result.storage_class).toBe("InfrequentAccess");
+  expect(before.result.storage_class).toBe("InfrequentAccess");
 
   const patched = await updateBucket({
     ...on(name),
@@ -88,14 +87,14 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
   expect(afterRefusals.result.storage_class).toBe("Standard");
 
   const standard = await putObject(name, "standard.txt", "x");
-  expect(standard.body.result.storage_class).toBe("Standard");
+  expect(standard.result.storage_class).toBe("Standard");
 
   await updateBucket({
     ...on(name),
     "cf-r2-storage-class": "InfrequentAccess",
   });
   const after = await putObject(name, "after.txt", "x");
-  expect(after.body.result.storage_class).toBe("InfrequentAccess");
+  expect(after.result.storage_class).toBe("InfrequentAccess");
 
   const list = await call(`GET ${BUCKET}/objects`, { path: on(name) });
   const classes = Object.fromEntries(
