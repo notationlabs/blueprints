@@ -8,22 +8,13 @@ const BLUEPRINTS_DIR = "blueprints";
 
 export type BlueprintFile = { filePath: string; blueprint: Blueprint };
 
-// A blueprint is at `blueprints/<provider>/<service>/<resource>.json`. The
-// folder also holds the package's own files, which are not blueprints.
-function listBlueprintFiles(dir = BLUEPRINTS_DIR, depth = 0): string[] {
+// A blueprint is at `blueprints/<provider>/<service>/<resource>.json`.
+function listBlueprintFiles() {
   return fs
-    .readdirSync(dir)
-    .sort()
-    .flatMap((entry) => {
-      const full = path.join(dir, entry);
-      if (depth < 2) {
-        const skip = entry === "node_modules" || entry === "dist";
-        return fs.statSync(full).isDirectory() && !skip
-          ? listBlueprintFiles(full, depth + 1)
-          : [];
-      }
-      return entry.endsWith(".json") ? [full] : [];
-    });
+    .globSync(`${BLUEPRINTS_DIR}/*/*/*.json`, {
+      exclude: [`${BLUEPRINTS_DIR}/node_modules/**`],
+    })
+    .sort();
 }
 
 export function readBlueprints(): BlueprintFile[] {
