@@ -12,7 +12,10 @@ export type BlueprintFile = { filePath: string; blueprint: Blueprint };
 function listBlueprintFiles() {
   return fs
     .globSync(`${BLUEPRINTS_DIR}/*/*/*.json`, {
-      exclude: [`${BLUEPRINTS_DIR}/node_modules/**`],
+      exclude: [
+        `${BLUEPRINTS_DIR}/dist/**`,
+        `${BLUEPRINTS_DIR}/node_modules/**`,
+      ],
     })
     .sort();
 }
