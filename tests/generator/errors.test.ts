@@ -192,3 +192,40 @@ test("a call's notFound error, the create operation's whenExists and reuseDelay 
     exists,
   ]);
 });
+
+test("an entry has callMayHaveApplied when its error in errors gives it, and a refusal's entry has its error's", () => {
+  const b = blueprint("cloudflare/fixture/thing", {
+    fields: [
+      field("f0", {
+        createCall: CREATE,
+        refuses: [
+          {
+            input: "x",
+            error: { code: "1", kind: "invalid input", message: "Invalid: x" },
+          },
+        ],
+      }),
+    ],
+    calls: [call(CREATE)],
+    errors: [
+      { ...invalid, callMayHaveApplied: { value: false } },
+      {
+        code: "2",
+        kind: "retry",
+        status: 500,
+        callMayHaveApplied: { value: true },
+      },
+      { code: "3", kind: "quota", status: 400 },
+    ],
+  });
+  const entries = callErrors(b, b.calls[0]!);
+  expect(entries).toEqual([
+    { ...invalid, message: "Invalid: x", callMayHaveApplied: false },
+    { ...invalid, callMayHaveApplied: false },
+    { code: "2", kind: "retry", status: 500, callMayHaveApplied: true },
+    { code: "3", kind: "quota", status: 400 },
+  ]);
+  expect("callMayHaveApplied" in JSON.parse(JSON.stringify(entries[3]))).toBe(
+    false,
+  );
+});

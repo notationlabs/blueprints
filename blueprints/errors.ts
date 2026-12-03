@@ -10,6 +10,12 @@ export interface BlueprintError {
   readonly status?: number;
   /** A template of the provider's message, such as `Bucket {name} is not empty`. */
   readonly message?: string;
+  /**
+   * Whether a call that returned the error can have changed the resource:
+   * `true` when it can, `false` when it changed nothing. Absent when the
+   * blueprint doesn't say.
+   */
+  readonly callMayHaveApplied?: boolean;
 }
 
 // The code, status and message of an error that a provider's client threw. An

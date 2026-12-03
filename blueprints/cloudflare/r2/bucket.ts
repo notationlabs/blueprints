@@ -144,6 +144,7 @@ export const errors = {
       code: "10004",
       status: 409,
       message: "The bucket you tried to create already exists, and you own it.",
+      callMayHaveApplied: false,
     },
     {
       kind: "retry",
@@ -171,12 +172,18 @@ export const errors = {
       status: 400,
       message: "BadRequest: invalid jurisdiction",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -191,6 +198,7 @@ export const errors = {
       code: "10004",
       status: 409,
       message: "The bucket you tried to create already exists, and you own it.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -198,12 +206,18 @@ export const errors = {
       status: 400,
       message: "The specified bucket name is not valid.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -219,12 +233,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -246,12 +266,18 @@ export const errors = {
       status: 400,
       message: "The storage class specified is not valid.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -273,13 +299,20 @@ export const errors = {
       status: 409,
       message:
         "The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).",
+      callMayHaveApplied: false,
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -296,12 +329,18 @@ export const errors = {
       message: "Continuation token is not valid.",
     },
     { kind: "invalid input", code: "10029", status: 400, message: "{reason}" },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -338,12 +377,18 @@ export const errors = {
       status: 400,
       message: 'AllowedOrigin "{origin}" can not have more than one wildcard.',
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -365,12 +410,18 @@ export const errors = {
       status: 404,
       message: "The CORS configuration does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -386,12 +437,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -447,12 +504,18 @@ export const errors = {
       message:
         "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -468,12 +531,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -496,12 +565,18 @@ export const errors = {
       message:
         "The maximum number of bucket lock rules has been exceeded for this bucket.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -517,12 +592,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -538,12 +619,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -559,12 +646,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -580,12 +673,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -607,12 +706,18 @@ export const errors = {
       status: 403,
       message: "Local uploads is not available for this jurisdiction.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -628,12 +733,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -648,25 +759,34 @@ export const errors = {
       code: "10063",
       status: 400,
       message: "Invalid upstream credentials",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "10063",
       status: 400,
       message: "Invalid R2 credentials",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "10063",
       status: 400,
       message: "Invalid {target} credentials",
+      callMayHaveApplied: false,
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -682,12 +802,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -703,12 +829,18 @@ export const errors = {
       status: 404,
       message: "The specified bucket does not exist.",
     },
-    { kind: "permission", code: "10000", message: "Authentication error" },
+    {
+      kind: "permission",
+      code: "10000",
+      message: "Authentication error",
+      callMayHaveApplied: false,
+    },
     {
       kind: "permission",
       code: "9106",
       status: 400,
       message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",

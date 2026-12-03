@@ -128,5 +128,6 @@ test("an error that a field's refusal describes matches the refusal's entry", ()
     kind: "invalid input",
     code: "InvalidParameterException",
     status: 400,
+    callMayHaveApplied: false,
   });
 });

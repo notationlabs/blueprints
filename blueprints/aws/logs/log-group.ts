@@ -192,6 +192,7 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'logGroupName' failed to satisfy constraint: Member must not be null",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -199,6 +200,7 @@ export const errors = {
       status: 400,
       message:
         "Invalid LogGroup or LogStream, both must have length less than or equal to 512.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -206,12 +208,14 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "Log groups starting with AWS/ are reserved for AWS.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -219,6 +223,7 @@ export const errors = {
       status: 400,
       message:
         "2 validation errors detected: Value at 'logGroupName' failed to satisfy constraint: Member must have length greater than or equal to 1; Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -226,12 +231,14 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'logGroupClass' failed to satisfy constraint: Member must satisfy enum value set: [ESSENTIALS, INFREQUENT_ACCESS, DELIVERY, STANDARD]",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "The specified KMS Key Id could not be found.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -239,12 +246,14 @@ export const errors = {
       status: 400,
       message:
         "Invalid key usage specified, only encrypt/decrypt are supported.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "The specified KMS Key Id is not in active state",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -252,6 +261,7 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'tags' failed to satisfy constraint: Member must have length greater than or equal to 1",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -259,6 +269,7 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'tags' failed to satisfy constraint: Member must have length less than or equal to 50",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -266,18 +277,21 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'tags' failed to satisfy constraint: Map keys must satisfy constraint: [Member must have length less than or equal to 128, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: ^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]+)$]",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "Tags starting with 'AWS:' are reserved for AWS use.",
+      callMayHaveApplied: false,
     },
     {
       kind: "already exists",
       code: "ResourceAlreadyExistsException",
       status: 400,
       message: "The specified log group already exists",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -285,9 +299,15 @@ export const errors = {
       status: 400,
       message:
         "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
+      callMayHaveApplied: false,
     },
     { kind: "quota", code: "LimitExceededException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -307,6 +327,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -318,7 +339,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DescribeLogGroups: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -338,6 +364,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -349,7 +376,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   ListLogGroups: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -369,6 +401,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -387,7 +420,12 @@ export const errors = {
       message:
         "LogGroup has delete protection enabled. Disable delete protection before attempting to delete the resource.",
     },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -407,6 +445,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -424,6 +463,7 @@ export const errors = {
       status: 400,
       message:
         "Invalid retention value. Valid values are: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]",
+      callMayHaveApplied: false,
     },
     {
       kind: "refused",
@@ -431,7 +471,12 @@ export const errors = {
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -451,6 +496,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -468,7 +514,12 @@ export const errors = {
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -488,6 +539,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -504,16 +556,28 @@ export const errors = {
       code: "InvalidParameterException",
       status: 400,
       message: "The specified KMS Key Id could not be found.",
+      callMayHaveApplied: false,
     },
-    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "invalid input",
       code: "AccessDeniedException",
       status: 400,
       message:
         "The specified KMS key does not exist or is not allowed to be used with Arn '{log_group_arn}'",
+      callMayHaveApplied: false,
     },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -533,6 +597,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -544,7 +609,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DisassociateKmsKey: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -564,6 +634,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -581,6 +652,7 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'tags' failed to satisfy constraint: Member must have length greater than or equal to 1",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -588,6 +660,7 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'tags' failed to satisfy constraint: Map keys must satisfy constraint: [Member must have length less than or equal to 128, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: ^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]+)$]",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -595,12 +668,14 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'tags' failed to satisfy constraint: Map value must satisfy constraint: [Member must have length less than or equal to 256, Member must have length greater than or equal to 0, Member must satisfy regular expression pattern: ^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$]",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "Tags starting with 'AWS:' are reserved for AWS use.",
+      callMayHaveApplied: false,
     },
     {
       kind: "quota",
@@ -608,8 +683,18 @@ export const errors = {
       status: 400,
       message: "The resultant tag set must not have more than 50 user tags.",
     },
-    { kind: "invalid input", code: "ValidationException", status: 400 },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -629,6 +714,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -640,8 +726,18 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   UntagResource: [
-    { kind: "invalid input", code: "ValidationException", status: 400 },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -661,6 +757,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -672,8 +769,18 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   ListTagsForResource: [
-    { kind: "invalid input", code: "ValidationException", status: 400 },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -693,6 +800,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -705,7 +813,12 @@ export const errors = {
   ],
   PutLogGroupDeletionProtection: [
     { kind: "refused", code: "InvalidOperationException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -725,6 +838,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -743,7 +857,12 @@ export const errors = {
       message: "This operation is only supported on the Standard log class.",
     },
     { kind: "refused", code: "InvalidOperationException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -763,6 +882,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -779,6 +899,7 @@ export const errors = {
       code: "InvalidParameterException",
       status: 400,
       message: "Policy Version is required",
+      callMayHaveApplied: false,
     },
     {
       kind: "not found",
@@ -794,7 +915,12 @@ export const errors = {
       message: "This operation is only supported on the Standard log class.",
     },
     { kind: "quota", code: "LimitExceededException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -814,6 +940,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -832,7 +959,12 @@ export const errors = {
       message:
         "Log group '{log_group_name}' for owner '{account_id}' cannot be found",
     },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -852,6 +984,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -870,7 +1003,12 @@ export const errors = {
       message:
         "Log group '{log_group_name}' for owner '{account_id}' cannot be found",
     },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -890,6 +1028,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -906,6 +1045,7 @@ export const errors = {
       code: "InvalidParameterException",
       status: 400,
       message: "Policy document contains invalid JSON format.",
+      callMayHaveApplied: false,
     },
     {
       kind: "not found",
@@ -920,7 +1060,12 @@ export const errors = {
       message: "This operation is only supported on the Standard log class.",
     },
     { kind: "quota", code: "LimitExceededException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -940,6 +1085,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -958,7 +1104,12 @@ export const errors = {
       message: "Log group cannot be found.",
     },
     { kind: "quota", code: "LimitExceededException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -978,6 +1129,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -996,7 +1148,12 @@ export const errors = {
       message: "Log group cannot be found.",
     },
     { kind: "quota", code: "LimitExceededException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -1016,6 +1173,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -1033,6 +1191,7 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length greater than or equal to 1",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -1040,6 +1199,7 @@ export const errors = {
       status: 400,
       message:
         "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length less than or equal to 20",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -1047,6 +1207,7 @@ export const errors = {
       status: 400,
       message:
         "Transformer config should begin with parser. Allowed parsers are {parser_names}",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -1054,12 +1215,14 @@ export const errors = {
       status: 400,
       message:
         "Log processor {processor_type} must be in the first position of the processor list",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "Transformer config should have a maximum of 1 built in parser",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -1067,24 +1230,28 @@ export const errors = {
       status: 400,
       message:
         "Transformer config should have a maximum of 1 {processor_type} processors",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "Processor cannot be null",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "Processor can only be of a single type",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
       message: "No definition for key '{pattern}' found",
+      callMayHaveApplied: false,
     },
     {
       kind: "refused",
@@ -1094,7 +1261,12 @@ export const errors = {
     },
     { kind: "quota", code: "LimitExceededException" },
     { kind: "refused", code: "InvalidOperationException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -1114,6 +1286,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -1132,7 +1305,12 @@ export const errors = {
       message: "This operation is only supported on the Standard log class.",
     },
     { kind: "refused", code: "InvalidOperationException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -1152,6 +1330,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -1170,7 +1349,12 @@ export const errors = {
       message: "This operation is only supported on the Standard log class.",
     },
     { kind: "refused", code: "InvalidOperationException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -1190,6 +1374,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -1201,16 +1386,27 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   PutResourcePolicy: [
-    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "refused",
       code: "OperationAbortedException",
       status: 400,
       message:
         "A conflicting operation is currently in progress against this resource. Please try again.",
+      callMayHaveApplied: false,
     },
     { kind: "quota", code: "LimitExceededException" },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -1230,6 +1426,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -1241,7 +1438,12 @@ export const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   DescribeResourcePolicies: [
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -1261,6 +1463,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -1284,8 +1487,14 @@ export const errors = {
       status: 400,
       message:
         "A conflicting operation is currently in progress against this resource. Please try again.",
+      callMayHaveApplied: false,
     },
-    { kind: "invalid input", code: "InvalidParameterException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "ResourceNotFoundException",
@@ -1305,6 +1514,7 @@ export const errors = {
       status: 400,
       message:
         "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",

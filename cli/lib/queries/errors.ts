@@ -14,6 +14,7 @@ export type ErrorEntry = {
   code?: string;
   status?: number;
   message?: string;
+  callMayHaveApplied?: boolean;
 };
 
 // A reference to an error in `errors`, from another part of the blueprint.
@@ -105,6 +106,7 @@ const entryOf = (
   code: error.code,
   status: error.status,
   message,
+  callMayHaveApplied: error.callMayHaveApplied?.value,
 });
 
 /**
@@ -113,8 +115,10 @@ const entryOf = (
  *
  * 1. The errors that another part of the blueprint, such as a field's
  *    `refuses`, gives a message of its own. Such an entry has the kind and code
- *    of the reference, the status of the entry in `errors` that the reference
- *    names, and the reference's message. It applies to the calls of the part
+ *    of the reference, the status and `callMayHaveApplied` of the entry in
+ *    `errors` that the reference names, and the reference's message. A
+ *    reference describes a case of that entry, so what the entry says about
+ *    the call holds for the case too. The entry applies to the calls of the part
  *    that references it, and only to those of them that the entry in `errors`
  *    lists.
  * 2. The entries in `errors` that name the call.

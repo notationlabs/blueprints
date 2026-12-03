@@ -42,18 +42,21 @@ export const errors = {
       code: "10040",
       status: 400,
       message: "The JSON you provided was not well formed.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "10051",
       status: 400,
       message: "The specified zone id is not valid.",
+      callMayHaveApplied: false,
     },
     {
       kind: "already exists",
       code: "10052",
       status: 409,
       message: "Domain already in use.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
@@ -61,24 +64,28 @@ export const errors = {
       status: 400,
       message:
         "The zone for this domain was not found or has not finished being added to Cloudflare. Finish adding the zone, then try again.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "10074",
       status: 400,
       message: "Domain format is invalid.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "10001",
       status: 500,
       message: "We encountered an internal error. Please try again.",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
       code: "10000",
       status: 403,
       message: "Authentication error",
+      callMayHaveApplied: false,
     },
     {
       kind: "not found",
@@ -99,6 +106,7 @@ export const errors = {
       code: "10000",
       status: 403,
       message: "Authentication error",
+      callMayHaveApplied: false,
     },
     {
       kind: "not found",
@@ -113,6 +121,7 @@ export const errors = {
       code: "10000",
       status: 403,
       message: "Authentication error",
+      callMayHaveApplied: false,
     },
     {
       kind: "not found",
@@ -127,18 +136,21 @@ export const errors = {
       code: "10040",
       status: 400,
       message: "The JSON you provided was not well formed.",
+      callMayHaveApplied: false,
     },
     {
       kind: "invalid input",
       code: "10001",
       status: 500,
       message: "We encountered an internal error. Please try again.",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
       code: "10000",
       status: 403,
       message: "Authentication error",
+      callMayHaveApplied: false,
     },
     {
       kind: "not found",
@@ -153,12 +165,14 @@ export const errors = {
       code: "10052",
       status: 409,
       message: "Domain already in use.",
+      callMayHaveApplied: false,
     },
     {
       kind: "permission",
       code: "10000",
       status: 403,
       message: "Authentication error",
+      callMayHaveApplied: false,
     },
     {
       kind: "not found",
