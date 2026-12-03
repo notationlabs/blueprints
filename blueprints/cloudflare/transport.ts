@@ -41,10 +41,33 @@ export interface Envelope {
   result_info?: unknown;
 }
 
+const MAX_MESSAGE = 200;
+
+// The message of an answer that isn't JSON. For an HTML page, such as a 502
+// from Cloudflare's edge, it is the status and the page's title, or the page's
+// text when it has no title. Other text is kept as it is when it is short.
+function textMessage(status: number, text: string) {
+  const html = /^\s*</.test(text);
+  const title = html
+    ? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text)?.[1]
+    : undefined;
+  const plain = (title ?? (html ? text.replace(/<[^>]*>/g, " ") : text))
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plain === "") return `HTTP ${status}`;
+  const short =
+    plain.length > MAX_MESSAGE
+      ? `${plain.slice(0, MAX_MESSAGE).trimEnd()}…`
+      : plain;
+  return html ? `HTTP ${status}: ${short}` : short;
+}
+
 /**
  * The answer to a call that failed. `body` is the answer as Cloudflare sent
- * it: the JSON envelope, or the text when the answer isn't JSON. `code` and
- * `message` come from the first entry of the envelope's `errors`.
+ * it: the JSON envelope, or the whole text when the answer isn't JSON. `code`
+ * and `message` come from the first entry of the envelope's `errors`. When the
+ * answer isn't JSON, `message` is short: the title of an HTML page, or the
+ * first 200 characters of the text.
  */
 export class CloudflareError extends Error {
   override name = "CloudflareError";
@@ -59,7 +82,7 @@ export class CloudflareError extends Error {
       typeof body === "object" && body !== null ? (body.errors ?? []) : [];
     const message =
       errors[0]?.message ??
-      (typeof body === "string" && body !== "" ? body : `HTTP ${status}`);
+      (typeof body === "string" ? textMessage(status, body) : `HTTP ${status}`);
     super(message);
     this.code = errors[0] === undefined ? undefined : String(errors[0].code);
   }
