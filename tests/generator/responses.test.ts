@@ -219,7 +219,7 @@ test("an object on a response path that holds no field, or that stands for a top
   expect(response(fields, [{ path: "result.note", field: "note" }])).toBe(
     "{ result: { note?: string } }",
   );
-  expect(response(fields, [{ path: "result.rules", field: "cors.rules" }])).toBe(
-    "{ result: { rules?: Array<string> } }",
-  );
+  expect(
+    response(fields, [{ path: "result.rules", field: "cors.rules" }]),
+  ).toBe("{ result: { rules?: Array<string> } }");
 });
