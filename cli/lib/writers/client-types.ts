@@ -62,11 +62,6 @@ export function valueTypes(blueprint: Blueprint) {
     );
     types.set(path, { name: pascal(path), source: literals.join(" | ") });
   }
-  const names = [...types.values()].map((t) => t.name);
-  const repeated = names.find((name, i) => names.indexOf(name) !== i);
-  if (repeated) {
-    throw new Error(`${blueprint.id}: two fields give the type ${repeated}`);
-  }
   return types;
 }
 
