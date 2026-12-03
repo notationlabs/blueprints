@@ -19,7 +19,7 @@ import {
 export const clientPath = (blueprintPath: string) =>
   blueprintPath.replace(/\.json$/, ".ts");
 
-const pascal = (name: string) => name[0]!.toUpperCase() + name.slice(1);
+const capitalise = (name: string) => name[0]!.toUpperCase() + name.slice(1);
 
 // The relative import of `target` from the file at `from`.
 function importPath(from: string, target: string) {
@@ -67,12 +67,8 @@ function valuesSource(values: ValueTypes) {
     .join("\n\n");
 }
 
-/** The input type of a REST call's function and the code that sends it. */
-export function functionOf(
-  blueprint: Blueprint,
-  call: Call,
-  values: ValueTypes,
-) {
+// The code of a REST call's function, with its input and output types.
+function functionOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
   const name = call.function!;
   const { places, type } = requestOf(blueprint, call, values);
   const parts = ["path", "query", "header", "body"].flatMap((place) => {
@@ -81,19 +77,16 @@ export function functionOf(
     const members = names.map((n) => `${key(n)}: ${member("input", n)},`);
     return [`${place}: { ${members.join(" ")} },`];
   });
-  return {
-    inputType: type,
-    source: [
-      `export type ${pascal(name)}Input = ${type};`,
-      "",
-      `export type ${pascal(name)}Output = ${responseOf(blueprint, call, values)};`,
-      "",
-      `/** \`${call.name}\` */`,
-      `export function ${name}(input: ${pascal(name)}Input, options?: CallOptions) {`,
-      `  return call<${pascal(name)}Output>(${JSON.stringify(call.name)}, { ${parts.join("\n")} }, options);`,
-      "}",
-    ].join("\n"),
-  };
+  return [
+    `export type ${capitalise(name)}Input = ${type};`,
+    "",
+    `export type ${capitalise(name)}Output = ${responseOf(blueprint, call, values)};`,
+    "",
+    `/** \`${call.name}\` */`,
+    `export function ${name}(input: ${capitalise(name)}Input, options?: CallOptions) {`,
+    `  return call<${capitalise(name)}Output>(${JSON.stringify(call.name)}, { ${parts.join("\n")} }, options);`,
+    "}",
+  ].join("\n");
 }
 
 // Each REST call of a service has its function in one file. That is the file
@@ -141,7 +134,7 @@ function clientSource(
   const reexports = shared.map((c) => {
     const name = c.function!;
     const from = importPath(target, clientPath(ownerOf(blueprint, c)));
-    return `export { ${name}, type ${pascal(name)}Input, type ${pascal(name)}Output } from "${from}";`;
+    return `export { ${name}, type ${capitalise(name)}Input, type ${capitalise(name)}Output } from "${from}";`;
   });
 
   const sections = [
@@ -151,7 +144,7 @@ function clientSource(
     valuesSource(values),
     `/** The ${blueprint.title}, with the fields of all of its calls. */\nexport type ${blueprint.name} = ${resourceType(blueprint, values)};`,
     errorsSource(blueprint),
-    ...own.map((c) => functionOf(blueprint, c, values).source),
+    ...own.map((c) => functionOf(blueprint, c, values)),
   ].filter((s) => s !== "");
   return formatAs(target, sections.join("\n\n"));
 }

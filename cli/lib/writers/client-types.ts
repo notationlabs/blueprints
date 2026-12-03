@@ -14,7 +14,7 @@ import { nestedFields } from "../queries/fields.ts";
  * `required` names the call. In a response, a member is optional when the read
  * leaves out a field that no caller has set.
  */
-export type Mode =
+type Mode =
   | { kind: "resource" }
   | { kind: "request"; call: string }
   | { kind: "response" };
@@ -83,38 +83,34 @@ function objectType(
 ): string {
   const members = fields.map((field) => {
     const optional = isOptional(field, mode) ? "?" : "";
-    const type = fieldType(field, prefix + field.name, mode, values);
+    const type = typeOf(field.type, prefix + field.name, field, mode, values);
     return `${key(field.name)}${optional}: ${type};`;
   });
   return `{ ${members.join(" ")} }`;
 }
 
-// The TypeScript type of a blueprint type such as `list<object>`. `path` is
-// the path of the field that has the type, when there is one.
+// The TypeScript type of a blueprint type such as `list<object>`. `path` and
+// `field` are those of the field that has the type, when there is one.
 function typeOf(
   type: string,
-  field: { path: string; field: Field } | undefined,
+  path: string,
+  field: Field | undefined,
   mode: Mode,
   values: ValueTypes,
 ): string {
   const entry = entryType(type);
   if (entry) {
-    const inner = typeOf(
-      entry,
-      field && { path: `${field.path}[]`, field: field.field },
-      mode,
-      values,
-    );
+    const inner = typeOf(entry, `${path}[]`, field, mode, values);
     return type.startsWith("list<")
       ? `Array<${inner}>`
       : `Record<string, ${inner}>`;
   }
-  if (field?.field.values) {
-    return values.get(field.path.replace(/(\[\])+$/, ""))!.name;
+  if (field?.values) {
+    return values.get(path.replace(/(\[\])+$/, ""))!.name;
   }
   if (type === "object") {
-    if (!field?.field.fields) return "Record<string, unknown>";
-    return objectType(field.field.fields, `${field.path}.`, mode, values);
+    if (!field?.fields) return "Record<string, unknown>";
+    return objectType(field.fields, `${path}.`, mode, values);
   }
   if (type === "string" || type === "enum" || type === "timestamp") {
     return "string";
@@ -124,21 +120,18 @@ function typeOf(
   throw new Error(`no TypeScript type for the blueprint type ${type}`);
 }
 
-export function fieldType(
-  field: Field,
-  path: string,
-  mode: Mode,
-  values: ValueTypes,
-) {
-  return typeOf(field.type, { path, field }, mode, values);
-}
-
 /** The resource's type. Only its identity's fields are required. */
 export function resourceType(blueprint: Blueprint, values: ValueTypes) {
   const keys = new Set(asArray(blueprint.identity.key));
   const members = blueprint.fields.map((field) => {
     const optional = keys.has(field.name) ? "" : "?";
-    const type = fieldType(field, field.name, { kind: "resource" }, values);
+    const type = typeOf(
+      field.type,
+      field.name,
+      field,
+      { kind: "resource" },
+      values,
+    );
     return `${key(field.name)}${optional}: ${type};`;
   });
   return `{ ${members.join(" ")} }`;
@@ -207,7 +200,7 @@ function mappingType(
 ) {
   if (!("field" in mapping)) {
     return {
-      type: typeOf(mapping.type, undefined, mode, values),
+      type: typeOf(mapping.type, "", undefined, mode, values),
       field: undefined,
     };
   }
@@ -216,7 +209,7 @@ function mappingType(
   );
   if (!found) throw new Error(`${mapping.path} maps an unknown field`);
   return {
-    type: fieldType(found.field, found.path, mode, values),
+    type: typeOf(found.field.type, found.path, found.field, mode, values),
     field: found.field,
   };
 }
