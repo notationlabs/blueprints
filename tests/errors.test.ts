@@ -85,6 +85,28 @@ test("an entry without a code matches errors without a code by message", () => {
   ).toBeUndefined();
 });
 
+test("an entry without a code matches only an error that has a status", () => {
+  const entries: BlueprintError[] = [
+    { kind: "retry", message: "{reason}" },
+    { kind: "not found", status: 404, message: "No bucket named {name}" },
+  ];
+  expect(match(entries, new TypeError("fetch failed"))).toBeUndefined();
+  expect(
+    match(
+      entries,
+      Object.assign(new Error("No bucket named b"), { code: undefined }),
+    ),
+  ).toBeUndefined();
+  expect(
+    match(entries, new CloudflareError("GET /", 404, "No bucket named b"))
+      ?.kind,
+  ).toBe("not found");
+  expect(
+    match(entries, new CloudflareError("GET /", 500, "No bucket named b"))
+      ?.kind,
+  ).toBe("retry");
+});
+
 test("an AWS SDK error matches by its name and $metadata status", () => {
   const error = aws("ServiceUnavailableException", 503, "Unavailable");
   expect(match(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");

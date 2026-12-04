@@ -51,8 +51,12 @@ const literalLength = (template: string) =>
  * The entry of `entries` that describes `error`, or undefined when no entry
  * does. An entry describes the error when its code and status are the error's,
  * and its message template matches the error's message. An entry without a
- * message describes every error with its code that no other entry describes.
- * When several templates match, the one with the most literal text wins.
+ * status matches any status. An entry without a message describes every error
+ * with its code that no other entry describes. An entry without a code
+ * describes only an error that has a status and no code, so that it doesn't
+ * describe an error that the provider didn't answer with, such as a network
+ * failure. When several templates match, the one with the most literal text
+ * wins.
  */
 export function match<const E extends readonly BlueprintError[]>(
   entries: E,
@@ -60,10 +64,12 @@ export function match<const E extends readonly BlueprintError[]>(
 ): E[number] | undefined {
   const actual = describe(error);
   if (!actual) return undefined;
+  const hasStatus = typeof actual.status === "number";
   const candidates = entries.filter(
     (entry) =>
       (entry.code !== undefined || entry.message !== undefined) &&
       entry.code === actual.code &&
+      (entry.code !== undefined || hasStatus) &&
       (entry.status === undefined || entry.status === actual.status),
   );
   const byMessage = candidates
