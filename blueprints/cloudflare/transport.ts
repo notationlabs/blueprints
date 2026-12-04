@@ -94,13 +94,18 @@ function firstError(body: unknown) {
   return typeof message === "string" ? { code, message } : undefined;
 }
 
+// The method of a call's name, such as `GET` in `GET /accounts/{account_id}`.
+const methodOf = (call: string) => call.slice(0, call.indexOf(" "));
+
 /**
- * The answer to a call that failed. `body` is the answer as Cloudflare sent
- * it: the parsed JSON, which is usually an {@link Envelope}, or the whole text
- * when the answer isn't JSON. `code` and `message` come from the first entry
- * of the envelope's `errors`. When the answer isn't JSON, `message` is the
- * text when it is at most 200 characters and isn't HTML, and else `HTTP` and
- * the status. Any other answer gives `HTTP` and the status.
+ * The answer to a call that failed. `call` is the call's name as a blueprint
+ * writes it, and `path` is the path that the request was sent to, with the
+ * values in place of the names and without the query. `body` is the answer as
+ * Cloudflare sent it: the parsed JSON, which is usually an {@link Envelope},
+ * or the whole text when the answer isn't JSON. `code` and `message` come from
+ * the first entry of the envelope's `errors`. When the answer isn't JSON,
+ * `message` is the text when it is at most 200 characters and isn't HTML, and
+ * else `HTTP` and the status. Any other answer gives `HTTP` and the status.
  */
 export class CloudflareError extends Error {
   override name = "CloudflareError";
@@ -108,6 +113,7 @@ export class CloudflareError extends Error {
 
   constructor(
     readonly call: string,
+    readonly path: string,
     readonly status: number,
     readonly body: unknown,
   ) {
@@ -126,14 +132,16 @@ export class CloudflareError extends Error {
 /**
  * A request that failed before Cloudflare's answer arrived, such as when the
  * connection failed or was cut. The request may or may not have reached
- * Cloudflare, so a call that changes something may have changed it. `cause`
- * is the error that fetch threw.
+ * Cloudflare, so a call that changes something may have changed it. `call`
+ * and `path` are as in {@link CloudflareError}. `cause` is the error that
+ * fetch threw.
  */
 export class CloudflareNetworkError extends Error {
   override name = "CloudflareNetworkError";
 
   constructor(
     readonly call: string,
+    readonly path: string,
     message: string,
     options?: { cause?: unknown },
   ) {
@@ -151,10 +159,17 @@ export class CloudflareTimeoutError extends CloudflareNetworkError {
 
   constructor(
     call: string,
+    path: string,
     readonly timeoutMs: number,
     options?: { cause?: unknown },
   ) {
-    super(call, `${call} had no answer after ${timeoutMs} ms`, options);
+    const request = `${methodOf(call)} ${path}`;
+    super(
+      call,
+      path,
+      `${request} had no answer after ${timeoutMs} ms`,
+      options,
+    );
   }
 }
 
@@ -186,7 +201,7 @@ function url(name: string, request: CallRequest, baseUrl: string) {
     }
   }
   const search = query.size > 0 ? `?${query}` : "";
-  return { method: match[1]!, href: `${baseUrl}${path}${search}` };
+  return { method: match[1]!, path, href: `${baseUrl}${path}${search}` };
 }
 
 // The caller's headers replace the defaults. Header names ignore case, so a
@@ -217,10 +232,12 @@ function token(options: CallOptions) {
 }
 
 // Sends one request and reads the whole answer. A failure before the whole
-// answer has arrived throws a CloudflareNetworkError, or a CloudflareTimeoutError after
-// `timeoutMs`. When the caller's signal aborts, it throws the signal's reason.
+// answer has arrived throws a CloudflareNetworkError, or a
+// CloudflareTimeoutError after `timeoutMs`. When the caller's signal aborts,
+// it throws the signal's reason.
 async function send(
   name: string,
+  path: string,
   href: string,
   init: RequestInit,
   options: CallOptions,
@@ -236,12 +253,13 @@ async function send(
   } catch (error) {
     if (options.signal?.aborted) throw options.signal.reason;
     if (timeout.aborted) {
-      throw new CloudflareTimeoutError(name, timeoutMs, { cause: error });
+      throw new CloudflareTimeoutError(name, path, timeoutMs, { cause: error });
     }
     const reason = error instanceof Error ? error.message : String(error);
     throw new CloudflareNetworkError(
       name,
-      `${name} failed before Cloudflare answered: ${reason}`,
+      path,
+      `${methodOf(name)} ${path} failed before Cloudflare answered: ${reason}`,
       { cause: error },
     );
   }
@@ -269,7 +287,11 @@ export async function call<Output = Envelope>(
   options: CallOptions = {},
 ): Promise<Output> {
   options.signal?.throwIfAborted();
-  const { method, href } = url(name, request, options.baseUrl ?? BASE_URL);
+  const { method, path, href } = url(
+    name,
+    request,
+    options.baseUrl ?? BASE_URL,
+  );
   const init: RequestInit = {
     method,
     headers: headers(request, token(options)),
@@ -278,7 +300,7 @@ export async function call<Output = Envelope>(
       (request.body === undefined ? undefined : JSON.stringify(request.body)),
   };
   for (let tries = 1; ; tries++) {
-    const { response, text } = await send(name, href, init, options);
+    const { response, text } = await send(name, path, href, init, options);
     if (response.status === 429 && tries < MAX_TRIES) {
       const seconds = retryAfter(response.headers.get("retry-after"));
       await sleep(Math.min(seconds, 60) * 1000, options.signal);
@@ -295,7 +317,7 @@ export async function call<Output = Envelope>(
       body !== null &&
       (body as { success?: unknown }).success === false;
     if (!response.ok || refused) {
-      throw new CloudflareError(name, response.status, body);
+      throw new CloudflareError(name, path, response.status, body);
     }
     return (text === "" ? undefined : body) as Output;
   }

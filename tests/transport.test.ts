@@ -132,6 +132,47 @@ const hang = vi.fn(
     }),
 );
 
+test("an error keeps the call's name and the path that the request was sent to", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        '{"success":false,"errors":[{"code":10006,"message":"x"}]}',
+        { status: 404 },
+      ),
+  );
+  const name = "GET /accounts/{account_id}/r2/buckets/{bucket_name}";
+  const request = {
+    path: { account_id: "a1", bucket_name: "my bucket" },
+    query: { cursor: "c" },
+  };
+  const error = await call(name, request, { token: "t" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.call).toBe(name);
+  expect(error.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
+
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  const failed = await call(name, request, { token: "t" }).catch((e) => e);
+  expect(failed).toBeInstanceOf(CloudflareNetworkError);
+  expect(failed.call).toBe(name);
+  expect(failed.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
+  expect(failed.message).toBe(
+    "GET /accounts/a1/r2/buckets/my%20bucket failed before Cloudflare answered: fetch failed",
+  );
+
+  vi.stubGlobal("fetch", hang);
+  const late = await call(name, request, { token: "t", timeoutMs: 10 }).catch(
+    (e) => e,
+  );
+  expect(late).toBeInstanceOf(CloudflareTimeoutError);
+  expect(late.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
+  expect(late.message).toBe(
+    "GET /accounts/a1/r2/buckets/my%20bucket had no answer after 10 ms",
+  );
+});
+
 test("a request that fails on the network throws a CloudflareNetworkError with fetch's error as its cause", async () => {
   const cause = new TypeError("fetch failed");
   vi.stubGlobal("fetch", async () => {

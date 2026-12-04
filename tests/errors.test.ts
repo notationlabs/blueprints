@@ -5,7 +5,7 @@ import { errors as bucket } from "../blueprints/cloudflare/r2/bucket.ts";
 import { errors as logGroup } from "../blueprints/aws/logs/log-group.ts";
 
 const cloudflare = (status: number, code: number, message: string) =>
-  new CloudflareError("PUT /", status, {
+  new CloudflareError("PUT /", "/", status, {
     success: false,
     errors: [{ code, message }],
     messages: [],
@@ -78,7 +78,7 @@ test("an entry without a code matches errors without a code by message", () => {
   const entries: BlueprintError[] = [
     { kind: "not found", message: "No bucket named {name}" },
   ];
-  const error = new CloudflareError("GET /", 404, "No bucket named b");
+  const error = new CloudflareError("GET /", "/", 404, "No bucket named b");
   expect(match(entries, error)?.kind).toBe("not found");
   expect(
     match(entries, cloudflare(404, 1, "No bucket named b")),
@@ -98,11 +98,11 @@ test("an entry without a code matches only an error that has a status", () => {
     ),
   ).toBeUndefined();
   expect(
-    match(entries, new CloudflareError("GET /", 404, "No bucket named b"))
+    match(entries, new CloudflareError("GET /", "/", 404, "No bucket named b"))
       ?.kind,
   ).toBe("not found");
   expect(
-    match(entries, new CloudflareError("GET /", 500, "No bucket named b"))
+    match(entries, new CloudflareError("GET /", "/", 500, "No bucket named b"))
       ?.kind,
   ).toBe("retry");
 });
