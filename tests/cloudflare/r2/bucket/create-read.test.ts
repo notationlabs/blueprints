@@ -13,6 +13,7 @@ import {
 import {
   accountId,
   bucketName,
+  errorsOf,
   failure,
   removeBucket,
   settle,
@@ -58,10 +59,11 @@ async function poll(
   }
 }
 
-const notMissing = (r: Settled) =>
-  r.ok ||
-  typeof r.body === "string" ||
-  !r.body.errors.some((e) => e.code === 10006);
+const notMissing = (r: Settled) => {
+  if (r.ok) return true;
+  const errors = errorsOf(r.body);
+  return typeof errors === "string" || !errors.some((e) => e.code === 10006);
+};
 
 const onName = { account_id: accountId, bucket_name: name };
 

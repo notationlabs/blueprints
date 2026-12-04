@@ -15,13 +15,10 @@ import {
 import {
   accountId,
   bucketName,
+  errorsOf,
   failure,
   removeBucket,
-  type Failure,
 } from "./helpers.js";
-
-const errorsOf = (f: Failure) =>
-  typeof f.body === "string" ? f.body : f.body.errors;
 
 const missing = bucketName("auth-none");
 const refusedNames: string[] = [];
@@ -60,7 +57,7 @@ async function expectNoBucket(name: string) {
     getBucket({ account_id: accountId, bucket_name: name }),
   );
   expect(res.status).toBe(404);
-  expect(errorsOf(res)).toMatchObject([{ code: 10006 }]);
+  expect(errorsOf(res.body)).toMatchObject([{ code: 10006 }]);
 }
 
 test("calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket", async () => {
@@ -70,7 +67,7 @@ test("calls with an invalid token are refused with 401 and code 10000, and the c
     const res = await failure(send({ token }));
     expect(res.status).toBe(401);
     expect(res.body).toMatchObject({ success: false });
-    expect(errorsOf(res)).toEqual([
+    expect(errorsOf(res.body)).toEqual([
       { code: 10000, message: "Authentication error" },
     ]);
   }
@@ -84,7 +81,7 @@ test("calls with no Authorization header are refused with 400 and code 9106, and
     const res = await failure(send({ token: "" }));
     expect(res.status).toBe(400);
     expect(res.body).toMatchObject({ success: false });
-    expect(errorsOf(res)).toEqual([
+    expect(errorsOf(res.body)).toEqual([
       {
         code: 9106,
         message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
@@ -106,7 +103,7 @@ test.each([{ label: "list" }, { label: "get" }])(
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({ success: false });
     // Unlike the 401 above, this error carries a documentation_url.
-    expect(errorsOf(res)).toEqual([
+    expect(errorsOf(res.body)).toEqual([
       {
         code: 10000,
         message: "Authentication error",

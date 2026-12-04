@@ -43,10 +43,58 @@ test("a raw body is sent as it is, with the Content-Type of its header", async (
   );
   expect(fetch).toHaveBeenCalledWith(
     "https://api.cloudflare.com/client/v4/",
-    expect.objectContaining({
-      body: "x",
-      headers: { Authorization: "Bearer t", "Content-Type": "text/plain" },
-    }),
+    expect.objectContaining({ body: "x" }),
+  );
+  const [, init] = fetch.mock.calls[0]! as unknown as [string, RequestInit];
+  expect(Object.fromEntries(init.headers as Headers)).toEqual({
+    authorization: "Bearer t",
+    "content-type": "text/plain",
+  });
+});
+
+test("a caller's header replaces the default header whose name differs only in case", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await call(
+    "PUT /",
+    {
+      header: { "content-type": "application/merge-patch+json" },
+      body: { a: 1 },
+    },
+    { token: "t" },
+  );
+  const [, init] = fetch.mock.calls[0]! as unknown as [string, RequestInit];
+  expect([...(init.headers as Headers)]).toEqual([
+    ["authorization", "Bearer t"],
+    ["content-type", "application/merge-patch+json"],
+  ]);
+});
+
+test.each(["", ".", ".."])(
+  "a path value of %j throws before the request",
+  async (value) => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const name = "GET /accounts/{account_id}/r2/buckets/{bucket_name}";
+    const error = await call(
+      name,
+      { path: { account_id: "a", bucket_name: value } },
+      { token: "t" },
+    ).catch((e) => e);
+    expect(error.message).toBe(
+      `${name} can't send ${JSON.stringify(value)} as bucket_name. A path value can't be empty, "." or "..".`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+
+test("a path value that has dots and other text is sent", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await call("GET /zones/{name}", { path: { name: "../a.b" } }, { token: "t" });
+  expect(fetch).toHaveBeenCalledWith(
+    "https://api.cloudflare.com/client/v4/zones/..%2Fa.b",
+    expect.anything(),
   );
 });
 
@@ -216,8 +264,9 @@ test("a generated function passes its options to the transport", async () => {
   );
   controller.abort(reason);
   await expect(promise).rejects.toBe(reason);
-  expect(hang).toHaveBeenCalledWith(
+  const [href, init] = hang.mock.lastCall!;
+  expect(href).toBe(
     "https://api.cloudflare.com/client/v4/accounts/a/r2/buckets/b",
-    expect.objectContaining({ headers: { Authorization: "Bearer t" } }),
   );
+  expect(new Headers(init.headers).get("authorization")).toBe("Bearer t");
 });

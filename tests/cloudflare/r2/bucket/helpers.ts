@@ -10,7 +10,14 @@ import {
 } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import { accountId } from "../../helpers.ts";
 
-export { accountId, failure, ok, settle, type Failure } from "../../helpers.ts";
+export {
+  accountId,
+  errorsOf,
+  failure,
+  ok,
+  settle,
+  type Failure,
+} from "../../helpers.ts";
 export type { BucketJurisdiction };
 
 // The Cloudflare SDK, for the object calls that no blueprint has.

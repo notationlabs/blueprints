@@ -11,6 +11,7 @@ import {
 import {
   accountId,
   bucketName,
+  errorsOf,
   failure,
   putObject,
   removeBucket,
@@ -49,7 +50,7 @@ async function getRules(name: string): Promise<unknown[]> {
 
 async function refusal(promise: Promise<unknown>) {
   const { status, body } = await failure(promise);
-  return { status, errors: typeof body === "string" ? body : body.errors };
+  return { status, errors: errorsOf(body) };
 }
 
 const OBJECT =

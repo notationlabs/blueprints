@@ -10,9 +10,9 @@ import {
 import {
   accountId,
   bucketName,
+  errorsOf,
   failure,
   removeBucket,
-  type Failure,
 } from "./helpers.js";
 
 const name = bucketName("cors");
@@ -52,7 +52,7 @@ const notValidated = {
 
 async function outcome(promise: Promise<unknown>) {
   const { status, body } = await failure(promise);
-  return { status, errors: (body as Exclude<Failure["body"], string>).errors };
+  return { status, errors: errorsOf(body) };
 }
 
 const full: Rule = {

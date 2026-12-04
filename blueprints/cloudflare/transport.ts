@@ -23,7 +23,7 @@ function sleep(ms: number, signal: AbortSignal | undefined) {
 type Scalar = string | number | boolean;
 
 /** The values of a request, by the place that the call's `sends` gives them. */
-export interface Request {
+export interface CallRequest {
   path?: Record<string, Scalar | undefined>;
   query?: Record<string, Scalar | readonly Scalar[] | undefined>;
   header?: Record<string, Scalar | undefined>;
@@ -31,9 +31,11 @@ export interface Request {
   body?: unknown;
   /**
    * Sent as it is, in place of `body`. The `Content-Type` comes from `header`,
-   * or from fetch for a `FormData` or `Blob`.
+   * or from fetch for a `FormData` or `Blob`. It can't be a stream, because a
+   * stream can be sent only once, and the call sends the request again after
+   * a 429.
    */
-  raw?: BodyInit;
+  raw?: Exclude<BodyInit, ReadableStream>;
 }
 
 export interface CallOptions {
@@ -80,12 +82,25 @@ function textMessage(status: number, text: string) {
   return short ? trimmed : `HTTP ${status}`;
 }
 
+// The first entry of the answer's `errors`. The answer can be any JSON, so
+// each part of it is checked.
+function firstError(body: unknown) {
+  if (typeof body !== "object" || body === null) return undefined;
+  const errors = (body as { errors?: unknown }).errors;
+  if (!Array.isArray(errors)) return undefined;
+  const first: unknown = errors[0];
+  if (typeof first !== "object" || first === null) return undefined;
+  const { code, message } = first as Record<string, unknown>;
+  return typeof message === "string" ? { code, message } : undefined;
+}
+
 /**
  * The answer to a call that failed. `body` is the answer as Cloudflare sent
- * it: the JSON envelope, or the whole text when the answer isn't JSON. `code`
- * and `message` come from the first entry of the envelope's `errors`. When the
- * answer isn't JSON, `message` is the text when it is at most 200 characters
- * and isn't HTML, and else `HTTP` and the status.
+ * it: the parsed JSON, which is usually an {@link Envelope}, or the whole text
+ * when the answer isn't JSON. `code` and `message` come from the first entry
+ * of the envelope's `errors`. When the answer isn't JSON, `message` is the
+ * text when it is at most 200 characters and isn't HTML, and else `HTTP` and
+ * the status. Any other answer gives `HTTP` and the status.
  */
 export class CloudflareError extends Error {
   override name = "CloudflareError";
@@ -94,15 +109,17 @@ export class CloudflareError extends Error {
   constructor(
     readonly call: string,
     readonly status: number,
-    readonly body: Envelope | string,
+    readonly body: unknown,
   ) {
-    const errors =
-      typeof body === "object" && body !== null ? (body.errors ?? []) : [];
+    const first = firstError(body);
     const message =
-      errors[0]?.message ??
+      first?.message ??
       (typeof body === "string" ? textMessage(status, body) : `HTTP ${status}`);
     super(message);
-    this.code = errors[0] === undefined ? undefined : String(errors[0].code);
+    this.code =
+      first === undefined || first.code == null
+        ? undefined
+        : String(first.code);
   }
 }
 
@@ -145,13 +162,21 @@ function env(name: string): string | undefined {
   return (globalThis as any).process?.env?.[name];
 }
 
-function url(name: string, request: Request, baseUrl: string) {
+function url(name: string, request: CallRequest, baseUrl: string) {
   const match = /^([A-Z]+) (\/\S*)$/.exec(name);
   if (!match) throw new Error(`Not a REST call: ${name}`);
   const path = match[2]!.replace(/\{([^}]+)\}/g, (_, param: string) => {
     const value = request.path?.[param];
     if (value === undefined) throw new Error(`${name} needs ${param}`);
-    return encodeURIComponent(String(value));
+    const text = String(value);
+    // An empty segment makes another path, such as the list call in place of
+    // a get. The URL resolves `.` and `..` away.
+    if (text === "" || text === "." || text === "..") {
+      throw new Error(
+        `${name} can't send ${JSON.stringify(text)} as ${param}. A path value can't be empty, "." or "..".`,
+      );
+    }
+    return encodeURIComponent(text);
   });
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(request.query ?? {})) {
@@ -164,14 +189,16 @@ function url(name: string, request: Request, baseUrl: string) {
   return { method: match[1]!, href: `${baseUrl}${path}${search}` };
 }
 
-function headers(request: Request, token: string | undefined) {
-  const result: Record<string, string> = {};
-  if (token) result.Authorization = `Bearer ${token}`;
+// The caller's headers replace the defaults. Header names ignore case, so a
+// caller's `content-type` replaces the default `Content-Type`.
+function headers(request: CallRequest, token: string | undefined) {
+  const result = new Headers();
+  if (token) result.set("Authorization", `Bearer ${token}`);
   if (request.raw === undefined && request.body !== undefined) {
-    result["Content-Type"] = "application/json";
+    result.set("Content-Type", "application/json");
   }
   for (const [name, value] of Object.entries(request.header ?? {})) {
-    if (value !== undefined) result[name] = String(value);
+    if (value !== undefined) result.set(name, String(value));
   }
   return result;
 }
@@ -236,11 +263,11 @@ async function send(
  * number of seconds, and calls again. It waits 60 seconds at most, and throws
  * the 429 after 5 tries.
  */
-export async function call<Response = Envelope>(
+export async function call<Output = Envelope>(
   name: string,
-  request: Request = {},
+  request: CallRequest = {},
   options: CallOptions = {},
-): Promise<Response> {
+): Promise<Output> {
   options.signal?.throwIfAborted();
   const { method, href } = url(name, request, options.baseUrl ?? BASE_URL);
   const init: RequestInit = {
@@ -257,17 +284,19 @@ export async function call<Response = Envelope>(
       await sleep(Math.min(seconds, 60) * 1000, options.signal);
       continue;
     }
-    let body: Envelope | string;
+    let body: unknown;
     try {
       body = JSON.parse(text);
     } catch {
       body = text;
     }
     const refused =
-      typeof body === "object" && body !== null && body.success === false;
+      typeof body === "object" &&
+      body !== null &&
+      (body as { success?: unknown }).success === false;
     if (!response.ok || refused) {
       throw new CloudflareError(name, response.status, body);
     }
-    return (text === "" ? undefined : body) as Response;
+    return (text === "" ? undefined : body) as Output;
   }
 }
