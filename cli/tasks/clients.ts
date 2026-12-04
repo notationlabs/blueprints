@@ -1,21 +1,26 @@
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
-import { clients } from "../lib/writers/clients.ts";
+import { clientPath, clients } from "../lib/writers/clients.ts";
 
 const BANNER = /^\/\/ Generated from \S+ by `pok generate`\. Do not edit\.$/;
 
 const read = (filePath: string) =>
   fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : undefined;
 
-// The files that have the banner of a generated client but no blueprint.
-function orphans(generated: Map<string, string>) {
+// The files that have the banner of a generated client but no blueprint. A
+// blueprint whose client failed to generate still has its client.
+function orphans(generated: Map<string, string>, failed: Map<string, string>) {
+  const clientPaths = new Set([
+    ...generated.keys(),
+    ...[...failed.keys()].map(clientPath),
+  ]);
   return fs
     .globSync("blueprints/*/*/*.ts", {
       exclude: ["blueprints/dist/**", "blueprints/node_modules/**"],
     })
     .filter(
       (filePath) =>
-        !generated.has(filePath) &&
+        !clientPaths.has(filePath) &&
         BANNER.test(fs.readFileSync(filePath, "utf8").split("\n")[0]!),
     );
 }
@@ -38,6 +43,13 @@ export const writeClientsTask = defineTask({
       if (read(filePath) !== source) fs.writeFileSync(filePath, source);
     }
     reporter.success(`Wrote ${generated.size} clients`);
+    const extra = orphans(generated, failed);
+    for (const filePath of extra) fs.rmSync(filePath);
+    if (extra.length > 0) {
+      reporter.success(
+        `Deleted the clients that have no blueprint: ${extra.join(", ")}`,
+      );
+    }
     if (failed.size > 0) throw failure(failed);
   },
 });
@@ -55,10 +67,10 @@ export const checkClientsTask = defineTask({
         `Out of date with their blueprints: ${stale.map(([p]) => p).join(", ")}. Run \`pok generate\`.`,
       );
     }
-    const extra = orphans(generated);
+    const extra = orphans(generated, failed);
     if (extra.length > 0) {
       throw new Error(
-        `Generated clients with no blueprint: ${extra.join(", ")}. Delete them.`,
+        `Generated clients with no blueprint: ${extra.join(", ")}. Run \`pok generate\` to delete them.`,
       );
     }
     reporter.success("The clients match the blueprints");
