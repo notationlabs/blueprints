@@ -18,10 +18,18 @@ const attempt = (write: () => string) => {
   }
 };
 
-// The input and output types of a listed call, written so that the types of
-// two blueprints compare by structure: each value type is written as its
-// literals rather than its alias name, and the literals and the members of
-// each object are in sorted order. A type is undefined when it can't be
+// A request's places, by member name, in sorted order.
+const sortedPlaces = (places: Map<string, string[]>) =>
+  [...places]
+    .map(([name, inPlaces]) => `${name} in ${[...inPlaces].sort().join(", ")}`)
+    .sort()
+    .join("; ");
+
+// The input and output of a listed call, written so that those of two
+// blueprints compare by structure: each value type is written as its literals
+// rather than its alias name, and the literals and the members of each object
+// are in sorted order. The input also has the places in the request that each
+// member is sent to. An input or output is undefined when it can't be
 // written.
 const types = ({ subject, call }: Listing) => {
   const values = new Map(
@@ -32,7 +40,10 @@ const types = ({ subject, call }: Listing) => {
   );
   const { blueprint } = subject;
   return {
-    input: attempt(() => requestOf(blueprint, call, values, true).type),
+    input: attempt(() => {
+      const { type, places } = requestOf(blueprint, call, values, true);
+      return `${type} (${sortedPlaces(places)})`;
+    }),
     output: attempt(() => responseOf(blueprint, call, values, true)),
   };
 };

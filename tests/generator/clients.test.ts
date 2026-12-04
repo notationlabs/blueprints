@@ -91,6 +91,25 @@ test("a call that two blueprints give different inputs is refused in both", () =
   expect(check(b, [a, b])).toEqual([error]);
 });
 
+test("a call that two blueprints send a member of in different places is refused in both", () => {
+  const a = fixture("cloudflare/fixture/a", { name: "A" });
+  const b = fixture("cloudflare/fixture/b", {
+    name: "B",
+    calls: [
+      getThing({
+        sends: [
+          { path: "account_id", field: "account_id", in: "path" },
+          { path: "id", field: "id", in: "path" },
+          { path: "id", field: "id", in: "query" },
+        ],
+      }),
+    ],
+  });
+  const error = `call ${GET} has different inputs in cloudflare/fixture/a, cloudflare/fixture/b. A call shared by two blueprints must have the same input in each.`;
+  expect(check(a, [a, b])).toEqual([error]);
+  expect(check(b, [a, b])).toEqual([error]);
+});
+
 test("a call that two blueprints give different outputs is refused in both", () => {
   const a = fixture("cloudflare/fixture/a", { name: "A" });
   const b = fixture("cloudflare/fixture/b", {
