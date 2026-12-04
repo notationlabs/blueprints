@@ -19,7 +19,7 @@ import { nestedFields } from "../queries/fields.ts";
 type Mode =
   | { kind: "resource" }
   | { kind: "request"; call: string }
-  | { kind: "response" };
+  | { kind: "response"; call: string };
 
 /** A place in a request. A name without `in` is sent in the body. */
 export type RequestPlace = Exclude<RequestPart, "part"> | "body";
@@ -120,8 +120,8 @@ function isOptional(field: Field, nested: boolean, mode: Mode) {
   return readMayOmit(field, nested);
 }
 
-// The fields of an object type. A response has only the fields that a call
-// returns, so it leaves out the fields without a `readCall`.
+// The fields of an object type. A response has only the fields that its call
+// returns, which are the fields whose `readCall` names the call.
 function objectType(
   fields: Field[],
   prefix: string,
@@ -130,7 +130,7 @@ function objectType(
 ): string {
   const shown =
     mode.kind === "response"
-      ? fields.filter((field) => asArray(field.readCall).length > 0)
+      ? fields.filter((field) => asArray(field.readCall).includes(mode.call))
       : fields;
   const members = shown.map((field) => {
     const optional = isOptional(field, prefix !== "", mode) ? "?" : "";
@@ -406,7 +406,7 @@ export function responseOf(
   /** Writes the members of each object in the order of their names. */
   sorted = false,
 ) {
-  const mode: Mode = { kind: "response" };
+  const mode: Mode = { kind: "response", call: call.name };
   const root: Node & { kind: "object" } = {
     kind: "object",
     members: new Map(),

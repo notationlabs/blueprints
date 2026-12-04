@@ -160,6 +160,23 @@ test("a field that a call returns whole leaves out the fields inside it that no 
   );
 });
 
+test("a field that a call returns whole leaves out the fields inside it that only another call returns", () => {
+  const source = field("source", {
+    ...set({ required: requiredBy(CREATE, UPDATE) }),
+    type: "object",
+    fields: [
+      field("bucket", set({ required: requiredBy(CREATE, UPDATE) })),
+      field("region", {
+        ...set({ required: requiredBy(CREATE, UPDATE) }),
+        readCall: "GET /things",
+      }),
+    ],
+  });
+  expect(response([source], [{ path: "result.source", field: "source" }])).toBe(
+    "{ result: { source: { bucket: string } } }",
+  );
+});
+
 test("an object on a response path is optional when the read can leave out the field that it holds", () => {
   const sippy = field("sippy", {
     ...set({ unsetCall: DELETE }),
