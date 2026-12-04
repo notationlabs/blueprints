@@ -215,8 +215,76 @@ test("a value type's name starts with the resource's name, so that it doesn't hi
   const { generated } = await clients([file(a)]);
   const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
   expect(source).toContain('export type BucketLocation = "EU";');
-  // A path that starts with the resource's name doesn't get it twice.
+  // A path whose first word is the resource's name doesn't get it twice.
   expect(source).toContain('export type BucketClass = "A";');
+});
+
+test("a value type's name has the resource's name when the path only starts with its letters or is its name", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    name: "Bucket",
+    fields: [
+      ...fields(),
+      field("bucketing", { type: "enum", values: ["on"] }),
+      field("bucket", { type: "enum", values: ["b"] }),
+      field("bucket2", { type: "enum", values: ["2"] }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
+  expect(source).toContain('export type BucketBucketing = "on";');
+  expect(source).toContain('export type BucketBucket = "b";');
+  expect(source).toContain('export type Bucket2 = "2";');
+});
+
+test("a call that two blueprints give the same input and output with members in another order is accepted", () => {
+  const sizes = [
+    ...fields(),
+    field("colour", { type: "enum", values: ["red", "blue"] }),
+  ];
+  const sends = getThing().sends;
+  const returns = [
+    { path: "result.size", field: "size" },
+    { path: "result.colour", field: "colour" },
+  ];
+  const a = fixture("cloudflare/fixture/a", {
+    name: "A",
+    fields: sizes,
+    calls: [getThing({ returns })],
+  });
+  const b = fixture("cloudflare/fixture/b", {
+    name: "B",
+    fields: [
+      ...fields(),
+      field("colour", { type: "enum", values: ["blue", "red"] }),
+    ],
+    calls: [
+      getThing({
+        sends: [...sends].reverse(),
+        returns: [...returns].reverse(),
+      }),
+    ],
+  });
+  expect(check(a, [a, b])).toEqual([]);
+  expect(check(b, [a, b])).toEqual([]);
+});
+
+test("a call that sends a multipart body in one blueprint and not in another is refused in both", () => {
+  const a = fixture("cloudflare/fixture/a", { name: "A" });
+  const b = fixture("cloudflare/fixture/b", {
+    name: "B",
+    calls: [
+      getThing({
+        sends: [
+          ...getThing().sends,
+          { path: "file", type: "string", in: "part" },
+        ],
+      }),
+    ],
+  });
+  const error = `call ${GET} sends a multipart body in cloudflare/fixture/b and not in cloudflare/fixture/a. A call shared by two blueprints must send its body the same way in each.`;
+  expect(check(a, [a, b])).toEqual([error]);
+  expect(check(b, [a, b])).toEqual([error]);
 });
 
 test("a client that would declare a name twice fails to generate", async () => {

@@ -58,17 +58,25 @@ function entryType(type: string): string | undefined {
  * The name of the type of a field's values: the resource's name and the
  * field's path, such as `BucketLocation` for `location` in `Bucket`. The
  * resource's name keeps the type from having the name of a global, such as
- * `Location`. A path that already starts with the resource's name, such as
- * `logGroupClass` in `LogGroup`, isn't given the name twice.
+ * `Location`. A path whose first word is the resource's name, such as
+ * `logGroupClass` in `LogGroup`, isn't given the name twice. A path that only
+ * starts with the same letters, such as `bucketing` in `Bucket`, is. A path
+ * that is the resource's name, such as `bucket` in `Bucket`, is too, because
+ * the resource's type has that name.
  */
 export function valueTypeName(resource: string, path: string) {
   const name = pascal(path);
-  return name.startsWith(resource) ? name : `${resource}${name}`;
+  const next = name.charAt(resource.length);
+  const firstWord = name.startsWith(resource) && /[A-Z0-9]/.test(next);
+  return firstWord ? name : `${resource}${name}`;
 }
 
 /** A named type for each field that has `values`, by the field's path. */
 export function valueTypes(blueprint: Blueprint) {
-  const types = new Map<string, { name: string; source: string }>();
+  const types = new Map<
+    string,
+    { name: string; source: string; literals: string[] }
+  >();
   for (const { path, field } of nestedFields(blueprint.fields)) {
     if (!field.values) continue;
     let scalar = field.type;
@@ -79,6 +87,7 @@ export function valueTypes(blueprint: Blueprint) {
     types.set(path, {
       name: valueTypeName(blueprint.name, path),
       source: literals.join(" | "),
+      literals,
     });
   }
   return types;
@@ -213,12 +222,18 @@ type Node =
   | { kind: "object"; members: Map<string, Node>; optional?: boolean }
   | { kind: "list"; entry: Node; optional?: boolean };
 
-function render(node: Node, mode: Mode): string {
+// `sorted` writes an object's members in the order of their names, so that
+// two trees with the same members in another order are written the same.
+function render(node: Node, mode: Mode, sorted: boolean): string {
   if (node.kind === "leaf") return node.type;
-  if (node.kind === "list") return `Array<${render(node.entry, mode)}>`;
-  const members = [...node.members].map(
+  if (node.kind === "list") {
+    return `Array<${render(node.entry, mode, sorted)}>`;
+  }
+  const entries = [...node.members];
+  if (sorted) entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const members = entries.map(
     ([name, child]) =>
-      `${key(name)}${isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode)};`,
+      `${key(name)}${isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode, sorted)};`,
   );
   return `{ ${members.join(" ")} }`;
 }
@@ -343,6 +358,8 @@ export function requestOf(
   blueprint: Blueprint,
   call: Call,
   values: ValueTypes,
+  /** Writes the members of each object in the order of their names. */
+  sorted = false,
 ) {
   const mode: Mode = { kind: "request", call: call.name };
   const root: Node & { kind: "object" } = {
@@ -399,7 +416,7 @@ export function requestOf(
       (!field || isOptional(field, !!nested, mode));
     insert(root, top, { kind: "leaf", type, optional });
   }
-  return { places, type: render(root, mode) };
+  return { places, type: render(root, mode, sorted) };
 }
 
 /**
@@ -410,6 +427,8 @@ export function responseOf(
   blueprint: Blueprint,
   call: Call,
   values: ValueTypes,
+  /** Writes the members of each object in the order of their names. */
+  sorted = false,
 ) {
   const mode: Mode = { kind: "response" };
   const root: Node & { kind: "object" } = {
@@ -423,5 +442,5 @@ export function responseOf(
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
     insert(root, ret.path, { kind: "leaf", type, optional }, outer);
   }
-  return render(root, mode);
+  return render(root, mode, sorted);
 }
