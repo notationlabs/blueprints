@@ -1,4 +1,7 @@
-import { readBlueprints } from "../files/blueprints.ts";
+import {
+  misplacedBlueprintFiles,
+  readBlueprints,
+} from "../files/blueprints.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
 import {
   readCallsMap,
@@ -40,11 +43,23 @@ const CHECKS: Check[] = [
   pathParamsAreSent,
 ];
 
-/** Each blueprint file with its errors. */
+/**
+ * Each blueprint file with its errors, and each JSON file in `blueprints` that
+ * isn't at the path of a blueprint.
+ */
 export function checkBlueprints() {
   const subjects = readBlueprints().map(toSubject);
-  return subjects.map((subject) => ({
-    filePath: subject.filePath,
-    errors: CHECKS.flatMap((check) => check(subject, subjects)),
+  const misplaced = misplacedBlueprintFiles().map((filePath) => ({
+    filePath,
+    errors: [
+      "isn't at the path of a blueprint, blueprints/<provider>/<service>/<resource>.json, so no check or client reads it",
+    ],
   }));
+  return [
+    ...subjects.map((subject) => ({
+      filePath: subject.filePath,
+      errors: CHECKS.flatMap((check) => check(subject, subjects)),
+    })),
+    ...misplaced,
+  ];
 }
