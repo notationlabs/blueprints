@@ -1,0 +1,269 @@
+import { expect, test } from "vitest";
+import { callErrors } from "../../cli/lib/queries/errors.ts";
+import { blueprint, call, field } from "./fixtures.ts";
+
+const CREATE = "POST /things";
+const UPDATE = "PATCH /things/{id}";
+const GET = "GET /things/{id}";
+
+const invalid = {
+  code: "1",
+  kind: "invalid input",
+  status: 400,
+  message: "Invalid: {reason}",
+} as const;
+
+const fixture = (fields: Parameters<typeof field>[1][]) =>
+  blueprint("cloudflare/fixture/thing", {
+    fields: fields.map((parts, i) =>
+      field(`f${i}`, { createCall: CREATE, changeCall: UPDATE, ...parts }),
+    ),
+    calls: [call(CREATE), call(UPDATE), call(GET)],
+    errors: [invalid],
+  });
+
+const messages = (b: ReturnType<typeof fixture>, name: string) =>
+  callErrors(
+    b,
+    b.calls.find((c) => c.name === name)!,
+  ).map((e) => e.message);
+
+test("a refusal's message comes before the entry in errors, with the entry's status", () => {
+  const b = fixture([
+    {
+      refuses: [
+        {
+          input: "x",
+          error: { code: "1", kind: "invalid input", message: "Invalid: x" },
+        },
+      ],
+    },
+  ]);
+  expect(callErrors(b, b.calls[0]!)).toEqual([
+    { kind: "invalid input", code: "1", status: 400, message: "Invalid: x" },
+    invalid,
+  ]);
+});
+
+test("a refusal without calls applies to the calls that set the field, and a refusal with calls to those calls", () => {
+  const b = fixture([
+    {
+      refuses: [
+        {
+          input: "x",
+          error: { code: "1", kind: "invalid input", message: "Invalid: x" },
+        },
+        {
+          input: "y",
+          calls: [UPDATE],
+          error: { code: "1", kind: "invalid input", message: "Invalid: y" },
+        },
+      ],
+    },
+  ]);
+  expect(messages(b, CREATE)).toEqual(["Invalid: x", invalid.message]);
+  expect(messages(b, UPDATE)).toEqual([
+    "Invalid: x",
+    "Invalid: y",
+    invalid.message,
+  ]);
+  expect(messages(b, GET)).toEqual([invalid.message]);
+});
+
+test("a refusal, uniqueBy rule or whenMissing of a nested field without setting calls applies to the calls that set the field it is inside", () => {
+  const error = (message: string) => ({
+    code: "1",
+    kind: "invalid input" as const,
+    message,
+  });
+  const b = fixture([
+    {
+      type: "list<object>",
+      createCall: undefined,
+      changeCall: UPDATE,
+      fields: [
+        field("name", {
+          refuses: [{ input: "x", error: error("Invalid: x") }],
+          references: {
+            resource: "other",
+            field: "id",
+            whenMissing: { result: "refused", error: error("Invalid: gone") },
+          },
+        }),
+        field("entries", {
+          type: "list<object>",
+          fields: [field("id")],
+          uniqueBy: [{ fields: ["id"], error: error("Invalid: twice") }],
+        }),
+      ],
+    },
+  ]);
+  expect(messages(b, UPDATE)).toEqual([
+    "Invalid: x",
+    "Invalid: gone",
+    "Invalid: twice",
+    invalid.message,
+  ]);
+  expect(messages(b, CREATE)).toEqual([invalid.message]);
+  expect(messages(b, GET)).toEqual([invalid.message]);
+});
+
+test("a reference applies only to the calls that its entry in errors lists", () => {
+  const b = fixture([
+    {
+      refuses: [
+        {
+          input: "x",
+          error: { code: "1", kind: "invalid input", message: "Invalid: x" },
+        },
+      ],
+    },
+  ]);
+  b.errors = [{ ...invalid, calls: [UPDATE] }];
+  expect(messages(b, CREATE)).toEqual([]);
+  expect(messages(b, UPDATE)).toEqual(["Invalid: x", invalid.message]);
+});
+
+test("a reference without a message, or with the message of its entry, adds no entry", () => {
+  const b = fixture([
+    {
+      required: [{ call: CREATE, error: { code: "1", kind: "invalid input" } }],
+      refuses: [{ input: "x", error: { ...invalid } }],
+    },
+  ]);
+  expect(messages(b, CREATE)).toEqual([invalid.message]);
+});
+
+test("the same message from two references gives one entry", () => {
+  const ref = {
+    code: "1",
+    kind: "invalid input",
+    message: "Invalid: x",
+  } as const;
+  const b = fixture([
+    { refuses: [{ input: "x", error: ref }] },
+    { uniqueBy: [{ fields: ["a"], error: ref }] },
+  ]);
+  expect(messages(b, CREATE)).toEqual(["Invalid: x", invalid.message]);
+});
+
+test("required, uniqueBy, precondition and whenMissing errors apply to their calls", () => {
+  const ref = (message: string) =>
+    ({ code: "1", kind: "invalid input", message }) as const;
+  const b = fixture([
+    { required: [{ call: UPDATE, error: ref("required") }] },
+    { uniqueBy: [{ fields: ["a"], error: ref("unique") }] },
+    { precondition: { calls: [UPDATE], error: ref("precondition") } },
+    {
+      references: {
+        resource: "cloudflare/fixture/other",
+        field: "id",
+        whenMissing: { result: "refused", error: ref("missing") },
+      },
+    },
+  ]);
+  expect(messages(b, CREATE)).toEqual(["unique", "missing", invalid.message]);
+  expect(messages(b, UPDATE)).toEqual([
+    "required",
+    "unique",
+    "precondition",
+    "missing",
+    invalid.message,
+  ]);
+});
+
+test("a call's notFound error, the create operation's whenExists and reuseDelay errors, and a limit's error apply to their calls", () => {
+  const notFound = { code: "2", kind: "not found", status: 404 } as const;
+  const exists = { code: "3", kind: "already exists", status: 409 } as const;
+  const b = blueprint("cloudflare/fixture/thing", {
+    identity: {
+      key: "id",
+      notes: [],
+      reuseDelay: {
+        seconds: 60,
+        error: { code: "3", kind: "already exists", message: "reused" },
+      },
+    },
+    calls: [
+      call(CREATE),
+      call(GET, {
+        notFound: { error: { code: "2", kind: "not found", message: "gone" } },
+      }),
+    ],
+    operations: [
+      {
+        name: "create",
+        steps: [{ call: CREATE }],
+        whenExists: {
+          error: { code: "3", kind: "already exists", message: "taken" },
+        },
+        notes: [],
+      },
+    ],
+    limits: [
+      {
+        kind: "resource",
+        what: "things",
+        max: "1",
+        error: { code: "1", kind: "invalid input", message: "too many" },
+      },
+    ],
+    errors: [invalid, notFound, exists],
+  });
+  const [create, get] = b.calls as [
+    ReturnType<typeof call>,
+    ReturnType<typeof call>,
+  ];
+  expect(callErrors(b, create).map((e) => e.message)).toEqual([
+    "taken",
+    "reused",
+    "too many",
+    invalid.message,
+    undefined,
+    undefined,
+  ]);
+  expect(callErrors(b, get)).toEqual([
+    { ...notFound, message: "gone" },
+    { ...invalid, message: "too many" },
+    invalid,
+    notFound,
+    exists,
+  ]);
+});
+
+test("an entry has callMayHaveApplied when its error in errors gives it, and a refusal's entry has its error's", () => {
+  const b = blueprint("cloudflare/fixture/thing", {
+    fields: [
+      field("f0", {
+        createCall: CREATE,
+        refuses: [
+          {
+            input: "x",
+            error: { code: "1", kind: "invalid input", message: "Invalid: x" },
+          },
+        ],
+      }),
+    ],
+    calls: [call(CREATE)],
+    errors: [
+      { ...invalid, callMayHaveApplied: { value: false } },
+      {
+        code: "2",
+        kind: "retry",
+        status: 500,
+        callMayHaveApplied: { value: true },
+      },
+      { code: "3", kind: "quota", status: 400 },
+    ],
+  });
+  const entries = callErrors(b, b.calls[0]!);
+  expect(entries).toEqual([
+    { ...invalid, message: "Invalid: x", callMayHaveApplied: false },
+    { ...invalid, callMayHaveApplied: false },
+    { code: "2", kind: "retry", status: 500, callMayHaveApplied: true },
+    { code: "3", kind: "quota", status: 400 },
+  ]);
+  expect("callMayHaveApplied" in JSON.parse(JSON.stringify(entries[3]))).toBe(
+    false,
+  );
+});

@@ -1,6 +1,12 @@
 import { test, expect, afterAll } from "vitest";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  api,
+  createCustomDomain,
+  listCustomDomains,
+  type ListCustomDomainsOutput,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
@@ -18,27 +24,32 @@ afterAll(async () => {
 test("the list returns every domain in one page in the order they were attached, and ignores paging parameters", async () => {
   const bucket = await makeBucket("cd-list");
   buckets.push(bucket);
-  const path = `/${bucket}/domains/custom`;
+  const input = { account_id: accountId, bucket_name: bucket };
   // Attached out of alphabetical order, so that a sorted list would differ.
   const domains = [domainName("lc"), domainName("la"), domainName("lb")];
   for (const domain of domains) {
-    const res = await api("POST", path, {
-      body: { domain, zoneId, enabled: true },
-    });
-    expect(res.status).toBe(200);
+    await createCustomDomain({ ...input, domain, zoneId, enabled: true });
   }
 
-  const list = await api("GET", path);
-  expect(list.status).toBe(200);
-  expect(Object.keys(list.body).sort()).toEqual([
-    "errors",
-    "messages",
-    "result",
-    "success",
-  ]);
-  expect(Object.keys(list.body.result)).toEqual(["domains"]);
-  expect(list.body.result.domains.map((d: any) => d.domain)).toEqual(domains);
+  // A domain's status can change between two calls, so each answer is compared
+  // by its shape and its list of domain names.
+  const namesAndShape = (answer: ListCustomDomainsOutput) => ({
+    keys: Object.keys(answer).sort(),
+    resultKeys: Object.keys(answer.result),
+    domains: answer.result.domains.map((d) => d.domain),
+  });
+  const expected = {
+    keys: ["errors", "messages", "result", "success"],
+    resultKeys: ["domains"],
+    domains,
+  };
 
-  const paged = await api("GET", `${path}?per_page=1&page=2&cursor=x`);
-  expect(paged.body).toEqual(list.body);
+  expect(namesAndShape(await listCustomDomains(input))).toEqual(expected);
+
+  // The call has no paging parameters, so the types refuse them.
+  const paged = await call<ListCustomDomainsOutput>(
+    "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
+    { path: input, query: { per_page: 1, page: 2, cursor: "x" } },
+  );
+  expect(namesAndShape(paged)).toEqual(expected);
 });

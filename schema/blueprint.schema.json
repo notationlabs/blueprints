@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "title": "Blueprint",
   "description": "How a resource is managed through its provider's API.",
   "type": "object",
@@ -378,6 +378,7 @@
         "values": {
           "description": "The values the provider accepts.",
           "type": "array",
+          "minItems": 1,
           "items": {
             "type": "string"
           }
@@ -1125,6 +1126,10 @@
           "description": "A description of what is sent or returned under the path.",
           "type": "string"
         },
+        "omittedWhen": {
+          "description": "When a successful answer leaves out the path, such as `No more buckets remain.`. Only a path in a call's `returns` has `omittedWhen`. A path in `returns` without `omittedWhen` is in every successful answer. The call's `proof` proves it.",
+          "type": "string"
+        },
         "in": {
           "description": "The part of the HTTP request that contains the property. Omit `in` when the property is in the body.",
           "$ref": "#/$defs/requestPart"
@@ -1160,6 +1165,11 @@
         "name": {
           "description": "The call's name in the provider's API model, such as `CreateQueue`. For REST APIs, the HTTP method and path, such as `GET /accounts/{account_id}/workers/scripts`.",
           "type": "string"
+        },
+        "function": {
+          "description": "The name of the function that calls a REST API's call, such as `getCustomDomain`. Every blueprint of a service that lists the call gives it the same name, and no other call of the service has the name.",
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$"
         },
         "sends": {
           "description": "The names in the call's request. Each one is a mapping or an unmapped name.",
@@ -1206,6 +1216,10 @@
             }
           ]
         },
+        "needsBody": {
+          "description": "The call refuses a request without a body, also when it sends no name in the body, and accepts the empty JSON object `{}` as the body. The call's `proof` proves it.",
+          "const": true
+        },
         "notFound": {
           "description": "What the call returns when the resource doesn't exist.",
           "type": "object",
@@ -1248,7 +1262,7 @@
           "type": "string"
         },
         "proof": {
-          "description": "The sources and tests that prove the call's `sends`, `returns`, `pages`, `omitted` and `permission`.",
+          "description": "The sources and tests that prove the call's `sends`, `returns`, `pages`, `omitted`, `needsBody` and `permission`.",
           "$ref": "#/$defs/proof"
         },
         "notes": {
@@ -1258,7 +1272,29 @@
             "$ref": "#/$defs/note"
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "name": {
+                "pattern": "^[A-Z]+ /"
+              }
+            }
+          },
+          "then": {
+            "required": ["function"]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                { "required": ["function"] },
+                { "required": ["needsBody"] }
+              ]
+            }
+          }
+        }
+      ]
     },
     "test": {
       "description": "A test in this repository. A test outranks a source that disagrees with it.",

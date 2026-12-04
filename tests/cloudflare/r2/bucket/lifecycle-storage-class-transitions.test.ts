@@ -1,24 +1,36 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { accountId, api, bucketName, client, deleteBucket } from "./helpers";
+import {
+  createBucket,
+  getBucketLifecycle,
+  putBucketLifecycle,
+  type PutBucketLifecycleInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, failure, removeBucket } from "./helpers";
 
 const name = bucketName("lc-sct");
-const path = `/${name}/lifecycle`;
+const bucket = { account_id: accountId, bucket_name: name };
 
-function age(maxAge: number) {
+type Rule = PutBucketLifecycleInput["rules"][number];
+type Transition = NonNullable<Rule["storageClassTransitions"]>[number];
+
+function age(maxAge: number): Transition {
   return {
     condition: { type: "Age", maxAge },
     storageClass: "InfrequentAccess",
   };
 }
 
-function date(value: string) {
+function date(value: string): Transition {
   return {
     condition: { type: "Date", date: value },
     storageClass: "InfrequentAccess",
   };
 }
 
-function rule(storageClassTransitions: unknown[], extra: object = {}) {
+function rule(
+  storageClassTransitions: Transition[],
+  extra: Partial<Rule> = {},
+): Rule {
   return {
     id: "r",
     enabled: true,
@@ -28,31 +40,29 @@ function rule(storageClassTransitions: unknown[], extra: object = {}) {
   };
 }
 
-const deleteAfterOneDay = {
+const deleteAfterOneDay: Partial<Rule> = {
   deleteObjectsTransition: { condition: { type: "Age", maxAge: 86400 } },
 };
 
 const baseline = rule([age(5184000)], deleteAfterOneDay);
 
 beforeAll(async () => {
-  await client.r2.buckets.create({ account_id: accountId, name });
+  await createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
-  await deleteBucket(name);
+  await removeBucket(name);
 });
 
-async function put(r: unknown) {
-  return api("PUT", path, { body: { rules: [r] } });
+function put(r: Rule) {
+  return putBucketLifecycle({ ...bucket, rules: [r] });
 }
 
 async function rules() {
-  const res = await api("GET", path);
-  expect(res.status).toBe(200);
-  return res.body.result.rules;
+  return (await getBucketLifecycle(bucket)).result.rules;
 }
 
-const accepted = { status: 200, body: { success: true, result: {} } };
+const accepted = { success: true, result: {} };
 
 const malformed = {
   status: 400,
@@ -90,9 +100,9 @@ test.each([
 ])(
   "a rule with %s is refused as malformed and leaves the rules unchanged",
   async (_, transitions) => {
-    expect(await put(rule(transitions, deleteAfterOneDay))).toMatchObject(
-      malformed,
-    );
+    expect(
+      await failure(put(rule(transitions, deleteAfterOneDay))),
+    ).toMatchObject(malformed);
     expect(await rules()).toEqual([baseline]);
   },
 );
@@ -103,9 +113,9 @@ test.each([10, 100, 1000])(
     const transitions = Array.from({ length: n }, (_, i) =>
       age(86400 * (i + 1)),
     );
-    expect(await put(rule(transitions, deleteAfterOneDay))).toMatchObject(
-      malformed,
-    );
+    expect(
+      await failure(put(rule(transitions, deleteAfterOneDay))),
+    ).toMatchObject(malformed);
     expect(await rules()).toEqual([baseline]);
   },
 );

@@ -1,0 +1,313 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { getBucket } from "../blueprints/cloudflare/r2/bucket.ts";
+import {
+  call,
+  CloudflareError,
+  CloudflareNetworkError,
+  CloudflareTimeoutError,
+} from "../blueprints/cloudflare/transport.ts";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+test("an error answer whose body is null throws a CloudflareError", async () => {
+  vi.stubGlobal("fetch", async () => new Response("null", { status: 500 }));
+  const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.message).toBe("HTTP 500");
+});
+
+test("a 429 with retry-after 0 waits 0 seconds", async () => {
+  const timeout = vi.spyOn(globalThis, "setTimeout");
+  const answers = [
+    new Response("", { status: 429, headers: { "retry-after": "0" } }),
+    new Response('{"success":true,"result":1}'),
+  ];
+  vi.stubGlobal("fetch", async () => answers.shift());
+  expect(await call("GET /", {}, { token: "t" })).toEqual({
+    success: true,
+    result: 1,
+  });
+  expect(timeout).toHaveBeenCalledWith(expect.any(Function), 0);
+});
+
+test("a raw body is sent as it is, with the Content-Type of its header", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await call(
+    "PUT /",
+    { header: { "Content-Type": "text/plain" }, raw: "x" },
+    { token: "t" },
+  );
+  expect(fetch).toHaveBeenCalledWith(
+    "https://api.cloudflare.com/client/v4/",
+    expect.objectContaining({ body: "x" }),
+  );
+  const [, init] = fetch.mock.calls[0]! as unknown as [string, RequestInit];
+  expect(Object.fromEntries(init.headers as Headers)).toEqual({
+    authorization: "Bearer t",
+    "content-type": "text/plain",
+  });
+});
+
+test("a caller's header replaces the default header whose name differs only in case", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await call(
+    "PUT /",
+    {
+      header: { "content-type": "application/merge-patch+json" },
+      body: { a: 1 },
+    },
+    { token: "t" },
+  );
+  const [, init] = fetch.mock.calls[0]! as unknown as [string, RequestInit];
+  expect([...(init.headers as Headers)]).toEqual([
+    ["authorization", "Bearer t"],
+    ["content-type", "application/merge-patch+json"],
+  ]);
+});
+
+test.each(["", ".", ".."])(
+  "a path value of %j throws before the request",
+  async (value) => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const name = "GET /accounts/{account_id}/r2/buckets/{bucket_name}";
+    const error = await call(
+      name,
+      { path: { account_id: "a", bucket_name: value } },
+      { token: "t" },
+    ).catch((e) => e);
+    expect(error.message).toBe(
+      `${name} can't send ${JSON.stringify(value)} as bucket_name. A path value can't be empty, "." or "..".`,
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+
+test("a path value that has dots and other text is sent", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await call("GET /zones/{name}", { path: { name: "../a.b" } }, { token: "t" });
+  expect(fetch).toHaveBeenCalledWith(
+    "https://api.cloudflare.com/client/v4/zones/..%2Fa.b",
+    expect.anything(),
+  );
+});
+
+test("an HTML error page or a long text gives the status as the message, and the answer stays on the error", async () => {
+  const page = `<!DOCTYPE html>\n<html><head><title>502: Bad gateway</title></head></html>`;
+  vi.stubGlobal("fetch", async () => new Response(page, { status: 502 }));
+  const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.message).toBe("HTTP 502");
+  expect(error.body).toBe(page);
+
+  const text = "word ".repeat(100);
+  vi.stubGlobal("fetch", async () => new Response(text, { status: 503 }));
+  const long = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(long.message).toBe("HTTP 503");
+});
+
+test("a short text error answer is the message", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response("BadRequest: invalid jurisdiction", { status: 400 }),
+  );
+  const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(error.message).toBe("BadRequest: invalid jurisdiction");
+  expect(error.body).toBe("BadRequest: invalid jurisdiction");
+});
+
+// A fetch that never answers. It rejects with the signal's reason when its
+// signal aborts, as fetch does.
+const hang = vi.fn(
+  (_: string, init: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+    }),
+);
+
+test("an error keeps the call's name and the path that the request was sent to", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        '{"success":false,"errors":[{"code":10006,"message":"x"}]}',
+        { status: 404 },
+      ),
+  );
+  const name = "GET /accounts/{account_id}/r2/buckets/{bucket_name}";
+  const request = {
+    path: { account_id: "a1", bucket_name: "my bucket" },
+    query: { cursor: "c" },
+  };
+  const error = await call(name, request, { token: "t" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.call).toBe(name);
+  expect(error.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
+
+  vi.stubGlobal("fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  const failed = await call(name, request, { token: "t" }).catch((e) => e);
+  expect(failed).toBeInstanceOf(CloudflareNetworkError);
+  expect(failed.call).toBe(name);
+  expect(failed.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
+  expect(failed.message).toBe(
+    "GET /accounts/a1/r2/buckets/my%20bucket failed before Cloudflare answered: fetch failed",
+  );
+
+  vi.stubGlobal("fetch", hang);
+  const late = await call(name, request, { token: "t", timeoutMs: 10 }).catch(
+    (e) => e,
+  );
+  expect(late).toBeInstanceOf(CloudflareTimeoutError);
+  expect(late.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
+  expect(late.message).toBe(
+    "GET /accounts/a1/r2/buckets/my%20bucket had no answer after 10 ms",
+  );
+});
+
+test("a request that fails on the network throws a CloudflareNetworkError with fetch's error as its cause", async () => {
+  const cause = new TypeError("fetch failed");
+  vi.stubGlobal("fetch", async () => {
+    throw cause;
+  });
+  const error = await call("POST /x", {}, { token: "t" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareNetworkError);
+  expect(error).not.toBeInstanceOf(CloudflareTimeoutError);
+  expect(error).not.toBeInstanceOf(CloudflareError);
+  expect(error.call).toBe("POST /x");
+  expect(error.cause).toBe(cause);
+  expect(error.message).toBe(
+    "POST /x failed before Cloudflare answered: fetch failed",
+  );
+});
+
+test("an answer whose body fails while it is read throws a CloudflareNetworkError", async () => {
+  const cause = new Error("connection reset");
+  const body = new ReadableStream({
+    start(controller) {
+      controller.error(cause);
+    },
+  });
+  vi.stubGlobal("fetch", async () => new Response(body));
+  const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareNetworkError);
+  expect(error.cause).toBe(cause);
+});
+
+test("a request that takes longer than timeoutMs throws a CloudflareTimeoutError", async () => {
+  vi.stubGlobal("fetch", hang);
+  const error = await call("GET /", {}, { token: "t", timeoutMs: 10 }).catch(
+    (e) => e,
+  );
+  expect(error).toBeInstanceOf(CloudflareTimeoutError);
+  expect(error).toBeInstanceOf(CloudflareNetworkError);
+  expect(error.timeoutMs).toBe(10);
+  expect(error.message).toBe("GET / had no answer after 10 ms");
+});
+
+test("a request has 120 seconds by default", async () => {
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  vi.stubGlobal("fetch", async () => new Response('{"success":true}'));
+  await call("GET /", {}, { token: "t" });
+  expect(timeout).toHaveBeenCalledWith(120_000);
+});
+
+test("the timeout applies to each try, so a wait after a 429 isn't counted", async () => {
+  const answers = [
+    new Response("", { status: 429, headers: { "retry-after": "0.05" } }),
+    new Response('{"success":true,"result":1}'),
+  ];
+  vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+    init.signal!.throwIfAborted();
+    return answers.shift();
+  });
+  expect(await call("GET /", {}, { token: "t", timeoutMs: 30 })).toEqual({
+    success: true,
+    result: 1,
+  });
+});
+
+test("a signal that aborts during the request throws the signal's reason", async () => {
+  vi.stubGlobal("fetch", hang);
+  const controller = new AbortController();
+  const reason = new Error("stopped");
+  const promise = call("GET /", {}, { token: "t", signal: controller.signal });
+  controller.abort(reason);
+  await expect(promise).rejects.toBe(reason);
+});
+
+test("a signal that aborts during the wait after a 429 stops the wait", async () => {
+  const fetch = vi.fn(
+    async () =>
+      new Response("", { status: 429, headers: { "retry-after": "60" } }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const controller = new AbortController();
+  const reason = new Error("stopped");
+  const promise = call("GET /", {}, { token: "t", signal: controller.signal });
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  controller.abort(reason);
+  await expect(promise).rejects.toBe(reason);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("a signal that has already aborted throws before the request", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const reason = new Error("stopped");
+  await expect(
+    call("GET /", {}, { token: "t", signal: AbortSignal.abort(reason) }),
+  ).rejects.toBe(reason);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("the last 429 throws a CloudflareError with Cloudflare's answer", async () => {
+  const envelope = {
+    success: false,
+    errors: [
+      {
+        code: 971,
+        message: "Please wait and consider throttling your request speed",
+      },
+    ],
+    messages: [],
+    result: null,
+  };
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(JSON.stringify(envelope), {
+        status: 429,
+        headers: { "retry-after": "0" },
+      }),
+  );
+  const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.status).toBe(429);
+  expect(error.body).toEqual(envelope);
+});
+
+test("a generated function passes its options to the transport", async () => {
+  vi.stubGlobal("fetch", hang);
+  const controller = new AbortController();
+  const reason = new Error("stopped");
+  const promise = getBucket(
+    { account_id: "a", bucket_name: "b" },
+    { token: "t", signal: controller.signal },
+  );
+  controller.abort(reason);
+  await expect(promise).rejects.toBe(reason);
+  const [href, init] = hang.mock.lastCall!;
+  expect(href).toBe(
+    "https://api.cloudflare.com/client/v4/accounts/a/r2/buckets/b",
+  );
+  expect(new Headers(init.headers).get("authorization")).toBe("Bearer t");
+});

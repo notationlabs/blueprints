@@ -7,6 +7,8 @@ import {
   PutLogGroupDeletionProtectionCommand,
   type LogGroup,
 } from "@aws-sdk/client-cloudwatch-logs";
+import { errors } from "../../../../blueprints/aws/logs/log-group.ts";
+import { match } from "../../../../blueprints/errors.ts";
 
 export const region = process.env.AWS_REGION!;
 export const logs = new CloudWatchLogsClient({ region });
@@ -56,9 +58,12 @@ export async function destroy(name: string): Promise<void> {
       );
       await logs.send(new DeleteLogGroupCommand({ logGroupName: name }));
       return;
-    } catch (error: any) {
-      if (error.name === "ResourceNotFoundException") return;
-      if (error.name === "OperationAbortedException" && attempt < 5) {
+    } catch (error) {
+      const known =
+        match(errors.PutLogGroupDeletionProtection, error) ??
+        match(errors.DeleteLogGroup, error);
+      if (known?.kind === "not found") return;
+      if (known?.kind === "retry" && attempt < 5) {
         await sleep(2000);
         continue;
       }

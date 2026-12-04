@@ -1,21 +1,28 @@
 import { randomBytes } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { setTimeout as sleep } from "node:timers/promises";
+import { createBucket } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
-  api,
+  deleteCustomDomain,
+  listCustomDomains,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   bucketName,
-  deleteBucket,
-  type Jurisdiction,
-} from "../bucket/helpers";
+  removeBucket,
+  type BucketJurisdiction,
+} from "../bucket/helpers.ts";
 
 export {
   accountId,
-  api,
   bucketName,
   client,
-  type ApiResponse,
-  type Jurisdiction,
-} from "../bucket/helpers";
+  failure,
+  ok,
+  settle,
+  type Failure,
+  type BucketJurisdiction,
+} from "../bucket/helpers.ts";
 
 function zoneSetting(name: string): string {
   const value = process.env[name];
@@ -43,31 +50,32 @@ export function domainName(label: string, zone: string = zoneName): string {
 // that is already gone is ignored.
 export async function deleteBucketAndDomains(
   name: string,
-  jurisdiction: Jurisdiction = "default",
+  jurisdiction: BucketJurisdiction = "default",
 ): Promise<void> {
-  const headers = { "cf-r2-jurisdiction": jurisdiction };
-  const list = await api("GET", `/${name}/domains/custom`, { headers });
-  const domains: { domain: string }[] = list.body.result?.domains ?? [];
-  for (const { domain } of domains) {
-    await api("DELETE", `/${name}/domains/custom/${domain}`, { headers });
+  const input = {
+    account_id: accountId,
+    bucket_name: name,
+    "cf-r2-jurisdiction": jurisdiction,
+  };
+  const list = await listCustomDomains(input).catch(() => undefined);
+  for (const { domain } of list?.result.domains ?? []) {
+    await deleteCustomDomain({ ...input, domain }).catch(() => {});
   }
-  await deleteBucket(name, jurisdiction);
+  await removeBucket(name, jurisdiction);
 }
 
 // Makes a bucket for a test and returns its name. The caller registers it for
 // cleanup with deleteBucketAndDomains.
 export async function makeBucket(
   label: string,
-  jurisdiction: Jurisdiction = "default",
+  jurisdiction: BucketJurisdiction = "default",
 ): Promise<string> {
   const name = bucketName(label);
-  const res = await api("POST", "", {
-    body: { name },
-    headers: { "cf-r2-jurisdiction": jurisdiction },
+  await createBucket({
+    account_id: accountId,
+    name,
+    "cf-r2-jurisdiction": jurisdiction,
   });
-  if (!res.body.success) {
-    throw new Error(`create of ${name} failed: ${JSON.stringify(res.body)}`);
-  }
   return name;
 }
 

@@ -1,5 +1,12 @@
 import { test, expect } from "vitest";
-import { api, bucketName, domainName, zoneId } from "./helpers";
+import {
+  createCustomDomain,
+  deleteCustomDomain,
+  getCustomDomain,
+  listCustomDomains,
+  updateCustomDomain,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { accountId, bucketName, domainName, failure, zoneId } from "./helpers";
 
 const noSuchBucket = {
   status: 404,
@@ -12,17 +19,25 @@ const noSuchBucket = {
 };
 
 test("every custom domain call on a bucket that doesn't exist is refused with 404 and code 10006", async () => {
-  const bucket = bucketName("cdom-none");
+  const bucket = {
+    account_id: accountId,
+    bucket_name: bucketName("cdom-none"),
+  };
   const domain = domainName("none");
-  const path = `/${bucket}/domains/custom`;
 
-  expect(await api("GET", path)).toEqual(noSuchBucket);
+  expect(await failure(listCustomDomains(bucket))).toEqual(noSuchBucket);
   expect(
-    await api("POST", path, { body: { domain, zoneId, enabled: true } }),
+    await failure(
+      createCustomDomain({ ...bucket, domain, zoneId, enabled: true }),
+    ),
   ).toEqual(noSuchBucket);
-  expect(await api("GET", `${path}/${domain}`)).toEqual(noSuchBucket);
+  expect(await failure(getCustomDomain({ ...bucket, domain }))).toEqual(
+    noSuchBucket,
+  );
   expect(
-    await api("PUT", `${path}/${domain}`, { body: { enabled: false } }),
+    await failure(updateCustomDomain({ ...bucket, domain, enabled: false })),
   ).toEqual(noSuchBucket);
-  expect(await api("DELETE", `${path}/${domain}`)).toEqual(noSuchBucket);
+  expect(await failure(deleteCustomDomain({ ...bucket, domain }))).toEqual(
+    noSuchBucket,
+  );
 });

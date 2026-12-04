@@ -1,6 +1,12 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
-import { SCHEMA, TYPES, versionMismatch } from "../lib/files/schema.ts";
+import {
+  SCHEMA,
+  schemaPackage,
+  TYPES,
+  versionMismatch,
+} from "../lib/files/schema.ts";
 import { schemaTypes } from "../lib/writers/schema-types.ts";
 
 export const writeSchemaTypesTask = defineTask({
@@ -24,5 +30,26 @@ export const checkSchemaPackageTask = defineTask({
       );
     }
     reporter.success("The schema package matches the schema");
+  },
+});
+
+// The blueprints package depends on the schema package's version in the
+// workspace, so that version has to be on the registry before the blueprints
+// package is published. pok's release runs the groups one at a time and
+// doesn't order them.
+export const checkSchemaPublishedTask = defineTask({
+  label: "Check that the schema package is published",
+  run: async (_r, { reporter }) => {
+    const { name, version } = schemaPackage();
+    try {
+      execFileSync("npm", ["view", `${name}@${version}`, "version"], {
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      throw new Error(
+        `${name}@${version} isn't published, and @notation/blueprints depends on it. Release it first with \`pok version --packages schema\` and \`pok publish --packages schema\`.`,
+      );
+    }
+    reporter.success(`${name}@${version} is published`);
   },
 });

@@ -3,7 +3,12 @@ import { connect } from "node:tls";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
 import {
-  api,
+  createCustomDomain,
+  getCustomDomain,
+  updateCustomDomain,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
@@ -119,21 +124,18 @@ test("an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of
   const bucket = await makeBucket("cd-tls-hs");
   buckets.push(bucket);
   const domain = domainName("tls-hs");
-  const item = `/${bucket}/domains/custom/${domain}`;
-  const created = await api("POST", `/${bucket}/domains/custom`, {
-    body: { domain, zoneId, enabled: true },
-  });
-  expect(created.status).toBe(200);
+  const item = { account_id: accountId, bucket_name: bucket, domain };
+  await createCustomDomain({ ...item, zoneId, enabled: true });
 
   // 1. Wait up to 8 minutes for the certificate and the ownership check.
-  let status = { ssl: "", ownership: "" };
+  let status: { ssl: string; ownership: string } = { ssl: "", ownership: "" };
   const activeAfter = await waitFor(async () => {
-    status = (await api("GET", item)).body.result.status;
+    status = (await getCustomDomain(item)).result.status;
     return status.ssl === "active" && status.ownership === "active";
   }, 480);
   console.log(`active after ${activeAfter}s`);
   expect(status).toEqual({ ssl: "active", ownership: "active" });
-  const { status: _, ...stored } = (await api("GET", item)).body.result;
+  const { status: _, ...stored } = (await getCustomDomain(item)).result;
   expect(stored).toEqual({ domain, zoneId, zoneName, enabled: true });
 
   // 2. Wait until the edge completes a TLS 1.2 handshake with the domain's
@@ -154,9 +156,7 @@ test("an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of
   });
 
   // 3. Set minTLS 1.2 and wait up to 3 minutes for the edge to refuse 1.1.
-  expect((await api("PUT", item, { body: { minTLS: "1.2" } })).status).toBe(
-    200,
-  );
+  await updateCustomDomain({ ...item, minTLS: "1.2" });
   const tls12After = await waitFor(
     async () => "error" in (await handshake(resolver, domain, "TLSv1.1")),
     180,
@@ -173,9 +173,7 @@ test("an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of
   });
 
   // 4. Set minTLS 1.3 and wait up to 3 minutes for the edge to refuse 1.2.
-  expect((await api("PUT", item, { body: { minTLS: "1.3" } })).status).toBe(
-    200,
-  );
+  await updateCustomDomain({ ...item, minTLS: "1.3" });
   const tls13After = await waitFor(
     async () => "error" in (await handshake(resolver, domain, "TLSv1.2")),
     180,

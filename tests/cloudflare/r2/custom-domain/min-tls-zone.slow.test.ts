@@ -4,8 +4,11 @@ import { connect } from "node:tls";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
 import {
+  createCustomDomain,
+  getCustomDomain,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
   accountId,
-  api,
   authoritativeResolver,
   deleteBucketAndDomains,
   domainName,
@@ -260,17 +263,21 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
   buckets.push(bucket);
   const unsetDomain = domainName("tls-unset");
   const lowDomain = domainName("tls-low");
-  const item = (domain: string) => `/${bucket}/domains/custom/${domain}`;
-  for (const body of [
-    { domain: unsetDomain, zoneId, enabled: true },
-    { domain: lowDomain, zoneId, enabled: true, minTLS: "1.0" },
-  ]) {
-    const created = await api("POST", `/${bucket}/domains/custom`, { body });
-    expect(created.status).toBe(200);
-  }
+  const item = (domain: string) => ({
+    account_id: accountId,
+    bucket_name: bucket,
+    domain,
+  });
+  await createCustomDomain({ ...item(unsetDomain), zoneId, enabled: true });
+  await createCustomDomain({
+    ...item(lowDomain),
+    zoneId,
+    enabled: true,
+    minTLS: "1.0",
+  });
   const activeAfter = await waitFor(async () => {
     for (const domain of [unsetDomain, lowDomain]) {
-      const { ssl, ownership } = (await api("GET", item(domain))).body.result
+      const { ssl, ownership } = (await getCustomDomain(item(domain))).result
         .status;
       if (ssl !== "active" || ownership !== "active") return false;
     }
@@ -322,10 +329,11 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
     //    If a domain took the zone's value when it was attached, this
     //    domain would refuse TLS 1.0.
     const laterDomain = domainName("tls-later");
-    const later = await api("POST", `/${bucket}/domains/custom`, {
-      body: { domain: laterDomain, zoneId, enabled: true },
+    await createCustomDomain({
+      ...item(laterDomain),
+      zoneId,
+      enabled: true,
     });
-    expect(later.status).toBe(200);
 
     // 6. Every 5 s, try TLS 1.0 and 1.1 with each name, and note the
     //    certificate that each name gets. The control name must refuse both
@@ -368,7 +376,7 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
         controlRefusedAt = at;
       }
       if (laterActiveAt === undefined) {
-        const { ssl, ownership } = (await api("GET", item(laterDomain))).body
+        const { ssl, ownership } = (await getCustomDomain(item(laterDomain)))
           .result.status;
         if (ssl === "active" && ownership === "active") laterActiveAt = at;
       }
@@ -416,9 +424,9 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
 
     // 8. GET item while the zone is at 1.2.
     const got = {
-      unset: (await api("GET", item(unsetDomain))).body.result,
-      low: (await api("GET", item(lowDomain))).body.result,
-      later: (await api("GET", item(laterDomain))).body.result,
+      unset: (await getCustomDomain(item(unsetDomain))).result,
+      low: (await getCustomDomain(item(lowDomain))).result,
+      later: (await getCustomDomain(item(laterDomain))).result,
     };
     console.log("GET item", JSON.stringify(got));
 

@@ -1,18 +1,26 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { accountId, api, bucketName, client, deleteBucket } from "./helpers";
+import {
+  createBucket,
+  getBucketLifecycle,
+  putBucketLifecycle,
+  type PutBucketLifecycleInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, failure, removeBucket } from "./helpers";
 
 const name = bucketName("lc-date");
-const path = `/${name}/lifecycle`;
+const bucket = { account_id: accountId, bucket_name: name };
+
+type Rule = PutBucketLifecycleInput["rules"][number];
 
 beforeAll(async () => {
-  await client.r2.buckets.create({ account_id: accountId, name });
+  await createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
-  await deleteBucket(name);
+  await removeBucket(name);
 });
 
-function storageRule(id: string, date: string) {
+function storageRule(id: string, date: string): Rule {
   return {
     id,
     enabled: true,
@@ -26,7 +34,7 @@ function storageRule(id: string, date: string) {
   };
 }
 
-function deleteRule(id: string, date: string) {
+function deleteRule(id: string, date: string): Rule {
   return {
     id,
     enabled: true,
@@ -35,7 +43,7 @@ function deleteRule(id: string, date: string) {
   };
 }
 
-const baseline = {
+const baseline: Rule = {
   id: "x",
   enabled: true,
   conditions: { prefix: "x/" },
@@ -43,21 +51,18 @@ const baseline = {
 };
 
 async function rules() {
-  const res = await api("GET", path);
-  expect(res.status).toBe(200);
-  return res.body.result.rules;
+  return (await getBucketLifecycle(bucket)).result.rules;
 }
 
 test("storage class transition dates are normalised to milliseconds UTC", async () => {
-  const put = await api("PUT", path, {
-    body: {
-      rules: [
-        storageRule("d", "2031-06-15"),
-        storageRule("e", "2031-06-15T10:30:00+02:00"),
-      ],
-    },
+  const put = await putBucketLifecycle({
+    ...bucket,
+    rules: [
+      storageRule("d", "2031-06-15"),
+      storageRule("e", "2031-06-15T10:30:00+02:00"),
+    ],
   });
-  expect(put).toMatchObject({ status: 200, body: { success: true } });
+  expect(put).toMatchObject({ success: true });
   expect(await rules()).toEqual([
     storageRule("d", "2031-06-15T00:00:00.000Z"),
     storageRule("e", "2031-06-15T08:30:00.000Z"),
@@ -70,9 +75,9 @@ test.each([
   ["storageClassTransitions", "not-a-date", storageRule],
   ["storageClassTransitions", "2031-13-45", storageRule],
 ])("%s with date %s is refused as malformed", async (_, date, make) => {
-  await api("PUT", path, { body: { rules: [baseline] } });
+  await putBucketLifecycle({ ...bucket, rules: [baseline] });
   expect(
-    await api("PUT", path, { body: { rules: [make("c", date)] } }),
+    await failure(putBucketLifecycle({ ...bucket, rules: [make("c", date)] })),
   ).toMatchObject({
     status: 400,
     body: expect.objectContaining({

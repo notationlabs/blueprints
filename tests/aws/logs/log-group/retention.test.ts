@@ -6,6 +6,7 @@ import {
   PutAccountPolicyCommand,
   PutRetentionPolicyCommand,
 } from "@aws-sdk/client-cloudwatch-logs";
+import type { LogGroupRetentionInDays } from "../../../../blueprints/aws/logs/log-group.ts";
 import {
   caught,
   describe as read,
@@ -50,7 +51,7 @@ const missingGroup = {
 
 test("retentionInDays accepts the 22 listed values, shown at once, and refuses 0, 2, -1 and 3654", async () => {
   const name = await create("retention-values");
-  const valid = [
+  const valid: LogGroupRetentionInDays[] = [
     1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827,
     2192, 2557, 2922, 3288, 3653,
   ];

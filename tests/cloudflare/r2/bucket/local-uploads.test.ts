@@ -1,18 +1,23 @@
 import { test, expect, afterAll } from "vitest";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  createBucket,
+  getLocalUploads,
+  putLocalUploads,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
-  api,
   bucketName,
-  client,
-  deleteBucket,
-  type Jurisdiction,
+  failure,
+  removeBucket,
+  type BucketJurisdiction,
 } from "./helpers";
 
-const created: [string, Jurisdiction][] = [];
+const created: [string, BucketJurisdiction][] = [];
 
 afterAll(async () => {
   for (const [name, jurisdiction] of created) {
-    await deleteBucket(name, jurisdiction);
+    await removeBucket(name, jurisdiction);
   }
 });
 
@@ -44,85 +49,79 @@ const notInJurisdiction = refusal(
 
 // A successful GET has no `errors` or `messages`, unlike other R2 responses.
 const getResult = (enabled: boolean) => ({
-  status: 200,
-  body: { success: true, result: { enabled } },
+  success: true,
+  result: { enabled },
 });
 
 // A successful PUT returns an empty result, not the new setting.
-const putResult = {
-  status: 200,
-  body: { success: true, errors: [], messages: [], result: {} },
-};
+const putResult = { success: true, errors: [], messages: [], result: {} };
+
+const PUT = "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads";
 
 test("local uploads are off by default and a PUT turns them on and off", async () => {
   const name = bucketName("lup");
-  await client.r2.buckets.create({ account_id: accountId, name });
+  await createBucket({ account_id: accountId, name });
   created.push([name, "default"]);
+  const bucket = { account_id: accountId, bucket_name: name };
 
-  expect(await api("GET", `/${name}/local-uploads`)).toEqual(getResult(false));
+  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
 
-  expect(
-    await api("PUT", `/${name}/local-uploads`, { body: { enabled: true } }),
-  ).toEqual(putResult);
+  expect(await putLocalUploads({ ...bucket, enabled: true })).toEqual(
+    putResult,
+  );
   // The next GET already shows the change.
-  expect(await api("GET", `/${name}/local-uploads`)).toEqual(getResult(true));
+  expect(await getLocalUploads(bucket)).toEqual(getResult(true));
 
-  expect(
-    await api("PUT", `/${name}/local-uploads`, { body: { enabled: false } }),
-  ).toEqual(putResult);
-  expect(await api("GET", `/${name}/local-uploads`)).toEqual(getResult(false));
+  expect(await putLocalUploads({ ...bucket, enabled: false })).toEqual(
+    putResult,
+  );
+  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
 
-  // A missing `enabled` and a string `enabled` get the same refusal.
-  expect(await api("PUT", `/${name}/local-uploads`, { body: {} })).toEqual(
+  // A missing `enabled` and a string `enabled` get the same refusal. The types
+  // refuse both, so the test calls the transport.
+  const path = { account_id: accountId, bucket_name: name };
+  expect(await failure(call(PUT, { path, body: {} }))).toEqual(notWellFormed);
+  expect(await failure(call(PUT, { path, body: { enabled: "yes" } }))).toEqual(
     notWellFormed,
   );
-  expect(
-    await api("PUT", `/${name}/local-uploads`, { body: { enabled: "yes" } }),
-  ).toEqual(notWellFormed);
 });
 
 test("local uploads can't be set on an eu bucket but can be read", async () => {
   const name = bucketName("lup-eu");
-  await client.r2.buckets.create({
+  await createBucket({
     account_id: accountId,
     name,
     "cf-r2-jurisdiction": "eu",
   });
   created.push([name, "eu"]);
-  const headers = { "cf-r2-jurisdiction": "eu" };
+  const bucket = {
+    account_id: accountId,
+    bucket_name: name,
+    "cf-r2-jurisdiction": "eu" as const,
+  };
 
-  expect(await api("GET", `/${name}/local-uploads`, { headers })).toEqual(
-    getResult(false),
+  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
+  expect(await failure(putLocalUploads({ ...bucket, enabled: true }))).toEqual(
+    notInJurisdiction,
   );
-  expect(
-    await api("PUT", `/${name}/local-uploads`, {
-      body: { enabled: true },
-      headers,
-    }),
-  ).toEqual(notInJurisdiction);
   // Turning it off, which is the current value, is refused too.
-  expect(
-    await api("PUT", `/${name}/local-uploads`, {
-      body: { enabled: false },
-      headers,
-    }),
-  ).toEqual(notInJurisdiction);
-  expect(await api("GET", `/${name}/local-uploads`, { headers })).toEqual(
-    getResult(false),
+  expect(await failure(putLocalUploads({ ...bucket, enabled: false }))).toEqual(
+    notInJurisdiction,
   );
+  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
 });
 
 test("local uploads of a bucket that doesn't exist are refused with 404", async () => {
   const name = bucketName("lup-none");
-  expect(await api("GET", `/${name}/local-uploads`)).toEqual(noSuchBucket);
-  expect(
-    await api("PUT", `/${name}/local-uploads`, { body: { enabled: true } }),
-  ).toEqual(noSuchBucket);
+  const bucket = { account_id: accountId, bucket_name: name };
+  expect(await failure(getLocalUploads(bucket))).toEqual(noSuchBucket);
+  expect(await failure(putLocalUploads({ ...bucket, enabled: true }))).toEqual(
+    noSuchBucket,
+  );
   // The jurisdiction check comes before the bucket lookup.
   expect(
-    await api("PUT", `/${name}/local-uploads`, {
-      body: { enabled: true },
-      headers: { "cf-r2-jurisdiction": "eu" },
-    }),
+    await failure(
+      putLocalUploads({ ...bucket, "cf-r2-jurisdiction": "eu", enabled: true }),
+    ),
   ).toEqual(notInJurisdiction);
 });

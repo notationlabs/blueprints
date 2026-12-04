@@ -3,8 +3,12 @@ import { request } from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
 import {
+  createCustomDomain,
+  getCustomDomain,
+  updateCustomDomain,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
   accountId,
-  api,
   client,
   deleteBucketAndDomains,
   domainName,
@@ -73,19 +77,17 @@ test("a custom domain becomes active within 8 minutes, with ownership active no 
     bucket_name: name,
   });
 
-  const created = await api("POST", `/${name}/domains/custom`, {
-    body: { domain, zoneId, enabled: true },
-  });
-  expect(created.status).toBe(200);
+  const at = { account_id: accountId, bucket_name: name, domain };
+  await createCustomDomain({ ...at, zoneId, enabled: true });
   const start = Date.now();
   const seconds = (since: number) => (Date.now() - since) / 1000;
 
   // 1. Poll the status every 5 s for up to 8 minutes and record each change.
   const seen: { ssl: string; ownership: string; seconds: number }[] = [];
-  let status = { ssl: "", ownership: "" };
+  let status: { ssl: string; ownership: string } = { ssl: "", ownership: "" };
   while (seconds(start) < 480) {
-    const item = await api("GET", `/${name}/domains/custom/${domain}`);
-    status = item.body.result.status;
+    const item = await getCustomDomain(at);
+    status = item.result.status;
     const last = seen.at(-1);
     if (last?.ssl !== status.ssl || last?.ownership !== status.ownership) {
       seen.push({ ...status, seconds: seconds(start) });
@@ -117,10 +119,7 @@ test("a custom domain becomes active within 8 minutes, with ownership active no 
   expect(served).toEqual({ status: 200, body: "hello" });
 
   // 3. Disable the domain and fetch until the object is no longer served.
-  const disabled = await api("PUT", `/${name}/domains/custom/${domain}`, {
-    body: { enabled: false },
-  });
-  expect(disabled.status).toBe(200);
+  await updateCustomDomain({ ...at, enabled: false });
   const disabledAt = Date.now();
   let after = await fetchVia(resolver, url);
   while (

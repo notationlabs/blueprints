@@ -263,8 +263,10 @@ export interface Field {
   fields?: Field[];
   /**
    * The values the provider accepts.
+   *
+   * @minItems 1
    */
-  values?: string[];
+  values?: [string, ...string[]];
   /**
    * Any rule that the field's value must comply with, such as its length, its pattern, its range or its number of entries.
    */
@@ -483,6 +485,10 @@ export interface Call {
    */
   name: string;
   /**
+   * The name of the function that calls a REST API's call, such as `getCustomDomain`. Every blueprint of a service that lists the call gives it the same name, and no other call of the service has the name.
+   */
+  function?: string;
+  /**
    * The names in the call's request. Each one is a mapping or an unmapped name.
    */
   sends: (Mapping | Unmapped)[];
@@ -498,6 +504,10 @@ export interface Call {
    * What the call does to a field that the request leaves out.
    */
   omitted?: "kept" | "removed";
+  /**
+   * The call refuses a request without a body, also when it sends no name in the body, and accepts the empty JSON object `{}` as the body. The call's `proof` proves it.
+   */
+  needsBody?: true;
   /**
    * What the call returns when the resource doesn't exist.
    */
@@ -554,6 +564,10 @@ export interface Unmapped {
    * A description of what is sent or returned under the path.
    */
   text?: string;
+  /**
+   * When a successful answer leaves out the path, such as `No more buckets remain.`. Only a path in a call's `returns` has `omittedWhen`. A path in `returns` without `omittedWhen` is in every successful answer. The call's `proof` proves it.
+   */
+  omittedWhen?: string;
   in?: RequestPart;
 }
 export interface Operation {

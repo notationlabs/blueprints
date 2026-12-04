@@ -1,90 +1,73 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
-import { accountId, bucketName, deleteBucket } from "./helpers.js";
+import type { CallOptions } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  createBucket,
+  deleteBucket,
+  getBucket,
+  getBucketCors,
+  getBucketLifecycle,
+  getBucketLock,
+  getManagedDomain,
+  listBuckets,
+  updateBucket,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import {
+  accountId,
+  bucketName,
+  errorsOf,
+  failure,
+  removeBucket,
+} from "./helpers.js";
 
 const missing = bucketName("auth-none");
 const refusedNames: string[] = [];
 
 // The refused creates should make no bucket. This removes any that they made.
 afterAll(async () => {
-  for (const name of refusedNames) await deleteBucket(name);
+  for (const name of refusedNames) await removeBucket(name);
 });
 
-async function call(
-  method: string,
-  url: string,
-  headers: Record<string, string>,
-  body?: unknown,
-) {
-  const response = await fetch(url, {
-    method,
-    headers: {
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      ...headers,
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = (await response.json()) as {
-    success: boolean;
-    errors: { code: number; message: string; documentation_url?: string }[];
-  };
-  return {
-    status: response.status,
-    success: json.success,
-    errors: json.errors,
-  };
-}
+type Send = (options: CallOptions) => Promise<unknown>;
 
-const base = `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets`;
+const onMissing = { account_id: accountId, bucket_name: missing };
+
+const reads: Send[] = [
+  (o) => listBuckets({ account_id: accountId }, o),
+  (o) => getBucket(onMissing, o),
+  (o) => updateBucket({ ...onMissing, "cf-r2-storage-class": "Standard" }, o),
+  (o) => deleteBucket(onMissing, o),
+  (o) => getBucketCors(onMissing, o),
+  (o) => getBucketLifecycle(onMissing, o),
+  (o) => getBucketLock(onMissing, o),
+  (o) => getManagedDomain(onMissing, o),
+];
 
 // Each test sends its own create, so that it can check by itself that the
 // refused create made no bucket.
 function callsWithCreate(label: string) {
   const name = bucketName(label);
   refusedNames.push(name);
-  const calls = [{ method: "POST", path: "", body: { name } }, ...reads];
-  return { name, calls };
+  const create: Send = (o) => createBucket({ account_id: accountId, name }, o);
+  return { name, calls: [create, ...reads] };
 }
 
 async function expectNoBucket(name: string) {
-  const res = await call("GET", `${base}/${name}`, {
-    Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
-  });
+  const res = await failure(
+    getBucket({ account_id: accountId, bucket_name: name }),
+  );
   expect(res.status).toBe(404);
-  expect(res.errors[0]?.code).toBe(10006);
+  expect(errorsOf(res.body)).toMatchObject([{ code: 10006 }]);
 }
-
-const reads: { method: string; path: string; body?: unknown }[] = [
-  { method: "GET", path: "" },
-  { method: "GET", path: `/${missing}` },
-  {
-    method: "PATCH",
-    path: `/${missing}`,
-    body: { storage_class: "Standard" },
-  },
-  { method: "DELETE", path: `/${missing}` },
-  { method: "GET", path: `/${missing}/cors` },
-  { method: "GET", path: `/${missing}/lifecycle` },
-  { method: "GET", path: `/${missing}/lock` },
-  {
-    method: "GET",
-    path: `/${missing}/domains/managed`,
-  },
-];
 
 test("calls with an invalid token are refused with 401 and code 10000, and the create makes no bucket", async () => {
   const { name, calls } = callsWithCreate("auth-bad");
-  for (const { method, path, body } of calls) {
+  for (const send of calls) {
     const token = randomBytes(20).toString("hex");
-    const res = await call(
-      method,
-      base + path,
-      { Authorization: `Bearer ${token}` },
-      body,
-    );
+    const res = await failure(send({ token }));
     expect(res.status).toBe(401);
-    expect(res.success).toBe(false);
-    expect(res.errors).toEqual([
+    expect(res.body).toMatchObject({ success: false });
+    expect(errorsOf(res.body)).toEqual([
       { code: 10000, message: "Authentication error" },
     ]);
   }
@@ -93,11 +76,12 @@ test("calls with an invalid token are refused with 401 and code 10000, and the c
 
 test("calls with no Authorization header are refused with 400 and code 9106, and the create makes no bucket", async () => {
   const { name, calls } = callsWithCreate("auth-none-hdr");
-  for (const { method, path, body } of calls) {
-    const res = await call(method, base + path, {}, body);
+  for (const send of calls) {
+    // The transport sends no Authorization header for an empty token.
+    const res = await failure(send({ token: "" }));
     expect(res.status).toBe(400);
-    expect(res.success).toBe(false);
-    expect(res.errors).toEqual([
+    expect(res.body).toMatchObject({ success: false });
+    expect(errorsOf(res.body)).toEqual([
       {
         code: 9106,
         message: "Missing X-Auth-Key, X-Auth-Email or Authorization headers",
@@ -107,22 +91,19 @@ test("calls with no Authorization header are refused with 400 and code 9106, and
   await expectNoBucket(name);
 });
 
-test.each([
-  { label: "list", path: "" },
-  { label: "get", path: `/${missing}` },
-])(
+test.each([{ label: "list" }, { label: "get" }])(
   "$label on an account the token cannot access is refused with 403 and code 10000",
-  async ({ path }) => {
+  async ({ label }) => {
     const otherAccount = randomBytes(16).toString("hex");
-    const res = await call(
-      "GET",
-      `https://api.cloudflare.com/client/v4/accounts/${otherAccount}/r2/buckets${path}`,
-      { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+    const res = await failure(
+      label === "list"
+        ? listBuckets({ account_id: otherAccount })
+        : getBucket({ account_id: otherAccount, bucket_name: missing }),
     );
     expect(res.status).toBe(403);
-    expect(res.success).toBe(false);
+    expect(res.body).toMatchObject({ success: false });
     // Unlike the 401 above, this error carries a documentation_url.
-    expect(res.errors).toEqual([
+    expect(errorsOf(res.body)).toEqual([
       {
         code: 10000,
         message: "Authentication error",

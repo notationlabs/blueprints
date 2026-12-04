@@ -1,19 +1,24 @@
 import { afterAll, expect, test } from "vitest";
 import {
+  createBucket,
+  getBucketLifecycle,
+  putBucketLifecycle,
+  type PutBucketLifecycleInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import {
   accountId,
-  api,
   bucketName,
-  client,
-  deleteBucket,
-  type Jurisdiction,
+  failure,
+  removeBucket,
+  type BucketJurisdiction,
 } from "./helpers";
 
-const created: [string, Jurisdiction][] = [];
+const created: [string, BucketJurisdiction][] = [];
 
 // Every delete runs even when an earlier one fails.
 afterAll(async () => {
   const results = await Promise.allSettled(
-    created.map(([name, jurisdiction]) => deleteBucket(name, jurisdiction)),
+    created.map(([name, jurisdiction]) => removeBucket(name, jurisdiction)),
   );
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length > 0) {
@@ -21,18 +26,18 @@ afterAll(async () => {
   }
 });
 
-const eu = { "cf-r2-jurisdiction": "eu" };
+const eu = { "cf-r2-jurisdiction": "eu" } as const;
 
 async function create(name: string, jurisdiction: "default" | "eu") {
-  await client.r2.buckets.create({
+  await createBucket({
     account_id: accountId,
     name,
-    ...(jurisdiction === "eu" ? { "cf-r2-jurisdiction": "eu" as const } : {}),
+    ...(jurisdiction === "eu" ? eu : {}),
   });
   created.push([name, jurisdiction]);
 }
 
-function rule(id: string) {
+function rule(id: string): PutBucketLifecycleInput["rules"][number] {
   return {
     id,
     enabled: true,
@@ -53,41 +58,41 @@ test("with the eu header, lifecycle PUT and GET act on the eu bucket and not on 
   const name = bucketName("lc-jur");
   await create(name, "default");
   await create(name, "eu");
-  const path = `/${name}/lifecycle`;
+  const bucket = { account_id: accountId, bucket_name: name };
 
-  const putDefault = await api("PUT", path, {
-    body: { rules: [rule("default-only")] },
+  const putDefault = await putBucketLifecycle({
+    ...bucket,
+    rules: [rule("default-only")],
   });
-  expect(putDefault).toMatchObject({ status: 200, body: { success: true } });
-  const putEu = await api("PUT", path, {
-    body: { rules: [rule("eu-only")] },
-    headers: eu,
+  expect(putDefault).toMatchObject({ success: true });
+  const putEu = await putBucketLifecycle({
+    ...bucket,
+    ...eu,
+    rules: [rule("eu-only")],
   });
-  expect(putEu).toMatchObject({ status: 200, body: { success: true } });
+  expect(putEu).toMatchObject({ success: true });
 
-  const getDefault = await api("GET", path);
-  expect(getDefault.status).toBe(200);
-  expect(getDefault.body.result.rules).toEqual([rule("default-only")]);
+  const getDefault = await getBucketLifecycle(bucket);
+  expect(getDefault.result.rules).toEqual([rule("default-only")]);
 
-  const getEu = await api("GET", path, { headers: eu });
-  expect(getEu.status).toBe(200);
-  expect(getEu.body.result.rules).toEqual([rule("eu-only")]);
+  const getEu = await getBucketLifecycle({ ...bucket, ...eu });
+  expect(getEu.result.rules).toEqual([rule("eu-only")]);
 });
 
 test("without the header, lifecycle GET and PUT on a name that exists only in eu are refused with 404 and leave the eu rules unchanged", async () => {
   const name = bucketName("lc-euonly");
   await create(name, "eu");
-  const path = `/${name}/lifecycle`;
+  const bucket = { account_id: accountId, bucket_name: name };
 
-  const before = await api("GET", path, { headers: eu });
-  expect(before.status).toBe(200);
+  const before = await getBucketLifecycle({ ...bucket, ...eu });
 
-  expect(await api("GET", path)).toMatchObject(noSuchBucket);
+  expect(await failure(getBucketLifecycle(bucket))).toMatchObject(noSuchBucket);
   expect(
-    await api("PUT", path, { body: { rules: [rule("no-header")] } }),
+    await failure(
+      putBucketLifecycle({ ...bucket, rules: [rule("no-header")] }),
+    ),
   ).toMatchObject(noSuchBucket);
 
-  const after = await api("GET", path, { headers: eu });
-  expect(after.status).toBe(200);
-  expect(after.body.result.rules).toEqual(before.body.result.rules);
+  const after = await getBucketLifecycle({ ...bucket, ...eu });
+  expect(after.result.rules).toEqual(before.result.rules);
 });

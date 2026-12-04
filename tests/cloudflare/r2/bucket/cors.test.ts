@@ -1,8 +1,32 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { accountId, api, bucketName, client, deleteBucket } from "./helpers.js";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  createBucket,
+  deleteBucketCors,
+  getBucketCors,
+  putBucketCors,
+  type PutBucketCorsInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import {
+  accountId,
+  bucketName,
+  errorsOf,
+  failure,
+  removeBucket,
+} from "./helpers.js";
 
 const name = bucketName("cors");
-const cors = `/${name}/cors`;
+const bucket = { account_id: accountId, bucket_name: name };
+
+type Rule = PutBucketCorsInput["rules"][number];
+
+// Sends rules that the types refuse.
+function putRaw(body: unknown) {
+  return call("PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors", {
+    path: bucket,
+    body,
+  });
+}
 
 const noPolicy = {
   status: 404,
@@ -26,11 +50,12 @@ const notValidated = {
   ],
 };
 
-function outcome(r: Awaited<ReturnType<typeof api>>) {
-  return { status: r.status, errors: r.body.errors };
+async function outcome(promise: Promise<unknown>) {
+  const { status, body } = await failure(promise);
+  return { status, errors: errorsOf(body) };
 }
 
-const full = {
+const full: Rule = {
   id: "z-full",
   allowed: {
     origins: ["https://b.example.com", "https://a.example.com"],
@@ -40,71 +65,65 @@ const full = {
   exposeHeaders: ["x-three", "etag"],
   maxAgeSeconds: 600,
 };
-const minimal = {
+const minimal: Rule = {
   allowed: { origins: ["https://a.example.com"], methods: ["POST"] },
 };
-const single = {
+const single: Rule = {
   id: "single",
   allowed: { origins: ["*"], methods: ["HEAD"] },
 };
-const valid = { allowed: { origins: ["https://x.com"], methods: ["GET"] } };
+const valid: Rule = {
+  allowed: { origins: ["https://x.com"], methods: ["GET"] },
+};
 
 beforeAll(async () => {
-  await client.r2.buckets.create({ account_id: accountId, name });
+  await createBucket({ account_id: accountId, name });
 });
-afterAll(() => deleteBucket(name));
+afterAll(() => removeBucket(name));
 
 test("GET on a new bucket returns 10059", async () => {
-  expect(outcome(await api("GET", cors))).toEqual(noPolicy);
+  expect(await outcome(getBucketCors(bucket))).toEqual(noPolicy);
 });
 
 test("PUT stores rules as sent, in order, and omits unset properties", async () => {
-  const put = await api("PUT", cors, { body: { rules: [full, minimal] } });
-  expect(put.status).toBe(200);
-  expect(put.body.result).toEqual({});
+  const put = await putBucketCors({ ...bucket, rules: [full, minimal] });
+  expect(put.result).toEqual({});
 
   // The first GET after the PUT already returns the new rules.
-  const get = await api("GET", cors);
-  expect(get.status).toBe(200);
-  expect(JSON.stringify(get.body.result)).toBe(
+  const get = await getBucketCors(bucket);
+  expect(JSON.stringify(get.result)).toBe(
     JSON.stringify({ rules: [full, minimal] }),
   );
-  expect(Object.keys(get.body.result.rules[1])).toEqual(["allowed"]);
-  expect(Object.keys(get.body.result.rules[1].allowed)).toEqual([
+  expect(Object.keys(get.result!.rules![1]!)).toEqual(["allowed"]);
+  expect(Object.keys(get.result!.rules![1]!.allowed)).toEqual([
     "origins",
     "methods",
   ]);
 });
 
 test("PUT replaces the whole set of rules", async () => {
-  expect(
-    (await api("PUT", cors, { body: { rules: [full, minimal] } })).status,
-  ).toBe(200);
-  expect((await api("PUT", cors, { body: { rules: [single] } })).status).toBe(
-    200,
-  );
-  expect((await api("GET", cors)).body.result).toEqual({ rules: [single] });
+  await putBucketCors({ ...bucket, rules: [full, minimal] });
+  await putBucketCors({ ...bucket, rules: [single] });
+  expect((await getBucketCors(bucket)).result).toEqual({ rules: [single] });
 });
 
 test("PUT with an empty or missing rules list is refused and changes nothing", async () => {
-  expect(outcome(await api("PUT", cors, { body: { rules: [] } }))).toEqual(
+  expect(await outcome(putBucketCors({ ...bucket, rules: [] }))).toEqual(
     notValidated,
   );
-  expect(outcome(await api("PUT", cors, { body: {} }))).toEqual(malformed);
-  expect((await api("GET", cors)).body.result).toEqual({ rules: [single] });
+  expect(await outcome(putRaw({}))).toEqual(malformed);
+  expect((await getBucketCors(bucket)).result).toEqual({ rules: [single] });
 });
 
 test("DELETE removes the policy and succeeds again when there is none", async () => {
-  const first = await api("DELETE", cors);
-  expect(first.status).toBe(200);
-  expect(first.body.success).toBe(true);
-  expect(first.body.result).toEqual({});
-  expect(outcome(await api("GET", cors))).toEqual(noPolicy);
+  const first = await deleteBucketCors(bucket);
+  expect(first.success).toBe(true);
+  expect(first.result).toEqual({});
+  expect(await outcome(getBucketCors(bucket))).toEqual(noPolicy);
 
-  const again = await api("DELETE", cors);
-  expect(again.status).toBe(200);
-  expect(again.body.success).toBe(true);
-  expect(again.body.result).toEqual({});
+  const again = await deleteBucketCors(bucket);
+  expect(again.success).toBe(true);
+  expect(again.result).toEqual({});
 });
 
 test.each([
@@ -164,12 +183,10 @@ test.each([
     },
   ],
 ])("PUT refuses a rule with %s", async (_, rule, expected) => {
-  expect(outcome(await api("PUT", cors, { body: { rules: [rule] } }))).toEqual(
-    expected,
-  );
+  expect(await outcome(putRaw({ rules: [rule] }))).toEqual(expected);
 });
 
-test.each([
+test.each<[string, Rule]>([
   [
     "origin with a path",
     { allowed: { origins: ["https://example.com/x"], methods: ["GET"] } },
@@ -179,22 +196,23 @@ test.each([
 ])(
   "PUT accepts a rule with %s and GET returns it unchanged",
   async (_, rule) => {
-    expect((await api("PUT", cors, { body: { rules: [rule] } })).status).toBe(
-      200,
-    );
-    expect((await api("GET", cors)).body.result).toEqual({ rules: [rule] });
+    await putBucketCors({ ...bucket, rules: [rule] });
+    expect((await getBucketCors(bucket)).result).toEqual({ rules: [rule] });
   },
 );
 
 test("GET, PUT and DELETE on a missing bucket return 10006", async () => {
-  const missing = `/${bucketName("cors-missing")}/cors`;
+  const missing = {
+    account_id: accountId,
+    bucket_name: bucketName("cors-missing"),
+  };
   const expected = {
     status: 404,
     errors: [{ code: 10006, message: "The specified bucket does not exist." }],
   };
-  expect(outcome(await api("GET", missing))).toEqual(expected);
-  expect(
-    outcome(await api("PUT", missing, { body: { rules: [valid] } })),
-  ).toEqual(expected);
-  expect(outcome(await api("DELETE", missing))).toEqual(expected);
+  expect(await outcome(getBucketCors(missing))).toEqual(expected);
+  expect(await outcome(putBucketCors({ ...missing, rules: [valid] }))).toEqual(
+    expected,
+  );
+  expect(await outcome(deleteBucketCors(missing))).toEqual(expected);
 });

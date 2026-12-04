@@ -1,28 +1,33 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { accountId, api, bucketName, client, deleteBucket } from "./helpers";
+import {
+  createBucket,
+  getBucketLifecycle,
+  putBucketLifecycle,
+  type PutBucketLifecycleInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, removeBucket } from "./helpers";
 
 const name = bucketName("lc-empty-prefix");
-const path = `/${name}/lifecycle`;
+const bucket = { account_id: accountId, bucket_name: name };
 
 beforeAll(async () => {
-  await client.r2.buckets.create({ account_id: accountId, name });
+  await createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
-  await deleteBucket(name);
+  await removeBucket(name);
 });
 
 test("a rule whose prefix is an empty string is accepted and stored with the empty prefix", async () => {
-  const sent = {
+  const sent: PutBucketLifecycleInput["rules"][number] = {
     id: "c",
     enabled: true,
     conditions: { prefix: "" },
     deleteObjectsTransition: { condition: { type: "Age", maxAge: 86400 } },
   };
-  const put = await api("PUT", path, { body: { rules: [sent] } });
-  expect(put).toMatchObject({ status: 200, body: { success: true } });
+  const put = await putBucketLifecycle({ ...bucket, rules: [sent] });
+  expect(put).toMatchObject({ success: true });
 
-  const got = await api("GET", path);
-  expect(got.status).toBe(200);
-  expect(got.body.result.rules).toEqual([sent]);
+  const got = await getBucketLifecycle(bucket);
+  expect(got.result.rules).toEqual([sent]);
 });

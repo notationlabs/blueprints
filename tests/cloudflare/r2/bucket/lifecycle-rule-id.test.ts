@@ -1,18 +1,27 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { accountId, api, bucketName, client, deleteBucket } from "./helpers";
+import {
+  createBucket,
+  getBucketLifecycle,
+  putBucketLifecycle,
+  type PutBucketLifecycleInput,
+} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, failure, removeBucket } from "./helpers";
 
 const name = bucketName("lc-rule-id");
-const path = `/${name}/lifecycle`;
+const bucket = { account_id: accountId, bucket_name: name };
 
 beforeAll(async () => {
-  await client.r2.buckets.create({ account_id: accountId, name });
+  await createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
-  await deleteBucket(name);
+  await removeBucket(name);
 });
 
-function rule(id: string, prefix = "p/") {
+function rule(
+  id: string,
+  prefix = "p/",
+): PutBucketLifecycleInput["rules"][number] {
   return {
     id,
     enabled: true,
@@ -22,16 +31,15 @@ function rule(id: string, prefix = "p/") {
 }
 
 async function ids() {
-  const res = await api("GET", path);
-  expect(res.status).toBe(200);
-  return res.body.result.rules.map((r: { id: string }) => r.id);
+  return (await getBucketLifecycle(bucket)).result.rules.map((r) => r.id);
 }
 
 async function accepted(...sent: string[]) {
-  const put = await api("PUT", path, {
-    body: { rules: sent.map((id, i) => rule(id, `p${i}/`)) },
+  const put = await putBucketLifecycle({
+    ...bucket,
+    rules: sent.map((id, i) => rule(id, `p${i}/`)),
   });
-  expect(put).toMatchObject({ status: 200, body: { success: true } });
+  expect(put).toMatchObject({ success: true });
 }
 
 function refusal(message: string) {
@@ -50,7 +58,9 @@ const tooLong = refusal(
 
 test("an empty id is refused with 10061 and the rules are left unchanged", async () => {
   await accepted("keep");
-  const put = await api("PUT", path, { body: { rules: [rule("")] } });
+  const put = await failure(
+    putBucketLifecycle({ ...bucket, rules: [rule("")] }),
+  );
   expect(put).toMatchObject(
     refusal(
       "Invalid Bucket Lifecycle Rule Configuration: Rule IDs must not be empty.",
@@ -91,9 +101,9 @@ test("an id of 255 characters is accepted and one of 256 is refused", async () =
   expect(await ids()).toEqual([max]);
 
   for (const n of [256, 1000, 1024, 1025]) {
-    const put = await api("PUT", path, {
-      body: { rules: [rule("x".repeat(n))] },
-    });
+    const put = await failure(
+      putBucketLifecycle({ ...bucket, rules: [rule("x".repeat(n))] }),
+    );
     expect(put).toMatchObject(tooLong);
   }
   expect(await ids()).toEqual([max]);
@@ -111,7 +121,9 @@ test("the length limit counts UTF-16 code units, not bytes or code points", asyn
   expect(await ids()).toEqual([surrogates]);
 
   for (const id of ["é".repeat(256), "😀".repeat(128)]) {
-    const put = await api("PUT", path, { body: { rules: [rule(id)] } });
+    const put = await failure(
+      putBucketLifecycle({ ...bucket, rules: [rule(id)] }),
+    );
     expect(put).toMatchObject(tooLong);
   }
   expect(await ids()).toEqual([surrogates]);

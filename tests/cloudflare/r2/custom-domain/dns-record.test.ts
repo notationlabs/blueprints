@@ -1,6 +1,11 @@
 import { test, expect, afterAll } from "vitest";
+import { deleteBucket } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
-  api,
+  createCustomDomain,
+  deleteCustomDomain,
+} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import {
+  accountId,
   authoritativeResolver,
   deleteBucketAndDomains,
   domainName,
@@ -24,10 +29,13 @@ afterAll(async () => {
 const boundSeconds = 30;
 
 async function attach(bucket: string, domain: string) {
-  const res = await api("POST", `/${bucket}/domains/custom`, {
-    body: { domain, zoneId, enabled: true },
+  await createCustomDomain({
+    account_id: accountId,
+    bucket_name: bucket,
+    domain,
+    zoneId,
+    enabled: true,
   });
-  expect(res.status).toBe(200);
 }
 
 // The name answers with IPv4 and IPv6 addresses, not with a CNAME.
@@ -57,8 +65,11 @@ test("within 30 s, an attach adds A and AAAA answers for the domain, and a DELET
   expectAddresses(added.last);
   expect(added.seconds).toBeLessThan(boundSeconds);
 
-  const deleted = await api("DELETE", `/${bucket}/domains/custom/${domain}`);
-  expect(deleted.status).toBe(200);
+  await deleteCustomDomain({
+    account_id: accountId,
+    bucket_name: bucket,
+    domain,
+  });
   const removed = await pollUntil(
     resolver,
     domain,
@@ -92,8 +103,7 @@ test("within 30 s, a delete of the bucket while the domain is attached removes t
   expectAddresses(added.last);
   expect(added.seconds).toBeLessThan(boundSeconds);
 
-  const deleted = await api("DELETE", `/${bucket}`);
-  expect(deleted.status).toBe(200);
+  await deleteBucket({ account_id: accountId, bucket_name: bucket });
   const removed = await pollUntil(
     resolver,
     domain,

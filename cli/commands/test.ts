@@ -5,6 +5,7 @@ import { defineCommand } from "@pokit/core";
 import { z } from "zod";
 import { recordVerifiedAt } from "../lib/writers/verified-at.ts";
 import { passedFiles } from "../lib/files/tests.ts";
+import { writeClientsTask } from "../tasks/clients.ts";
 import { vitestTask } from "../tasks/vitest.ts";
 
 export const command = defineCommand({
@@ -32,6 +33,8 @@ export const command = defineCommand({
       fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-")),
       "report.json",
     );
+    // The tests use the clients, which must match the blueprints.
+    await r.run(writeClientsTask);
     let failure: unknown;
     try {
       await r.run(vitestTask, { files: context.files, reportPath: report });
