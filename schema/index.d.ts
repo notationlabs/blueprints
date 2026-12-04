@@ -505,6 +505,10 @@ export interface Call {
    */
   omitted?: "kept" | "removed";
   /**
+   * The call refuses a request without a body, also when it sends no name in the body, and accepts the empty JSON object `{}` as the body. The call's `proof` proves it.
+   */
+  needsBody?: true;
+  /**
    * What the call returns when the resource doesn't exist.
    */
   notFound?: {
@@ -560,6 +564,10 @@ export interface Unmapped {
    * A description of what is sent or returned under the path.
    */
   text?: string;
+  /**
+   * When a successful answer leaves out the path, such as `No more buckets remain.`. Only a path in a call's `returns` has `omittedWhen`. A path in `returns` without `omittedWhen` is in every successful answer. The call's `proof` proves it.
+   */
+  omittedWhen?: string;
   in?: RequestPart;
 }
 export interface Operation {

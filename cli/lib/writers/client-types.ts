@@ -324,8 +324,8 @@ const sourceOf = (send: Mapping | Unmapped) =>
   "field" in send ? `field ${send.field}` : `unmapped ${send.type}`;
 
 /**
- * The request of a REST call: the places of each member of the input, and the
- * input's type. A call can send one name in two places, such as `zone_id` in
+ * The request of a REST call: the places of each member of the input, the
+ * members that the input may leave out, and the input's type. A call can send one name in two places, such as `zone_id` in
  * the path and in the body, when both places send the same field. The input
  * then has one member, which goes to both places. Throws when a call sends
  * the same name in two places for different values.
@@ -392,12 +392,18 @@ export function requestOf(
       (!field || isOptional(field, !!nested, mode));
     insert(root, top, { kind: "leaf", type, optional });
   }
-  return { places, type: render(root, mode, sorted) };
+  const optional = new Set(
+    [...root.members]
+      .filter(([, node]) => isOptionalNode(node, mode))
+      .map(([name]) => name),
+  );
+  return { places, optional, type: render(root, mode, sorted) };
 }
 
 /**
- * The type of a call's response, from its `returns`. A member is optional
- * when the read can leave it out, as `readMayOmit` says.
+ * The type of a call's response, from its `returns`. A member that maps a
+ * field is optional when the read can leave it out, as `readMayOmit` says. A
+ * member that maps no field is optional when it has `omittedWhen`.
  */
 export function responseOf(
   blueprint: Blueprint,
@@ -413,7 +419,9 @@ export function responseOf(
   };
   for (const ret of call.returns) {
     const { type, field, nested } = mappingType(blueprint, ret, mode, values);
-    const optional = !!field && isOptional(field, !!nested, mode);
+    const optional = field
+      ? isOptional(field, !!nested, mode)
+      : "omittedWhen" in ret && ret.omittedWhen !== undefined;
     const outer =
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
     insert(root, ret.path, { kind: "leaf", type, optional }, outer);

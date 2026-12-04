@@ -1029,7 +1029,7 @@ export type ListBucketsOutput = {
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: { buckets: Array<{ name: string; creation_date: string }> };
-  result_info: { cursor: string; per_page: number; total_count: number };
+  result_info: { cursor?: string; per_page?: number; total_count: number };
 };
 
 /** `GET /accounts/{account_id}/r2/buckets` */

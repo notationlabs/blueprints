@@ -9,7 +9,11 @@ import {
   uniqueByFieldsExist,
 } from "./fields.ts";
 import { idIsUnique, idMatchesPath, versionIsBumped } from "./file.ts";
-import { functionsAgree, pathParamsAreSent } from "./functions.ts";
+import {
+  functionsAgree,
+  omittedWhenIsInReturns,
+  pathParamsAreSent,
+} from "./functions.ts";
 import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
 import {
@@ -41,6 +45,7 @@ const CHECKS: Check[] = [
   referencedFieldsExist,
   functionsAgree,
   pathParamsAreSent,
+  omittedWhenIsInReturns,
 ];
 
 /**

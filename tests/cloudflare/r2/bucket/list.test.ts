@@ -40,7 +40,8 @@ function names(res: ListBucketsOutput): string[] {
 
 // The cursor is "1-" followed by base64 of a URL-encoded JSON object that holds
 // only the name to start after. It does not hold the filter.
-function decodeCursor(cursor: string): unknown {
+function decodeCursor(cursor: string | undefined): unknown {
+  if (cursor === undefined) throw new Error("the page has no cursor");
   expect(cursor.startsWith("1-")).toBe(true);
   const encoded = Buffer.from(cursor.slice(2), "base64").toString("utf8");
   return JSON.parse(decodeURIComponent(encoded));
@@ -60,8 +61,10 @@ test("per_page=2 returns 2 buckets and a cursor; the last page has no cursor", a
     cursor,
   });
   expect(names(last)).toEqual([small[2]]);
-  // On the last page result_info holds only total_count.
+  // On the last page result_info holds only total_count. cursor and per_page
+  // are left out, not empty.
   expect(Object.keys(last.result_info)).toEqual(["total_count"]);
+  expect("cursor" in last.result_info).toBe(false);
 });
 
 test("a cursor sent without name_contains lists the next buckets whether or not they match the filter", async () => {

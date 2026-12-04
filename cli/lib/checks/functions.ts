@@ -29,8 +29,8 @@ const sortedPlaces = (places: Map<string, string[]>) =>
 // blueprints compare by structure: each value type is written as its literals
 // rather than its alias name, and the literals and the members of each object
 // are in sorted order. The input also has the places in the request that each
-// member is sent to. An input or output is undefined when it can't be
-// written.
+// member is sent to, and whether the call needs a body. An input or output is
+// undefined when it can't be written.
 const types = ({ subject, call }: Listing) => {
   const values = new Map(
     [...valueTypes(subject.blueprint)].map(([path, { literals }]) => {
@@ -42,7 +42,8 @@ const types = ({ subject, call }: Listing) => {
   return {
     input: attempt(() => {
       const { type, places } = requestOf(blueprint, call, values, true);
-      return `${type} (${sortedPlaces(places)})`;
+      const body = call.needsBody ? ", needs a body" : "";
+      return `${type} (${sortedPlaces(places)}${body})`;
     }),
     output: attempt(() => responseOf(blueprint, call, values, true)),
   };
@@ -142,3 +143,15 @@ export const pathParamsAreSent: Check = ({ blueprint }) =>
         ),
     ];
   });
+
+// `omittedWhen` says when an answer leaves out a path of a call's response. A
+// path in the call's request has no answer to be left out of.
+export const omittedWhenIsInReturns: Check = ({ blueprint }) =>
+  blueprint.calls.flatMap((call) =>
+    call.sends
+      .filter((send) => "omittedWhen" in send)
+      .map(
+        (send) =>
+          `call ${call.name} sends ${send.path} with omittedWhen, which only a path in returns has`,
+      ),
+  );

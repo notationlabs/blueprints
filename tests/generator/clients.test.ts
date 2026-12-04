@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
-import type { Blueprint } from "../../schema/index.d.ts";
-import { functionsAgree } from "../../cli/lib/checks/functions.ts";
+import type { Blueprint, Call } from "../../schema/index.d.ts";
+import {
+  functionsAgree,
+  omittedWhenIsInReturns,
+} from "../../cli/lib/checks/functions.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
@@ -353,6 +356,128 @@ test("a call that sends a multipart body in one blueprint and not in another is 
   const error = `call ${GET} sends a multipart body in cloudflare/fixture/b and not in cloudflare/fixture/a. A call shared by two blueprints must send its body the same way in each.`;
   expect(check(a, [a, b])).toEqual([error]);
   expect(check(b, [a, b])).toEqual([error]);
+});
+
+// The source of a's client, whose one call is PUT with `parts`, and which
+// sends `size` in the body. Each run of white space is one space.
+async function putSource(parts: Partial<Call> = {}) {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      call(PUT, {
+        function: "putThing",
+        sends: [...getThing().sends, { path: "size", field: "size" }],
+        ...parts,
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  return generated
+    .get("blueprints/cloudflare/fixture/a.ts")!
+    .replace(/\s+/g, " ");
+}
+
+test("a function sends no body when the input has none of the body's members", async () => {
+  const source = await putSource();
+  expect(source).toContain(
+    "export type PutThingInput = { account_id: string; id: string; size?: number };",
+  );
+  expect(source).toContain(
+    "body: input.size === undefined ? undefined : { size: input.size },",
+  );
+});
+
+test("a function sends the body when the input must have one of its members", async () => {
+  const source = await putSource({
+    sends: [
+      ...getThing().sends,
+      { path: "size", field: "size" },
+      { path: "note", type: "string", text: "Optional." },
+    ],
+  });
+  expect(source).toContain(
+    "body: input.size === undefined && input.note === undefined ? undefined : { size: input.size, note: input.note },",
+  );
+  const required = fixture("cloudflare/fixture/a", {
+    fields: [
+      field("account_id"),
+      field("id"),
+      field("size", {
+        type: "integer",
+        createCall: PUT,
+        required: [{ call: PUT }],
+      }),
+    ],
+    calls: [
+      call(PUT, {
+        function: "putThing",
+        sends: [...getThing().sends, { path: "size", field: "size" }],
+      }),
+    ],
+  });
+  const { generated } = await clients([file(required)]);
+  expect(generated.get("blueprints/cloudflare/fixture/a.ts")).toContain(
+    "body: { size: input.size },",
+  );
+});
+
+test("the function of a call that needs a body always sends one, and sends {} when the call has no body members", async () => {
+  const source = await putSource({ needsBody: true });
+  expect(source).toContain("body: { size: input.size },");
+  const empty = await putSource({ needsBody: true, sends: getThing().sends });
+  expect(empty).toContain("body: {} }");
+});
+
+test("a call that needs a body in one blueprint and not in another is refused in both", () => {
+  const put = (parts: Partial<Call> = {}) =>
+    call(PUT, { function: "putThing", sends: getThing().sends, ...parts });
+  const a = fixture("cloudflare/fixture/a", { name: "A", calls: [put()] });
+  const b = fixture("cloudflare/fixture/b", {
+    name: "B",
+    calls: [put({ needsBody: true })],
+  });
+  const error = `call ${PUT} has different inputs in cloudflare/fixture/a, cloudflare/fixture/b. A call shared by two blueprints must have the same input in each.`;
+  expect(check(a, [a, b])).toEqual([error]);
+  expect(check(b, [a, b])).toEqual([error]);
+});
+
+test("a returned path that maps no field is optional only when it has omittedWhen", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      getThing({
+        returns: [
+          { path: "result.size", field: "size" },
+          {
+            path: "result_info.cursor",
+            type: "string",
+            omittedWhen: "Last page.",
+          },
+          { path: "result_info.total_count", type: "integer" },
+        ],
+      }),
+    ],
+  });
+  const { generated } = await clients([file(a)]);
+  expect(generated.get("blueprints/cloudflare/fixture/a.ts")).toContain(
+    "result_info: { cursor?: string; total_count: number };",
+  );
+});
+
+test("omittedWhen on a path in a call's sends is refused", () => {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      getThing({
+        sends: [
+          ...getThing().sends,
+          { path: "cursor", type: "string", in: "query", omittedWhen: "x" },
+        ],
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  expect(omittedWhenIsInReturns(subject, [subject])).toEqual([
+    `call ${GET} sends cursor with omittedWhen, which only a path in returns has`,
+  ]);
 });
 
 test("a client that would declare a name twice fails to generate", async () => {

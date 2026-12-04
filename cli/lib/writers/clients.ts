@@ -57,14 +57,30 @@ function valuesSource(values: ValueTypes) {
 
 const PLACES = ["path", "query", "header", "body"] as const;
 
+// The expression of the body. A call without `needsBody` sends no body when
+// the input has none of the body's members, and else sends the members that
+// the input has. A call with `needsBody` always sends a body, which is `{}`
+// when the input has none of its members.
+function bodyOf(call: Call, names: string[], optional: Set<string>) {
+  const object = `{ ${names.map((n) => `${key(n)}: ${member("input", n)},`).join(" ")} }`;
+  if (call.needsBody || names.some((n) => !optional.has(n))) return object;
+  if (names.length === 0) return undefined;
+  const absent = names.map((n) => `${member("input", n)} === undefined`);
+  return `${absent.join(" && ")} ? undefined : ${object}`;
+}
+
 // The code of a REST call's function, with its input and output types.
 function functionOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
   const name = call.function!;
-  const { places, type } = requestOf(blueprint, call, values);
+  const { places, optional, type } = requestOf(blueprint, call, values);
   const parts = PLACES.flatMap((place) => {
     const names = [...places]
       .filter(([, inPlaces]) => inPlaces.includes(place))
       .map(([n]) => n);
+    if (place === "body") {
+      const body = bodyOf(call, names, optional);
+      return body === undefined ? [] : [`body: ${body},`];
+    }
     if (names.length === 0) return [];
     const members = names.map((n) => `${key(n)}: ${member("input", n)},`);
     return [`${place}: { ${members.join(" ")} },`];
