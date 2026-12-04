@@ -58,7 +58,7 @@ import { errors, getCustomDomain } from "@notation/blueprints/cloudflare/r2/cust
 import blueprint from "@notation/blueprints/cloudflare/r2/custom-domain.json" with { type: "json" };
 ```
 
-Release it with `pok version --packages blueprints` and `pok publish --packages blueprints`.
+Release it with `pok version --packages blueprints` and `pok publish --packages blueprints`. The package depends on the version of `@notation/blueprints-schema` in `schema/package.json`. When that version isn't published yet, release the schema first with `pok version --packages schema` and `pok publish --packages schema`. `pok publish --packages blueprints` fails until the schema version is on the registry.
 
 ## Licence 
 

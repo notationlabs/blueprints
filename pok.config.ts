@@ -25,10 +25,14 @@ export default defineConfig({
           commit: "release: blueprints@%s",
           packages: [
             // `pok check` fails when a client is out of date with its
-            // blueprint. The build compiles the clients to `dist`.
+            // blueprint. `pok schema-published` fails when the schema version
+            // that the package depends on isn't on the registry, because pok
+            // doesn't release the schema group first. The build compiles the
+            // clients to `dist`.
             {
               file: "blueprints/package.json",
-              build: "pok check && pnpm --filter @notation/blueprints build",
+              build:
+                "pok check && pok schema-published && pnpm --filter @notation/blueprints build",
             },
           ],
         },
