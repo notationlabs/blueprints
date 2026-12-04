@@ -70,6 +70,44 @@ test("a refusal without calls applies to the calls that set the field, and a ref
   expect(messages(b, GET)).toEqual([invalid.message]);
 });
 
+test("a refusal, uniqueBy rule or whenMissing of a nested field without setting calls applies to the calls that set the field it is inside", () => {
+  const error = (message: string) => ({
+    code: "1",
+    kind: "invalid input" as const,
+    message,
+  });
+  const b = fixture([
+    {
+      type: "list<object>",
+      createCall: undefined,
+      changeCall: UPDATE,
+      fields: [
+        field("name", {
+          refuses: [{ input: "x", error: error("Invalid: x") }],
+          references: {
+            resource: "other",
+            field: "id",
+            whenMissing: { result: "refused", error: error("Invalid: gone") },
+          },
+        }),
+        field("entries", {
+          type: "list<object>",
+          fields: [field("id")],
+          uniqueBy: [{ fields: ["id"], error: error("Invalid: twice") }],
+        }),
+      ],
+    },
+  ]);
+  expect(messages(b, UPDATE)).toEqual([
+    "Invalid: x",
+    "Invalid: gone",
+    "Invalid: twice",
+    invalid.message,
+  ]);
+  expect(messages(b, CREATE)).toEqual([invalid.message]);
+  expect(messages(b, GET)).toEqual([invalid.message]);
+});
+
 test("a reference applies only to the calls that its entry in errors lists", () => {
   const b = fixture([
     {

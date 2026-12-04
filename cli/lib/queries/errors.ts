@@ -7,7 +7,6 @@ import type {
 } from "../../../schema/index.d.ts";
 import type { BlueprintError as ErrorEntry } from "../../../blueprints/errors.ts";
 import { asArray } from "../../utils/array.ts";
-import { nestedFields } from "./fields.ts";
 
 // A reference to an error in `errors`, from another part of the blueprint.
 // `calls` is undefined when the reference applies to every call.
@@ -16,21 +15,24 @@ type Placed = { ref: ErrorRef; calls: string[] | undefined };
 const orEvery = (calls: string[]) => (calls.length > 0 ? calls : undefined);
 
 // The schema says that a refusal or rule without `calls` applies to every call
-// that sets the field.
-const settingCalls = (field: Field) =>
-  orEvery([...asArray(field.createCall), ...asArray(field.changeCall)]);
+// that sets the field. A nested field without a `createCall` or `changeCall` is
+// set by the calls that set the field that it is inside.
+function settingCalls(field: Field, outer: string[] | undefined) {
+  const own = [...asArray(field.createCall), ...asArray(field.changeCall)];
+  return own.length > 0 ? own : outer;
+}
 
-function fieldRefs(field: Field): Placed[] {
+function fieldRefs(field: Field, setters: string[] | undefined): Placed[] {
   return [
     ...asArray(field.required).flatMap((entry) =>
       entry.error ? [{ ref: entry.error, calls: [entry.call] }] : [],
     ),
     ...asArray(field.refuses).map((refusal) => ({
       ref: refusal.error,
-      calls: refusal.calls ?? settingCalls(field),
+      calls: refusal.calls ?? setters,
     })),
     ...asArray(field.uniqueBy).flatMap((rule) =>
-      rule.error ? [{ ref: rule.error, calls: settingCalls(field) }] : [],
+      rule.error ? [{ ref: rule.error, calls: setters }] : [],
     ),
     ...(field.precondition?.error
       ? [{ ref: field.precondition.error, calls: field.precondition.calls }]
@@ -39,11 +41,23 @@ function fieldRefs(field: Field): Placed[] {
       ? [
           {
             ref: field.references.whenMissing.error,
-            calls: field.references.whenMissing.calls ?? settingCalls(field),
+            calls: field.references.whenMissing.calls ?? setters,
           },
         ]
       : []),
   ];
+}
+
+// The references of each field and of the fields inside it. `outer` is the
+// calls that set the field that `fields` are inside.
+function allFieldRefs(fields: Field[], outer?: string[]): Placed[] {
+  return fields.flatMap((field) => {
+    const setters = settingCalls(field, outer);
+    return [
+      ...fieldRefs(field, setters),
+      ...allFieldRefs(field.fields ?? [], setters),
+    ];
+  });
 }
 
 function placedRefs(blueprint: Blueprint): Placed[] {
@@ -54,7 +68,7 @@ function placedRefs(blueprint: Blueprint): Placed[] {
         .flatMap((op) => op.steps.map((step) => step.call)),
     );
   return [
-    ...nestedFields(blueprint.fields).flatMap(({ field }) => fieldRefs(field)),
+    ...allFieldRefs(blueprint.fields),
     ...blueprint.calls.flatMap((call) =>
       call.notFound?.error
         ? [{ ref: call.notFound.error, calls: [call.name] }]
