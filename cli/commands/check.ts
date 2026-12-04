@@ -6,7 +6,7 @@ import {
 import { checkClientsTask } from "../tasks/clients.ts";
 import { checkFormatTask } from "../tasks/prettier.ts";
 import { checkSchemaPackageTask } from "../tasks/schema.ts";
-import { typecheckTask } from "../tasks/typescript.ts";
+import { typecheckPackageTask, typecheckTask } from "../tasks/typescript.ts";
 
 export const command = defineCommand({
   label: "Check blueprints, schema, clients and formatting",
@@ -16,6 +16,7 @@ export const command = defineCommand({
     await r.run(checkSchemaPackageTask);
     await r.run(checkClientsTask);
     await r.run(typecheckTask);
+    await r.run(typecheckPackageTask);
     await r.run(checkFormatTask);
   },
 });
