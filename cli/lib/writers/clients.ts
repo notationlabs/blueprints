@@ -161,23 +161,52 @@ function clientSource(
   return formatAs(target, sections.join("\n\n"));
 }
 
+// The blueprint files whose clients a blueprint's client re-exports functions
+// from.
+function reexportedFrom(
+  { filePath, blueprint }: BlueprintFile,
+  ownerOf: ReturnType<typeof functionOwners>,
+) {
+  const owners = blueprint.calls
+    .filter(hasGeneratedFunction)
+    .map((c) => ownerOf(blueprint, c))
+    .filter((owner) => owner !== filePath);
+  return [...new Set(owners)];
+}
+
 /**
  * The generated client of each blueprint, by its path, and the error of each
- * blueprint whose client can't be generated.
+ * blueprint whose client can't be generated. A client that re-exports a
+ * function from a client that can't be generated can't be generated either.
  */
 export async function clients(files: BlueprintFile[] = readBlueprints()) {
   const ownerOf = functionOwners(files);
-  const generated = new Map<string, string>();
+  const sources = new Map<BlueprintFile, string>();
   const failed = new Map<string, string>();
   for (const file of files) {
     try {
-      generated.set(
-        clientPath(file.filePath),
-        await clientSource(file, ownerOf),
-      );
+      sources.set(file, await clientSource(file, ownerOf));
     } catch (error) {
       failed.set(file.filePath, (error as Error).message);
     }
   }
+  // A failure can make a client fail that another client re-exports from, so
+  // this repeats until no more clients fail.
+  for (let more = true; more;) {
+    more = false;
+    for (const file of sources.keys()) {
+      const broken = reexportedFrom(file, ownerOf).filter((o) => failed.has(o));
+      if (broken.length === 0) continue;
+      failed.set(
+        file.filePath,
+        `it re-exports functions from the clients of ${broken.join(", ")}, which can't be generated`,
+      );
+      sources.delete(file);
+      more = true;
+    }
+  }
+  const generated = new Map(
+    [...sources].map(([file, source]) => [clientPath(file.filePath), source]),
+  );
   return { generated, failed };
 }

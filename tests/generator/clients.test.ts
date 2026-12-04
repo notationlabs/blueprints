@@ -168,6 +168,40 @@ test("a call that sends one name in two places for different values fails to gen
   expect([...generated.keys()]).toEqual(["blueprints/cloudflare/fixture/c.ts"]);
 });
 
+test("a client that re-exports a function from a client that fails to generate fails too", async () => {
+  // a's putThing sends id in two places for different values, so a's client
+  // fails. b re-exports putThing from a, and c re-exports postThing from b.
+  const path = getThing().sends;
+  const putThing = call(PUT, { function: "putThing", sends: path });
+  const postThing = call("POST /accounts/{account_id}/things", {
+    function: "postThing",
+    sends: [path[0]!],
+  });
+  const a = fixture("cloudflare/fixture/a", {
+    name: "A",
+    calls: [{ ...putThing, sends: [...path, { path: "id", field: "size" }] }],
+  });
+  const b = fixture("cloudflare/fixture/b", {
+    name: "B",
+    calls: [putThing, postThing],
+  });
+  const c = fixture("cloudflare/fixture/c", { name: "C", calls: [postThing] });
+  const d = fixture("cloudflare/fixture/d", { name: "D" });
+  const { generated, failed } = await clients([a, b, c, d].map(file));
+  expect([...failed.keys()]).toEqual([
+    "blueprints/cloudflare/fixture/a.json",
+    "blueprints/cloudflare/fixture/b.json",
+    "blueprints/cloudflare/fixture/c.json",
+  ]);
+  expect(failed.get("blueprints/cloudflare/fixture/b.json")).toBe(
+    "it re-exports functions from the clients of blueprints/cloudflare/fixture/a.json, which can't be generated",
+  );
+  expect(failed.get("blueprints/cloudflare/fixture/c.json")).toBe(
+    "it re-exports functions from the clients of blueprints/cloudflare/fixture/b.json, which can't be generated",
+  );
+  expect([...generated.keys()]).toEqual(["blueprints/cloudflare/fixture/d.ts"]);
+});
+
 test("a field with values inside a list of lists of objects has its value type", async () => {
   const a = fixture("cloudflare/fixture/a", {
     fields: [
