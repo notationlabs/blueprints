@@ -6,6 +6,7 @@ import type {
   RequestPart,
   Unmapped,
 } from "../../../schema/index.d.ts";
+import { hasValueType, valueTypeName } from "../../../blueprints/naming.ts";
 import { asArray } from "../../utils/array.ts";
 import { nestedFields } from "../queries/fields.ts";
 
@@ -37,14 +38,6 @@ export const member = (object: string, name: string) =>
     ? `${object}.${name}`
     : `${object}[${JSON.stringify(name)}]`;
 
-const pascal = (path: string) =>
-  path
-    .replace(/\[\]/g, "")
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean)
-    .map((part) => part[0]!.toUpperCase() + part.slice(1))
-    .join("");
-
 // The type of a list's or map's entries, such as `string` in `list<string>`.
 function entryType(type: string): string | undefined {
   const list = /^list<(.+)>$/.exec(type);
@@ -54,34 +47,17 @@ function entryType(type: string): string | undefined {
   return undefined;
 }
 
-/**
- * The name of the type of a field's values: the resource's name and the
- * field's path, such as `BucketLocation` for `location` in `Bucket`. The
- * resource's name keeps the type from having the name of a global, such as
- * `Location`. A path whose first word is the resource's name, such as
- * `logGroupClass` in `LogGroup`, isn't given the name twice. A path that only
- * starts with the same letters, such as `bucketing` in `Bucket`, is. A path
- * that is the resource's name, such as `bucket` in `Bucket`, is too, because
- * the resource's type has that name.
- */
-export function valueTypeName(resource: string, path: string) {
-  const name = pascal(path);
-  const next = name.charAt(resource.length);
-  const firstWord = name.startsWith(resource) && /[A-Z0-9]/.test(next);
-  return firstWord ? name : `${resource}${name}`;
-}
-
-/** A named type for each field that has `values`, by the field's path. */
+/** A named type for each field that has a type of its values, by the field's path. */
 export function valueTypes(blueprint: Blueprint) {
   const types = new Map<
     string,
     { name: string; source: string; literals: string[] }
   >();
   for (const { path, field } of nestedFields(blueprint.fields)) {
-    if (!field.values) continue;
+    if (!hasValueType(field)) continue;
     let scalar = field.type;
     while (entryType(scalar)) scalar = entryType(scalar)!;
-    const literals = field.values.map((value) =>
+    const literals = field.values!.map((value) =>
       NUMBERS.has(scalar) ? String(Number(value)) : JSON.stringify(value),
     );
     types.set(path, {
@@ -182,7 +158,7 @@ function typeOf(
       ? `Array<${inner}>`
       : `Record<string, ${inner}>`;
   }
-  if (field?.values) return values.get(path)!.name;
+  if (field && hasValueType(field)) return values.get(path)!.name;
   if (type === "object") {
     if (!field?.fields) return "Record<string, unknown>";
     const entries = entryType(field.type) ? "[]" : "";

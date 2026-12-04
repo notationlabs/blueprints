@@ -237,6 +237,21 @@ test("a value type's name has the resource's name when the path only starts with
   expect(source).toContain('export type Bucket2 = "2";');
 });
 
+test("a field with an empty values list has no value type, and is typed by its type", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    fields: [
+      ...fields(),
+      // The schema refuses an empty values list. The type says so too.
+      field("colour", { values: [] as unknown as [string] }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
+  expect(source).not.toContain("ThingColour");
+  expect(source).toContain("colour?: string;");
+});
+
 test("a call that two blueprints give the same input and output with members in another order is accepted", () => {
   const sizes = [
     ...fields(),

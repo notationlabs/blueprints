@@ -263,8 +263,10 @@ export interface Field {
   fields?: Field[];
   /**
    * The values the provider accepts.
+   *
+   * @minItems 1
    */
-  values?: string[];
+  values?: [string, ...string[]];
   /**
    * Any rule that the field's value must comply with, such as its length, its pattern, its range or its number of entries.
    */
