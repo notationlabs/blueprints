@@ -396,6 +396,37 @@ export function requestOf(
 }
 
 /**
+ * The input type of an AWS SDK call. The SDK sends the whole input in the
+ * body, so a call's `sends` gives no places. A path that names a list entry,
+ * such as `logGroupIdentifiers[0]`, makes its member a list.
+ */
+export function sdkRequestOf(
+  blueprint: Blueprint,
+  call: Call,
+  values: ValueTypes,
+  /** Writes the members of each object in the order of their names. */
+  sorted = false,
+) {
+  const mode: Mode = { kind: "request", call: call.name };
+  const root: Node & { kind: "object" } = {
+    kind: "object",
+    members: new Map(),
+  };
+  for (const send of call.sends) {
+    if (send.in !== undefined) {
+      throw new Error(
+        `${call.name} sends ${send.path} in the ${send.in}. An AWS SDK call takes its whole input as one object.`,
+      );
+    }
+    const { type, field, nested } = mappingType(blueprint, send, mode, values);
+    const optional = !field || isOptional(field, !!nested, mode);
+    const path = send.path.replace(/\[\d+\]/g, "[]");
+    insert(root, path, { kind: "leaf", type, optional });
+  }
+  return render(root, mode, sorted);
+}
+
+/**
  * The type of a call's response, from its `returns`. A member that maps a
  * field is optional when the read can leave it out, as `readMayOmit` says. A
  * member that maps no field is optional when it has `omittedWhen`.

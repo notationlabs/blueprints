@@ -1,6 +1,6 @@
 import { test, expect, afterAll } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import { listCustomDomains } from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { listCustomDomains } from "../functions.ts";
 import {
   accountId,
   deleteBucketAndDomains,

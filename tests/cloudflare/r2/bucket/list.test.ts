@@ -6,7 +6,7 @@ import {
   listBuckets,
   type ListBucketsInput,
   type ListBucketsOutput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import { accountId, client, failure, removeBucket } from "./helpers.js";
 
 const prefix = `bp-list-${randomBytes(4).toString("hex")}`;

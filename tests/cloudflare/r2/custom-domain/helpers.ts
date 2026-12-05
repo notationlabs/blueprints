@@ -1,11 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createBucket } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import {
-  deleteCustomDomain,
-  listCustomDomains,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { createBucket } from "../functions.ts";
+import { deleteCustomDomain, listCustomDomains } from "../functions.ts";
 import {
   accountId,
   bucketName,

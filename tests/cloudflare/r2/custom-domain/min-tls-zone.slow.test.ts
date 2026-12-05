@@ -3,10 +3,7 @@ import { Resolver } from "node:dns/promises";
 import { connect } from "node:tls";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
-import {
-  createCustomDomain,
-  getCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { createCustomDomain, getCustomDomain } from "../functions.ts";
 import {
   accountId,
   authoritativeResolver,

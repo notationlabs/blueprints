@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { getBucket } from "../blueprints/cloudflare/r2/bucket.ts";
+import { R2 } from "../blueprints/cloudflare/r2.ts";
 import {
   call,
   CloudflareError,
@@ -295,13 +295,13 @@ test("the last 429 throws a CloudflareError with Cloudflare's answer", async () 
   expect(error.body).toEqual(envelope);
 });
 
-test("a generated function passes its options to the transport", async () => {
+test("a client method passes its token and signal to the transport", async () => {
   vi.stubGlobal("fetch", hang);
   const controller = new AbortController();
   const reason = new Error("stopped");
-  const promise = getBucket(
+  const promise = new R2({ token: "t" }).getBucket(
     { account_id: "a", bucket_name: "b" },
-    { token: "t", signal: controller.signal },
+    { signal: controller.signal },
   );
   controller.abort(reason);
   await expect(promise).rejects.toBe(reason);

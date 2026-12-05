@@ -1,13 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
-import { createBucket } from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { createBucket } from "../functions.ts";
 import {
   createCustomDomain,
   deleteCustomDomain,
   getCustomDomain,
   listCustomDomains,
   updateCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+} from "../functions.ts";
 import {
   accountId,
   deleteBucketAndDomains,

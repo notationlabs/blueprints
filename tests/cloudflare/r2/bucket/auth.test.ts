@@ -11,7 +11,7 @@ import {
   getManagedDomain,
   listBuckets,
   updateBucket,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import {
   accountId,
   bucketName,

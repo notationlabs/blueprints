@@ -6,7 +6,7 @@ import {
   getBucketLifecycle,
   putBucketLifecycle,
   type PutBucketLifecycleInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import { accountId, bucketName, putObject, removeBucket } from "./helpers";
 
 const name = bucketName("lc-zero-age");

@@ -37,29 +37,44 @@ function check(subject: Blueprint, all: Blueprint[]) {
   return functionsAgree(subjects[all.indexOf(subject)]!, subjects);
 }
 
-test("a call that two blueprints list has its function in the first blueprint's client, and the other client re-exports it", async () => {
-  const a = fixture("cloudflare/fixture/a", { name: "A" });
-  const b = fixture("cloudflare/fixture/b", { name: "B" });
+const SERVICE = "blueprints/cloudflare/fixture.ts";
+
+test("a call that two blueprints list has one method in the service's client, with the errors of both", async () => {
+  const notFound = (message: string) => ({
+    code: "1",
+    kind: "not found" as const,
+    message,
+    calls: [GET] as [string],
+  });
+  const a = fixture("cloudflare/fixture/a", {
+    name: "A",
+    errors: [notFound("No A")],
+  });
+  const b = fixture("cloudflare/fixture/b", {
+    name: "B",
+    errors: [notFound("No A"), notFound("No B")],
+  });
   const { generated, failed } = await clients([file(a), file(b)]);
   expect(failed).toEqual(new Map());
+  expect([...generated.keys()]).toEqual([
+    "blueprints/cloudflare/fixture/a.ts",
+    "blueprints/cloudflare/fixture/b.ts",
+    SERVICE,
+  ]);
 
-  const owner = generated.get("blueprints/cloudflare/fixture/a.ts")!;
-  expect(owner).toContain(
-    'import { call, type CallOptions } from "../transport.ts";',
+  const client = generated.get(SERVICE)!;
+  expect(client).toContain('} from "./transport.ts";');
+  expect(client).toContain(
+    "type GetThingInput = { account_id: string; id: string };",
   );
-  expect(owner).toContain(
-    "export type GetThingInput = { account_id: string; id: string };",
+  expect(client.match(/readonly getThing = /g)).toHaveLength(1);
+  expect(client.replace(/\s+/g, " ")).toContain(
+    'getThing: [ { kind: "not found", code: "1", message: "No A" }, { kind: "not found", code: "1", message: "No B" }, ],',
   );
-  expect(owner).toContain("export function getThing(");
-
-  const other = generated.get("blueprints/cloudflare/fixture/b.ts")!;
-  expect(other).toContain(
-    'export { getThing, type GetThingInput, type GetThingOutput } from "./a.ts";',
+  expect(client).toContain("export class Fixture {");
+  expect(generated.get("blueprints/cloudflare/fixture/b.ts")).not.toContain(
+    "getThing",
   );
-  expect(other).not.toContain("export function getThing(");
-  expect(other).not.toContain("../transport.ts");
-  // Each client still has the errors of the call.
-  expect(other).toContain("getThing: []");
 
   expect(check(a, [a, b])).toEqual([]);
   expect(check(b, [a, b])).toEqual([]);
@@ -151,9 +166,9 @@ test("a call that sends one field in the path and in the body has one input memb
   });
   expect(check(a, [a])).toEqual([]);
   const { generated } = await clients([file(a)]);
-  const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
+  const source = generated.get(SERVICE)!;
   expect(source).toContain(
-    "export type PutThingInput = { account_id: string; id: string; size?: number };",
+    "type PutThingInput = { account_id: string; id: string; size?: number };",
   );
   expect(source).toContain(
     "path: { account_id: input.account_id, id: input.id }",
@@ -161,7 +176,7 @@ test("a call that sends one field in the path and in the body has one input memb
   expect(source).toContain("body: { id: input.id, size: input.size }");
 });
 
-test("a call that sends one name in two places for different values fails to generate its client", async () => {
+test("a call that sends one name in two places for different values fails to generate its service's client", async () => {
   const a = fixture("cloudflare/fixture/a", {
     name: "A",
     calls: [
@@ -182,46 +197,39 @@ test("a call that sends one name in two places for different values fails to gen
   expect(failed).toEqual(
     new Map([
       [
-        "blueprints/cloudflare/fixture/a.json",
+        SERVICE,
         `${PUT} sends id in the path and the body with different values. A name in two places must send the same field in each.`,
       ],
     ]),
   );
-  expect([...generated.keys()]).toEqual(["blueprints/cloudflare/fixture/c.ts"]);
+  // The modules beside the blueprints are still generated.
+  expect([...generated.keys()]).toEqual([
+    "blueprints/cloudflare/fixture/a.ts",
+    "blueprints/cloudflare/fixture/c.ts",
+  ]);
 });
 
-test("a client that re-exports a function from a client that fails to generate fails too", async () => {
-  // a's putThing sends id in two places for different values, so a's client
-  // fails. b re-exports putThing from a, and c re-exports postThing from b.
-  const path = getThing().sends;
-  const putThing = call(PUT, { function: "putThing", sends: path });
-  const postThing = call("POST /accounts/{account_id}/things", {
-    function: "postThing",
-    sends: [path[0]!],
-  });
+test("a service's client fails to generate when the module beside one of its blueprints does", async () => {
+  // The schema refuses a field whose type has no TypeScript type.
   const a = fixture("cloudflare/fixture/a", {
     name: "A",
-    calls: [{ ...putThing, sends: [...path, { path: "id", field: "size" }] }],
+    fields: [...fields(), field("blob", { type: "blob" })],
   });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    calls: [putThing, postThing],
-  });
-  const c = fixture("cloudflare/fixture/c", { name: "C", calls: [postThing] });
-  const d = fixture("cloudflare/fixture/d", { name: "D" });
-  const { generated, failed } = await clients([a, b, c, d].map(file));
-  expect([...failed.keys()]).toEqual([
-    "blueprints/cloudflare/fixture/a.json",
-    "blueprints/cloudflare/fixture/b.json",
-    "blueprints/cloudflare/fixture/c.json",
-  ]);
-  expect(failed.get("blueprints/cloudflare/fixture/b.json")).toBe(
-    "it re-exports functions from the clients of blueprints/cloudflare/fixture/a.json, which can't be generated",
+  const b = fixture("cloudflare/fixture/b", { name: "B" });
+  const { generated, failed } = await clients([a, b].map(file));
+  expect(failed).toEqual(
+    new Map([
+      [
+        "blueprints/cloudflare/fixture/a.ts",
+        "no TypeScript type for the blueprint type blob",
+      ],
+      [
+        SERVICE,
+        "it imports from blueprints/cloudflare/fixture/a.ts, which can't be generated",
+      ],
+    ]),
   );
-  expect(failed.get("blueprints/cloudflare/fixture/c.json")).toBe(
-    "it re-exports functions from the clients of blueprints/cloudflare/fixture/b.json, which can't be generated",
-  );
-  expect([...generated.keys()]).toEqual(["blueprints/cloudflare/fixture/d.ts"]);
+  expect([...generated.keys()]).toEqual(["blueprints/cloudflare/fixture/b.ts"]);
 });
 
 test("a field with values inside a list of lists of objects has its value type", async () => {
@@ -252,9 +260,16 @@ test("a field with values inside a list of lists of objects has its value type",
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
   const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
-  expect(source).toContain('export type ThingGridColour = "red" | "blue";');
+  expect(source).toContain('"grid[].colour": ["red", "blue"]');
   expect(source).toContain(
-    "export type GetThingOutput = {\n  result: { grid: Array<Array<{ colour: ThingGridColour }>> };\n};",
+    'export type ThingGridColour = (typeof values)["grid[].colour"][number];',
+  );
+  const client = generated.get(SERVICE)!;
+  expect(client).toContain(
+    'import type { ThingGridColour } from "./fixture/a.ts";',
+  );
+  expect(client).toContain(
+    "type GetThingOutput = {\n  result: { grid: Array<Array<{ colour: ThingGridColour }>> };\n};",
   );
 });
 
@@ -270,9 +285,13 @@ test("a value type's name starts with the resource's name, so that it doesn't hi
   expect(check(a, [a])).toEqual([]);
   const { generated } = await clients([file(a)]);
   const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
-  expect(source).toContain('export type BucketLocation = "EU";');
+  expect(source).toContain(
+    "export type BucketLocation = (typeof values.location)[number];",
+  );
   // A path whose first word is the resource's name doesn't get it twice.
-  expect(source).toContain('export type BucketClass = "A";');
+  expect(source).toContain(
+    "export type BucketClass = (typeof values.bucketClass)[number];",
+  );
 });
 
 test("a value type's name has the resource's name when the path only starts with its letters or is its name", async () => {
@@ -288,9 +307,9 @@ test("a value type's name has the resource's name when the path only starts with
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
   const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
-  expect(source).toContain('export type BucketBucketing = "on";');
-  expect(source).toContain('export type BucketBucket = "b";');
-  expect(source).toContain('export type Bucket2 = "2";');
+  expect(source).toContain("export type BucketBucketing = ");
+  expect(source).toContain("export type BucketBucket = ");
+  expect(source).toContain("export type Bucket2 = ");
 });
 
 test("a field with an empty values list has no value type, and is typed by its type", async () => {
@@ -305,6 +324,7 @@ test("a field with an empty values list has no value type, and is typed by its t
   expect(failed).toEqual(new Map());
   const source = generated.get("blueprints/cloudflare/fixture/a.ts")!;
   expect(source).not.toContain("ThingColour");
+  expect(source).not.toContain("colour: [");
   expect(source).toContain("colour?: string;");
 });
 
@@ -372,15 +392,13 @@ async function putSource(parts: Partial<Call> = {}) {
   });
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
-  return generated
-    .get("blueprints/cloudflare/fixture/a.ts")!
-    .replace(/\s+/g, " ");
+  return generated.get(SERVICE)!.replace(/\s+/g, " ");
 }
 
-test("a function always sends the body when the call has body members", async () => {
+test("a method always sends the body when the call has body members", async () => {
   const source = await putSource();
   expect(source).toContain(
-    "export type PutThingInput = { account_id: string; id: string; size?: number };",
+    "type PutThingInput = { account_id: string; id: string; size?: number };",
   );
   expect(source).toContain("body: { size: input.size },");
   const two = await putSource({
@@ -393,7 +411,7 @@ test("a function always sends the body when the call has body members", async ()
   expect(two).toContain("body: { size: input.size, note: input.note },");
 });
 
-test("a function sends no body when the call has no body members", async () => {
+test("a method sends no body when the call has no body members", async () => {
   const source = await putSource({ sends: getThing().sends });
   expect(source).not.toContain("body:");
 });
@@ -415,7 +433,7 @@ test("a returned path that maps no field is optional only when it has omittedWhe
     ],
   });
   const { generated } = await clients([file(a)]);
-  expect(generated.get("blueprints/cloudflare/fixture/a.ts")).toContain(
+  expect(generated.get(SERVICE)).toContain(
     "result_info: { cursor?: string; total_count: number };",
   );
 });
@@ -441,15 +459,70 @@ test("a client that would declare a name twice fails to generate", async () => {
   const a = fixture("cloudflare/fixture/a", {
     name: "Thing",
     fields: [...fields(), field("input", { type: "enum", values: ["x"] })],
-    calls: [call(PUT, { function: "thing", sends: getThing().sends })],
+    calls: [
+      call(PUT, {
+        function: "thing",
+        sends: [
+          ...getThing().sends,
+          { path: "input", field: "input", in: "query" },
+        ],
+      }),
+    ],
   });
   const { failed } = await clients([file(a)]);
   expect(failed).toEqual(
-    new Map([
-      [
-        "blueprints/cloudflare/fixture/a.json",
-        "the client would declare ThingInput more than once",
-      ],
-    ]),
+    new Map([[SERVICE, "the client would declare ThingInput more than once"]]),
   );
+});
+
+const awsFixture = (id: string, parts: Partial<Blueprint> = {}) =>
+  blueprint(id, {
+    provider: "AWS",
+    service: "Fixture Things",
+    fields: [field("id"), field("size", { type: "integer" })],
+    calls: [
+      call("DescribeThings", {
+        sends: [
+          { path: "ids[0]", field: "id" },
+          { path: "limit", type: "integer" },
+        ],
+        returns: [{ path: "things[].size", field: "size" }],
+      }),
+    ],
+    ...parts,
+  });
+
+test("an AWS service's client has a camelCase method for each call, which sends the input with the SDK's method of that name", async () => {
+  const a = awsFixture("aws/fixture/a");
+  expect(check(a, [a])).toEqual([]);
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  const source = generated.get("blueprints/aws/fixture.ts")!;
+  expect(source).toContain("export class FixtureThings {");
+  // A path that names a list entry makes its member a list.
+  expect(source).toContain(
+    "type DescribeThingsInput = { ids?: Array<string>; limit?: number };",
+  );
+  expect(source.replace(/\s+/g, " ")).toContain(
+    "(input, options) => this.#client.describeThings(input as never, options),",
+  );
+  expect(source).toContain(
+    "describeThings(input: never, options?: CallOptions): Promise<unknown>;",
+  );
+});
+
+test("an AWS call that two blueprints give different inputs is refused in both", () => {
+  const a = awsFixture("aws/fixture/a", { name: "A" });
+  const b = awsFixture("aws/fixture/b", {
+    name: "B",
+    calls: [
+      call("DescribeThings", {
+        sends: [{ path: "ids", field: "id" }],
+        returns: a.calls[0]!.returns,
+      }),
+    ],
+  });
+  const error = `call DescribeThings has different inputs in aws/fixture/a, aws/fixture/b. A call shared by two blueprints must have the same input in each.`;
+  expect(check(a, [a, b])).toEqual([error]);
+  expect(check(b, [a, b])).toEqual([error]);
 });

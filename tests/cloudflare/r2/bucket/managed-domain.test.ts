@@ -5,7 +5,7 @@ import {
   createBucket,
   getManagedDomain,
   putManagedDomain,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import {
   accountId,
   bucketName,

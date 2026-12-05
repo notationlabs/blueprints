@@ -1,13 +1,12 @@
 import { randomBytes } from "node:crypto";
 import Cloudflare from "cloudflare";
-import { match } from "@notation/blueprints-core";
+import { matchError } from "@notation/blueprints-core";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   deleteBucket,
-  errors,
   putBucketLock,
   type BucketJurisdiction,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import { accountId } from "../../helpers.ts";
 
 export {
@@ -82,6 +81,6 @@ export async function removeBucket(
   try {
     await deleteBucket(input);
   } catch (error) {
-    if (match(errors.deleteBucket, error)?.kind !== "not found") throw error;
+    if (matchError(error, deleteBucket)?.kind !== "not found") throw error;
   }
 }

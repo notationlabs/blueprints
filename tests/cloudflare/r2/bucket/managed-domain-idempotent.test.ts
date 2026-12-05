@@ -3,7 +3,7 @@ import {
   createBucket,
   getManagedDomain,
   putManagedDomain,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import { accountId, bucketName, ok, removeBucket } from "./helpers";
 
 const created: string[] = [];

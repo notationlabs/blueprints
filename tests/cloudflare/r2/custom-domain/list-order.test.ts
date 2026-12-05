@@ -4,7 +4,7 @@ import {
   createCustomDomain,
   listCustomDomains,
   type ListCustomDomainsOutput,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+} from "../functions.ts";
 import {
   accountId,
   deleteBucketAndDomains,

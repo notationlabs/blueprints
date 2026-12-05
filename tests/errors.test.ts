@@ -1,8 +1,24 @@
 import { expect, test } from "vitest";
 import { match, type BlueprintError } from "@notation/blueprints-core";
 import { CloudflareError } from "../blueprints/cloudflare/transport.ts";
-import { errors as bucket } from "../blueprints/cloudflare/r2/bucket.ts";
-import { errors as logGroup } from "../blueprints/aws/logs/log-group.ts";
+import type { Blueprint } from "../schema/index.d.ts";
+import { callErrors } from "../cli/lib/queries/errors.ts";
+import { readJson } from "../cli/utils/json.ts";
+
+// The errors that a blueprint's client matches for each call, by the call's
+// function name, or by its name when it has no function.
+function errorsOf(filePath: string): Record<string, BlueprintError[]> {
+  const blueprint: Blueprint = readJson(filePath);
+  return Object.fromEntries(
+    blueprint.calls.map((call) => [
+      call.function ?? call.name,
+      callErrors(blueprint, call),
+    ]),
+  );
+}
+
+const bucket = errorsOf("blueprints/cloudflare/r2/bucket.json");
+const logGroup = errorsOf("blueprints/aws/logs/log-group.json");
 
 const cloudflare = (status: number, code: number, message: string) =>
   new CloudflareError("PUT /", "/", status, {

@@ -1,4 +1,4 @@
-import type { BlueprintError } from "./match.ts";
+import { type BlueprintError, match } from "./match.ts";
 
 // The keys are global symbols, so that a copy of this package reads the tags
 // that another copy wrote, such as when a provider package and its consumer
@@ -93,6 +93,29 @@ function tagOf(error: unknown): ErrorTag | undefined {
     ((error as { [TAG]?: ErrorTag })[TAG] as ErrorTag | undefined) ??
     frozenTags.get(error)
   );
+}
+
+/**
+ * Runs `run`, a call of a client. When it throws, tags the error with `call`,
+ * the entry of `errors` that matches the error, and the error's `metadata`,
+ * and throws the same error again.
+ */
+export async function tagged<Output>(
+  call: string,
+  errors: readonly BlueprintError[],
+  metadata: (error: unknown) => ErrorMetadata,
+  run: () => Promise<Output>,
+): Promise<Output> {
+  try {
+    return await run();
+  } catch (error) {
+    tagError(error, {
+      call,
+      error: match(errors, error),
+      metadata: metadata(error),
+    });
+    throw error;
+  }
 }
 
 /**

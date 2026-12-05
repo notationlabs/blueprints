@@ -6,7 +6,7 @@ import {
   getCustomDomain,
   updateCustomDomain,
   type CustomDomainMinTLS,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+} from "../functions.ts";
 import {
   accountId,
   deleteBucketAndDomains,

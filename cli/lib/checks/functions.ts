@@ -5,7 +5,12 @@ import {
   isRestCall,
   operationKey,
 } from "../queries/calls.ts";
-import { requestOf, responseOf, valueTypes } from "../writers/client-types.ts";
+import {
+  requestOf,
+  responseOf,
+  sdkRequestOf,
+  valueTypes,
+} from "../writers/client-types.ts";
 import type { Check, Subject } from "./subject.ts";
 
 type Listing = { subject: Subject; call: Call };
@@ -41,6 +46,7 @@ const types = ({ subject, call }: Listing) => {
   const { blueprint } = subject;
   return {
     input: attempt(() => {
+      if (!isRestCall(call)) return sdkRequestOf(blueprint, call, values, true);
       const { type, places } = requestOf(blueprint, call, values, true);
       return `${type} (${sortedPlaces(places)})`;
     }),
@@ -48,20 +54,19 @@ const types = ({ subject, call }: Listing) => {
   };
 };
 
-// Two blueprints of a service can list the same REST call. Every blueprint
-// that lists a call gives it the same function name, input and output, and
-// two calls don't share a function name. The call has a generated function in
-// every blueprint that lists it, or in none, so that its function, which one
-// blueprint's client has and the others re-export, fits each blueprint. The
-// subject gets the errors of the groups that it is in.
+// Two blueprints of a service can list the same call. Every blueprint that
+// lists a call gives it the same input and output, and, for a REST call, the
+// same function name, and two calls don't share a function name. A REST call
+// has a generated function in every blueprint that lists it, or in none. The
+// service's client has one method for the call, with the types of the first
+// blueprint, so the method fits each blueprint. The subject gets the errors of
+// the groups that it is in.
 export const functionsAgree: Check = (subject, all) => {
   const service = serviceIdOf(subject.blueprint.id);
   const listings = all
     .filter((s) => serviceIdOf(s.blueprint.id) === service)
     .flatMap((s) =>
-      s.blueprint.calls
-        .filter(isRestCall)
-        .map((call): Listing => ({ subject: s, call })),
+      s.blueprint.calls.map((call): Listing => ({ subject: s, call })),
     );
   const hasSubject = (group: Listing[]) =>
     group.some((l) => l.subject === subject);

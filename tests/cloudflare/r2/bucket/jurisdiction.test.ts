@@ -8,7 +8,7 @@ import {
   listBuckets,
   updateBucket,
   type CreateBucketInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import {
   accountId,
   bucketName,

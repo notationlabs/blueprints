@@ -1,17 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import {
+  CloudWatchLogs as AwsCloudWatchLogs,
   CloudWatchLogsClient,
-  DeleteLogGroupCommand,
   DescribeLogGroupsCommand,
-  PutLogGroupDeletionProtectionCommand,
   type LogGroup,
 } from "@aws-sdk/client-cloudwatch-logs";
-import { errors } from "../../../../blueprints/aws/logs/log-group.ts";
-import { match } from "@notation/blueprints-core";
+import { CloudWatchLogs } from "../../../../blueprints/aws/logs.ts";
+import { matchError } from "@notation/blueprints-core";
 
 export const region = process.env.AWS_REGION!;
 export const logs = new CloudWatchLogsClient({ region });
+const client = new CloudWatchLogs({
+  client: new AwsCloudWatchLogs({ region }),
+});
 
 export function groupName(label: string): string {
   return `/bp/${label}/${randomBytes(4).toString("hex")}`;
@@ -50,18 +52,17 @@ export async function describe(name: string): Promise<LogGroup | undefined> {
 export async function destroy(name: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {
-      await logs.send(
-        new PutLogGroupDeletionProtectionCommand({
-          logGroupIdentifier: name,
-          deletionProtectionEnabled: false,
-        }),
-      );
-      await logs.send(new DeleteLogGroupCommand({ logGroupName: name }));
+      await client.putLogGroupDeletionProtection({
+        logGroupIdentifier: name,
+        deletionProtectionEnabled: false,
+      });
+      await client.deleteLogGroup({ logGroupName: name });
       return;
     } catch (error) {
-      const known =
-        match(errors.PutLogGroupDeletionProtection, error) ??
-        match(errors.DeleteLogGroup, error);
+      const known = matchError(error, [
+        client.putLogGroupDeletionProtection,
+        client.deleteLogGroup,
+      ]);
       if (known?.kind === "not found") return;
       if (known?.kind === "retry" && attempt < 5) {
         await sleep(2000);

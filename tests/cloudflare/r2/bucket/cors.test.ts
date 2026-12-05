@@ -6,7 +6,7 @@ import {
   getBucketCors,
   putBucketCors,
   type PutBucketCorsInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import {
   accountId,
   bucketName,

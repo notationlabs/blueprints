@@ -1,10 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createBucket,
-  putBucket,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { createBucket, putBucket } from "../functions.ts";
 import { accountId, bucketName, removeBucket, settle } from "./helpers.js";
 
 const created: string[] = [];

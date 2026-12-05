@@ -1,10 +1,6 @@
 import { test, expect, afterAll } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createBucket,
-  getBucket,
-  updateBucket,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { createBucket, getBucket, updateBucket } from "../functions.ts";
 import { accountId, bucketName, failure, removeBucket } from "./helpers";
 
 const created: string[] = [];

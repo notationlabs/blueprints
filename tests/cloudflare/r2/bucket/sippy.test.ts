@@ -8,7 +8,7 @@ import {
   putSippy,
   type BucketJurisdiction,
   type PutSippyInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+} from "../functions.ts";
 import { accountId, bucketName, ok, removeBucket, settle } from "./helpers";
 import {
   addCleanup,

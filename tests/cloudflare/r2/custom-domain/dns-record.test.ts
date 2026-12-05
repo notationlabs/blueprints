@@ -1,9 +1,6 @@
 import { test, expect, afterAll } from "vitest";
-import { deleteBucket } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import {
-  createCustomDomain,
-  deleteCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { deleteBucket } from "../functions.ts";
+import { createCustomDomain, deleteCustomDomain } from "../functions.ts";
 import {
   accountId,
   authoritativeResolver,

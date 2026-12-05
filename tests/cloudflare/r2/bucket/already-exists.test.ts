@@ -1,9 +1,5 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
-import {
-  createBucket,
-  getBucket,
-  putBucket,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { createBucket, getBucket, putBucket } from "../functions.ts";
 import { accountId, bucketName, failure, removeBucket } from "./helpers";
 
 const name = bucketName("exists");

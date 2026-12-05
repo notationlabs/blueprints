@@ -7,4 +7,5 @@ export {
   type ErrorTag,
   type HttpCallMetadata,
   tagError,
+  tagged,
 } from "./tags.ts";
