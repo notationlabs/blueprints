@@ -47,12 +47,16 @@ export function groupName(label: string): string {
 }
 
 // Awaits a call that must fail and returns the error that it threw, as it
-// threw it. The AWS SDK throws only errors. Fails when the call succeeds.
+// threw it, when AWS answered it with a status. Throws any other error, such
+// as one from before the request was sent, and fails when the call succeeds.
 export async function failure(promise: Promise<unknown>): Promise<Error> {
   try {
     await promise;
   } catch (error) {
-    return error as Error;
+    if (error instanceof Error && typeof httpStatus(error) === "number") {
+      return error;
+    }
+    throw error;
   }
   throw new Error("expected the call to fail, but it succeeded");
 }
