@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Blueprint, Call } from "../../schema/index.d.ts";
 import {
-  functionsAgree,
+  callsHaveOneBlueprint,
   omittedWhenIsInReturns,
 } from "../../cli/lib/checks/functions.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
@@ -31,10 +31,10 @@ const getThing = (parts = {}) =>
 const fixture = (id: string, parts: Partial<Blueprint> = {}) =>
   blueprint(id, { fields: fields(), calls: [getThing()], ...parts });
 
-// The errors of `functionsAgree` for `subject`, with every blueprint in `all`.
+// The errors of `callsHaveOneBlueprint` for `subject`, with every blueprint in `all`.
 function check(subject: Blueprint, all: Blueprint[]) {
   const subjects = all.map((b) => toSubject(file(b)));
-  return functionsAgree(subjects[all.indexOf(subject)]!, subjects);
+  return callsHaveOneBlueprint(subjects[all.indexOf(subject)]!, subjects);
 }
 
 const SERVICE = "blueprints/cloudflare/fixture.ts";
@@ -57,61 +57,10 @@ test("a call that two blueprints list fails to generate its service's client", a
   ]);
 });
 
-test("a call that two blueprints give different function names is refused in both", () => {
+test("a call that two blueprints list is refused in both, even when they agree", () => {
   const a = fixture("cloudflare/fixture/a", { name: "A" });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    calls: [getThing({ function: "readThing" })],
-  });
-  const error = `call ${GET} has different function names in cloudflare/fixture/a, cloudflare/fixture/b: getThing, readThing`;
-  expect(check(a, [a, b])).toEqual([error]);
-  expect(check(b, [a, b])).toEqual([error]);
-});
-
-test("a call that two blueprints give different inputs is refused in both", () => {
-  const a = fixture("cloudflare/fixture/a", { name: "A" });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    calls: [
-      getThing({
-        sends: [
-          ...getThing().sends,
-          { path: "verbose", type: "boolean", in: "query" },
-        ],
-      }),
-    ],
-  });
-  const error = `call ${GET} has different inputs in cloudflare/fixture/a, cloudflare/fixture/b. A call shared by two blueprints must have the same input in each.`;
-  expect(check(a, [a, b])).toEqual([error]);
-  expect(check(b, [a, b])).toEqual([error]);
-});
-
-test("a call that two blueprints send a member of in different places is refused in both", () => {
-  const a = fixture("cloudflare/fixture/a", { name: "A" });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    calls: [
-      getThing({
-        sends: [
-          { path: "account_id", field: "account_id", in: "path" },
-          { path: "id", field: "id", in: "path" },
-          { path: "id", field: "id", in: "query" },
-        ],
-      }),
-    ],
-  });
-  const error = `call ${GET} has different inputs in cloudflare/fixture/a, cloudflare/fixture/b. A call shared by two blueprints must have the same input in each.`;
-  expect(check(a, [a, b])).toEqual([error]);
-  expect(check(b, [a, b])).toEqual([error]);
-});
-
-test("a call that two blueprints give different outputs is refused in both", () => {
-  const a = fixture("cloudflare/fixture/a", { name: "A" });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    calls: [getThing({ returns: [{ path: "result.amount", field: "size" }] })],
-  });
-  const error = `call ${GET} has different outputs in cloudflare/fixture/a, cloudflare/fixture/b. A call shared by two blueprints must have the same output in each.`;
+  const b = fixture("cloudflare/fixture/b", { name: "B" });
+  const error = `call ${GET} is listed more than once, in cloudflare/fixture/a, cloudflare/fixture/b. A call can have only one blueprint in its service.`;
   expect(check(a, [a, b])).toEqual([error]);
   expect(check(b, [a, b])).toEqual([error]);
 });
@@ -303,56 +252,6 @@ test("a field with an empty values list has no value type, and is typed by its t
   expect(source).toContain("colour?: string;");
 });
 
-test("a call that two blueprints give the same input and output with members in another order is accepted", () => {
-  const sizes = [
-    ...fields(),
-    field("colour", { type: "enum", values: ["red", "blue"] }),
-  ];
-  const sends = getThing().sends;
-  const returns = [
-    { path: "result.size", field: "size" },
-    { path: "result.colour", field: "colour" },
-  ];
-  const a = fixture("cloudflare/fixture/a", {
-    name: "A",
-    fields: sizes,
-    calls: [getThing({ returns })],
-  });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    fields: [
-      ...fields(),
-      field("colour", { type: "enum", values: ["blue", "red"] }),
-    ],
-    calls: [
-      getThing({
-        sends: [...sends].reverse(),
-        returns: [...returns].reverse(),
-      }),
-    ],
-  });
-  expect(check(a, [a, b])).toEqual([]);
-  expect(check(b, [a, b])).toEqual([]);
-});
-
-test("a call that sends a multipart body in one blueprint and not in another is refused in both", () => {
-  const a = fixture("cloudflare/fixture/a", { name: "A" });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    calls: [
-      getThing({
-        sends: [
-          ...getThing().sends,
-          { path: "file", type: "string", in: "part" },
-        ],
-      }),
-    ],
-  });
-  const error = `call ${GET} sends a multipart body in cloudflare/fixture/b and not in cloudflare/fixture/a. A call shared by two blueprints must send its body the same way in each.`;
-  expect(check(a, [a, b])).toEqual([error]);
-  expect(check(b, [a, b])).toEqual([error]);
-});
-
 // The source of a's client, whose one call is PUT with `parts`, and which
 // sends `size` in the body. Each run of white space is one space.
 async function putSource(parts: Partial<Call> = {}) {
@@ -466,20 +365,4 @@ test("an AWS service's client has a camelCase method for each call, which sends 
   expect(source).toContain(
     "describeThings(input: never, options?: CallOptions): Promise<unknown>;",
   );
-});
-
-test("an AWS call that two blueprints give different inputs is refused in both", () => {
-  const a = awsFixture("aws/fixture/a", { name: "A" });
-  const b = awsFixture("aws/fixture/b", {
-    name: "B",
-    calls: [
-      call("DescribeThings", {
-        sends: [{ path: "ids", field: "id" }],
-        returns: a.calls[0]!.returns,
-      }),
-    ],
-  });
-  const error = `call DescribeThings has different inputs in aws/fixture/a, aws/fixture/b. A call shared by two blueprints must have the same input in each.`;
-  expect(check(a, [a, b])).toEqual([error]);
-  expect(check(b, [a, b])).toEqual([error]);
 });

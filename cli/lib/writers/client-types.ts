@@ -194,18 +194,12 @@ type Node =
   | { kind: "object"; members: Map<string, Node>; optional?: boolean }
   | { kind: "list"; entry: Node; optional?: boolean };
 
-// `sorted` writes an object's members in the order of their names, so that
-// two trees with the same members in another order are written the same.
-function render(node: Node, mode: Mode, sorted: boolean): string {
+function render(node: Node, mode: Mode): string {
   if (node.kind === "leaf") return node.type;
-  if (node.kind === "list") {
-    return `Array<${render(node.entry, mode, sorted)}>`;
-  }
-  const entries = [...node.members];
-  if (sorted) entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const members = entries.map(
+  if (node.kind === "list") return `Array<${render(node.entry, mode)}>`;
+  const members = [...node.members].map(
     ([name, child]) =>
-      `${key(name)}${isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode, sorted)};`,
+      `${key(name)}${isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode)};`,
   );
   return `{ ${members.join(" ")} }`;
 }
@@ -330,8 +324,6 @@ export function requestOf(
   blueprint: Blueprint,
   call: Call,
   values: ValueTypes,
-  /** Writes the members of each object in the order of their names. */
-  sorted = false,
 ) {
   const mode: Mode = { kind: "request", call: call.name };
   const root: Node & { kind: "object" } = {
@@ -388,7 +380,7 @@ export function requestOf(
       (!field || isOptional(field, !!nested, mode));
     insert(root, top, { kind: "leaf", type, optional });
   }
-  return { places, type: render(root, mode, sorted) };
+  return { places, type: render(root, mode) };
 }
 
 /**
@@ -400,8 +392,6 @@ export function sdkRequestOf(
   blueprint: Blueprint,
   call: Call,
   values: ValueTypes,
-  /** Writes the members of each object in the order of their names. */
-  sorted = false,
 ) {
   const mode: Mode = { kind: "request", call: call.name };
   const root: Node & { kind: "object" } = {
@@ -419,7 +409,7 @@ export function sdkRequestOf(
     const path = send.path.replace(/\[\d+\]/g, "[]");
     insert(root, path, { kind: "leaf", type, optional });
   }
-  return render(root, mode, sorted);
+  return render(root, mode);
 }
 
 /**
@@ -431,8 +421,6 @@ export function responseOf(
   blueprint: Blueprint,
   call: Call,
   values: ValueTypes,
-  /** Writes the members of each object in the order of their names. */
-  sorted = false,
 ) {
   const mode: Mode = { kind: "response", call: call.name };
   const root: Node & { kind: "object" } = {
@@ -448,5 +436,5 @@ export function responseOf(
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
     insert(root, ret.path, { kind: "leaf", type, optional }, outer);
   }
-  return render(root, mode, sorted);
+  return render(root, mode);
 }
