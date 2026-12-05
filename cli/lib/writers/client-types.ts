@@ -273,6 +273,12 @@ function mappingType(
   values: ValueTypes,
 ) {
   if (!("field" in mapping)) {
+    if (mapping.type === "enum" && mapping.values) {
+      return {
+        type: mapping.values.map((v) => JSON.stringify(v)).join(" | "),
+        field: undefined,
+      };
+    }
     return {
       type: typeOf(mapping.type, "", undefined, mode, values),
       field: undefined,

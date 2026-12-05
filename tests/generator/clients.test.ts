@@ -288,6 +288,18 @@ test("a method always sends the body when the call has body members", async () =
   expect(two).toContain("body: { size: input.size, note: input.note },");
 });
 
+test("an unmapped enum with values is typed as their union", async () => {
+  const source = await putSource({
+    sends: [
+      ...getThing().sends,
+      { path: "scope", type: "enum", values: ["ACCOUNT", "RESOURCE"] },
+    ],
+  });
+  expect(source).toContain(
+    'type PutThingInput = { account_id: string; id: string; scope?: "ACCOUNT" | "RESOURCE"; };',
+  );
+});
+
 test("a method sends no body when the call has no body members", async () => {
   const source = await putSource({ sends: getThing().sends });
   expect(source).not.toContain("body:");

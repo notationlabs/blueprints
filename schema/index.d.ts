@@ -561,6 +561,12 @@ export interface Unmapped {
    */
   text?: string;
   /**
+   * The values the provider accepts, when the type is `enum`.
+   *
+   * @minItems 1
+   */
+  values?: [string, ...string[]];
+  /**
    * The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.
    */
   omittedWhen?: string;
