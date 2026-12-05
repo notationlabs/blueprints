@@ -4,6 +4,7 @@ import {
   callsHaveOneBlueprint,
   omittedWhenIsInReturns,
   requiredIsInSends,
+  unmappedMembersFit,
 } from "../../cli/lib/checks/functions.ts";
 import { requiredCallsSend } from "../../cli/lib/checks/fields.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
@@ -520,5 +521,94 @@ test("required on a path in a call's returns is refused", () => {
   const subject = toSubject(file(a));
   expect(requiredIsInSends(subject, [subject])).toEqual([
     `call ${GET} returns result.note with required, which only a path in sends has`,
+  ]);
+});
+
+test("an AWS call's unmapped list of objects has the members that its sends give, and stays optional when a member is required", async () => {
+  const a = awsFixture("aws/fixture/a", {
+    calls: [
+      call("DescribeThings", {
+        sends: [
+          // A member before its list sets nothing about the list.
+          { path: "filters[].key", type: "string", required: true },
+          { path: "filters", type: "list<object>" },
+          { path: "filters[].values", type: "list<string>" },
+          { path: "owner", type: "object", required: true },
+          { path: "owner.id", type: "string" },
+        ],
+        returns: [{ path: "things[].size", field: "size" }],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  expect(
+    generated.get("blueprints/aws/fixture.ts")!.replace(/\s+/g, " "),
+  ).toContain(
+    "type DescribeThingsInput = { filters?: Array<{ key: string; values?: Array<string> }>; owner: { id?: string }; };",
+  );
+});
+
+test("a REST call's unmapped object in the body or a response has the members that other names give", async () => {
+  const source = await putSource({
+    sends: [
+      ...getThing().sends,
+      { path: "rules", type: "list<object>", required: true },
+      { path: "rules[].id", type: "string" },
+    ],
+  });
+  expect(source).toContain(
+    "type PutThingInput = { account_id: string; id: string; rules: Array<{ id?: string }>; };",
+  );
+  expect(source).toContain("body: { rules: input.rules },");
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      getThing({
+        returns: [
+          { path: "result.size", field: "size" },
+          { path: "errors", type: "list<object>" },
+          { path: "errors[].code", type: "integer" },
+          { path: "errors[].pointer", type: "string", omittedWhen: "x" },
+          { path: "result_info", type: "object", omittedWhen: "x" },
+          { path: "result_info.count", type: "integer" },
+        ],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  expect(generated.get(SERVICE)!.replace(/\s+/g, " ")).toContain(
+    "errors: Array<{ code: number; pointer?: string }>; result_info?: { count: number };",
+  );
+});
+
+test("a name inside an unmapped name is refused unless the name's value is an object or a list of objects that the path steps into with []", () => {
+  const a = awsFixture("aws/fixture/a", {
+    calls: [
+      call("DescribeThings", {
+        sends: [
+          { path: "ids[0]", field: "id" },
+          { path: "filters", type: "list<object>" },
+          { path: "filters[].key", type: "string" },
+          { path: "filters[0].value", type: "string" },
+          { path: "filters.name", type: "string" },
+          { path: "note", type: "string" },
+          { path: "note.text", type: "string" },
+          { path: "sizes[]", field: "size" },
+        ],
+        returns: [
+          { path: "things[].size", field: "size" },
+          { path: "page", type: "object" },
+          { path: "page.token", type: "string" },
+        ],
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  expect(unmappedMembersFit(subject, [subject])).toEqual([
+    "call DescribeThings sends filters[0].value inside filters, a list<object>. Its members' paths start with filters[].",
+    "call DescribeThings sends filters.name inside filters, a list<object>. Its members' paths start with filters[].",
+    "call DescribeThings sends note.text inside note, whose type string has no members. Give note the type object or list<object>.",
+    "call DescribeThings sends sizes[], which maps a field with []. A request gives the field's position in a list, such as [0].",
   ]);
 });

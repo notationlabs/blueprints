@@ -243,7 +243,14 @@ function insert(
     }
     const depth = lists!.length / 2;
     if (i === segments.length - 1) {
-      if (node.members.has(name)) throw new Error(`${path} is given twice`);
+      const placed = node.members.get(name);
+      // A member placed first made the container. The container's own name
+      // only sets whether it is optional.
+      if (placed && leaf.kind !== "leaf" && sameShape(placed, leaf)) {
+        placed.optional = leaf.optional;
+        return;
+      }
+      if (placed) throw new Error(`${path} is given twice`);
       node.members.set(name, wrap(leaf, depth));
       return;
     }
@@ -265,6 +272,59 @@ function insert(
 
 const wrap = (leaf: Node, depth: number): Node =>
   depth === 0 ? leaf : { kind: "list", entry: wrap(leaf, depth - 1) };
+
+// Whether two nodes are objects, or lists of the same depth of objects.
+function sameShape(a: Node, b: Node): boolean {
+  if (a.kind === "list" && b.kind === "list") {
+    return sameShape(a.entry, b.entry);
+  }
+  return a.kind === "object" && b.kind === "object";
+}
+
+/**
+ * The number of lists around the object in a type such as `list<object>`, or
+ * undefined when the type isn't an object or a list of them.
+ */
+export function objectDepth(type: string): number | undefined {
+  const match = /^((?:list<\s*)*)object((?:\s*>)*)$/.exec(type.trim());
+  if (!match) return undefined;
+  const depth = (match[1]!.match(/list</g) ?? []).length;
+  return (match[2]!.match(/>/g) ?? []).length === depth ? depth : undefined;
+}
+
+/** Whether another name of `names` is a member of the value of `name`. */
+export const hasMembers = (name: { path: string }, names: { path: string }[]) =>
+  names.some(
+    (other) =>
+      other.path.startsWith(`${name.path}.`) ||
+      other.path.startsWith(`${name.path}[`),
+  );
+
+// The node of an unmapped name whose members other names give: an empty
+// object, in as many lists as its type has.
+function containerOf(send: Unmapped, optional: boolean): Node {
+  const depth = objectDepth(send.type);
+  if (depth === undefined) {
+    throw new Error(
+      `${send.path} has members, and its type ${send.type} has none`,
+    );
+  }
+  const node = wrap({ kind: "object", members: new Map() }, depth);
+  node.optional = optional;
+  return node;
+}
+
+// The node of a name in a call's sends or returns: a leaf, or the container
+// of an unmapped name whose members other names give.
+const nodeOf = (
+  name: Mapping | Unmapped,
+  names: (Mapping | Unmapped)[],
+  type: string,
+  optional: boolean,
+): Node =>
+  !("field" in name) && hasMembers(name, names)
+    ? containerOf(name, optional)
+    : { kind: "leaf", type, optional };
 
 function mappingType(
   blueprint: Blueprint,
@@ -370,10 +430,10 @@ export function requestOf(
     members: new Map(),
   };
   const places = new Map<string, RequestPlace[]>();
-  const byTop = Map.groupBy(call.sends, (send) => send.path.split(".")[0]!);
+  const byTop = Map.groupBy(call.sends, (send) => send.path.split(/[.[]/)[0]!);
   for (const [top, sends] of byTop) {
     for (const send of sends) {
-      if (/\[/.test(send.path)) {
+      if (/\[\d+\]/.test(send.path)) {
         throw new Error(`${call.name} sends a list entry: ${send.path}`);
       }
       if (send.in === "part") {
@@ -398,7 +458,12 @@ export function requestOf(
           "field" in send
             ? requestOptional(blueprint, send.path, send.field, call.name)
             : [];
-        insert(root, send.path, { kind: "leaf", type, optional }, outer);
+        insert(
+          root,
+          send.path,
+          nodeOf(send, call.sends, type, optional),
+          outer,
+        );
       }
       continue;
     }
@@ -419,7 +484,7 @@ export function requestOf(
     const optional =
       !inPlaces.includes("path") &&
       sendIsOptional(sends[0]!, field, !!nested, mode);
-    insert(root, top, { kind: "leaf", type, optional });
+    insert(root, top, nodeOf(sends[0]!, call.sends, type, optional));
   }
   return { places, type: render(root, mode) };
 }
@@ -452,7 +517,7 @@ export function sdkRequestOf(
       "field" in send
         ? requestOptional(blueprint, path, send.field, call.name)
         : [];
-    insert(root, path, { kind: "leaf", type, optional }, outer);
+    insert(root, path, nodeOf(send, call.sends, type, optional), outer);
   }
   return render(root, mode);
 }
@@ -479,7 +544,7 @@ export function responseOf(
       : "omittedWhen" in ret && ret.omittedWhen !== undefined;
     const outer =
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
-    insert(root, ret.path, { kind: "leaf", type, optional }, outer);
+    insert(root, ret.path, nodeOf(ret, call.returns, type, optional), outer);
   }
   return render(root, mode);
 }

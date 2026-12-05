@@ -14,6 +14,7 @@ import {
   omittedWhenIsInReturns,
   pathParamsAreSent,
   requiredIsInSends,
+  unmappedMembersFit,
 } from "./functions.ts";
 import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
@@ -48,6 +49,7 @@ const CHECKS: Check[] = [
   pathParamsAreSent,
   omittedWhenIsInReturns,
   requiredIsInSends,
+  unmappedMembersFit,
 ];
 
 /**
