@@ -1,15 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  createBucket,
-  deleteSippy,
-  getSippy,
-  putSippy,
-  type BucketJurisdiction,
-  type PutSippyInput,
-} from "../functions.ts";
-import { accountId, bucketName, ok, removeBucket, settle } from "./helpers";
+  type BlueprintError,
+  type ClientMethod,
+  matchError,
+} from "@notation/blueprints-core";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, ok, r2, removeBucket, settle } from "./helpers";
 import {
   addCleanup,
   cleanUp,
@@ -22,6 +21,8 @@ import {
   type S3Source,
 } from "./sippy-fixtures";
 
+type PutSippyInput = Parameters<R2["putSippy"]>[0];
+
 const name = bucketName("sippy");
 const other = bucketName("sippy-other");
 // The eu bucket has the same name as the default-jurisdiction bucket, so that
@@ -31,16 +32,16 @@ const EU: BucketJurisdiction = "eu";
 
 let source: S3Source;
 let source2: S3Source;
-let r2: R2Credentials;
+let r2Main: R2Credentials;
 let r2Other: R2Credentials;
 let r2Eu: R2Credentials;
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
   addCleanup(() => removeBucket(name));
-  await createBucket({ account_id: accountId, name: other });
+  await r2.createBucket({ account_id: accountId, name: other });
   addCleanup(() => removeBucket(other));
-  await createBucket({
+  await r2.createBucket({
     account_id: accountId,
     name: eu,
     "cf-r2-jurisdiction": "eu",
@@ -49,7 +50,7 @@ beforeAll(async () => {
 
   source = await createS3Source();
   source2 = await createS3Source();
-  r2 = await createR2Credentials(name);
+  r2Main = await createR2Credentials(name);
   r2Other = await createR2Credentials(other);
   r2Eu = await createR2Credentials(eu, "eu");
 });
@@ -88,19 +89,20 @@ const azureSource = {
   accountKey: Buffer.from("x".repeat(64)).toString("base64"),
 };
 
-const r2Destination = (c: R2Credentials = r2) => ({
+const r2Destination = (c: R2Credentials = r2Main) => ({
   provider: "r2" as const,
   accessKeyId: c.accessKeyId,
   secretAccessKey: c.secretAccessKey,
 });
 
-// The envelope of a success, or Cloudflare's answer to a failure, so that one
-// expected value can describe either.
-async function answer(promise: Promise<unknown>) {
+// The envelope of a success, or the error of `method`'s blueprint that the
+// call failed with, so that one expected value can describe either.
+async function answer(
+  promise: Promise<unknown>,
+  method: ClientMethod<never, unknown, BlueprintError>,
+) {
   const settled = await settle(promise);
-  return settled.ok
-    ? settled.body
-    : { status: settled.status, body: settled.body };
+  return settled.ok ? settled.body : matchError(settled.error, method);
 }
 
 const bucketOf = (bucket: string, jurisdiction?: BucketJurisdiction) => ({
@@ -113,22 +115,22 @@ const enable = (
   request: Pick<PutSippyInput, "source" | "destination">,
   bucket = name,
   jurisdiction?: BucketJurisdiction,
-) => answer(putSippy({ ...bucketOf(bucket, jurisdiction), ...request }));
-
-// Sends a body that the types refuse.
-const put = (body: unknown, bucket = name) =>
+) =>
   answer(
-    call("PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy", {
-      path: { account_id: accountId, bucket_name: bucket },
-      body,
-    }),
+    r2.putSippy({ ...bucketOf(bucket, jurisdiction), ...request }),
+    r2.putSippy,
   );
 
+// Sends a source and destination that the types refuse. The client sends them
+// as they are given.
+const put = (body: object, bucket = name) =>
+  answer(r2.putSippy({ ...bucketOf(bucket), ...body } as never), r2.putSippy);
+
 const get = (bucket = name, jurisdiction?: BucketJurisdiction) =>
-  answer(getSippy(bucketOf(bucket, jurisdiction)));
+  answer(r2.getSippy(bucketOf(bucket, jurisdiction)), r2.getSippy);
 
 const del = (bucket = name, jurisdiction?: BucketJurisdiction) =>
-  answer(deleteSippy(bucketOf(bucket, jurisdiction)));
+  answer(r2.deleteSippy(bucketOf(bucket, jurisdiction)), r2.deleteSippy);
 
 const listObjects = async (bucket: string) =>
   (
@@ -139,33 +141,37 @@ const listObjects = async (bucket: string) =>
 
 const off = ok({ enabled: false });
 
-const refusal = (status: number, code: number, message: string) => ({
-  status,
-  body: {
-    success: false,
-    errors: [{ code, message }],
-    messages: [],
-    result: null,
-  },
-});
-
-const notWellFormed = refusal(
-  400,
-  10040,
-  "The JSON you provided was not well formed.",
-);
-const badUpstream = refusal(400, 10063, "Invalid upstream credentials");
-const badR2 = refusal(400, 10063, "Invalid R2 credentials");
-const noSuchBucket = refusal(
-  404,
-  10006,
-  "The specified bucket does not exist.",
-);
+const notWellFormed = {
+  kind: "invalid input",
+  code: "10040",
+  status: 400,
+  message: "The JSON you provided was not well formed.",
+};
+const badUpstream = {
+  kind: "invalid input",
+  code: "10063",
+  status: 400,
+  message: "Invalid upstream credentials",
+  callMayHaveApplied: false,
+};
+const badR2 = {
+  kind: "invalid input",
+  code: "10063",
+  status: 400,
+  message: "Invalid R2 credentials",
+  callMayHaveApplied: false,
+};
+const noSuchBucket = {
+  kind: "not found",
+  code: "10006",
+  status: 404,
+  message: "The specified bucket does not exist.",
+};
 
 const enabledWith = (
   src: Record<string, string>,
   bucket = name,
-  credentials: R2Credentials = r2,
+  credentials: R2Credentials = r2Main,
 ) =>
   ok({
     enabled: true,
@@ -216,7 +222,7 @@ test("PUT with an AWS source turns Sippy on, and a GET of an object that R2 lack
 
   expect(await listObjects(name)).toEqual([]);
 
-  expect(await getObjectText(r2S3Client(r2), name, "copied.txt")).toBe(
+  expect(await getObjectText(r2S3Client(r2Main), name, "copied.txt")).toBe(
     "from s3",
   );
   await waitForObject(name, "copied.txt");
@@ -243,7 +249,9 @@ test("PUT replaces the source, and DELETE turns Sippy off so that R2 no longer f
   expect(await get()).toEqual(replaced);
 
   await putSourceObject(source2.bucket, "kept.txt", "kept");
-  expect(await getObjectText(r2S3Client(r2), name, "kept.txt")).toBe("kept");
+  expect(await getObjectText(r2S3Client(r2Main), name, "kept.txt")).toBe(
+    "kept",
+  );
   await waitForObject(name, "kept.txt");
   await putSourceObject(source2.bucket, "after-delete.txt", "late");
 
@@ -251,10 +259,12 @@ test("PUT replaces the source, and DELETE turns Sippy off so that R2 no longer f
   expect(await get()).toEqual(off);
 
   await expect(
-    getObjectText(r2S3Client(r2), name, "after-delete.txt"),
+    getObjectText(r2S3Client(r2Main), name, "after-delete.txt"),
   ).rejects.toMatchObject({ name: "NoSuchKey" });
   // Objects that Sippy copied before the DELETE stay in the bucket.
-  expect(await getObjectText(r2S3Client(r2), name, "kept.txt")).toBe("kept");
+  expect(await getObjectText(r2S3Client(r2Main), name, "kept.txt")).toBe(
+    "kept",
+  );
 });
 
 test("PUT with an S3-compatible source stores the bucket URL as sent", async () => {
@@ -350,11 +360,16 @@ test("PUT refuses a request that leaves out a required property, and ignores unk
     region: source.region,
     bucket: source.bucket,
   });
+  // The client sends only the source and the destination, so the test sends
+  // the unknown top-level property itself.
   expect(
-    await put({
-      source: { ...awsSource(), unknown: "x" },
-      destination: { ...destination, unknown: "x" },
-      unknown: "x",
+    await call("PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy", {
+      path: { account_id: accountId, bucket_name: name },
+      body: {
+        source: { ...awsSource(), unknown: "x" },
+        destination: { ...destination, unknown: "x" },
+        unknown: "x",
+      },
     }),
   ).toEqual(expected);
   expect(await del()).toEqual(off);
@@ -419,7 +434,7 @@ test("Sippy on an eu bucket needs the jurisdiction header and a token for the eu
   // A token for the default-jurisdiction bucket of the same name.
   expect(
     await enable(
-      { source: awsSource(), destination: r2Destination(r2) },
+      { source: awsSource(), destination: r2Destination(r2Main) },
       eu,
       EU,
     ),

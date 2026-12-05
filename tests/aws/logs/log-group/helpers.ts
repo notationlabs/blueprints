@@ -1,49 +1,79 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import {
-  CloudWatchLogs as AwsCloudWatchLogs,
-  CloudWatchLogsClient,
-  DescribeLogGroupsCommand,
-  type LogGroup,
-} from "@aws-sdk/client-cloudwatch-logs";
-import { CloudWatchLogs } from "../../../../blueprints/aws/logs.ts";
+import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
 import { matchError } from "@notation/blueprints-core";
+import { CloudWatchLogs } from "../../../../blueprints/aws/logs.ts";
 
 export const region = process.env.AWS_REGION!;
-export const logs = new CloudWatchLogsClient({ region });
-const client = new CloudWatchLogs({
-  client: new AwsCloudWatchLogs({ region }),
-});
+// The AWS SDK client, for the commands that the blueprint doesn't describe,
+// such as the account policies.
+export const sdk = new AwsCloudWatchLogs({ region });
+export const logs = new CloudWatchLogs({ client: sdk });
+
+export type LogGroup = Awaited<
+  ReturnType<CloudWatchLogs["describeLogGroups"]>
+>["logGroups"][number];
+
+// Entries that the blueprint lists for many calls.
+export const missingGroup = {
+  kind: "not found",
+  code: "ResourceNotFoundException",
+  status: 400,
+  message: "The specified log group does not exist.",
+};
+export const standardOnly = {
+  kind: "refused",
+  code: "ValidationException",
+  status: 400,
+  message: "This operation is only supported on the Standard log class.",
+};
+// The entries without a message, which describe every error with their code
+// that no other entry of the call describes.
+export const invalidParameter = {
+  kind: "invalid input",
+  code: "InvalidParameterException",
+  status: 400,
+  callMayHaveApplied: false,
+};
+export const invalidValidation = {
+  kind: "invalid input",
+  code: "ValidationException",
+  status: 400,
+  callMayHaveApplied: false,
+};
 
 export function groupName(label: string): string {
   return `/bp/${label}/${randomBytes(4).toString("hex")}`;
 }
 
-export interface CaughtError {
-  name: string;
-  message: string;
-  status: number | undefined;
-}
-
-// Runs `fn` and returns the error it throws. Fails when `fn` succeeds.
-export async function caught(fn: () => Promise<unknown>): Promise<CaughtError> {
+// Awaits a call that must fail and returns the error that it threw, as it
+// threw it. The AWS SDK throws only errors. Fails when the call succeeds.
+export async function failure(promise: Promise<unknown>): Promise<Error> {
   try {
-    await fn();
-  } catch (error: any) {
-    return {
-      name: error.name,
-      message: error.message,
-      status: error.$metadata?.httpStatusCode,
-    };
+    await promise;
+  } catch (error) {
+    return error as Error;
   }
   throw new Error("expected the call to fail, but it succeeded");
 }
 
+// The client returns the SDK's response as it is. Its output types leave out
+// the SDK's `$metadata`, which these read.
+export function httpStatus(response: object): number | undefined {
+  return (response as { $metadata?: { httpStatusCode?: number } }).$metadata
+    ?.httpStatusCode;
+}
+
+export function withoutMetadata<T extends object>(response: T): T {
+  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
+  return rest as T;
+}
+
 // Returns the log group with exactly this name, or undefined.
 export async function describe(name: string): Promise<LogGroup | undefined> {
-  const { logGroups } = await logs.send(
-    new DescribeLogGroupsCommand({ logGroupNamePrefix: name }),
-  );
+  const { logGroups } = await logs.describeLogGroups({
+    logGroupNamePrefix: name,
+  });
   return logGroups?.find((group) => group.logGroupName === name);
 }
 
@@ -52,16 +82,16 @@ export async function describe(name: string): Promise<LogGroup | undefined> {
 export async function destroy(name: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {
-      await client.putLogGroupDeletionProtection({
+      await logs.putLogGroupDeletionProtection({
         logGroupIdentifier: name,
         deletionProtectionEnabled: false,
       });
-      await client.deleteLogGroup({ logGroupName: name });
+      await logs.deleteLogGroup({ logGroupName: name });
       return;
     } catch (error) {
       const known = matchError(error, [
-        client.putLogGroupDeletionProtection,
-        client.deleteLogGroup,
+        logs.putLogGroupDeletionProtection,
+        logs.deleteLogGroup,
       ]);
       if (known?.kind === "not found") return;
       if (known?.kind === "retry" && attempt < 5) {

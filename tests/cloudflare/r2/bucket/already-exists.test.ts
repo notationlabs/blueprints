@@ -1,6 +1,6 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { createBucket, getBucket, putBucket } from "../functions.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers";
+import { matchError } from "@notation/blueprints-core";
+import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
 
 const name = bucketName("exists");
 const eu = { "cf-r2-jurisdiction": "eu" } as const;
@@ -15,23 +15,21 @@ const onName = { account_id: accountId, bucket_name: name };
 // The docs list 10073 BucketConflict for a taken name. The API returns 10004
 // when the name is taken by a bucket in the same account.
 const alreadyOwned = {
+  kind: "already exists",
+  code: "10004",
   status: 409,
-  body: expect.objectContaining({
-    success: false,
-    errors: [
-      {
-        code: 10004,
-        message:
-          "The bucket you tried to create already exists, and you own it.",
-      },
-    ],
-  }),
+  message: "The bucket you tried to create already exists, and you own it.",
+  callMayHaveApplied: false,
 };
+
+// The error of the create's blueprint that the create failed with.
+const createError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), r2.createBucket);
 
 let original: { creation_date: string };
 
 beforeAll(async () => {
-  const created = await createBucket(input);
+  const created = await r2.createBucket(input);
   original = created.result;
 });
 
@@ -41,18 +39,20 @@ afterAll(async () => {
 });
 
 test("a second create with the same input is refused with 10004", async () => {
-  expect(await failure(createBucket(input))).toMatchObject(alreadyOwned);
+  expect(await createError(r2.createBucket(input))).toEqual(alreadyOwned);
 });
 
 test("a second create with different input is refused and leaves the bucket unchanged", async () => {
   expect(
-    await failure(createBucket({ ...input, storageClass: "InfrequentAccess" })),
-  ).toMatchObject(alreadyOwned);
+    await createError(
+      r2.createBucket({ ...input, storageClass: "InfrequentAccess" }),
+    ),
+  ).toEqual(alreadyOwned);
   expect(
-    await failure(createBucket({ ...input, locationHint: "WEUR" })),
-  ).toMatchObject(alreadyOwned);
+    await createError(r2.createBucket({ ...input, locationHint: "WEUR" })),
+  ).toEqual(alreadyOwned);
 
-  const after = await getBucket(onName);
+  const after = await r2.getBucket(onName);
   expect(after.result).toMatchObject({
     storage_class: "Standard",
     location: "ENAM",
@@ -62,21 +62,23 @@ test("a second create with different input is refused and leaves the bucket unch
 });
 
 test("PUT /{bucket_name} for an existing name is refused with 10004", async () => {
-  expect(await failure(putBucket(onName))).toMatchObject(alreadyOwned);
+  expect(matchError(await failure(r2.putBucket(onName)), r2.putBucket)).toEqual(
+    alreadyOwned,
+  );
 });
 
 test("a name is unique per jurisdiction", async () => {
-  const created = await createBucket({ account_id: accountId, name, ...eu });
+  const created = await r2.createBucket({ account_id: accountId, name, ...eu });
   expect(created.result).toMatchObject({ name, jurisdiction: "eu" });
 
-  const fromDefault = await getBucket(onName);
+  const fromDefault = await r2.getBucket(onName);
   expect(fromDefault.result).toMatchObject({
     jurisdiction: "default",
     location: "ENAM",
     creation_date: original.creation_date,
   });
 
-  const fromEu = await getBucket({ ...onName, ...eu });
+  const fromEu = await r2.getBucket({ ...onName, ...eu });
   expect(fromEu.result).toMatchObject({ jurisdiction: "eu" });
   expect(fromEu.result.creation_date).not.toBe(original.creation_date);
 });

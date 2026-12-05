@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../functions.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers";
+import { matchError } from "@notation/blueprints-core";
+import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+
+type PutBucketLifecycleInput = Parameters<R2["putBucketLifecycle"]>[0];
 
 const name = bucketName("lc-date");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -13,7 +11,7 @@ const bucket = { account_id: accountId, bucket_name: name };
 type Rule = PutBucketLifecycleInput["rules"][number];
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
@@ -51,11 +49,11 @@ const baseline: Rule = {
 };
 
 async function rules() {
-  return (await getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).result.rules;
 }
 
 test("storage class transition dates are normalised to milliseconds UTC", async () => {
-  const put = await putBucketLifecycle({
+  const put = await r2.putBucketLifecycle({
     ...bucket,
     rules: [
       storageRule("d", "2031-06-15"),
@@ -75,17 +73,19 @@ test.each([
   ["storageClassTransitions", "not-a-date", storageRule],
   ["storageClassTransitions", "2031-13-45", storageRule],
 ])("%s with date %s is refused as malformed", async (_, date, make) => {
-  await putBucketLifecycle({ ...bucket, rules: [baseline] });
+  await r2.putBucketLifecycle({ ...bucket, rules: [baseline] });
   expect(
-    await failure(putBucketLifecycle({ ...bucket, rules: [make("c", date)] })),
-  ).toMatchObject({
+    matchError(
+      await failure(
+        r2.putBucketLifecycle({ ...bucket, rules: [make("c", date)] }),
+      ),
+      r2.putBucketLifecycle,
+    ),
+  ).toEqual({
+    kind: "invalid input",
+    code: "10040",
     status: 400,
-    body: expect.objectContaining({
-      success: false,
-      errors: [
-        { code: 10040, message: "The JSON you provided was not well formed." },
-      ],
-    }),
+    message: "The JSON you provided was not well formed.",
   });
   expect(await rules()).toEqual([baseline]);
 });

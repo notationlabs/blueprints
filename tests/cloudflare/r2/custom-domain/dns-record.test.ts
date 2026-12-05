@@ -1,6 +1,4 @@
 import { test, expect, afterAll } from "vitest";
-import { deleteBucket } from "../functions.ts";
-import { createCustomDomain, deleteCustomDomain } from "../functions.ts";
 import {
   accountId,
   authoritativeResolver,
@@ -9,6 +7,7 @@ import {
   lookup,
   makeBucket,
   pollUntil,
+  r2,
   zoneId,
   type Lookup,
 } from "./helpers";
@@ -26,7 +25,7 @@ afterAll(async () => {
 const boundSeconds = 30;
 
 async function attach(bucket: string, domain: string) {
-  await createCustomDomain({
+  await r2.createCustomDomain({
     account_id: accountId,
     bucket_name: bucket,
     domain,
@@ -62,7 +61,7 @@ test("within 30 s, an attach adds A and AAAA answers for the domain, and a DELET
   expectAddresses(added.last);
   expect(added.seconds).toBeLessThan(boundSeconds);
 
-  await deleteCustomDomain({
+  await r2.deleteCustomDomain({
     account_id: accountId,
     bucket_name: bucket,
     domain,
@@ -100,7 +99,7 @@ test("within 30 s, a delete of the bucket while the domain is attached removes t
   expectAddresses(added.last);
   expect(added.seconds).toBeLessThan(boundSeconds);
 
-  await deleteBucket({ account_id: accountId, bucket_name: bucket });
+  await r2.deleteBucket({ account_id: accountId, bucket_name: bucket });
   const removed = await pollUntil(
     resolver,
     domain,

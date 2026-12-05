@@ -1,11 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import {
-  CloudWatchLogsClient,
-  CreateLogGroupCommand,
-  DescribeLogGroupsCommand,
-} from "@aws-sdk/client-cloudwatch-logs";
+import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
+import { matchError } from "@notation/blueprints-core";
+import { CloudWatchLogs } from "../../../../blueprints/aws/logs.ts";
 import {
   CreateRoleCommand,
   DeleteRoleCommand,
@@ -17,9 +15,9 @@ import {
   STSClient,
 } from "@aws-sdk/client-sts";
 import {
-  caught,
   describe as read,
   destroy,
+  failure,
   groupName,
   region,
 } from "./helpers.ts";
@@ -30,7 +28,7 @@ const roleName = `bp-log-group-denied-${randomBytes(4).toString("hex")}`;
 const sessionName = "bp-denied";
 let roleCreated = false;
 let account: string;
-let denied: CloudWatchLogsClient;
+let denied: CloudWatchLogs;
 
 const names: string[] = [];
 
@@ -65,13 +63,15 @@ beforeAll(async () => {
           RoleSessionName: sessionName,
         }),
       );
-      denied = new CloudWatchLogsClient({
-        region,
-        credentials: {
-          accessKeyId: Credentials!.AccessKeyId!,
-          secretAccessKey: Credentials!.SecretAccessKey!,
-          sessionToken: Credentials!.SessionToken!,
-        },
+      denied = new CloudWatchLogs({
+        client: new AwsCloudWatchLogs({
+          region,
+          credentials: {
+            accessKeyId: Credentials!.AccessKeyId!,
+            secretAccessKey: Credentials!.SecretAccessKey!,
+            sessionToken: Credentials!.SessionToken!,
+          },
+        }),
       });
       return;
     } catch (error: any) {
@@ -87,50 +87,59 @@ afterAll(async () => {
     await iam.send(new DeleteRoleCommand({ RoleName: roleName }));
 });
 
+const accessDenied = {
+  kind: "permission",
+  code: "AccessDeniedException",
+  status: 400,
+  message:
+    "User: {principal_arn} is not authorized to perform: {action} on resource: {resource_arn} because no identity-based policy allows the {action} action",
+  callMayHaveApplied: false,
+};
+
 test("a principal with no logs permissions is refused CreateLogGroup with AccessDeniedException (400), and no group is made", async () => {
   const name = groupName("denied-create");
   names.push(name);
-  expect(
-    await caught(() =>
-      denied.send(new CreateLogGroupCommand({ logGroupName: name })),
-    ),
-  ).toEqual({
-    name: "AccessDeniedException",
-    message:
-      `User: arn:aws:sts::${account}:assumed-role/${roleName}/${sessionName} is not authorized to perform: ` +
+  const error = await failure(denied.createLogGroup({ logGroupName: name }));
+  expect(matchError(error, denied.createLogGroup)).toEqual(accessDenied);
+  // The template doesn't say which principal, action and resource the
+  // message names.
+  expect(error.message).toBe(
+    `User: arn:aws:sts::${account}:assumed-role/${roleName}/${sessionName} is not authorized to perform: ` +
       `logs:CreateLogGroup on resource: arn:aws:logs:${region}:${account}:log-group:${name} ` +
       `because no identity-based policy allows the logs:CreateLogGroup action`,
-    status: 400,
-  });
+  );
   expect(await read(name)).toBeUndefined();
 });
 
 test("a principal with no logs permissions is refused DescribeLogGroups with AccessDeniedException (400)", async () => {
-  expect(
-    await caught(() => denied.send(new DescribeLogGroupsCommand({}))),
-  ).toEqual({
-    name: "AccessDeniedException",
-    message:
-      `User: arn:aws:sts::${account}:assumed-role/${roleName}/${sessionName} is not authorized to perform: ` +
+  const error = await failure(denied.describeLogGroups({}));
+  expect(matchError(error, denied.describeLogGroups)).toEqual(accessDenied);
+  expect(error.message).toBe(
+    `User: arn:aws:sts::${account}:assumed-role/${roleName}/${sessionName} is not authorized to perform: ` +
       `logs:DescribeLogGroups on resource: arn:aws:logs:${region}:${account}:log-group::log-stream: ` +
       `because no identity-based policy allows the logs:DescribeLogGroups action`,
-    status: 400,
-  });
+  );
 });
 
 test("a made-up access key is refused with UnrecognizedClientException (400)", async () => {
-  const unknown = new CloudWatchLogsClient({
-    region,
-    credentials: {
-      accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-      secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-    },
+  const unknown = new CloudWatchLogs({
+    client: new AwsCloudWatchLogs({
+      region,
+      credentials: {
+        accessKeyId: "AKIAIOSFODNN7EXAMPLE",
+        secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      },
+    }),
   });
   expect(
-    await caught(() => unknown.send(new DescribeLogGroupsCommand({}))),
+    matchError(
+      await failure(unknown.describeLogGroups({})),
+      unknown.describeLogGroups,
+    ),
   ).toEqual({
-    name: "UnrecognizedClientException",
-    message: "The security token included in the request is invalid.",
+    kind: "permission",
+    code: "UnrecognizedClientException",
     status: 400,
+    message: "The security token included in the request is invalid.",
   });
 });

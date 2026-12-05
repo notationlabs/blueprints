@@ -1,12 +1,12 @@
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import { listCustomDomains } from "../functions.ts";
+import { matchError } from "@notation/blueprints-core";
 import {
   accountId,
   deleteBucketAndDomains,
   domainName,
   failure,
   makeBucket,
+  r2,
   zoneId,
 } from "./helpers";
 
@@ -19,24 +19,25 @@ afterAll(async () => {
 });
 
 const notWellFormed = {
+  kind: "invalid input",
+  code: "10040",
   status: 400,
-  body: {
-    success: false,
-    errors: [
-      { code: 10040, message: "The JSON you provided was not well formed." },
-    ],
-    messages: [],
-    result: null,
-  },
+  message: "The JSON you provided was not well formed.",
+  callMayHaveApplied: false,
 };
 
-// The bodies leave out members, or send types, that the generated function's
-// input doesn't allow.
-const postRaw = (bucket: string, body: unknown) =>
-  call("POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom", {
-    path: { account_id: accountId, bucket_name: bucket },
-    body,
-  });
+// The bodies leave out members, or send types, that the client's input
+// doesn't allow. The client sends each member as it is given.
+const postRaw = (bucket: string, body: object) =>
+  r2.createCustomDomain({
+    account_id: accountId,
+    bucket_name: bucket,
+    ...body,
+  } as never);
+
+// The error of POST's blueprint that the call failed with.
+const createError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), r2.createCustomDomain);
 
 // The API model lists `enabled` as required. Its description, and the
 // Terraform docs, say an undefined `enabled` enables the domain.
@@ -45,11 +46,11 @@ test("a POST without enabled is refused with 400 code 10040 and attaches nothing
   buckets.push(name);
   const domain = domainName("noen");
 
-  expect(await failure(postRaw(name, { domain, zoneId }))).toEqual(
+  expect(await createError(postRaw(name, { domain, zoneId }))).toEqual(
     notWellFormed,
   );
 
-  const list = await listCustomDomains({
+  const list = await r2.listCustomDomains({
     account_id: accountId,
     bucket_name: name,
   });
@@ -68,10 +69,10 @@ test("a POST without domain or zoneId, or with a wrongly typed domain, zoneId or
     { domain: domainName("enstr"), zoneId, enabled: "yes" },
   ];
   for (const body of bodies) {
-    expect(await failure(postRaw(name, body))).toEqual(notWellFormed);
+    expect(await createError(postRaw(name, body))).toEqual(notWellFormed);
   }
 
-  const list = await listCustomDomains({
+  const list = await r2.listCustomDomains({
     account_id: accountId,
     bucket_name: name,
   });

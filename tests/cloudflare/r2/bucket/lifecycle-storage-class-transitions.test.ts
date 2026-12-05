@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../functions.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers";
+import { matchError } from "@notation/blueprints-core";
+import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+
+type PutBucketLifecycleInput = Parameters<R2["putBucketLifecycle"]>[0];
 
 const name = bucketName("lc-sct");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -47,7 +45,7 @@ const deleteAfterOneDay: Partial<Rule> = {
 const baseline = rule([age(5184000)], deleteAfterOneDay);
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
@@ -55,23 +53,20 @@ afterAll(async () => {
 });
 
 function put(r: Rule) {
-  return putBucketLifecycle({ ...bucket, rules: [r] });
+  return r2.putBucketLifecycle({ ...bucket, rules: [r] });
 }
 
 async function rules() {
-  return (await getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).result.rules;
 }
 
 const accepted = { success: true, result: {} };
 
 const malformed = {
+  kind: "invalid input",
+  code: "10040",
   status: 400,
-  body: expect.objectContaining({
-    success: false,
-    errors: [
-      { code: 10040, message: "The JSON you provided was not well formed." },
-    ],
-  }),
+  message: "The JSON you provided was not well formed.",
 };
 
 test("a rule with one storage class transition is accepted and stored as sent", async () => {
@@ -101,8 +96,11 @@ test.each([
   "a rule with %s is refused as malformed and leaves the rules unchanged",
   async (_, transitions) => {
     expect(
-      await failure(put(rule(transitions, deleteAfterOneDay))),
-    ).toMatchObject(malformed);
+      matchError(
+        await failure(put(rule(transitions, deleteAfterOneDay))),
+        r2.putBucketLifecycle,
+      ),
+    ).toEqual(malformed);
     expect(await rules()).toEqual([baseline]);
   },
 );
@@ -114,8 +112,11 @@ test.each([10, 100, 1000])(
       age(86400 * (i + 1)),
     );
     expect(
-      await failure(put(rule(transitions, deleteAfterOneDay))),
-    ).toMatchObject(malformed);
+      matchError(
+        await failure(put(rule(transitions, deleteAfterOneDay))),
+        r2.putBucketLifecycle,
+      ),
+    ).toEqual(malformed);
     expect(await rules()).toEqual([baseline]);
   },
 );

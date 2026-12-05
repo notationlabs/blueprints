@@ -1,17 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../functions.ts";
-import { accountId, bucketName, removeBucket } from "./helpers";
+import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import { accountId, bucketName, r2, removeBucket } from "./helpers";
+
+type PutBucketLifecycleInput = Parameters<R2["putBucketLifecycle"]>[0];
 
 const name = bucketName("lc-empty-prefix");
 const bucket = { account_id: accountId, bucket_name: name };
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
@@ -25,9 +22,9 @@ test("a rule whose prefix is an empty string is accepted and stored with the emp
     conditions: { prefix: "" },
     deleteObjectsTransition: { condition: { type: "Age", maxAge: 86400 } },
   };
-  const put = await putBucketLifecycle({ ...bucket, rules: [sent] });
+  const put = await r2.putBucketLifecycle({ ...bucket, rules: [sent] });
   expect(put).toMatchObject({ success: true });
 
-  const got = await getBucketLifecycle(bucket);
+  const got = await r2.getBucketLifecycle(bucket);
   expect(got.result.rules).toEqual([sent]);
 });

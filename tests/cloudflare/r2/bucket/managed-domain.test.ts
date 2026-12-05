@@ -1,18 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createBucket,
-  getManagedDomain,
-  putManagedDomain,
-} from "../functions.ts";
+import { matchError } from "@notation/blueprints-core";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
   bucketName,
   client,
   failure,
+  r2,
   removeBucket,
-  type BucketJurisdiction,
 } from "./helpers";
 
 const created: [string, BucketJurisdiction][] = [];
@@ -24,29 +20,25 @@ afterAll(async () => {
 });
 
 const notWellFormed = {
+  kind: "invalid input",
+  code: "10040",
   status: 400,
-  body: {
-    success: false,
-    errors: [
-      { code: 10040, message: "The JSON you provided was not well formed." },
-    ],
-    messages: [],
-    result: null,
-  },
+  message: "The JSON you provided was not well formed.",
 };
 
 const noSuchBucket = {
+  kind: "not found",
+  code: "10006",
   status: 404,
-  body: {
-    success: false,
-    errors: [{ code: 10006, message: "The specified bucket does not exist." }],
-    messages: [],
-    result: null,
-  },
+  message: "The specified bucket does not exist.",
 };
 
-const PUT =
-  "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed";
+// The error of the PUT's blueprint that the PUT failed with.
+const putError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), r2.putManagedDomain);
+
+const getError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), r2.getManagedDomain);
 
 // Fetches the object over the r2.dev domain until `done` accepts the status,
 // for up to 60 s. Returns the last status and the seconds it took.
@@ -68,11 +60,11 @@ async function pollPublic(
 
 test("the r2.dev domain of a bucket is off by default and a PUT turns it on and off", async () => {
   const name = bucketName("mdom");
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
   created.push([name, "default"]);
   const bucket = { account_id: accountId, bucket_name: name };
 
-  const { result: initial } = await getManagedDomain(bucket);
+  const { result: initial } = await r2.getManagedDomain(bucket);
   expect(initial.enabled).toBe(false);
   expect(initial.bucketId).toMatch(/^[0-9a-f]{32}$/);
   expect(initial.domain).toBe(`pub-${initial.bucketId}.r2.dev`);
@@ -86,7 +78,7 @@ test("the r2.dev domain of a bucket is off by default and a PUT turns it on and 
   await before.arrayBuffer();
   expect(before.status).toBe(401);
 
-  const enabled = await putManagedDomain({ ...bucket, enabled: true });
+  const enabled = await r2.putManagedDomain({ ...bucket, enabled: true });
   expect(enabled).toEqual({
     success: true,
     errors: [],
@@ -98,7 +90,7 @@ test("the r2.dev domain of a bucket is off by default and a PUT turns it on and 
     },
   });
   // The next GET already shows the change.
-  const { result: afterEnable } = await getManagedDomain(bucket);
+  const { result: afterEnable } = await r2.getManagedDomain(bucket);
   expect(afterEnable).toEqual({
     enabled: true,
     bucketId: initial.bucketId,
@@ -109,7 +101,7 @@ test("the r2.dev domain of a bucket is off by default and a PUT turns it on and 
   console.log(`public access on after ${on.seconds}s`);
   expect(on.status).toBe(200);
 
-  const { result: disabled } = await putManagedDomain({
+  const { result: disabled } = await r2.putManagedDomain({
     ...bucket,
     enabled: false,
   });
@@ -118,7 +110,7 @@ test("the r2.dev domain of a bucket is off by default and a PUT turns it on and 
     bucketId: initial.bucketId,
     domain: initial.domain,
   });
-  const { result: afterDisable } = await getManagedDomain(bucket);
+  const { result: afterDisable } = await r2.getManagedDomain(bucket);
   expect(afterDisable.enabled).toBe(false);
 
   const off = await pollPublic(url, (status) => status !== 200);
@@ -126,20 +118,22 @@ test("the r2.dev domain of a bucket is off by default and a PUT turns it on and 
   expect(off.status).toBe(401);
 
   // A missing `enabled` and a string `enabled` get the same refusal. The types
-  // refuse both, so the test calls the transport.
-  expect(await failure(call(PUT, { path: bucket, body: {} }))).toEqual(
+  // refuse both.
+  expect(await putError(r2.putManagedDomain(bucket as never))).toEqual(
     notWellFormed,
   );
   expect(
-    await failure(call(PUT, { path: bucket, body: { enabled: "yes" } })),
+    await putError(
+      r2.putManagedDomain({ ...bucket, enabled: "yes" as never as boolean }),
+    ),
   ).toEqual(notWellFormed);
-  const { result: afterRefusals } = await getManagedDomain(bucket);
+  const { result: afterRefusals } = await r2.getManagedDomain(bucket);
   expect(afterRefusals.enabled).toBe(false);
 });
 
 test("the r2.dev domain of an eu bucket is read and changed with the eu header", async () => {
   const name = bucketName("mdom-eu");
-  await createBucket({
+  await r2.createBucket({
     account_id: accountId,
     name,
     "cf-r2-jurisdiction": "eu",
@@ -148,28 +142,30 @@ test("the r2.dev domain of an eu bucket is read and changed with the eu header",
   const withoutHeader = { account_id: accountId, bucket_name: name };
   const bucket = { ...withoutHeader, "cf-r2-jurisdiction": "eu" as const };
 
-  const initial = await getManagedDomain(bucket);
+  const initial = await r2.getManagedDomain(bucket);
   expect(initial.result.enabled).toBe(false);
   const { bucketId, domain } = initial.result;
   // The domain has the same form as in the default jurisdiction.
   expect(domain).toBe(`pub-${bucketId}.r2.dev`);
 
-  expect(await failure(getManagedDomain(withoutHeader))).toEqual(noSuchBucket);
+  expect(await getError(r2.getManagedDomain(withoutHeader))).toEqual(
+    noSuchBucket,
+  );
 
-  const enabled = await putManagedDomain({ ...bucket, enabled: true });
+  const enabled = await r2.putManagedDomain({ ...bucket, enabled: true });
   expect(enabled.result).toEqual({ enabled: true, bucketId, domain });
-  const afterEnable = await getManagedDomain(bucket);
+  const afterEnable = await r2.getManagedDomain(bucket);
   expect(afterEnable.result.enabled).toBe(true);
 
-  const disabled = await putManagedDomain({ ...bucket, enabled: false });
+  const disabled = await r2.putManagedDomain({ ...bucket, enabled: false });
   expect(disabled.result).toEqual({ enabled: false, bucketId, domain });
 });
 
 test("the r2.dev domain of a bucket that doesn't exist is refused with 404", async () => {
   const name = bucketName("mdom-none");
   const bucket = { account_id: accountId, bucket_name: name };
-  expect(await failure(getManagedDomain(bucket))).toEqual(noSuchBucket);
-  expect(await failure(putManagedDomain({ ...bucket, enabled: true }))).toEqual(
-    noSuchBucket,
-  );
+  expect(await getError(r2.getManagedDomain(bucket))).toEqual(noSuchBucket);
+  expect(
+    await putError(r2.putManagedDomain({ ...bucket, enabled: true })),
+  ).toEqual(noSuchBucket);
 });

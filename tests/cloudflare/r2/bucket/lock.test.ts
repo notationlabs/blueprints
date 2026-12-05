@@ -1,21 +1,18 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
+import { matchError } from "@notation/blueprints-core";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createBucket,
-  deleteBucket,
-  deleteBucketLock,
-  getBucketLock,
-  putBucketLock,
-  type PutBucketLockInput,
-} from "../functions.ts";
+import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   bucketName,
   errorsOf,
   failure,
   putObject,
+  r2,
   removeBucket,
-} from "./helpers.js";
+} from "./helpers";
+
+type PutBucketLockInput = Parameters<R2["putBucketLock"]>[0];
 
 const made: string[] = [];
 let bucket: string;
@@ -23,7 +20,7 @@ let bucket: string;
 beforeAll(async () => {
   bucket = bucketName("lock");
   made.push(bucket);
-  await createBucket({ account_id: accountId, name: bucket });
+  await r2.createBucket({ account_id: accountId, name: bucket });
 });
 
 afterAll(async () => {
@@ -33,38 +30,34 @@ afterAll(async () => {
 const on = (name: string) => ({ account_id: accountId, bucket_name: name });
 
 function putRules(name: string, rules: PutBucketLockInput["rules"]) {
-  return putBucketLock({ ...on(name), rules });
+  return r2.putBucketLock({ ...on(name), rules });
 }
 
-// Sends a body that the types refuse.
-function putBody(name: string, body: unknown) {
-  return call("PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock", {
-    path: on(name),
-    body,
-  });
+// Sends rules that the types refuse. The client sends `rules` as it is given.
+function putBody(name: string, body: object) {
+  return r2.putBucketLock({ ...on(name), ...body } as never);
 }
 
 async function getRules(name: string): Promise<unknown[]> {
-  return (await getBucketLock(on(name))).result.rules;
+  return (await r2.getBucketLock(on(name))).result.rules;
 }
 
-async function refusal(promise: Promise<unknown>) {
-  const { status, body } = await failure(promise);
-  return { status, errors: errorsOf(body) };
-}
+// The error of PUT's blueprint that the call failed with.
+const putError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), r2.putBucketLock);
 
 const OBJECT =
   "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/objects/{key}";
 
 const malformed = {
+  kind: "invalid input",
+  code: "10040",
   status: 400,
-  errors: [
-    { code: 10040, message: "The JSON you provided was not well formed." },
-  ],
+  message: "The JSON you provided was not well formed.",
 };
 
 test("a new bucket has no lock rules", async () => {
-  const res = await getBucketLock(on(bucket));
+  const res = await r2.getBucketLock(on(bucket));
   expect(res.result).toEqual({ rules: [] });
 });
 
@@ -150,7 +143,7 @@ test("PUT replaces all rules, PUT [] clears them, and DELETE /lock removes them"
   await putRules(bucket, [
     { id: "z", enabled: true, prefix: "z/", condition: { type: "Indefinite" } },
   ]);
-  const deleted = await deleteBucketLock(on(bucket));
+  const deleted = await r2.deleteBucketLock(on(bucket));
   expect(deleted.success).toBe(true);
   expect(deleted.result).toEqual({});
   expect(await getRules(bucket)).toEqual([]);
@@ -169,12 +162,12 @@ test("PUT refuses malformed rules with 10040", async () => {
     { id: "x", enabled: true, condition: { type: "Date" } },
   ];
   for (const rule of bad) {
-    expect(await refusal(putBody(bucket, { rules: [rule] }))).toEqual(
+    expect(await putError(putBody(bucket, { rules: [rule] }))).toEqual(
       malformed,
     );
   }
   // A body without `rules`.
-  expect(await refusal(putBody(bucket, {}))).toEqual(malformed);
+  expect(await putError(putBody(bucket, {}))).toEqual(malformed);
   expect(await getRules(bucket)).toEqual([]);
 });
 
@@ -214,15 +207,12 @@ test("PUT accepts 1000 rules and refuses 1001", async () => {
       prefix: `p${i}/`,
       condition: { type: "Indefinite" as const },
     }));
-  expect(await refusal(putRules(bucket, many(1001)))).toEqual({
+  expect(await putError(putRules(bucket, many(1001)))).toEqual({
+    kind: "quota",
+    code: "10068",
     status: 400,
-    errors: [
-      {
-        code: 10068,
-        message:
-          "The maximum number of bucket lock rules has been exceeded for this bucket.",
-      },
-    ],
+    message:
+      "The maximum number of bucket lock rules has been exceeded for this bucket.",
   });
 
   expect((await putRules(bucket, many(1000))).success).toBe(true);
@@ -241,7 +231,7 @@ test("PUT accepts 1000 rules and refuses 1001", async () => {
 test("a lock rule blocks deleting a matching object, and so deleting the bucket", async () => {
   const name = bucketName("lockobj");
   made.push(name);
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
   const lock = await putRules(name, [
     {
       id: "age",
@@ -262,22 +252,23 @@ test("a lock rule blocks deleting a matching object, and so deleting the bucket"
   await putObject(name, "k.txt", "x");
 
   const object = { path: { ...on(name), key: "k.txt" } };
-  // The refusal comes with HTTP 200; only the body says it failed.
-  expect(await refusal(call(OBJECT, object))).toEqual({
-    status: 200,
-    errors: [
-      { code: 10069, message: "The object is locked by the bucket policy." },
-    ],
-  });
+  // The refusal comes with HTTP 200; only the body says it failed. No
+  // blueprint describes objects, so the test reads Cloudflare's answer itself.
+  const locked = await failure(call(OBJECT, object));
+  expect(locked.status).toBe(200);
+  expect(errorsOf(locked.body)).toEqual([
+    { code: 10069, message: "The object is locked by the bucket policy." },
+  ]);
 
-  expect(await refusal(deleteBucket(on(name)))).toEqual({
+  expect(
+    matchError(await failure(r2.deleteBucket(on(name))), r2.deleteBucket),
+  ).toEqual({
+    kind: "refused",
+    code: "10008",
     status: 409,
-    errors: [
-      {
-        code: 10008,
-        message: `The bucket you tried to delete (${name}) is not empty (account ${accountId}).`,
-      },
-    ],
+    message:
+      "The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).",
+    callMayHaveApplied: false,
   });
 
   expect((await putRules(name, [])).success).toBe(true);
@@ -289,10 +280,19 @@ test("a lock rule blocks deleting a matching object, and so deleting the bucket"
 test("the lock endpoints return 404 with 10006 for a bucket that doesn't exist", async () => {
   const ghost = bucketName("nope");
   const missing = {
+    kind: "not found",
+    code: "10006",
     status: 404,
-    errors: [{ code: 10006, message: "The specified bucket does not exist." }],
+    message: "The specified bucket does not exist.",
   };
-  expect(await refusal(getBucketLock(on(ghost)))).toEqual(missing);
-  expect(await refusal(putRules(ghost, []))).toEqual(missing);
-  expect(await refusal(deleteBucketLock(on(ghost)))).toEqual(missing);
+  expect(
+    matchError(await failure(r2.getBucketLock(on(ghost))), r2.getBucketLock),
+  ).toEqual(missing);
+  expect(await putError(putRules(ghost, []))).toEqual(missing);
+  expect(
+    matchError(
+      await failure(r2.deleteBucketLock(on(ghost))),
+      r2.deleteBucketLock,
+    ),
+  ).toEqual(missing);
 });

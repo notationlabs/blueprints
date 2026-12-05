@@ -1,23 +1,21 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { matchError } from "@notation/blueprints-core";
 import {
-  CreateLogGroupCommand,
-  DescribeLogGroupsCommand,
-  type LogGroup,
-} from "@aws-sdk/client-cloudwatch-logs";
-import {
-  caught,
   describe as read,
   destroy,
+  failure,
   groupName,
+  invalidParameter,
   logs,
+  type LogGroup,
 } from "./helpers.ts";
 
 const name = groupName("identifiers");
 let group: LogGroup;
 
 beforeAll(async () => {
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name }));
+  await logs.createLogGroup({ logGroupName: name });
   group = (await read(name))!;
 });
 afterAll(async () => {
@@ -25,48 +23,45 @@ afterAll(async () => {
 });
 
 const byIdentifier = (identifier: string) =>
-  logs.send(
-    new DescribeLogGroupsCommand({ logGroupIdentifiers: [identifier] }),
-  );
+  logs.describeLogGroups({ logGroupIdentifiers: [identifier] });
+
+// The call's only InvalidParameterException entry has no message, so these
+// also check the message that the service sent.
+async function refused(promise: Promise<unknown>, message: string) {
+  const error = await failure(promise);
+  expect(matchError(error, logs.describeLogGroups)).toEqual(invalidParameter);
+  expect(error.message).toBe(message);
+}
 
 test("DescribeLogGroups logGroupIdentifiers accepts the name and the logGroupArn", async () => {
   expect((await byIdentifier(name)).logGroups).toEqual([group]);
-  expect((await byIdentifier(group.logGroupArn!)).logGroups).toEqual([group]);
+  expect((await byIdentifier(group.logGroupArn)).logGroups).toEqual([group]);
 });
 
 test("DescribeLogGroups logGroupIdentifiers refuses the arn that ends in :*", async () => {
-  expect(await caught(() => byIdentifier(group.arn!))).toEqual({
-    name: "InvalidParameterException",
-    message:
-      "1 validation error detected: Value at 'logGroupIdentifiers' failed to satisfy constraint: Member must satisfy constraint: [Member must have length less than or equal to 2048, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: [\\w#+=/:,.@-]*]",
-    status: 400,
-  });
+  await refused(
+    byIdentifier(group.arn),
+    "1 validation error detected: Value at 'logGroupIdentifiers' failed to satisfy constraint: Member must satisfy constraint: [Member must have length less than or equal to 2048, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: [\\w#+=/:,.@-]*]",
+  );
 });
 
 test("DescribeLogGroups refuses logGroupIdentifiers together with logGroupNamePrefix", async () => {
-  const error = await caught(() =>
-    logs.send(
-      new DescribeLogGroupsCommand({
-        logGroupIdentifiers: [name],
-        logGroupNamePrefix: name,
-      }),
-    ),
+  await refused(
+    logs.describeLogGroups({
+      logGroupIdentifiers: [name],
+      logGroupNamePrefix: name,
+    }),
+    "No other input filter parameter can be provided with LogGroupIdentifiers",
   );
-  expect(error).toEqual({
-    name: "InvalidParameterException",
-    message:
-      "No other input filter parameter can be provided with LogGroupIdentifiers",
-    status: 400,
-  });
 });
 
 // The pattern search shows a new log group a few seconds after the create.
 test("DescribeLogGroups with logGroupNamePattern returns only arn, creationTime, logGroupArn, logGroupClass, logGroupName and metricFilterCount", async () => {
   let logGroups: LogGroup[] | undefined;
   for (let attempt = 0; attempt < 30; attempt++) {
-    ({ logGroups } = await logs.send(
-      new DescribeLogGroupsCommand({ logGroupNamePattern: name }),
-    ));
+    ({ logGroups } = await logs.describeLogGroups({
+      logGroupNamePattern: name,
+    }));
     if (logGroups?.length) break;
     await sleep(1000);
   }
@@ -83,18 +78,11 @@ test("DescribeLogGroups with logGroupNamePattern returns only arn, creationTime,
 });
 
 test("DescribeLogGroups refuses logGroupNamePattern together with logGroupNamePrefix", async () => {
-  const error = await caught(() =>
-    logs.send(
-      new DescribeLogGroupsCommand({
-        logGroupNamePattern: name,
-        logGroupNamePrefix: name,
-      }),
-    ),
+  await refused(
+    logs.describeLogGroups({
+      logGroupNamePattern: name,
+      logGroupNamePrefix: name,
+    }),
+    "LogGroup name prefix and LogGroup name pattern are mutually exclusive parameters.",
   );
-  expect(error).toEqual({
-    name: "InvalidParameterException",
-    message:
-      "LogGroup name prefix and LogGroup name pattern are mutually exclusive parameters.",
-    status: 400,
-  });
 });

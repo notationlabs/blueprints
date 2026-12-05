@@ -1,7 +1,8 @@
 import { test, expect, afterAll } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import { createBucket, getBucket, updateBucket } from "../functions.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers";
+import { matchError } from "@notation/blueprints-core";
+import type { BucketLocation } from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
 
 const created: string[] = [];
 
@@ -11,26 +12,31 @@ afterAll(async () => {
 
 const regions = ["APAC", "EEUR", "ENAM", "WEUR", "WNAM", "OC"] as const;
 
-const CREATE = "POST /accounts/{account_id}/r2/buckets";
-
 // Sends a location hint that the types refuse.
 function createWithHint(name: string, locationHint: string) {
-  return call<{ result: { location: string } }>(CREATE, {
-    path: { account_id: accountId },
-    body: { name, locationHint },
+  return r2.createBucket({
+    account_id: accountId,
+    name,
+    locationHint: locationHint as BucketLocation,
   });
 }
 
-const read = (name: string) =>
-  getBucket({ account_id: accountId, bucket_name: name });
+const invalidRegion = {
+  kind: "invalid input",
+  code: "10044",
+  status: 400,
+  message:
+    "The region name '{location_hint}' is not valid. Must be one of: wnam, enam, weur, eeur, apac, oc, auto",
+};
 
-const errorsOf = (body: unknown) => (body as { errors: unknown[] }).errors;
+const read = (name: string) =>
+  r2.getBucket({ account_id: accountId, bucket_name: name });
 
 test("each region is accepted as a hint in uppercase and in lowercase, and is stored and returned in uppercase", async () => {
   for (const region of regions) {
     const upper = bucketName(`loc-${region.toLowerCase()}`);
     created.push(upper);
-    const bucket = await createBucket({
+    const bucket = await r2.createBucket({
       account_id: accountId,
       name: upper,
       locationHint: region,
@@ -38,7 +44,7 @@ test("each region is accepted as a hint in uppercase and in lowercase, and is st
     expect(bucket.result.location).toBe(region);
     expect((await read(upper)).result.location).toBe(region);
 
-    // The types refuse a lowercase hint, so it goes through the transport.
+    // The types refuse a lowercase hint.
     const lower = bucketName(`loc-${region.toLowerCase()}`);
     created.push(lower);
     const fromLower = await createWithHint(lower, region.toLowerCase());
@@ -52,20 +58,14 @@ test("an unknown or empty hint is refused", async () => {
     const name = bucketName("loc-bad");
     created.push(name);
     const refused = await failure(createWithHint(name, hint));
-    expect(refused.status).toBe(400);
-    expect(errorsOf(refused.body)).toEqual([
-      {
-        code: 10044,
-        message: `The region name '${hint}' is not valid. Must be one of: wnam, enam, weur, eeur, apac, oc, auto`,
-      },
-    ]);
+    expect(matchError(refused, r2.createBucket)).toEqual(invalidRegion);
   }
 });
 
 test("without a hint, a location is still assigned", async () => {
   const name = bucketName("loc-none");
   created.push(name);
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
   // The value depends on where the caller is. From the test machine it was WEUR.
   const got = await read(name);
   expect(regions).toContain(got.result.location);
@@ -74,7 +74,7 @@ test("without a hint, a location is still assigned", async () => {
 test("create accepts auto in lowercase only, and R2 chooses one of the regions", async () => {
   const name = bucketName("loc-auto");
   created.push(name);
-  const res = await createBucket({
+  const res = await r2.createBucket({
     account_id: accountId,
     name,
     locationHint: "auto",
@@ -87,27 +87,20 @@ test("create accepts auto in lowercase only, and R2 chooses one of the regions",
   const upper = bucketName("loc-auto-up");
   created.push(upper);
   const refused = await failure(createWithHint(upper, "AUTO"));
-  expect(refused.status).toBe(400);
-  expect(errorsOf(refused.body)).toEqual([
-    {
-      code: 10044,
-      message:
-        "The region name 'AUTO' is not valid. Must be one of: wnam, enam, weur, eeur, apac, oc, auto",
-    },
-  ]);
+  expect(matchError(refused, r2.createBucket)).toEqual(invalidRegion);
 });
 
 test("PATCH does not change the location", async () => {
   const name = bucketName("loc-patch");
   created.push(name);
-  const res = await createBucket({
+  const res = await r2.createBucket({
     account_id: accountId,
     name,
     locationHint: "APAC",
   });
   expect(res.result.location).toBe("APAC");
 
-  const plain = await updateBucket({
+  const plain = await r2.updateBucket({
     account_id: accountId,
     bucket_name: name,
     "cf-r2-storage-class": "Standard",

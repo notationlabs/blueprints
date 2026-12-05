@@ -5,38 +5,30 @@ import {
 
 export const accountId = process.env.CLOUDFLARE_ACCOUNT_ID!;
 
-/** Cloudflare's answer to a call that failed. */
-export interface Failure {
-  status: number;
-  body: unknown;
-}
-
-// Awaits a call that must fail and returns Cloudflare's answer. Fails when the
-// call succeeds, or throws something other than Cloudflare's answer.
-export async function failure(promise: Promise<unknown>): Promise<Failure> {
+// Awaits a call that must fail and returns the error that Cloudflare answered
+// with, as the call threw it. Fails when the call succeeds, or throws
+// something other than Cloudflare's answer, such as a network error.
+export async function failure(
+  promise: Promise<unknown>,
+): Promise<CloudflareError> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof CloudflareError) {
-      return { status: error.status, body: error.body };
-    }
+    if (error instanceof CloudflareError) return error;
     throw error;
   }
   throw new Error("expected the call to fail, but it succeeded");
 }
 
-// Awaits a call and returns Cloudflare's answer to it, whether it succeeded or
-// failed. A successful call has no status here, because the transport returns
-// only the body.
+// Awaits a call and returns its body when it succeeds, or the error that
+// Cloudflare answered with when it fails.
 export async function settle<T>(
   promise: Promise<T>,
-): Promise<{ ok: true; body: T } | ({ ok: false } & Failure)> {
+): Promise<{ ok: true; body: T } | { ok: false; error: CloudflareError }> {
   try {
     return { ok: true, body: await promise };
   } catch (error) {
-    if (error instanceof CloudflareError) {
-      return { ok: false, status: error.status, body: error.body };
-    }
+    if (error instanceof CloudflareError) return { ok: false, error };
     throw error;
   }
 }

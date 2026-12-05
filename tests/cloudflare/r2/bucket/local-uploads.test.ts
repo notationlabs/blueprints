@@ -1,17 +1,7 @@
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createBucket,
-  getLocalUploads,
-  putLocalUploads,
-} from "../functions.ts";
-import {
-  accountId,
-  bucketName,
-  failure,
-  removeBucket,
-  type BucketJurisdiction,
-} from "./helpers";
+import { matchError } from "@notation/blueprints-core";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
 
 const created: [string, BucketJurisdiction][] = [];
 
@@ -21,31 +11,28 @@ afterAll(async () => {
   }
 });
 
-const refusal = (status: number, code: number, message: string) => ({
-  status,
-  body: {
-    success: false,
-    errors: [{ code, message }],
-    messages: [],
-    result: null,
-  },
-});
+const notWellFormed = {
+  kind: "invalid input",
+  code: "10040",
+  status: 400,
+  message: "The JSON you provided was not well formed.",
+};
+const noSuchBucket = {
+  kind: "not found",
+  code: "10006",
+  status: 404,
+  message: "The specified bucket does not exist.",
+};
+const notInJurisdiction = {
+  kind: "refused",
+  code: "10080",
+  status: 403,
+  message: "Local uploads is not available for this jurisdiction.",
+};
 
-const notWellFormed = refusal(
-  400,
-  10040,
-  "The JSON you provided was not well formed.",
-);
-const noSuchBucket = refusal(
-  404,
-  10006,
-  "The specified bucket does not exist.",
-);
-const notInJurisdiction = refusal(
-  403,
-  10080,
-  "Local uploads is not available for this jurisdiction.",
-);
+// The error of PUT's blueprint that the call failed with.
+const putError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), r2.putLocalUploads);
 
 // A successful GET has no `errors` or `messages`, unlike other R2 responses.
 const getResult = (enabled: boolean) => ({
@@ -56,39 +43,38 @@ const getResult = (enabled: boolean) => ({
 // A successful PUT returns an empty result, not the new setting.
 const putResult = { success: true, errors: [], messages: [], result: {} };
 
-const PUT = "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads";
-
 test("local uploads are off by default and a PUT turns them on and off", async () => {
   const name = bucketName("lup");
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
   created.push([name, "default"]);
   const bucket = { account_id: accountId, bucket_name: name };
 
-  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
+  expect(await r2.getLocalUploads(bucket)).toEqual(getResult(false));
 
-  expect(await putLocalUploads({ ...bucket, enabled: true })).toEqual(
+  expect(await r2.putLocalUploads({ ...bucket, enabled: true })).toEqual(
     putResult,
   );
   // The next GET already shows the change.
-  expect(await getLocalUploads(bucket)).toEqual(getResult(true));
+  expect(await r2.getLocalUploads(bucket)).toEqual(getResult(true));
 
-  expect(await putLocalUploads({ ...bucket, enabled: false })).toEqual(
+  expect(await r2.putLocalUploads({ ...bucket, enabled: false })).toEqual(
     putResult,
   );
-  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
+  expect(await r2.getLocalUploads(bucket)).toEqual(getResult(false));
 
   // A missing `enabled` and a string `enabled` get the same refusal. The types
-  // refuse both, so the test calls the transport.
-  const path = { account_id: accountId, bucket_name: name };
-  expect(await failure(call(PUT, { path, body: {} }))).toEqual(notWellFormed);
-  expect(await failure(call(PUT, { path, body: { enabled: "yes" } }))).toEqual(
+  // refuse both, and the client sends `enabled` as it is given.
+  expect(await putError(r2.putLocalUploads(bucket as never))).toEqual(
     notWellFormed,
   );
+  expect(
+    await putError(r2.putLocalUploads({ ...bucket, enabled: "yes" } as never)),
+  ).toEqual(notWellFormed);
 });
 
 test("local uploads can't be set on an eu bucket but can be read", async () => {
   const name = bucketName("lup-eu");
-  await createBucket({
+  await r2.createBucket({
     account_id: accountId,
     name,
     "cf-r2-jurisdiction": "eu",
@@ -100,28 +86,34 @@ test("local uploads can't be set on an eu bucket but can be read", async () => {
     "cf-r2-jurisdiction": "eu" as const,
   };
 
-  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
-  expect(await failure(putLocalUploads({ ...bucket, enabled: true }))).toEqual(
-    notInJurisdiction,
-  );
+  expect(await r2.getLocalUploads(bucket)).toEqual(getResult(false));
+  expect(
+    await putError(r2.putLocalUploads({ ...bucket, enabled: true })),
+  ).toEqual(notInJurisdiction);
   // Turning it off, which is the current value, is refused too.
-  expect(await failure(putLocalUploads({ ...bucket, enabled: false }))).toEqual(
-    notInJurisdiction,
-  );
-  expect(await getLocalUploads(bucket)).toEqual(getResult(false));
+  expect(
+    await putError(r2.putLocalUploads({ ...bucket, enabled: false })),
+  ).toEqual(notInJurisdiction);
+  expect(await r2.getLocalUploads(bucket)).toEqual(getResult(false));
 });
 
 test("local uploads of a bucket that doesn't exist are refused with 404", async () => {
   const name = bucketName("lup-none");
   const bucket = { account_id: accountId, bucket_name: name };
-  expect(await failure(getLocalUploads(bucket))).toEqual(noSuchBucket);
-  expect(await failure(putLocalUploads({ ...bucket, enabled: true }))).toEqual(
-    noSuchBucket,
-  );
+  expect(
+    matchError(await failure(r2.getLocalUploads(bucket)), r2.getLocalUploads),
+  ).toEqual(noSuchBucket);
+  expect(
+    await putError(r2.putLocalUploads({ ...bucket, enabled: true })),
+  ).toEqual(noSuchBucket);
   // The jurisdiction check comes before the bucket lookup.
   expect(
-    await failure(
-      putLocalUploads({ ...bucket, "cf-r2-jurisdiction": "eu", enabled: true }),
+    await putError(
+      r2.putLocalUploads({
+        ...bucket,
+        "cf-r2-jurisdiction": "eu",
+        enabled: true,
+      }),
     ),
   ).toEqual(notInJurisdiction);
 });

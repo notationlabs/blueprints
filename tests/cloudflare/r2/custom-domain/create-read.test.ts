@@ -1,15 +1,11 @@
 import { test, expect, afterAll } from "vitest";
 import {
-  createCustomDomain,
-  getCustomDomain,
-  listCustomDomains,
-} from "../functions.ts";
-import {
   accountId,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
   ok,
+  r2,
   zoneId,
   zoneName,
 } from "./helpers";
@@ -28,7 +24,7 @@ test("an attached custom domain is returned by the POST and read at once by GET 
   const domain = domainName("cr");
   const on = { account_id: accountId, bucket_name: name };
 
-  const created = await createCustomDomain({
+  const created = await r2.createCustomDomain({
     ...on,
     domain,
     zoneId,
@@ -37,8 +33,8 @@ test("an attached custom domain is returned by the POST and read at once by GET 
   expect(created).toEqual(ok({ domain, enabled: true, zoneId }));
 
   // The reads run straight after the POST. They already show the domain.
-  const list = await listCustomDomains(on);
-  const item = await getCustomDomain({ ...on, domain });
+  const list = await r2.listCustomDomains(on);
+  const item = await r2.getCustomDomain({ ...on, domain });
 
   // A new domain starts with ssl "initializing" or "pending".
   const status = {
@@ -58,7 +54,7 @@ test("a POST with enabled false attaches the domain disabled", async () => {
   const domain = domainName("off");
   const on = { account_id: accountId, bucket_name: name };
 
-  const created = await createCustomDomain({
+  const created = await r2.createCustomDomain({
     ...on,
     domain,
     zoneId,
@@ -66,6 +62,6 @@ test("a POST with enabled false attaches the domain disabled", async () => {
   });
   expect(created).toEqual(ok({ domain, enabled: false, zoneId }));
 
-  const item = await getCustomDomain({ ...on, domain });
+  const item = await r2.getCustomDomain({ ...on, domain });
   expect(item.result.enabled).toBe(false);
 });

@@ -1,21 +1,21 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
+import { matchError } from "@notation/blueprints-core";
+import type { LogGroupClass } from "../../../../blueprints/aws/logs/log-group.ts";
 import {
-  CreateLogGroupCommand,
-  DeleteLogGroupCommand,
-  DeleteTransformerCommand,
-  GetTransformerCommand,
-  PutTransformerCommand,
-  type LogGroupClass,
-  type Processor,
-} from "@aws-sdk/client-cloudwatch-logs";
-import {
-  caught,
   describe as read,
   destroy,
+  failure,
   groupName,
   logs,
+  missingGroup,
+  standardOnly,
+  withoutMetadata,
 } from "./helpers.ts";
+
+type Processor = Parameters<
+  typeof logs.putTransformer
+>[0]["transformerConfig"][number];
 
 const names: string[] = [];
 afterAll(async () => {
@@ -28,32 +28,42 @@ async function newGroup(
 ): Promise<string> {
   const name = groupName(label);
   names.push(name);
-  await logs.send(
-    new CreateLogGroupCommand({ logGroupName: name, logGroupClass }),
-  );
+  await logs.createLogGroup({ logGroupName: name, logGroupClass });
   return name;
 }
 
-async function put(name: string, transformerConfig: Processor[]) {
-  const { $metadata, ...rest } = await logs.send(
-    new PutTransformerCommand({ logGroupIdentifier: name, transformerConfig }),
-  );
-  return rest;
+function put(name: string, transformerConfig: Processor[]) {
+  return logs
+    .putTransformer({ logGroupIdentifier: name, transformerConfig })
+    .then(withoutMetadata);
 }
 
-async function get(name: string) {
-  const { $metadata, ...rest } = await logs.send(
-    new GetTransformerCommand({ logGroupIdentifier: name }),
-  );
-  return rest;
+function get(name: string) {
+  return logs
+    .getTransformer({ logGroupIdentifier: name })
+    .then(withoutMetadata);
 }
 
 async function remove(name: string) {
-  await logs.send(new DeleteTransformerCommand({ logGroupIdentifier: name }));
+  await logs.deleteTransformer({ logGroupIdentifier: name });
 }
 
+const putError = async (name: string, transformerConfig: Processor[]) =>
+  matchError(await failure(put(name, transformerConfig)), logs.putTransformer);
+const getError = async (name: string) =>
+  matchError(await failure(get(name)), logs.getTransformer);
+const removeError = async (name: string) =>
+  matchError(await failure(remove(name)), logs.deleteTransformer);
+
+// An entry of PutTransformer that refuses the processors.
 function invalid(message: string) {
-  return { name: "InvalidParameterException", message, status: 400 };
+  return {
+    kind: "invalid input",
+    code: "InvalidParameterException",
+    status: 400,
+    message,
+    callMayHaveApplied: false,
+  };
 }
 
 const addKeys: Processor = {
@@ -65,7 +75,7 @@ const copyValue: Processor = {
 
 test("a transformer reads back at once by name or ARN, with its processors in order, overwriteIfExists filled in, and the group name as logGroupIdentifier", async () => {
   const name = await newGroup("transformer-put");
-  const arn = (await read(name))!.logGroupArn!;
+  const arn = (await read(name))!.logGroupArn;
   expect(await put(name, [{ parseJSON: {} }, addKeys])).toEqual({});
   const expected = {
     logGroupIdentifier: name,
@@ -111,7 +121,7 @@ test("GetTransformer returns overwriteIfExists and flatten as false when the put
 
 test("a second put, by ARN, replaces the whole processor list, keeps creationTime and changes lastModifiedTime", async () => {
   const name = await newGroup("transformer-replace");
-  const arn = (await read(name))!.logGroupArn!;
+  const arn = (await read(name))!.logGroupArn;
   await put(name, [{ parseJSON: {} }, addKeys]);
   const first = await get(name);
   await sleep(50);
@@ -131,18 +141,23 @@ test("get on a log group with no transformer returns an empty transformerConfig 
 
 test("delete removes the transformer, and delete on a log group without one is refused with ResourceNotFoundException", async () => {
   const name = await newGroup("transformer-delete");
-  const arn = (await read(name))!.logGroupArn!;
-  const absent = {
-    name: "ResourceNotFoundException",
-    message: `Transformer does not exist on log group '${name}'`,
-    status: 400,
+  const arn = (await read(name))!.logGroupArn;
+  // The blueprint lists no entry for this message, so this checks the error
+  // that the service sent.
+  const absent = async (identifier: string) => {
+    const error = await failure(remove(identifier));
+    expect(matchError(error, logs.deleteTransformer)).toBeUndefined();
+    expect(error.name).toBe("ResourceNotFoundException");
+    expect(error.message).toBe(
+      `Transformer does not exist on log group '${name}'`,
+    );
   };
-  expect(await caught(() => remove(name))).toEqual(absent);
+  await absent(name);
   await put(name, [{ parseJSON: {} }]);
   await remove(arn);
   expect(await get(name)).toEqual({ transformerConfig: [] });
-  expect(await caught(() => remove(name))).toEqual(absent);
-  expect(await caught(() => remove(arn))).toEqual(absent);
+  await absent(name);
+  await absent(arn);
 });
 
 test("a put after a delete sets a new creationTime", async () => {
@@ -157,11 +172,6 @@ test("a put after a delete sets a new creationTime", async () => {
 });
 
 test("INFREQUENT_ACCESS, ESSENTIALS and DELIVERY groups refuse PutTransformer, GetTransformer and DeleteTransformer with ValidationException", async () => {
-  const standardOnly = {
-    name: "ValidationException",
-    message: "This operation is only supported on the Standard log class.",
-    status: 400,
-  };
   for (const logGroupClass of [
     "INFREQUENT_ACCESS",
     "ESSENTIALS",
@@ -171,24 +181,17 @@ test("INFREQUENT_ACCESS, ESSENTIALS and DELIVERY groups refuse PutTransformer, G
       `transformer-${logGroupClass.toLowerCase()}`,
       logGroupClass,
     );
-    expect(await caught(() => put(name, [{ parseJSON: {} }]))).toEqual(
-      standardOnly,
-    );
-    expect(await caught(() => get(name))).toEqual(standardOnly);
-    expect(await caught(() => remove(name))).toEqual(standardOnly);
+    expect(await putError(name, [{ parseJSON: {} }])).toEqual(standardOnly);
+    expect(await getError(name)).toEqual(standardOnly);
+    expect(await removeError(name)).toEqual(standardOnly);
   }
 });
 
 test("put, get and delete of a transformer on a missing log group are refused with ResourceNotFoundException", async () => {
   const name = groupName("transformer-missing");
-  const missing = {
-    name: "ResourceNotFoundException",
-    message: "The specified log group does not exist.",
-    status: 400,
-  };
-  expect(await caught(() => put(name, [{ parseJSON: {} }]))).toEqual(missing);
-  expect(await caught(() => get(name))).toEqual(missing);
-  expect(await caught(() => remove(name))).toEqual(missing);
+  expect(await putError(name, [{ parseJSON: {} }])).toEqual(missingGroup);
+  expect(await getError(name)).toEqual(missingGroup);
+  expect(await removeError(name)).toEqual(missingGroup);
 });
 
 test("put accepts 20 processors, refuses 0 and 21 with InvalidParameterException, and a refused put leaves the transformer unchanged", async () => {
@@ -203,12 +206,12 @@ test("put accepts 20 processors, refuses 0 and 21 with InvalidParameterException
   await put(name, twenty);
   const before = await get(name);
   expect(before.transformerConfig).toHaveLength(20);
-  expect(await caught(() => put(name, []))).toEqual(
+  expect(await putError(name, [])).toEqual(
     invalid(
       "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length greater than or equal to 1",
     ),
   );
-  expect(await caught(() => put(name, [...twenty, lower(19)]))).toEqual(
+  expect(await putError(name, [...twenty, lower(19)])).toEqual(
     invalid(
       "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length less than or equal to 20",
     ),
@@ -221,20 +224,14 @@ test("put refuses a config that doesn't begin with a parser, a vended-log parser
   const noParser = invalid(
     "Transformer config should begin with parser. Allowed parsers are parsePostgres, parseWAF, parseCloudfront, parseCloudfrontOCSF, parseRoute53, parseLambda, parseVPC, parseSyslog, parseRDS, parseCiscoFTD, parseF5BigIP, parseCiscoISE, parseForescoutNac, parseInfobloxDDI, parseToOCSF, parseJSON, grok, csv, parseKeyValue",
   );
-  expect(await caught(() => put(name, [addKeys]))).toEqual(noParser);
-  expect(await caught(() => put(name, [addKeys, { parseJSON: {} }]))).toEqual(
-    noParser,
-  );
-  expect(
-    await caught(() => put(name, [{ parseJSON: {} }, { parseVPC: {} }])),
-  ).toEqual(
+  expect(await putError(name, [addKeys])).toEqual(noParser);
+  expect(await putError(name, [addKeys, { parseJSON: {} }])).toEqual(noParser);
+  expect(await putError(name, [{ parseJSON: {} }, { parseVPC: {} }])).toEqual(
     invalid(
       "Log processor parseVPC must be in the first position of the processor list",
     ),
   );
-  expect(
-    await caught(() => put(name, [{ parseVPC: {} }, { parseVPC: {} }])),
-  ).toEqual(
+  expect(await putError(name, [{ parseVPC: {} }, { parseVPC: {} }])).toEqual(
     invalid("Transformer config should have a maximum of 1 built in parser"),
   );
   expect(await get(name)).toEqual({ transformerConfig: [] });
@@ -242,13 +239,11 @@ test("put refuses a config that doesn't begin with a parser, a vended-log parser
 
 test("put refuses a second addKeys or copyValue processor, and accepts six parsers and two grok processors", async () => {
   const name = await newGroup("transformer-repeat");
-  expect(
-    await caught(() => put(name, [{ parseJSON: {} }, addKeys, addKeys])),
-  ).toEqual(
+  expect(await putError(name, [{ parseJSON: {} }, addKeys, addKeys])).toEqual(
     invalid("Transformer config should have a maximum of 1 addKeys processors"),
   );
   expect(
-    await caught(() => put(name, [{ parseJSON: {} }, copyValue, copyValue])),
+    await putError(name, [{ parseJSON: {} }, copyValue, copyValue]),
   ).toEqual(
     invalid(
       "Transformer config should have a maximum of 1 copyValue processors",
@@ -267,14 +262,14 @@ test("put refuses a second addKeys or copyValue processor, and accepts six parse
 
 test("put refuses a processor with no type, a processor with two types, and a grok pattern that isn't defined", async () => {
   const name = await newGroup("transformer-processor");
-  expect(await caught(() => put(name, [{}]))).toEqual(
+  expect(await putError(name, [{}])).toEqual(
     invalid("Processor cannot be null"),
   );
+  expect(await putError(name, [{ parseJSON: {}, ...addKeys }])).toEqual(
+    invalid("Processor can only be of a single type"),
+  );
   expect(
-    await caught(() => put(name, [{ parseJSON: {}, ...addKeys }])),
-  ).toEqual(invalid("Processor can only be of a single type"));
-  expect(
-    await caught(() => put(name, [{ grok: { match: "%{NOTAPATTERN:x}" } }])),
+    await putError(name, [{ grok: { match: "%{NOTAPATTERN:x}" } }]),
   ).toEqual(invalid("No definition for key 'NOTAPATTERN' found"));
   expect(await get(name)).toEqual({ transformerConfig: [] });
 });
@@ -282,8 +277,8 @@ test("put refuses a processor with no type, a processor with two types, and a gr
 test("DeleteLogGroup deletes a group that has a transformer, and a re-created group of the same name has none", async () => {
   const name = await newGroup("transformer-group-delete");
   await put(name, [{ parseJSON: {} }]);
-  await logs.send(new DeleteLogGroupCommand({ logGroupName: name }));
+  await logs.deleteLogGroup({ logGroupName: name });
   expect(await read(name)).toBeUndefined();
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name }));
+  await logs.createLogGroup({ logGroupName: name });
   expect(await get(name)).toEqual({ transformerConfig: [] });
 });

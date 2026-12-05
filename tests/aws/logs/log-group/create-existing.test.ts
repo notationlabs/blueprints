@@ -1,12 +1,9 @@
 import { afterAll, expect, test } from "vitest";
+import { matchError } from "@notation/blueprints-core";
 import {
-  CreateLogGroupCommand,
-  ListTagsForResourceCommand,
-} from "@aws-sdk/client-cloudwatch-logs";
-import {
-  caught,
   describe as read,
   destroy,
+  failure,
   groupName,
   logs,
 } from "./helpers.ts";
@@ -17,36 +14,38 @@ afterAll(async () => {
 });
 
 const alreadyExists = {
-  name: "ResourceAlreadyExistsException",
-  message: "The specified log group already exists",
+  kind: "already exists",
+  code: "ResourceAlreadyExistsException",
   status: 400,
+  message: "The specified log group already exists",
+  callMayHaveApplied: false,
 };
 
 test("creating a log group whose name exists is refused with the same or different input, and the group is unchanged", async () => {
   const name = groupName("create-existing");
   names.push(name);
-  await logs.send(
-    new CreateLogGroupCommand({ logGroupName: name, tags: { a: "1" } }),
-  );
+  await logs.createLogGroup({ logGroupName: name, tags: { a: "1" } });
   const before = await read(name);
 
   expect(
-    await caught(() =>
-      logs.send(
-        new CreateLogGroupCommand({ logGroupName: name, tags: { a: "1" } }),
+    matchError(
+      await failure(
+        logs.createLogGroup({ logGroupName: name, tags: { a: "1" } }),
       ),
+      logs.createLogGroup,
     ),
   ).toEqual(alreadyExists);
   expect(
-    await caught(() =>
-      logs.send(
-        new CreateLogGroupCommand({
+    matchError(
+      await failure(
+        logs.createLogGroup({
           logGroupName: name,
           tags: { a: "2" },
           logGroupClass: "INFREQUENT_ACCESS",
           deletionProtectionEnabled: true,
         }),
       ),
+      logs.createLogGroup,
     ),
   ).toEqual(alreadyExists);
 
@@ -54,8 +53,8 @@ test("creating a log group whose name exists is refused with the same or differe
   expect(after).toEqual(before);
   expect(after!.logGroupClass).toBe("STANDARD");
   expect(after!.deletionProtectionEnabled).toBe(false);
-  const { tags } = await logs.send(
-    new ListTagsForResourceCommand({ resourceArn: after!.logGroupArn }),
-  );
+  const { tags } = await logs.listTagsForResource({
+    resourceArn: after!.logGroupArn,
+  });
   expect(tags).toEqual({ a: "1" });
 });

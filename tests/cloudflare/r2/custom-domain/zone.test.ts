@@ -1,10 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
-import {
-  createCustomDomain,
-  deleteCustomDomain,
-  listCustomDomains,
-} from "../functions.ts";
+import { matchError } from "@notation/blueprints-core";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -12,9 +8,9 @@ import {
   makeBucket,
   ok,
   otherZoneId,
+  r2,
   settle,
   zoneId,
-  type Failure,
 } from "./helpers";
 
 const buckets: string[] = [];
@@ -23,48 +19,48 @@ afterAll(async () => {
   for (const name of buckets) await deleteBucketAndDomains(name);
 });
 
-function refusal(status: number, code: number, message: string) {
-  return {
-    status,
-    body: {
-      success: false,
-      errors: [{ code, message }],
-      messages: [],
-      result: null,
-    },
-  };
-}
+const zoneNotFound = {
+  kind: "invalid input",
+  code: "10057",
+  status: 400,
+  message:
+    "The zone for this domain was not found or has not finished being added to Cloudflare. Finish adding the zone, then try again.",
+  callMayHaveApplied: false,
+};
+const zoneIdNotValid = {
+  kind: "invalid input",
+  code: "10051",
+  status: 400,
+  message: "The specified zone id is not valid.",
+  callMayHaveApplied: false,
+};
+const formatInvalid = {
+  kind: "invalid input",
+  code: "10074",
+  status: 400,
+  message: "Domain format is invalid.",
+  callMayHaveApplied: false,
+};
 
-const zoneNotFound = refusal(
-  400,
-  10057,
-  "The zone for this domain was not found or has not finished being added to Cloudflare. Finish adding the zone, then try again.",
-);
-const zoneIdNotValid = refusal(
-  400,
-  10051,
-  "The specified zone id is not valid.",
-);
-const formatInvalid = refusal(400, 10074, "Domain format is invalid.");
-
-// Posts a domain that the test expects to be refused. If the API accepts it,
-// the domain is removed at once and the test fails.
+// Posts a domain that the test expects to be refused, and returns the
+// blueprint error that the POST failed with. If the API accepts it, the domain
+// is removed at once and the test fails.
 async function attachRefused(
   bucket: string,
   body: { domain: string; zoneId: string; enabled: boolean },
-): Promise<Failure> {
+) {
   const input = { account_id: accountId, bucket_name: bucket };
-  const res = await settle(createCustomDomain({ ...input, ...body }));
+  const res = await settle(r2.createCustomDomain({ ...input, ...body }));
   if (res.ok) {
-    await deleteCustomDomain({ ...input, domain: res.body.result.domain });
+    await r2.deleteCustomDomain({ ...input, domain: res.body.result.domain });
     throw new Error(`${body.domain} was accepted: ${JSON.stringify(res)}`);
   }
-  return { status: res.status, body: res.body };
+  return matchError(res.error, r2.createCustomDomain);
 }
 
 async function expectNoDomains(bucket: string): Promise<void> {
   expect(
-    await listCustomDomains({ account_id: accountId, bucket_name: bucket }),
+    await r2.listCustomDomains({ account_id: accountId, bucket_name: bucket }),
   ).toEqual(ok({ domains: [] }));
 }
 
@@ -139,7 +135,7 @@ test("a domain three labels below the zone is accepted", async () => {
   const input = { account_id: accountId, bucket_name: bucket };
   const domain = `a.b.${domainName("deep")}`;
   const res = await settle(
-    createCustomDomain({ ...input, domain, zoneId, enabled: true }),
+    r2.createCustomDomain({ ...input, domain, zoneId, enabled: true }),
   );
   try {
     expect(res).toEqual({
@@ -148,7 +144,7 @@ test("a domain three labels below the zone is accepted", async () => {
     });
   } finally {
     if (res.ok) {
-      expect(await deleteCustomDomain({ ...input, domain })).toEqual(
+      expect(await r2.deleteCustomDomain({ ...input, domain })).toEqual(
         ok({ domain }),
       );
     }
@@ -161,13 +157,13 @@ test("a wildcard domain fails with 500 and code 10001 on every attempt and is no
   const domain = `*.${domainName("wild")}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await attachRefused(bucket, { domain, zoneId, enabled: true });
-    expect(res).toEqual(
-      refusal(
-        500,
-        10001,
-        "We encountered an internal error. Please try again.",
-      ),
-    );
+    expect(res).toEqual({
+      kind: "invalid input",
+      code: "10001",
+      status: 500,
+      message: "We encountered an internal error. Please try again.",
+      callMayHaveApplied: false,
+    });
   }
   await expectNoDomains(bucket);
 });
