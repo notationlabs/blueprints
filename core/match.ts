@@ -21,7 +21,7 @@ export interface BlueprintError {
 // The code, status and message of an error that a provider's client threw. An
 // AWS SDK error carries its code in `name` and its status in `$metadata`. Any
 // other error carries them in `code` and `status`.
-function describe(error: unknown) {
+export function describe(error: unknown) {
   if (!error || typeof error !== "object") return undefined;
   const e = error as Record<string, any>;
   const aws = "$metadata" in e;

@@ -1,36 +1,9 @@
 // Generated from the blueprints of cloudflare/r2 by `pok generate`. Do not edit.
 
 import type { BlueprintError } from "@notation/blueprints-core";
-import {
-  clientMethod,
-  type HttpCallMetadata,
-  tagged,
-} from "@notation/blueprints-core/internal";
-import {
-  call,
-  CloudflareError,
-  CloudflareNetworkError,
-  type CallRequest,
-} from "./transport.ts";
-import type {
-  BucketJurisdiction,
-  BucketLocation,
-  BucketStorageClass,
-  BucketCorsRulesAllowedMethods,
-  BucketLifecycleRulesDeleteObjectsTransitionConditionType,
-  BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType,
-  BucketLifecycleRulesStorageClassTransitionsConditionType,
-  BucketLifecycleRulesStorageClassTransitionsStorageClass,
-  BucketLockRulesConditionType,
-  BucketSippySourceProvider,
-  BucketSippyDestinationProvider,
-} from "./r2/bucket.ts";
-import type {
-  CustomDomainJurisdiction,
-  CustomDomainMinTLS,
-  CustomDomainStatusSsl,
-  CustomDomainStatusOwnership,
-} from "./r2/custom-domain.ts";
+import { CloudflareClient, serviceMethod } from "./client.ts";
+import type * as bucket from "./r2/bucket.ts";
+import type * as customDomain from "./r2/custom-domain.ts";
 
 // The errors that the blueprints list for each call. A method looks up
 // the error that its call throws in them.
@@ -903,10 +876,10 @@ type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
 
 type CreateBucketInput = {
   account_id: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   name: string;
-  locationHint?: BucketLocation;
-  storageClass?: BucketStorageClass;
+  locationHint?: bucket.BucketLocation;
+  storageClass?: bucket.BucketStorageClass;
 };
 
 type CreateBucketOutput = {
@@ -916,17 +889,17 @@ type CreateBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: BucketLocation;
-    storage_class: BucketStorageClass;
-    jurisdiction: BucketJurisdiction;
+    location: bucket.BucketLocation;
+    storage_class: bucket.BucketStorageClass;
+    jurisdiction: bucket.BucketJurisdiction;
   };
 };
 
 type PutBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
-  "cf-r2-storage-class"?: BucketStorageClass;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
+  "cf-r2-storage-class"?: bucket.BucketStorageClass;
 };
 
 type PutBucketOutput = {
@@ -936,16 +909,16 @@ type PutBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: BucketLocation;
-    storage_class: BucketStorageClass;
-    jurisdiction: BucketJurisdiction;
+    location: bucket.BucketLocation;
+    storage_class: bucket.BucketStorageClass;
+    jurisdiction: bucket.BucketJurisdiction;
   };
 };
 
 type GetBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type GetBucketOutput = {
@@ -955,17 +928,17 @@ type GetBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: BucketLocation;
-    storage_class: BucketStorageClass;
-    jurisdiction: BucketJurisdiction;
+    location: bucket.BucketLocation;
+    storage_class: bucket.BucketStorageClass;
+    jurisdiction: bucket.BucketJurisdiction;
   };
 };
 
 type UpdateBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
-  "cf-r2-storage-class": BucketStorageClass;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
+  "cf-r2-storage-class": bucket.BucketStorageClass;
 };
 
 type UpdateBucketOutput = {
@@ -975,16 +948,16 @@ type UpdateBucketOutput = {
   result: {
     name: string;
     creation_date: string;
-    location: BucketLocation;
-    storage_class: BucketStorageClass;
-    jurisdiction: BucketJurisdiction;
+    location: bucket.BucketLocation;
+    storage_class: bucket.BucketStorageClass;
+    jurisdiction: bucket.BucketJurisdiction;
   };
 };
 
 type DeleteBucketInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type DeleteBucketOutput = {
@@ -996,7 +969,7 @@ type DeleteBucketOutput = {
 
 type ListBucketsInput = {
   account_id: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   name_contains?: string;
   per_page?: number;
   order?: string;
@@ -1014,12 +987,12 @@ type ListBucketsOutput = {
 type PutBucketCorsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   rules: Array<{
     id?: string;
     allowed: {
       origins: Array<string>;
-      methods: Array<BucketCorsRulesAllowedMethods>;
+      methods: Array<bucket.BucketCorsRulesAllowedMethods>;
       headers?: Array<string>;
     };
     exposeHeaders?: Array<string>;
@@ -1037,7 +1010,7 @@ type PutBucketCorsOutput = {
 type GetBucketCorsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type GetBucketCorsOutput = {
@@ -1049,7 +1022,7 @@ type GetBucketCorsOutput = {
       id?: string;
       allowed: {
         origins: Array<string>;
-        methods: Array<BucketCorsRulesAllowedMethods>;
+        methods: Array<bucket.BucketCorsRulesAllowedMethods>;
         headers?: Array<string>;
       };
       exposeHeaders?: Array<string>;
@@ -1061,7 +1034,7 @@ type GetBucketCorsOutput = {
 type DeleteBucketCorsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type DeleteBucketCorsOutput = {
@@ -1074,31 +1047,31 @@ type DeleteBucketCorsOutput = {
 type PutBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   rules: Array<{
     id: string;
     enabled: boolean;
     conditions: { prefix?: string };
     deleteObjectsTransition?: {
       condition: {
-        type: BucketLifecycleRulesDeleteObjectsTransitionConditionType;
+        type: bucket.BucketLifecycleRulesDeleteObjectsTransitionConditionType;
         maxAge?: number;
         date?: string;
       };
     };
     abortMultipartUploadsTransition?: {
       condition: {
-        type: BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
+        type: bucket.BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
         maxAge: number;
       };
     };
     storageClassTransitions?: Array<{
       condition: {
-        type: BucketLifecycleRulesStorageClassTransitionsConditionType;
+        type: bucket.BucketLifecycleRulesStorageClassTransitionsConditionType;
         maxAge?: number;
         date?: string;
       };
-      storageClass: BucketLifecycleRulesStorageClassTransitionsStorageClass;
+      storageClass: bucket.BucketLifecycleRulesStorageClassTransitionsStorageClass;
     }>;
   }>;
 };
@@ -1113,7 +1086,7 @@ type PutBucketLifecycleOutput = {
 type GetBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type GetBucketLifecycleOutput = {
@@ -1127,24 +1100,24 @@ type GetBucketLifecycleOutput = {
       conditions: { prefix?: string };
       deleteObjectsTransition?: {
         condition: {
-          type: BucketLifecycleRulesDeleteObjectsTransitionConditionType;
+          type: bucket.BucketLifecycleRulesDeleteObjectsTransitionConditionType;
           maxAge?: number;
           date?: string;
         };
       };
       abortMultipartUploadsTransition?: {
         condition: {
-          type: BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
+          type: bucket.BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
           maxAge: number;
         };
       };
       storageClassTransitions?: Array<{
         condition: {
-          type: BucketLifecycleRulesStorageClassTransitionsConditionType;
+          type: bucket.BucketLifecycleRulesStorageClassTransitionsConditionType;
           maxAge?: number;
           date?: string;
         };
-        storageClass: BucketLifecycleRulesStorageClassTransitionsStorageClass;
+        storageClass: bucket.BucketLifecycleRulesStorageClassTransitionsStorageClass;
       }>;
     }>;
   };
@@ -1153,13 +1126,13 @@ type GetBucketLifecycleOutput = {
 type PutBucketLockInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   rules: Array<{
     id: string;
     enabled: boolean;
     prefix?: string;
     condition: {
-      type: BucketLockRulesConditionType;
+      type: bucket.BucketLockRulesConditionType;
       maxAgeSeconds?: number;
       date?: string;
     };
@@ -1176,7 +1149,7 @@ type PutBucketLockOutput = {
 type GetBucketLockInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type GetBucketLockOutput = {
@@ -1189,7 +1162,7 @@ type GetBucketLockOutput = {
       enabled: boolean;
       prefix?: string;
       condition: {
-        type: BucketLockRulesConditionType;
+        type: bucket.BucketLockRulesConditionType;
         maxAgeSeconds?: number;
         date?: string;
       };
@@ -1200,7 +1173,7 @@ type GetBucketLockOutput = {
 type DeleteBucketLockInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type DeleteBucketLockOutput = {
@@ -1213,7 +1186,7 @@ type DeleteBucketLockOutput = {
 type PutManagedDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   enabled: boolean;
 };
 
@@ -1227,7 +1200,7 @@ type PutManagedDomainOutput = {
 type GetManagedDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type GetManagedDomainOutput = {
@@ -1240,7 +1213,7 @@ type GetManagedDomainOutput = {
 type PutLocalUploadsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   enabled: boolean;
 };
 
@@ -1254,7 +1227,7 @@ type PutLocalUploadsOutput = {
 type GetLocalUploadsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type GetLocalUploadsOutput = { success: boolean; result: { enabled: boolean } };
@@ -1262,9 +1235,9 @@ type GetLocalUploadsOutput = { success: boolean; result: { enabled: boolean } };
 type PutSippyInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   source: {
-    provider: BucketSippySourceProvider;
+    provider: bucket.BucketSippySourceProvider;
     bucket?: string;
     region?: string;
     bucketUrl?: string;
@@ -1278,7 +1251,7 @@ type PutSippyInput = {
     sasToken?: string;
   };
   destination: {
-    provider: BucketSippyDestinationProvider;
+    provider: bucket.BucketSippyDestinationProvider;
     accessKeyId: string;
     secretAccessKey: string;
   };
@@ -1291,14 +1264,14 @@ type PutSippyOutput = {
   result: {
     enabled: boolean;
     source?: {
-      provider: BucketSippySourceProvider;
+      provider: bucket.BucketSippySourceProvider;
       bucket?: string;
       region?: string;
       bucketUrl?: string;
       container?: string;
     };
     destination?: {
-      provider: BucketSippyDestinationProvider;
+      provider: bucket.BucketSippyDestinationProvider;
       account: string;
       bucket: string;
       accessKeyId: string;
@@ -1309,7 +1282,7 @@ type PutSippyOutput = {
 type GetSippyInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type GetSippyOutput = {
@@ -1319,14 +1292,14 @@ type GetSippyOutput = {
   result: {
     enabled: boolean;
     source?: {
-      provider: BucketSippySourceProvider;
+      provider: bucket.BucketSippySourceProvider;
       bucket?: string;
       region?: string;
       bucketUrl?: string;
       container?: string;
     };
     destination?: {
-      provider: BucketSippyDestinationProvider;
+      provider: bucket.BucketSippyDestinationProvider;
       account: string;
       bucket: string;
       accessKeyId: string;
@@ -1337,7 +1310,7 @@ type GetSippyOutput = {
 type DeleteSippyInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: BucketJurisdiction;
+  "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
 type DeleteSippyOutput = {
@@ -1350,11 +1323,11 @@ type DeleteSippyOutput = {
 type CreateCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
+  "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
   domain: string;
   zoneId: string;
   enabled: boolean;
-  minTLS?: CustomDomainMinTLS;
+  minTLS?: customDomain.CustomDomainMinTLS;
   ciphers?: Array<string>;
 };
 
@@ -1366,7 +1339,7 @@ type CreateCustomDomainOutput = {
     domain: string;
     enabled: boolean;
     zoneId: string;
-    minTLS?: CustomDomainMinTLS;
+    minTLS?: customDomain.CustomDomainMinTLS;
     ciphers?: Array<string>;
   };
 };
@@ -1374,7 +1347,7 @@ type CreateCustomDomainOutput = {
 type GetCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
+  "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
   domain: string;
 };
 
@@ -1387,11 +1360,11 @@ type GetCustomDomainOutput = {
     enabled: boolean;
     zoneId: string;
     zoneName: string;
-    minTLS?: CustomDomainMinTLS;
+    minTLS?: customDomain.CustomDomainMinTLS;
     ciphers?: Array<string>;
     status: {
-      ssl: CustomDomainStatusSsl;
-      ownership: CustomDomainStatusOwnership;
+      ssl: customDomain.CustomDomainStatusSsl;
+      ownership: customDomain.CustomDomainStatusOwnership;
     };
   };
 };
@@ -1399,7 +1372,7 @@ type GetCustomDomainOutput = {
 type ListCustomDomainsInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
+  "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
 };
 
 type ListCustomDomainsOutput = {
@@ -1412,11 +1385,11 @@ type ListCustomDomainsOutput = {
       enabled: boolean;
       zoneId: string;
       zoneName: string;
-      minTLS?: CustomDomainMinTLS;
+      minTLS?: customDomain.CustomDomainMinTLS;
       ciphers?: Array<string>;
       status: {
-        ssl: CustomDomainStatusSsl;
-        ownership: CustomDomainStatusOwnership;
+        ssl: customDomain.CustomDomainStatusSsl;
+        ownership: customDomain.CustomDomainStatusOwnership;
       };
     }>;
   };
@@ -1425,10 +1398,10 @@ type ListCustomDomainsOutput = {
 type UpdateCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
+  "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
   domain: string;
   enabled?: boolean;
-  minTLS?: CustomDomainMinTLS;
+  minTLS?: customDomain.CustomDomainMinTLS;
   ciphers?: Array<string>;
 };
 
@@ -1439,7 +1412,7 @@ type UpdateCustomDomainOutput = {
   result: {
     domain: string;
     enabled: boolean;
-    minTLS?: CustomDomainMinTLS;
+    minTLS?: customDomain.CustomDomainMinTLS;
     ciphers?: Array<string>;
   };
 };
@@ -1447,7 +1420,7 @@ type UpdateCustomDomainOutput = {
 type DeleteCustomDomainInput = {
   account_id: string;
   bucket_name: string;
-  "cf-r2-jurisdiction"?: CustomDomainJurisdiction;
+  "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
   domain: string;
 };
 
@@ -1458,26 +1431,7 @@ type DeleteCustomDomainOutput = {
   result: { domain: string };
 };
 
-/** The options of one call. `signal` stops it, as it stops fetch. */
-type CallOptions = { signal?: AbortSignal };
-
-// The details of a failed call. An error that came before the request was
-// sent, such as a missing token, has the call's path with its names.
-function metadata(name: string, error: unknown): HttpCallMetadata {
-  const space = name.indexOf(" ");
-  const sent =
-    error instanceof CloudflareError || error instanceof CloudflareNetworkError;
-  const answered = error instanceof CloudflareError;
-  return {
-    provider: "Cloudflare",
-    service: "r2",
-    call: name,
-    method: name.slice(0, space),
-    path: sent ? error.path : name.slice(space + 1),
-    ...(answered && { status: error.status }),
-    ...(answered && error.code !== undefined && { code: error.code }),
-  };
-}
+const method = serviceMethod("r2");
 
 /**
  * A client of Cloudflare R2. Each method makes one call, as the transport's
@@ -1485,75 +1439,34 @@ function metadata(name: string, error: unknown): HttpCallMetadata {
  * the call's blueprint error, which `matchError` reads, and the details of
  * the call, which `errorMetadata` reads.
  */
-export class R2 {
-  readonly #token: string | (() => string) | undefined;
-  readonly #baseUrl: string | undefined;
-  readonly #timeoutMs: number | undefined;
-
-  /**
-   * @param options.token The API token, or a function that gives it before
-   * each call. `CLOUDFLARE_API_TOKEN` from the environment by default.
-   * @param options.baseUrl The API's URL. Cloudflare's API by default.
-   * @param options.timeoutMs How long one request may take, as the
-   * transport's `timeoutMs` says.
-   */
-  constructor(
-    options: {
-      token?: string | (() => string);
-      baseUrl?: string;
-      timeoutMs?: number;
-    } = {},
-  ) {
-    this.#token = options.token;
-    this.#baseUrl = options.baseUrl;
-    this.#timeoutMs = options.timeoutMs;
-  }
-
-  #method<Input, Output, E extends BlueprintError>(
-    name: string,
-    errors: readonly BlueprintError[],
-    request: (input: Input) => CallRequest,
-  ) {
-    const id = `cloudflare/r2 ${name}`;
-    return clientMethod<Input, Output, E, CallOptions>(id, (input, options) =>
-      tagged(
-        id,
-        errors,
-        (error) => metadata(name, error),
-        () => {
-          const token = this.#token;
-          return call<Output>(name, request(input), {
-            token: typeof token === "function" ? token() : token,
-            baseUrl: this.#baseUrl,
-            timeoutMs: this.#timeoutMs,
-            signal: options?.signal,
-          });
-        },
-      ),
-    );
-  }
-
+export class R2 extends CloudflareClient {
   /** `POST /accounts/{account_id}/r2/buckets` */
-  readonly createBucket = this.#method<
+  readonly createBucket = method<
     CreateBucketInput,
     CreateBucketOutput,
     Errors<"createBucket">
-  >("POST /accounts/{account_id}/r2/buckets", errors.createBucket, (input) => ({
-    path: { account_id: input.account_id },
-    header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
-    body: {
-      name: input.name,
-      locationHint: input.locationHint,
-      storageClass: input.storageClass,
-    },
-  }));
+  >(
+    this,
+    "POST /accounts/{account_id}/r2/buckets",
+    errors.createBucket,
+    (input) => ({
+      path: { account_id: input.account_id },
+      header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
+      body: {
+        name: input.name,
+        locationHint: input.locationHint,
+        storageClass: input.storageClass,
+      },
+    }),
+  );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly putBucket = this.#method<
+  readonly putBucket = method<
     PutBucketInput,
     PutBucketOutput,
     Errors<"putBucket">
   >(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.putBucket,
     (input) => ({
@@ -1566,11 +1479,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly getBucket = this.#method<
+  readonly getBucket = method<
     GetBucketInput,
     GetBucketOutput,
     Errors<"getBucket">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.getBucket,
     (input) => ({
@@ -1580,11 +1494,12 @@ export class R2 {
   );
 
   /** `PATCH /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly updateBucket = this.#method<
+  readonly updateBucket = method<
     UpdateBucketInput,
     UpdateBucketOutput,
     Errors<"updateBucket">
   >(
+    this,
     "PATCH /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.updateBucket,
     (input) => ({
@@ -1597,11 +1512,12 @@ export class R2 {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly deleteBucket = this.#method<
+  readonly deleteBucket = method<
     DeleteBucketInput,
     DeleteBucketOutput,
     Errors<"deleteBucket">
   >(
+    this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.deleteBucket,
     (input) => ({
@@ -1611,27 +1527,33 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets` */
-  readonly listBuckets = this.#method<
+  readonly listBuckets = method<
     ListBucketsInput,
     ListBucketsOutput,
     Errors<"listBuckets">
-  >("GET /accounts/{account_id}/r2/buckets", errors.listBuckets, (input) => ({
-    path: { account_id: input.account_id },
-    query: {
-      name_contains: input.name_contains,
-      per_page: input.per_page,
-      order: input.order,
-      cursor: input.cursor,
-    },
-    header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
-  }));
+  >(
+    this,
+    "GET /accounts/{account_id}/r2/buckets",
+    errors.listBuckets,
+    (input) => ({
+      path: { account_id: input.account_id },
+      query: {
+        name_contains: input.name_contains,
+        per_page: input.per_page,
+        order: input.order,
+        cursor: input.cursor,
+      },
+      header: { "cf-r2-jurisdiction": input["cf-r2-jurisdiction"] },
+    }),
+  );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly putBucketCors = this.#method<
+  readonly putBucketCors = method<
     PutBucketCorsInput,
     PutBucketCorsOutput,
     Errors<"putBucketCors">
   >(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
     errors.putBucketCors,
     (input) => ({
@@ -1642,11 +1564,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly getBucketCors = this.#method<
+  readonly getBucketCors = method<
     GetBucketCorsInput,
     GetBucketCorsOutput,
     Errors<"getBucketCors">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
     errors.getBucketCors,
     (input) => ({
@@ -1656,11 +1579,12 @@ export class R2 {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly deleteBucketCors = this.#method<
+  readonly deleteBucketCors = method<
     DeleteBucketCorsInput,
     DeleteBucketCorsOutput,
     Errors<"deleteBucketCors">
   >(
+    this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
     errors.deleteBucketCors,
     (input) => ({
@@ -1670,11 +1594,12 @@ export class R2 {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle` */
-  readonly putBucketLifecycle = this.#method<
+  readonly putBucketLifecycle = method<
     PutBucketLifecycleInput,
     PutBucketLifecycleOutput,
     Errors<"putBucketLifecycle">
   >(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
     errors.putBucketLifecycle,
     (input) => ({
@@ -1685,11 +1610,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle` */
-  readonly getBucketLifecycle = this.#method<
+  readonly getBucketLifecycle = method<
     GetBucketLifecycleInput,
     GetBucketLifecycleOutput,
     Errors<"getBucketLifecycle">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
     errors.getBucketLifecycle,
     (input) => ({
@@ -1699,11 +1625,12 @@ export class R2 {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly putBucketLock = this.#method<
+  readonly putBucketLock = method<
     PutBucketLockInput,
     PutBucketLockOutput,
     Errors<"putBucketLock">
   >(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
     errors.putBucketLock,
     (input) => ({
@@ -1714,11 +1641,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly getBucketLock = this.#method<
+  readonly getBucketLock = method<
     GetBucketLockInput,
     GetBucketLockOutput,
     Errors<"getBucketLock">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
     errors.getBucketLock,
     (input) => ({
@@ -1728,11 +1656,12 @@ export class R2 {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly deleteBucketLock = this.#method<
+  readonly deleteBucketLock = method<
     DeleteBucketLockInput,
     DeleteBucketLockOutput,
     Errors<"deleteBucketLock">
   >(
+    this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
     errors.deleteBucketLock,
     (input) => ({
@@ -1742,11 +1671,12 @@ export class R2 {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed` */
-  readonly putManagedDomain = this.#method<
+  readonly putManagedDomain = method<
     PutManagedDomainInput,
     PutManagedDomainOutput,
     Errors<"putManagedDomain">
   >(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
     errors.putManagedDomain,
     (input) => ({
@@ -1757,11 +1687,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed` */
-  readonly getManagedDomain = this.#method<
+  readonly getManagedDomain = method<
     GetManagedDomainInput,
     GetManagedDomainOutput,
     Errors<"getManagedDomain">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
     errors.getManagedDomain,
     (input) => ({
@@ -1771,11 +1702,12 @@ export class R2 {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads` */
-  readonly putLocalUploads = this.#method<
+  readonly putLocalUploads = method<
     PutLocalUploadsInput,
     PutLocalUploadsOutput,
     Errors<"putLocalUploads">
   >(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
     errors.putLocalUploads,
     (input) => ({
@@ -1786,11 +1718,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads` */
-  readonly getLocalUploads = this.#method<
+  readonly getLocalUploads = method<
     GetLocalUploadsInput,
     GetLocalUploadsOutput,
     Errors<"getLocalUploads">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
     errors.getLocalUploads,
     (input) => ({
@@ -1800,11 +1733,8 @@ export class R2 {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy` */
-  readonly putSippy = this.#method<
-    PutSippyInput,
-    PutSippyOutput,
-    Errors<"putSippy">
-  >(
+  readonly putSippy = method<PutSippyInput, PutSippyOutput, Errors<"putSippy">>(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
     errors.putSippy,
     (input) => ({
@@ -1815,11 +1745,8 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy` */
-  readonly getSippy = this.#method<
-    GetSippyInput,
-    GetSippyOutput,
-    Errors<"getSippy">
-  >(
+  readonly getSippy = method<GetSippyInput, GetSippyOutput, Errors<"getSippy">>(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
     errors.getSippy,
     (input) => ({
@@ -1829,11 +1756,12 @@ export class R2 {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy` */
-  readonly deleteSippy = this.#method<
+  readonly deleteSippy = method<
     DeleteSippyInput,
     DeleteSippyOutput,
     Errors<"deleteSippy">
   >(
+    this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
     errors.deleteSippy,
     (input) => ({
@@ -1843,11 +1771,12 @@ export class R2 {
   );
 
   /** `POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom` */
-  readonly createCustomDomain = this.#method<
+  readonly createCustomDomain = method<
     CreateCustomDomainInput,
     CreateCustomDomainOutput,
     Errors<"createCustomDomain">
   >(
+    this,
     "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
     errors.createCustomDomain,
     (input) => ({
@@ -1864,11 +1793,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}` */
-  readonly getCustomDomain = this.#method<
+  readonly getCustomDomain = method<
     GetCustomDomainInput,
     GetCustomDomainOutput,
     Errors<"getCustomDomain">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
     errors.getCustomDomain,
     (input) => ({
@@ -1882,11 +1812,12 @@ export class R2 {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom` */
-  readonly listCustomDomains = this.#method<
+  readonly listCustomDomains = method<
     ListCustomDomainsInput,
     ListCustomDomainsOutput,
     Errors<"listCustomDomains">
   >(
+    this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
     errors.listCustomDomains,
     (input) => ({
@@ -1896,11 +1827,12 @@ export class R2 {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}` */
-  readonly updateCustomDomain = this.#method<
+  readonly updateCustomDomain = method<
     UpdateCustomDomainInput,
     UpdateCustomDomainOutput,
     Errors<"updateCustomDomain">
   >(
+    this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
     errors.updateCustomDomain,
     (input) => ({
@@ -1919,11 +1851,12 @@ export class R2 {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}` */
-  readonly deleteCustomDomain = this.#method<
+  readonly deleteCustomDomain = method<
     DeleteCustomDomainInput,
     DeleteCustomDomainOutput,
     Errors<"deleteCustomDomain">
   >(
+    this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
     errors.deleteCustomDomain,
     (input) => ({

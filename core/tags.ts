@@ -1,10 +1,9 @@
-import { type BlueprintError, match } from "./match.ts";
+import { type BlueprintError, describe, match } from "./match.ts";
 
-// The keys are global symbols, so that a copy of this package reads the tags
-// that another copy wrote, such as when a provider package and its consumer
-// resolve to different versions.
+// The key is a global symbol, so that a copy of this package reads the call
+// of a method that another copy made, such as when a provider package and its
+// consumer resolve to different versions.
 const CALL: unique symbol = Symbol.for("@notation/blueprints-core/call");
-const TAG = Symbol.for("@notation/blueprints-core/tag");
 
 // Carries a method's errors in its type only. No method has the property.
 declare const ERRORS: unique symbol;
@@ -57,7 +56,7 @@ export interface AwsCallMetadata extends CallMetadata {
 export type ErrorMetadata = HttpCallMetadata | AwsCallMetadata;
 
 /** What a client attaches to an error that its call threw. */
-export interface ErrorTag {
+interface ErrorTag {
   /** The identifier of the call, as its {@link ClientMethod} carries it. */
   readonly call: string;
   /** The call's blueprint error that the error matched, if any. */
@@ -65,78 +64,65 @@ export interface ErrorTag {
   readonly metadata: ErrorMetadata;
 }
 
-// The tags of errors that can't take a property, such as frozen errors.
-const frozenTags = new WeakMap<object, ErrorTag>();
+// The tags by error. Every copy of this package shares the map, so that one
+// copy reads the tags that another wrote. A WeakMap tags a frozen error too,
+// and leaves every error as it was.
+const shared = globalThis as { [key: symbol]: WeakMap<object, ErrorTag> };
+const tags = (shared[Symbol.for("@notation/blueprints-core/tags")] ??=
+  new WeakMap());
 
 const isObject = (value: unknown): value is object =>
   (typeof value === "object" && value !== null) || typeof value === "function";
 
-/**
- * Attaches `tag` to `error` without changing the error otherwise: the error
- * keeps its class, message and enumerable properties. A value that isn't an
- * object, such as a thrown string, can't be tagged.
- */
-export function tagError(error: unknown, tag: ErrorTag): void {
-  if (!isObject(error)) return;
-  try {
-    Object.defineProperty(error, TAG, { value: tag, configurable: true });
-  } catch {
-    // A frozen or sealed error refuses the property. A WeakMap holds its tag,
-    // which only this copy of the package can read.
-    frozenTags.set(error, tag);
-  }
-}
+const tagOf = (error: unknown) =>
+  isObject(error) ? tags.get(error) : undefined;
 
-function tagOf(error: unknown): ErrorTag | undefined {
-  if (!isObject(error)) return undefined;
-  return (
-    ((error as { [TAG]?: ErrorTag })[TAG] as ErrorTag | undefined) ??
-    frozenTags.get(error)
-  );
-}
+/** The details of a failed call that its client gives, without those of the answer. */
+export type CallDetails =
+  | Omit<HttpCallMetadata, "code" | "status">
+  | Omit<AwsCallMetadata, "code" | "status">;
 
 /**
- * Runs `run`, a call of a client. When it throws, tags the error with `call`,
- * the entry of `errors` that matches the error, and the error's `metadata`,
- * and throws the same error again.
- */
-export async function tagged<Output>(
-  call: string,
-  errors: readonly BlueprintError[],
-  metadata: (error: unknown) => ErrorMetadata,
-  run: () => Promise<Output>,
-): Promise<Output> {
-  try {
-    return await run();
-  } catch (error) {
-    tagError(error, {
-      call,
-      error: match(errors, error),
-      metadata: metadata(error),
-    });
-    throw error;
-  }
-}
-
-/**
- * Gives `fn` the identifier of its call, so that it is a
- * {@link ClientMethod}. `call` must tell the call apart from every other call
- * of every client, and the client must tag the errors that `fn` throws with
- * the same identifier.
+ * Makes `run` the {@link ClientMethod} of the call `call`. When `run` throws,
+ * the method tags the error with `call`, the entry of `errors` that matches
+ * it, and its metadata, and throws the same error again. The metadata is
+ * `details(error)`, with the error's code and status when it has a status.
+ * `call` must tell the call apart from every other call of every client.
  */
 export function clientMethod<
   Input,
   Output,
   Errors extends BlueprintError,
-  Options = never,
+  Options,
 >(
   call: string,
-  fn: (input: Input, options?: Options) => Promise<Output>,
+  errors: readonly Errors[],
+  details: (error: unknown) => CallDetails,
+  run: (input: Input, options?: Options) => Promise<Output>,
 ): ClientMethod<Input, Output, Errors> &
   ((input: Input, options?: Options) => Promise<Output>) {
-  Object.defineProperty(fn, CALL, { value: call });
-  return fn as ClientMethod<Input, Output, Errors> &
-    ((input: Input, options?: Options) => Promise<Output>);
+  const method = async (input: Input, options?: Options) => {
+    try {
+      return await run(input, options);
+    } catch (error) {
+      if (isObject(error)) {
+        const { code, status } = describe(error) ?? {};
+        tags.set(error, {
+          call,
+          error: match(errors, error),
+          metadata: {
+            ...details(error),
+            ...(status !== undefined && {
+              status,
+              ...(code !== undefined && { code }),
+            }),
+          },
+        });
+      }
+      throw error;
+    }
+  };
+  return Object.assign(method, { [CALL]: call });
 }
 
 /**

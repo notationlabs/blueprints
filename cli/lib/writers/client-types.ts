@@ -49,10 +49,7 @@ function entryType(type: string): string | undefined {
 
 /** A named type for each field that has a type of its values, by the field's path. */
 export function valueTypes(blueprint: Blueprint) {
-  const types = new Map<
-    string,
-    { name: string; source: string; literals: string[] }
-  >();
+  const types = new Map<string, { name: string; literals: string[] }>();
   for (const { path, field } of nestedFields(blueprint.fields)) {
     if (!hasValueType(field)) continue;
     let scalar = field.type;
@@ -62,7 +59,6 @@ export function valueTypes(blueprint: Blueprint) {
     );
     types.set(path, {
       name: valueTypeName(blueprint.name, path),
-      source: literals.join(" | "),
       literals,
     });
   }

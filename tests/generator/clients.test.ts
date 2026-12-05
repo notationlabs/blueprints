@@ -39,45 +39,22 @@ function check(subject: Blueprint, all: Blueprint[]) {
 
 const SERVICE = "blueprints/cloudflare/fixture.ts";
 
-test("a call that two blueprints list has one method in the service's client, with the errors of both", async () => {
-  const notFound = (message: string) => ({
-    code: "1",
-    kind: "not found" as const,
-    message,
-    calls: [GET] as [string],
-  });
-  const a = fixture("cloudflare/fixture/a", {
-    name: "A",
-    errors: [notFound("No A")],
-  });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    errors: [notFound("No A"), notFound("No B")],
-  });
+test("a call that two blueprints list fails to generate its service's client", async () => {
+  const a = fixture("cloudflare/fixture/a", { name: "A" });
+  const b = fixture("cloudflare/fixture/b", { name: "B" });
   const { generated, failed } = await clients([file(a), file(b)]);
-  expect(failed).toEqual(new Map());
+  expect(failed).toEqual(
+    new Map([
+      [
+        SERVICE,
+        `cloudflare/fixture/a and cloudflare/fixture/b both list the call ${GET}. A call can have only one blueprint in its service.`,
+      ],
+    ]),
+  );
   expect([...generated.keys()]).toEqual([
     "blueprints/cloudflare/fixture/a.ts",
     "blueprints/cloudflare/fixture/b.ts",
-    SERVICE,
   ]);
-
-  const client = generated.get(SERVICE)!;
-  expect(client).toContain('} from "./transport.ts";');
-  expect(client).toContain(
-    "type GetThingInput = { account_id: string; id: string };",
-  );
-  expect(client.match(/readonly getThing = /g)).toHaveLength(1);
-  expect(client.replace(/\s+/g, " ")).toContain(
-    'getThing: [ { kind: "not found", code: "1", message: "No A" }, { kind: "not found", code: "1", message: "No B" }, ],',
-  );
-  expect(client).toContain("export class Fixture {");
-  expect(generated.get("blueprints/cloudflare/fixture/b.ts")).not.toContain(
-    "getThing",
-  );
-
-  expect(check(a, [a, b])).toEqual([]);
-  expect(check(b, [a, b])).toEqual([]);
 });
 
 test("a call that two blueprints give different function names is refused in both", () => {
@@ -265,11 +242,9 @@ test("a field with values inside a list of lists of objects has its value type",
     'export type ThingGridColour = (typeof values)["grid[].colour"][number];',
   );
   const client = generated.get(SERVICE)!;
+  expect(client).toContain('import type * as thing from "./fixture/a.ts";');
   expect(client).toContain(
-    'import type { ThingGridColour } from "./fixture/a.ts";',
-  );
-  expect(client).toContain(
-    "type GetThingOutput = {\n  result: { grid: Array<Array<{ colour: ThingGridColour }>> };\n};",
+    "type GetThingOutput = {\n  result: { grid: Array<Array<{ colour: thing.ThingGridColour }>> };\n};",
   );
 });
 
@@ -455,26 +430,6 @@ test("omittedWhen on a path in a call's sends is refused", () => {
   ]);
 });
 
-test("a client that would declare a name twice fails to generate", async () => {
-  const a = fixture("cloudflare/fixture/a", {
-    name: "Thing",
-    fields: [...fields(), field("input", { type: "enum", values: ["x"] })],
-    calls: [
-      call(PUT, {
-        function: "thing",
-        sends: [
-          ...getThing().sends,
-          { path: "input", field: "input", in: "query" },
-        ],
-      }),
-    ],
-  });
-  const { failed } = await clients([file(a)]);
-  expect(failed).toEqual(
-    new Map([[SERVICE, "the client would declare ThingInput more than once"]]),
-  );
-});
-
 const awsFixture = (id: string, parts: Partial<Blueprint> = {}) =>
   blueprint(id, {
     provider: "AWS",
@@ -498,13 +453,15 @@ test("an AWS service's client has a camelCase method for each call, which sends 
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
   const source = generated.get("blueprints/aws/fixture.ts")!;
-  expect(source).toContain("export class FixtureThings {");
+  expect(source).toContain(
+    "export class FixtureThings extends AwsClient<SdkClient> {",
+  );
   // A path that names a list entry makes its member a list.
   expect(source).toContain(
     "type DescribeThingsInput = { ids?: Array<string>; limit?: number };",
   );
   expect(source.replace(/\s+/g, " ")).toContain(
-    "(input, options) => this.#client.describeThings(input as never, options),",
+    "(sdk, input, options) => sdk.describeThings(input as never, options),",
   );
   expect(source).toContain(
     "describeThings(input: never, options?: CallOptions): Promise<unknown>;",

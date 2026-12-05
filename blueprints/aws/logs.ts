@@ -1,22 +1,8 @@
 // Generated from the blueprints of aws/logs by `pok generate`. Do not edit.
 
 import type { BlueprintError } from "@notation/blueprints-core";
-import {
-  type AwsCallMetadata,
-  clientMethod,
-  tagged,
-} from "@notation/blueprints-core/internal";
-import type {
-  LogGroupClass,
-  LogGroupRetentionInDays,
-  LogGroupDataProtectionStatus,
-  LogGroupIndexPolicySource,
-  LogGroupTransformerTransformerConfigListToMapFlattenedElement,
-  LogGroupTransformerTransformerConfigParseToOCSFEventSource,
-  LogGroupTransformerTransformerConfigParseToOCSFOcsfVersion,
-  LogGroupTransformerTransformerConfigTypeConverterEntriesType,
-  LogGroupInheritedProperties,
-} from "./logs/log-group.ts";
+import { AwsClient, type CallOptions, serviceMethod } from "./client.ts";
+import type * as logGroup from "./logs/log-group.ts";
 
 // The errors that the blueprints list for each call. A method looks up
 // the error that its call throws in them.
@@ -1199,7 +1185,7 @@ type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
 
 type CreateLogGroupInput = {
   logGroupName: string;
-  logGroupClass?: LogGroupClass;
+  logGroupClass?: logGroup.LogGroupClass;
   kmsKeyId?: string;
   tags?: Record<string, string>;
   deletionProtectionEnabled?: boolean;
@@ -1222,16 +1208,16 @@ type DescribeLogGroupsOutput = {
   logGroups: Array<{
     logGroupName: string;
     creationTime: number;
-    retentionInDays?: LogGroupRetentionInDays;
+    retentionInDays?: logGroup.LogGroupRetentionInDays;
     retentionPolicyName?: string;
     metricFilterCount: number;
     arn: string;
     logGroupArn: string;
     storedBytes: number;
     kmsKeyId?: string;
-    dataProtectionStatus?: LogGroupDataProtectionStatus;
-    inheritedProperties?: Array<LogGroupInheritedProperties>;
-    logGroupClass: LogGroupClass;
+    dataProtectionStatus?: logGroup.LogGroupDataProtectionStatus;
+    inheritedProperties?: Array<logGroup.LogGroupInheritedProperties>;
+    logGroupClass: logGroup.LogGroupClass;
     deletionProtectionEnabled: boolean;
     bearerTokenAuthenticationEnabled: boolean;
   }>;
@@ -1254,7 +1240,7 @@ type ListLogGroupsOutput = {
   logGroups: Array<{
     logGroupName: string;
     logGroupArn: string;
-    logGroupClass: LogGroupClass;
+    logGroupClass: logGroup.LogGroupClass;
   }>;
   nextToken: string;
 };
@@ -1265,7 +1251,7 @@ type DeleteLogGroupOutput = {};
 
 type PutRetentionPolicyInput = {
   logGroupName?: string;
-  retentionInDays?: LogGroupRetentionInDays;
+  retentionInDays?: logGroup.LogGroupRetentionInDays;
 };
 
 type PutRetentionPolicyOutput = {};
@@ -1348,7 +1334,7 @@ type PutIndexPolicyOutput = {
     logGroupIdentifier: string;
     policyDocument?: string;
     lastUpdateTime: number;
-    source: LogGroupIndexPolicySource;
+    source: logGroup.LogGroupIndexPolicySource;
     policyName: string;
   };
 };
@@ -1363,7 +1349,7 @@ type DescribeIndexPoliciesOutput = {
     logGroupIdentifier: string;
     policyDocument?: string;
     lastUpdateTime: number;
-    source: LogGroupIndexPolicySource;
+    source: logGroup.LogGroupIndexPolicySource;
     policyName: string;
   }>;
   nextToken: string;
@@ -1414,7 +1400,7 @@ type PutTransformerInput = {
       valueKey?: string;
       target?: string;
       flatten?: boolean;
-      flattenedElement?: LogGroupTransformerTransformerConfigListToMapFlattenedElement;
+      flattenedElement?: logGroup.LogGroupTransformerTransformerConfigListToMapFlattenedElement;
     };
     lowerCaseString?: { withKeys: Array<string> };
     moveKeys?: {
@@ -1438,8 +1424,8 @@ type PutTransformerInput = {
     parseRoute53?: { source?: string };
     parseToOCSF?: {
       source?: string;
-      eventSource: LogGroupTransformerTransformerConfigParseToOCSFEventSource;
-      ocsfVersion: LogGroupTransformerTransformerConfigParseToOCSFOcsfVersion;
+      eventSource: logGroup.LogGroupTransformerTransformerConfigParseToOCSFEventSource;
+      ocsfVersion: logGroup.LogGroupTransformerTransformerConfigParseToOCSFOcsfVersion;
       mappingVersion?: string;
     };
     parsePostgres?: { source?: string };
@@ -1460,7 +1446,7 @@ type PutTransformerInput = {
     typeConverter?: {
       entries: Array<{
         key: string;
-        type: LogGroupTransformerTransformerConfigTypeConverterEntriesType;
+        type: logGroup.LogGroupTransformerTransformerConfigTypeConverterEntriesType;
       }>;
     };
     upperCaseString?: { withKeys: Array<string> };
@@ -1512,7 +1498,7 @@ type GetTransformerOutput = {
       valueKey?: string;
       target?: string;
       flatten: boolean;
-      flattenedElement?: LogGroupTransformerTransformerConfigListToMapFlattenedElement;
+      flattenedElement?: logGroup.LogGroupTransformerTransformerConfigListToMapFlattenedElement;
     };
     lowerCaseString?: { withKeys: Array<string> };
     moveKeys?: {
@@ -1536,8 +1522,8 @@ type GetTransformerOutput = {
     parseRoute53?: { source?: string };
     parseToOCSF?: {
       source?: string;
-      eventSource: LogGroupTransformerTransformerConfigParseToOCSFEventSource;
-      ocsfVersion: LogGroupTransformerTransformerConfigParseToOCSFOcsfVersion;
+      eventSource: logGroup.LogGroupTransformerTransformerConfigParseToOCSFEventSource;
+      ocsfVersion: logGroup.LogGroupTransformerTransformerConfigParseToOCSFOcsfVersion;
       mappingVersion?: string;
     };
     parsePostgres?: { source?: string };
@@ -1558,7 +1544,7 @@ type GetTransformerOutput = {
     typeConverter?: {
       entries: Array<{
         key: string;
-        type: LogGroupTransformerTransformerConfigTypeConverterEntriesType;
+        type: logGroup.LogGroupTransformerTransformerConfigTypeConverterEntriesType;
       }>;
     };
     upperCaseString?: { withKeys: Array<string> };
@@ -1614,9 +1600,6 @@ type DeleteResourcePolicyInput = {
 
 type DeleteResourcePolicyOutput = {};
 
-/** The options of one call, as the AWS SDK takes them. */
-type CallOptions = { abortSignal?: AbortSignal; requestTimeout?: number };
-
 // The input is `never`, so that the SDK's input types aren't compared with
 // the blueprints'. A blueprint doesn't say which members a call requires
 // unless the call creates or changes the field, and the SDK requires more,
@@ -1668,24 +1651,7 @@ type SdkClient = {
   deleteResourcePolicy(input: never, options?: CallOptions): Promise<unknown>;
 };
 
-// The details of a failed call. An AWS SDK error has `$metadata`. Any other
-// error, such as a missing credential, has no code or status.
-function metadata(name: string, error: unknown): AwsCallMetadata {
-  const e = error as {
-    name?: unknown;
-    $metadata?: { httpStatusCode?: unknown };
-  } | null;
-  const answered = typeof e === "object" && e !== null && "$metadata" in e;
-  const status = e?.$metadata?.httpStatusCode;
-  return {
-    provider: "AWS",
-    service: "logs",
-    call: name,
-    command: `${name}Command`,
-    ...(answered && typeof e.name === "string" && { code: e.name }),
-    ...(answered && typeof status === "number" && { status }),
-  };
-}
+const method = serviceMethod<SdkClient>("logs");
 
 /**
  * A client of AWS CloudWatch Logs. It sends each call with an AWS SDK v3 `CloudWatchLogs`
@@ -1694,269 +1660,283 @@ function metadata(name: string, error: unknown): AwsCallMetadata {
  * blueprint error, which `matchError` reads, and the details of the call,
  * which `errorMetadata` reads.
  */
-export class CloudWatchLogs {
-  readonly #client: SdkClient;
-
-  constructor(options: { client: SdkClient }) {
-    this.#client = options.client;
-  }
-
-  #method<Input, Output, E extends BlueprintError>(
-    name: string,
-    errors: readonly BlueprintError[],
-    send: (input: Input, options?: CallOptions) => Promise<unknown>,
-  ) {
-    const id = `aws/logs ${name}`;
-    return clientMethod<Input, Output, E, CallOptions>(id, (input, options) =>
-      tagged(
-        id,
-        errors,
-        (error) => metadata(name, error),
-        () => send(input, options) as Promise<Output>,
-      ),
-    );
-  }
-
+export class CloudWatchLogs extends AwsClient<SdkClient> {
   /** `CreateLogGroup` */
-  readonly createLogGroup = this.#method<
+  readonly createLogGroup = method<
     CreateLogGroupInput,
     CreateLogGroupOutput,
     Errors<"createLogGroup">
-  >("CreateLogGroup", errors.createLogGroup, (input, options) =>
-    this.#client.createLogGroup(input as never, options),
+  >(this, "CreateLogGroup", errors.createLogGroup, (sdk, input, options) =>
+    sdk.createLogGroup(input as never, options),
   );
 
   /** `DescribeLogGroups` */
-  readonly describeLogGroups = this.#method<
+  readonly describeLogGroups = method<
     DescribeLogGroupsInput,
     DescribeLogGroupsOutput,
     Errors<"describeLogGroups">
-  >("DescribeLogGroups", errors.describeLogGroups, (input, options) =>
-    this.#client.describeLogGroups(input as never, options),
+  >(
+    this,
+    "DescribeLogGroups",
+    errors.describeLogGroups,
+    (sdk, input, options) => sdk.describeLogGroups(input as never, options),
   );
 
   /** `ListLogGroups` */
-  readonly listLogGroups = this.#method<
+  readonly listLogGroups = method<
     ListLogGroupsInput,
     ListLogGroupsOutput,
     Errors<"listLogGroups">
-  >("ListLogGroups", errors.listLogGroups, (input, options) =>
-    this.#client.listLogGroups(input as never, options),
+  >(this, "ListLogGroups", errors.listLogGroups, (sdk, input, options) =>
+    sdk.listLogGroups(input as never, options),
   );
 
   /** `DeleteLogGroup` */
-  readonly deleteLogGroup = this.#method<
+  readonly deleteLogGroup = method<
     DeleteLogGroupInput,
     DeleteLogGroupOutput,
     Errors<"deleteLogGroup">
-  >("DeleteLogGroup", errors.deleteLogGroup, (input, options) =>
-    this.#client.deleteLogGroup(input as never, options),
+  >(this, "DeleteLogGroup", errors.deleteLogGroup, (sdk, input, options) =>
+    sdk.deleteLogGroup(input as never, options),
   );
 
   /** `PutRetentionPolicy` */
-  readonly putRetentionPolicy = this.#method<
+  readonly putRetentionPolicy = method<
     PutRetentionPolicyInput,
     PutRetentionPolicyOutput,
     Errors<"putRetentionPolicy">
-  >("PutRetentionPolicy", errors.putRetentionPolicy, (input, options) =>
-    this.#client.putRetentionPolicy(input as never, options),
+  >(
+    this,
+    "PutRetentionPolicy",
+    errors.putRetentionPolicy,
+    (sdk, input, options) => sdk.putRetentionPolicy(input as never, options),
   );
 
   /** `DeleteRetentionPolicy` */
-  readonly deleteRetentionPolicy = this.#method<
+  readonly deleteRetentionPolicy = method<
     DeleteRetentionPolicyInput,
     DeleteRetentionPolicyOutput,
     Errors<"deleteRetentionPolicy">
-  >("DeleteRetentionPolicy", errors.deleteRetentionPolicy, (input, options) =>
-    this.#client.deleteRetentionPolicy(input as never, options),
+  >(
+    this,
+    "DeleteRetentionPolicy",
+    errors.deleteRetentionPolicy,
+    (sdk, input, options) => sdk.deleteRetentionPolicy(input as never, options),
   );
 
   /** `AssociateKmsKey` */
-  readonly associateKmsKey = this.#method<
+  readonly associateKmsKey = method<
     AssociateKmsKeyInput,
     AssociateKmsKeyOutput,
     Errors<"associateKmsKey">
-  >("AssociateKmsKey", errors.associateKmsKey, (input, options) =>
-    this.#client.associateKmsKey(input as never, options),
+  >(this, "AssociateKmsKey", errors.associateKmsKey, (sdk, input, options) =>
+    sdk.associateKmsKey(input as never, options),
   );
 
   /** `DisassociateKmsKey` */
-  readonly disassociateKmsKey = this.#method<
+  readonly disassociateKmsKey = method<
     DisassociateKmsKeyInput,
     DisassociateKmsKeyOutput,
     Errors<"disassociateKmsKey">
-  >("DisassociateKmsKey", errors.disassociateKmsKey, (input, options) =>
-    this.#client.disassociateKmsKey(input as never, options),
+  >(
+    this,
+    "DisassociateKmsKey",
+    errors.disassociateKmsKey,
+    (sdk, input, options) => sdk.disassociateKmsKey(input as never, options),
   );
 
   /** `TagResource` */
-  readonly tagResource = this.#method<
+  readonly tagResource = method<
     TagResourceInput,
     TagResourceOutput,
     Errors<"tagResource">
-  >("TagResource", errors.tagResource, (input, options) =>
-    this.#client.tagResource(input as never, options),
+  >(this, "TagResource", errors.tagResource, (sdk, input, options) =>
+    sdk.tagResource(input as never, options),
   );
 
   /** `UntagResource` */
-  readonly untagResource = this.#method<
+  readonly untagResource = method<
     UntagResourceInput,
     UntagResourceOutput,
     Errors<"untagResource">
-  >("UntagResource", errors.untagResource, (input, options) =>
-    this.#client.untagResource(input as never, options),
+  >(this, "UntagResource", errors.untagResource, (sdk, input, options) =>
+    sdk.untagResource(input as never, options),
   );
 
   /** `ListTagsForResource` */
-  readonly listTagsForResource = this.#method<
+  readonly listTagsForResource = method<
     ListTagsForResourceInput,
     ListTagsForResourceOutput,
     Errors<"listTagsForResource">
-  >("ListTagsForResource", errors.listTagsForResource, (input, options) =>
-    this.#client.listTagsForResource(input as never, options),
+  >(
+    this,
+    "ListTagsForResource",
+    errors.listTagsForResource,
+    (sdk, input, options) => sdk.listTagsForResource(input as never, options),
   );
 
   /** `PutLogGroupDeletionProtection` */
-  readonly putLogGroupDeletionProtection = this.#method<
+  readonly putLogGroupDeletionProtection = method<
     PutLogGroupDeletionProtectionInput,
     PutLogGroupDeletionProtectionOutput,
     Errors<"putLogGroupDeletionProtection">
   >(
+    this,
     "PutLogGroupDeletionProtection",
     errors.putLogGroupDeletionProtection,
-    (input, options) =>
-      this.#client.putLogGroupDeletionProtection(input as never, options),
+    (sdk, input, options) =>
+      sdk.putLogGroupDeletionProtection(input as never, options),
   );
 
   /** `PutBearerTokenAuthentication` */
-  readonly putBearerTokenAuthentication = this.#method<
+  readonly putBearerTokenAuthentication = method<
     PutBearerTokenAuthenticationInput,
     PutBearerTokenAuthenticationOutput,
     Errors<"putBearerTokenAuthentication">
   >(
+    this,
     "PutBearerTokenAuthentication",
     errors.putBearerTokenAuthentication,
-    (input, options) =>
-      this.#client.putBearerTokenAuthentication(input as never, options),
+    (sdk, input, options) =>
+      sdk.putBearerTokenAuthentication(input as never, options),
   );
 
   /** `PutDataProtectionPolicy` */
-  readonly putDataProtectionPolicy = this.#method<
+  readonly putDataProtectionPolicy = method<
     PutDataProtectionPolicyInput,
     PutDataProtectionPolicyOutput,
     Errors<"putDataProtectionPolicy">
   >(
+    this,
     "PutDataProtectionPolicy",
     errors.putDataProtectionPolicy,
-    (input, options) =>
-      this.#client.putDataProtectionPolicy(input as never, options),
+    (sdk, input, options) =>
+      sdk.putDataProtectionPolicy(input as never, options),
   );
 
   /** `GetDataProtectionPolicy` */
-  readonly getDataProtectionPolicy = this.#method<
+  readonly getDataProtectionPolicy = method<
     GetDataProtectionPolicyInput,
     GetDataProtectionPolicyOutput,
     Errors<"getDataProtectionPolicy">
   >(
+    this,
     "GetDataProtectionPolicy",
     errors.getDataProtectionPolicy,
-    (input, options) =>
-      this.#client.getDataProtectionPolicy(input as never, options),
+    (sdk, input, options) =>
+      sdk.getDataProtectionPolicy(input as never, options),
   );
 
   /** `DeleteDataProtectionPolicy` */
-  readonly deleteDataProtectionPolicy = this.#method<
+  readonly deleteDataProtectionPolicy = method<
     DeleteDataProtectionPolicyInput,
     DeleteDataProtectionPolicyOutput,
     Errors<"deleteDataProtectionPolicy">
   >(
+    this,
     "DeleteDataProtectionPolicy",
     errors.deleteDataProtectionPolicy,
-    (input, options) =>
-      this.#client.deleteDataProtectionPolicy(input as never, options),
+    (sdk, input, options) =>
+      sdk.deleteDataProtectionPolicy(input as never, options),
   );
 
   /** `PutIndexPolicy` */
-  readonly putIndexPolicy = this.#method<
+  readonly putIndexPolicy = method<
     PutIndexPolicyInput,
     PutIndexPolicyOutput,
     Errors<"putIndexPolicy">
-  >("PutIndexPolicy", errors.putIndexPolicy, (input, options) =>
-    this.#client.putIndexPolicy(input as never, options),
+  >(this, "PutIndexPolicy", errors.putIndexPolicy, (sdk, input, options) =>
+    sdk.putIndexPolicy(input as never, options),
   );
 
   /** `DescribeIndexPolicies` */
-  readonly describeIndexPolicies = this.#method<
+  readonly describeIndexPolicies = method<
     DescribeIndexPoliciesInput,
     DescribeIndexPoliciesOutput,
     Errors<"describeIndexPolicies">
-  >("DescribeIndexPolicies", errors.describeIndexPolicies, (input, options) =>
-    this.#client.describeIndexPolicies(input as never, options),
+  >(
+    this,
+    "DescribeIndexPolicies",
+    errors.describeIndexPolicies,
+    (sdk, input, options) => sdk.describeIndexPolicies(input as never, options),
   );
 
   /** `DeleteIndexPolicy` */
-  readonly deleteIndexPolicy = this.#method<
+  readonly deleteIndexPolicy = method<
     DeleteIndexPolicyInput,
     DeleteIndexPolicyOutput,
     Errors<"deleteIndexPolicy">
-  >("DeleteIndexPolicy", errors.deleteIndexPolicy, (input, options) =>
-    this.#client.deleteIndexPolicy(input as never, options),
+  >(
+    this,
+    "DeleteIndexPolicy",
+    errors.deleteIndexPolicy,
+    (sdk, input, options) => sdk.deleteIndexPolicy(input as never, options),
   );
 
   /** `PutTransformer` */
-  readonly putTransformer = this.#method<
+  readonly putTransformer = method<
     PutTransformerInput,
     PutTransformerOutput,
     Errors<"putTransformer">
-  >("PutTransformer", errors.putTransformer, (input, options) =>
-    this.#client.putTransformer(input as never, options),
+  >(this, "PutTransformer", errors.putTransformer, (sdk, input, options) =>
+    sdk.putTransformer(input as never, options),
   );
 
   /** `GetTransformer` */
-  readonly getTransformer = this.#method<
+  readonly getTransformer = method<
     GetTransformerInput,
     GetTransformerOutput,
     Errors<"getTransformer">
-  >("GetTransformer", errors.getTransformer, (input, options) =>
-    this.#client.getTransformer(input as never, options),
+  >(this, "GetTransformer", errors.getTransformer, (sdk, input, options) =>
+    sdk.getTransformer(input as never, options),
   );
 
   /** `DeleteTransformer` */
-  readonly deleteTransformer = this.#method<
+  readonly deleteTransformer = method<
     DeleteTransformerInput,
     DeleteTransformerOutput,
     Errors<"deleteTransformer">
-  >("DeleteTransformer", errors.deleteTransformer, (input, options) =>
-    this.#client.deleteTransformer(input as never, options),
+  >(
+    this,
+    "DeleteTransformer",
+    errors.deleteTransformer,
+    (sdk, input, options) => sdk.deleteTransformer(input as never, options),
   );
 
   /** `PutResourcePolicy` */
-  readonly putResourcePolicy = this.#method<
+  readonly putResourcePolicy = method<
     PutResourcePolicyInput,
     PutResourcePolicyOutput,
     Errors<"putResourcePolicy">
-  >("PutResourcePolicy", errors.putResourcePolicy, (input, options) =>
-    this.#client.putResourcePolicy(input as never, options),
+  >(
+    this,
+    "PutResourcePolicy",
+    errors.putResourcePolicy,
+    (sdk, input, options) => sdk.putResourcePolicy(input as never, options),
   );
 
   /** `DescribeResourcePolicies` */
-  readonly describeResourcePolicies = this.#method<
+  readonly describeResourcePolicies = method<
     DescribeResourcePoliciesInput,
     DescribeResourcePoliciesOutput,
     Errors<"describeResourcePolicies">
   >(
+    this,
     "DescribeResourcePolicies",
     errors.describeResourcePolicies,
-    (input, options) =>
-      this.#client.describeResourcePolicies(input as never, options),
+    (sdk, input, options) =>
+      sdk.describeResourcePolicies(input as never, options),
   );
 
   /** `DeleteResourcePolicy` */
-  readonly deleteResourcePolicy = this.#method<
+  readonly deleteResourcePolicy = method<
     DeleteResourcePolicyInput,
     DeleteResourcePolicyOutput,
     Errors<"deleteResourcePolicy">
-  >("DeleteResourcePolicy", errors.deleteResourcePolicy, (input, options) =>
-    this.#client.deleteResourcePolicy(input as never, options),
+  >(
+    this,
+    "DeleteResourcePolicy",
+    errors.deleteResourcePolicy,
+    (sdk, input, options) => sdk.deleteResourcePolicy(input as never, options),
   );
 }

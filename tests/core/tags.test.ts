@@ -7,9 +7,8 @@ import {
   matchError,
 } from "@notation/blueprints-core";
 import {
-  type ErrorMetadata,
+  type CallDetails,
   clientMethod,
-  tagError,
 } from "@notation/blueprints-core/internal";
 
 const notFound = {
@@ -33,46 +32,63 @@ const logErrors = [busy] as const;
 
 type Bucket = { name: string };
 
-const deleteBucket = clientMethod<Bucket, void, (typeof deleteErrors)[number]>(
-  "cloudflare/r2 DELETE /buckets/{name}",
-  async () => {},
-);
-const createBucket = clientMethod<
-  Bucket,
-  Bucket,
-  (typeof createErrors)[number]
->("cloudflare/r2 POST /buckets", async (input) => input);
-const createLogGroup = clientMethod<
-  { logGroupName: string },
-  {},
-  (typeof logErrors)[number]
->("aws/logs CreateLogGroup", async () => ({}));
+const noDetails = (): CallDetails => ({
+  provider: "AWS",
+  service: "test",
+  call: "x",
+  command: "xCommand",
+});
 
-const http = (call: string, status: number, code: string): ErrorMetadata => ({
+const deleteBucket = clientMethod(
+  "cloudflare/r2 DELETE /buckets/{name}",
+  deleteErrors,
+  noDetails,
+  async (_input: Bucket) => {},
+);
+const createBucket = clientMethod(
+  "cloudflare/r2 POST /buckets",
+  createErrors,
+  noDetails,
+  async (input: Bucket) => input,
+);
+const createLogGroup = clientMethod(
+  "aws/logs CreateLogGroup",
+  logErrors,
+  noDetails,
+  async (_input: { logGroupName: string }): Promise<{}> => ({}),
+);
+
+const http = (call: string): CallDetails => ({
   provider: "Cloudflare",
   service: "r2",
   call,
   method: call.split(" ")[0]!,
   path: "/buckets/b",
-  status,
-  code,
 });
 
-// Tags `error` as a generated client does after its call threw it.
-function tag(
+// Throws `error` from a client method of `call`, which tags it with `details`
+// and the code and status that the error has, and returns the error.
+async function tag(
   error: unknown,
   call: string,
   entries: readonly BlueprintError[],
-  metadata: ErrorMetadata,
+  details: CallDetails,
 ) {
-  tagError(error, { call, error: match(entries, error), metadata });
-  return error;
+  const method = clientMethod(
+    call,
+    entries,
+    () => details,
+    async () => {
+      throw error;
+    },
+  );
+  return method(undefined).catch((e: unknown) => e);
 }
 
 const cloudflare = (status: number, code: string, message: string) =>
   Object.assign(new Error(message), { status, code });
 
-test("a tagged error keeps its class, message and own keys", () => {
+test("a tagged error keeps its class, message and properties", async () => {
   class ProviderError extends Error {
     constructor(
       message: string,
@@ -88,67 +104,64 @@ test("a tagged error keeps its class, message and own keys", () => {
     "10008",
   );
   const keys = Object.keys(error);
-  tag(
+  await tag(
     error,
     "cloudflare/r2 DELETE /buckets/{name}",
     deleteErrors,
-    http("DELETE /buckets/{name}", 409, "10008"),
+    http("DELETE /buckets/{name}"),
   );
   expect(error).toBeInstanceOf(ProviderError);
   expect(error.message).toBe(
     "The bucket you tried to delete (b) is not empty.",
   );
   expect(Object.keys(error)).toEqual(keys);
+  expect(Object.getOwnPropertySymbols(error)).toEqual([]);
   expect(JSON.stringify(error)).toBe(
     JSON.stringify({ status: 409, code: "10008" }),
   );
   expect(matchError(error)).toEqual(notEmpty);
 });
 
-test("a frozen error is tagged without changing it", () => {
+test("a frozen error is tagged without changing it", async () => {
   const error = Object.freeze(
     cloudflare(404, "10006", "The specified bucket does not exist."),
   );
-  tag(
+  await tag(
     error,
     "cloudflare/r2 DELETE /buckets/{name}",
     deleteErrors,
-    http("DELETE /buckets/{name}", 404, "10006"),
+    http("DELETE /buckets/{name}"),
   );
   expect(Object.isFrozen(error)).toBe(true);
   expect(matchError(error)).toEqual(notFound);
   expect(errorMetadata(error)).toMatchObject({ status: 404, code: "10006" });
 });
 
-test("a value that isn't an object can't be tagged", () => {
-  tagError("failed", {
-    call: "x",
-    error: notFound,
-    metadata: http("GET /", 404, "1"),
-  });
+test("a value that isn't an object can't be tagged", async () => {
+  expect(await tag("failed", "x", deleteErrors, http("GET /"))).toBe("failed");
   expect(matchError("failed")).toBeUndefined();
   expect(errorMetadata("failed")).toBeUndefined();
   expect(matchError(undefined)).toBeUndefined();
 });
 
-test("an error that matched no blueprint error has no match, but has metadata", () => {
-  const error = tag(
+test("an error that matched no blueprint error has no match, but has metadata", async () => {
+  const error = await tag(
     cloudflare(500, "1", "Internal error"),
     "cloudflare/r2 DELETE /buckets/{name}",
     deleteErrors,
-    http("DELETE /buckets/{name}", 500, "1"),
+    http("DELETE /buckets/{name}"),
   );
   expect(matchError(error)).toBeUndefined();
   expect(matchError(error, deleteBucket)).toBeUndefined();
   expect(errorMetadata(error)?.call).toBe("DELETE /buckets/{name}");
 });
 
-test("matchError with a call reads only that call's tags", () => {
-  const error = tag(
+test("matchError with a call reads only that call's tags", async () => {
+  const error = await tag(
     cloudflare(404, "10006", "The specified bucket does not exist."),
     "cloudflare/r2 DELETE /buckets/{name}",
     deleteErrors,
-    http("DELETE /buckets/{name}", 404, "10006"),
+    http("DELETE /buckets/{name}"),
   );
   expect(matchError(error, deleteBucket)).toEqual(notFound);
   expect(matchError(error, createBucket)).toBeUndefined();
@@ -195,27 +208,29 @@ test("a client method carries its input, output and errors in its type", () => {
   expectTypeOf<Errors<typeof createBucket>>().toEqualTypeOf<typeof exists>();
 });
 
-test("errorMetadata reads the metadata of an AWS command", () => {
-  const metadata: ErrorMetadata = {
+test("errorMetadata reads the metadata of an AWS command, with the code and status of the SDK's error", async () => {
+  const details: CallDetails = {
     provider: "AWS",
     service: "logs",
     call: "CreateLogGroup",
     command: "CreateLogGroupCommand",
-    code: "OperationAbortedException",
-    status: 400,
   };
   const error = Object.assign(new Error("A conflicting operation"), {
     name: "OperationAbortedException",
     $metadata: { httpStatusCode: 400 },
   });
-  tag(error, "aws/logs CreateLogGroup", logErrors, metadata);
-  expect(errorMetadata(error)).toEqual(metadata);
+  await tag(error, "aws/logs CreateLogGroup", logErrors, details);
+  expect(errorMetadata(error)).toEqual({
+    ...details,
+    code: "OperationAbortedException",
+    status: 400,
+  });
   expect(matchError(error, createLogGroup)).toEqual(busy);
 });
 
-test("errorMetadata follows the chain of causes of a wrapped error", () => {
-  const metadata = http("DELETE /buckets/{name}", 409, "10008");
-  const original = tag(
+test("errorMetadata follows the chain of causes of a wrapped error", async () => {
+  const details = http("DELETE /buckets/{name}");
+  const original = await tag(
     cloudflare(
       409,
       "10008",
@@ -223,12 +238,16 @@ test("errorMetadata follows the chain of causes of a wrapped error", () => {
     ),
     "cloudflare/r2 DELETE /buckets/{name}",
     deleteErrors,
-    metadata,
+    details,
   );
   const wrapped = new Error("Empty the bucket first", {
     cause: new Error("Can't delete", { cause: original }),
   });
-  expect(errorMetadata(wrapped)).toEqual(metadata);
+  expect(errorMetadata(wrapped)).toEqual({
+    ...details,
+    status: 409,
+    code: "10008",
+  });
   // matchError reads only the error it is given.
   expect(matchError(wrapped)).toBeUndefined();
 });
@@ -240,12 +259,25 @@ test("errorMetadata stops at a cycle of causes", () => {
   expect(errorMetadata(a)).toBeUndefined();
 });
 
+test("an error without a status is tagged without its code", async () => {
+  const details = http("GET /");
+  const error = await tag(
+    Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }),
+    "x",
+    deleteErrors,
+    details,
+  );
+  expect(errorMetadata(error)).toEqual(details);
+});
+
 test("a tag written by another copy of the package is read", () => {
-  const error = new Error("x");
-  const metadata = http("GET /", 500, "1");
-  Object.defineProperty(error, Symbol.for("@notation/blueprints-core/tag"), {
-    value: { call: "other", error: notFound, metadata },
-  });
+  const error = Object.freeze(new Error("x"));
+  const metadata = http("GET /");
+  const tags = (globalThis as Record<symbol, WeakMap<object, unknown>>)[
+    Symbol.for("@notation/blueprints-core/tags")
+  ]!;
+  tags.set(error, { call: "other", error: notFound, metadata });
   expect(matchError(error)).toEqual(notFound);
   expect(errorMetadata(error)).toEqual(metadata);
+  expect(Object.getOwnPropertySymbols(error)).toEqual([]);
 });

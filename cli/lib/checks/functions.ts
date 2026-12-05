@@ -39,8 +39,8 @@ const sortedPlaces = (places: Map<string, string[]>) =>
 const types = ({ subject, call }: Listing) => {
   const values = new Map(
     [...valueTypes(subject.blueprint)].map(([path, { literals }]) => {
-      const source = [...new Set(literals)].sort().join(" | ");
-      return [path, { name: source, source, literals }];
+      const name = [...new Set(literals)].sort().join(" | ");
+      return [path, { name, literals }];
     }),
   );
   const { blueprint } = subject;
@@ -58,9 +58,9 @@ const types = ({ subject, call }: Listing) => {
 // lists a call gives it the same input and output, and, for a REST call, the
 // same function name, and two calls don't share a function name. A REST call
 // has a generated function in every blueprint that lists it, or in none. The
-// service's client has one method for the call, with the types of the first
-// blueprint, so the method fits each blueprint. The subject gets the errors of
-// the groups that it is in.
+// client generator refuses a call that two blueprints list, until a method can
+// take the errors of each. The subject gets the errors of the groups that it is
+// in.
 export const functionsAgree: Check = (subject, all) => {
   const service = serviceIdOf(subject.blueprint.id);
   const listings = all
