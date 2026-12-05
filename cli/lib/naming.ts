@@ -18,8 +18,8 @@ export function hasValueType(field: { readonly values?: readonly string[] }) {
 
 /**
  * The name of the type of a field's values in its blueprint's `values`
- * module: the resource's name and the field's path, such as `BucketLocation` for
- * `location` in `Bucket`, or `BucketCorsRulesAllowedMethods` for
+ * module: the resource's name and the field's path, such as `BucketLocation`
+ * for `location` in `Bucket`, or `BucketCorsRulesAllowedMethods` for
  * `cors.rules[].allowed.methods`. The resource's name keeps the type from
  * having the name of a global, such as `Location`. A path whose first word is
  * the resource's name, such as `logGroupClass` in `LogGroup`, isn't given the
