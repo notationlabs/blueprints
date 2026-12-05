@@ -321,6 +321,27 @@ function responseOptional(blueprint: Blueprint, path: string, field: string) {
   });
 }
 
+// Whether a request can leave out each object or list on a path, such as
+// `source.provider`, that sends a field, such as `sippy.source.provider`. The
+// path's segments match the field and the fields that it is inside, from the
+// end, as in `responseOptional`. A segment is required when its field's
+// `required` names the call. Otherwise it is left undecided, so that the
+// object is optional when each of its members is.
+function requestOptional(
+  blueprint: Blueprint,
+  path: string,
+  field: string,
+  call: string,
+) {
+  const chain = fieldChain(blueprint, field);
+  const segments = path.split(".");
+  return segments.map((_, i) => {
+    const outer = chain[chain.length - (segments.length - i)];
+    const required = asArray(outer?.required).some((r) => r.call === call);
+    return i < segments.length - 1 && required ? false : undefined;
+  });
+}
+
 // What a name in a request carries: a field's path, or an unmapped type.
 const sourceOf = (send: Mapping | Unmapped) =>
   "field" in send ? `field ${send.field}` : `unmapped ${send.type}`;
@@ -367,7 +388,11 @@ export function requestOf(
         );
         const optional =
           inPlaces[0] !== "path" && sendIsOptional(send, field, !!nested, mode);
-        insert(root, send.path, { kind: "leaf", type, optional });
+        const outer =
+          "field" in send
+            ? requestOptional(blueprint, send.path, send.field, call.name)
+            : [];
+        insert(root, send.path, { kind: "leaf", type, optional }, outer);
       }
       continue;
     }
@@ -387,7 +412,7 @@ export function requestOf(
     );
     const optional =
       !inPlaces.includes("path") &&
-      sends.every((send) => sendIsOptional(send, field, !!nested, mode));
+      sendIsOptional(sends[0]!, field, !!nested, mode);
     insert(root, top, { kind: "leaf", type, optional });
   }
   return { places, type: render(root, mode) };
@@ -417,7 +442,11 @@ export function sdkRequestOf(
     const { type, field, nested } = mappingType(blueprint, send, mode, values);
     const optional = sendIsOptional(send, field, !!nested, mode);
     const path = send.path.replace(/\[\d+\]/g, "[]");
-    insert(root, path, { kind: "leaf", type, optional });
+    const outer =
+      "field" in send
+        ? requestOptional(blueprint, path, send.field, call.name)
+        : [];
+    insert(root, path, { kind: "leaf", type, optional }, outer);
   }
   return render(root, mode);
 }

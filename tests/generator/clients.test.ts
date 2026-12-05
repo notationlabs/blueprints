@@ -467,6 +467,33 @@ test("a field's required may name a call that sends the field, a field that it i
   ]);
 });
 
+test("an object that a call sends a field inside is required when the object's required names the call", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    fields: [
+      ...fields().slice(0, 2),
+      field("shape", {
+        type: "object",
+        required: [{ call: PUT }],
+        fields: [field("sides", { type: "integer" })],
+      }),
+    ],
+    calls: [
+      call(PUT, {
+        function: "putThing",
+        sends: [
+          ...getThing().sends,
+          { path: "shape.sides", field: "shape.sides" },
+        ],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  expect(generated.get(SERVICE)!.replace(/\s+/g, " ")).toContain(
+    "type PutThingInput = { account_id: string; id: string; shape: { sides?: number }; };",
+  );
+});
+
 test("required on a path in a call's returns is refused", () => {
   const a = fixture("cloudflare/fixture/a", {
     calls: [
