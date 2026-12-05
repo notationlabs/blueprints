@@ -12,7 +12,6 @@ import {
   type CallRequest,
   CloudflareError,
   CloudflareNetworkError,
-  methodOf,
 } from "./transport.ts";
 
 /** The options of a Cloudflare client. */
@@ -57,12 +56,13 @@ export class CloudflareClient {
 function details(service: string, name: string, error: unknown): CallDetails {
   const sent =
     error instanceof CloudflareError || error instanceof CloudflareNetworkError;
+  const [method, template] = name.split(" ");
   return {
     provider: "Cloudflare",
     service,
     call: name,
-    method: methodOf(name),
-    path: sent ? error.path : name.slice(methodOf(name).length + 1),
+    method,
+    path: sent ? error.path : template,
   };
 }
 
