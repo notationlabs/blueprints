@@ -38,7 +38,10 @@ interface CallMetadata {
 /** The details of a failed call to a REST API, such as Cloudflare's. */
 export interface HttpCallMetadata extends CallMetadata {
   readonly method: string;
-  /** The path that the request was sent to, with the values in place. */
+  /**
+   * The path that the request was sent to, with the values in place, or the
+   * call's path template when the error came before a request was sent.
+   */
   readonly path: string;
   /** Absent when the request failed before an answer arrived. */
   readonly status?: number;

@@ -312,20 +312,35 @@ test("a client method passes its token and signal to the transport", async () =>
   expect(new Headers(init.headers).get("authorization")).toBe("Bearer t");
 });
 
-test("an empty token, from the options or the environment, is a missing token", async () => {
+test("an empty or unset token in the environment is a missing token", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
   try {
-    await expect(call("GET /", {}, { token: "" })).rejects.toThrow(
-      "No Cloudflare API token",
-    );
     await expect(call("GET /")).rejects.toThrow("No Cloudflare API token");
-    await expect(
-      new R2({ token: () => "" }).listBuckets({ account_id: "a" }),
-    ).rejects.toThrow("No Cloudflare API token");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", undefined);
+    await expect(call("GET /")).rejects.toThrow("No Cloudflare API token");
   } finally {
     vi.unstubAllEnvs();
   }
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("an empty token from the options sends no Authorization header", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true,"result":[]}'));
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+  try {
+    await call("GET /", {}, { token: "" });
+    await new R2({ token: () => "" }).listBuckets({ account_id: "a" });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const [, init] of fetch.mock.calls as unknown as [
+    string,
+    RequestInit,
+  ][]) {
+    expect(new Headers(init.headers).has("authorization")).toBe(false);
+  }
 });

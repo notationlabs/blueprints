@@ -39,7 +39,10 @@ export interface CallRequest {
 }
 
 export interface CallOptions {
-  /** The API token. `CLOUDFLARE_API_TOKEN` from the environment by default. */
+  /**
+   * The API token. `CLOUDFLARE_API_TOKEN` from the environment by default. An
+   * empty token sends no Authorization header.
+   */
   token?: string;
   baseUrl?: string;
   /**
@@ -94,6 +97,8 @@ function firstError(body: unknown) {
   return typeof message === "string" ? { code, message } : undefined;
 }
 
+// The method of a call's name, such as `GET` in `GET /accounts/{account_id}`.
+// The method of a call's name, such as `GET` in `GET /accounts/{account_id}`.
 const methodOf = (call: string) => call.slice(0, call.indexOf(" "));
 
 /**
@@ -223,9 +228,12 @@ function retryAfter(header: string | null) {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : 5;
 }
 
-// An empty token, from the options or the environment, is missing too.
+// A token from the options is used as it is, so an empty one sends no
+// Authorization header. Only an empty or unset environment variable is a
+// missing token.
 function token(options: CallOptions) {
-  const token = options.token ?? env("CLOUDFLARE_API_TOKEN");
+  if (options.token !== undefined) return options.token;
+  const token = env("CLOUDFLARE_API_TOKEN");
   if (!token) throw new Error("No Cloudflare API token");
   return token;
 }
