@@ -315,13 +315,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -352,13 +345,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -387,13 +373,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -433,13 +412,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -472,6 +444,13 @@ export const errors = {
       message: "This operation is only supported on the Standard log class.",
     },
     {
+      kind: "retry",
+      code: "OperationAbortedException",
+      status: 400,
+      message:
+        "A conflicting operation is currently in progress against this resource. Please try again.",
+    },
+    {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
@@ -482,13 +461,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -525,13 +497,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -585,13 +550,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -620,13 +578,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -702,13 +653,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -743,13 +687,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -788,13 +725,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -824,13 +754,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -868,13 +791,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -928,13 +844,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -972,13 +881,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -1014,13 +916,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -1073,13 +968,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -1117,13 +1005,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -1159,13 +1040,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -1274,13 +1148,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -1318,13 +1185,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -1360,13 +1220,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -1414,13 +1267,6 @@ export const errors = {
       message: "The specified log group does not exist.",
     },
     {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
-    },
-    {
       kind: "permission",
       code: "AccessDeniedException",
       status: 400,
@@ -1449,13 +1295,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",
@@ -1500,13 +1339,6 @@ export const errors = {
       code: "ResourceNotFoundException",
       status: 400,
       message: "The specified log group does not exist.",
-    },
-    {
-      kind: "retry",
-      code: "OperationAbortedException",
-      status: 400,
-      message:
-        "A conflicting operation is currently in progress against this resource. Please try again.",
     },
     {
       kind: "permission",

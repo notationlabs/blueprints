@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
+import { uniqueErrors } from "../../cli/lib/checks/duplicates.ts";
+import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { callErrors } from "../../cli/lib/queries/errors.ts";
-import { blueprint, call, field } from "./fixtures.ts";
+import { blueprint, call, field, file } from "./fixtures.ts";
 
 const CREATE = "POST /things";
 const UPDATE = "PATCH /things/{id}";
@@ -266,4 +268,27 @@ test("an entry has callMayHaveApplied when its error in errors gives it, and a r
   expect("callMayHaveApplied" in JSON.parse(JSON.stringify(entries[3]))).toBe(
     false,
   );
+});
+
+test("two entries with the same code, status and message are refused on a call that both apply to, also when their kinds differ", () => {
+  const conflict = { code: "2", status: 409, message: "Busy." } as const;
+  const errorsOn = (retryCalls?: [string, ...string[]]) =>
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE), call(UPDATE)],
+            errors: [
+              { ...conflict, kind: "retry", calls: retryCalls },
+              { ...conflict, kind: "refused", calls: [UPDATE] },
+            ],
+          }),
+        ),
+      ),
+      [],
+    );
+  const error = `call ${UPDATE} has more than one entry for error 2 with status 409 and message "Busy.", of the kinds "retry", "refused"`;
+  expect(errorsOn()).toEqual([error]);
+  expect(errorsOn([CREATE, UPDATE])).toEqual([error]);
+  expect(errorsOn([CREATE])).toEqual([]);
 });
