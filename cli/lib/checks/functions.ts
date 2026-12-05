@@ -79,3 +79,15 @@ export const omittedWhenIsInReturns: Check = ({ blueprint }) =>
           `call ${call.name} sends ${send.path} with omittedWhen, which only a path in returns has`,
       ),
   );
+
+// `required` says that a call refuses a request without a name. A path in the
+// call's response is not in a request.
+export const requiredIsInSends: Check = ({ blueprint }) =>
+  blueprint.calls.flatMap((call) =>
+    call.returns
+      .filter((ret) => "required" in ret)
+      .map(
+        (ret) =>
+          `call ${call.name} returns ${ret.path} with required, which only a path in sends has`,
+      ),
+  );

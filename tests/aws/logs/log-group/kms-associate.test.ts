@@ -38,10 +38,10 @@ async function newGroup(label: string): Promise<string> {
 test("associate, replace and disassociate of a KMS key each show in the next DescribeLogGroups", async () => {
   const name = await newGroup("kms-associate");
 
-  await logs.associateKmsKey({ logGroupName: name, kmsKeyId: keyA.Arn });
+  await logs.associateKmsKey({ logGroupName: name, kmsKeyId: keyA.Arn! });
   expect((await read(name))!.kmsKeyId).toBe(keyA.Arn);
 
-  await logs.associateKmsKey({ logGroupName: name, kmsKeyId: keyB.Arn });
+  await logs.associateKmsKey({ logGroupName: name, kmsKeyId: keyB.Arn! });
   expect((await read(name))!.kmsKeyId).toBe(keyB.Arn);
 
   await logs.disassociateKmsKey({ logGroupName: name });
@@ -59,7 +59,7 @@ test("associate on a missing log group is refused with ResourceNotFoundException
   const error = await failure(
     logs.associateKmsKey({
       logGroupName: groupName("kms-missing"),
-      kmsKeyId: keyA.Arn,
+      kmsKeyId: keyA.Arn!,
     }),
   );
   expect(matchError(error, logs.associateKmsKey)).toEqual(missingGroup);
@@ -79,7 +79,7 @@ test("associate with both logGroupName and resourceIdentifier is refused with Va
     logs.associateKmsKey({
       logGroupName: name,
       resourceIdentifier: arn,
-      kmsKeyId: keyA.Arn,
+      kmsKeyId: keyA.Arn!,
     }),
   );
   expect(matchError(error, logs.associateKmsKey)).toEqual(invalidValidation);
@@ -95,7 +95,7 @@ test("associate refuses a key CloudWatch Logs can't use, a missing key and a key
   const denied = await createKey(account, { allowLogs: false });
   try {
     const name = await newGroup("kms-associate-refused");
-    await logs.associateKmsKey({ logGroupName: name, kmsKeyId: keyA.Arn });
+    await logs.associateKmsKey({ logGroupName: name, kmsKeyId: keyA.Arn! });
     const accessDenied = {
       kind: "invalid input",
       code: "AccessDeniedException",

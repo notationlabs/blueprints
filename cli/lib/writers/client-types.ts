@@ -13,7 +13,8 @@ import { nestedFields } from "../queries/fields.ts";
 /**
  * Which members of an object type are optional. In the resource, every member
  * is optional. In a call's request, a member is required when the field's
- * `required` names the call. In a response, a member is optional when the
+ * `required` names the call, or, for a name that maps no field, when the name
+ * has `required`. In a response, a member is optional when the
  * read can leave the field out, as `readMayOmit` says.
  */
 type Mode =
@@ -114,6 +115,17 @@ function isOptional(field: Field, nested: boolean, mode: Mode) {
     return !asArray(field.required).some((r) => r.call === mode.call);
   }
   return readMayOmit(field, nested);
+}
+
+// Whether a request can leave out a name in a call's `sends`.
+function sendIsOptional(
+  send: Mapping | Unmapped,
+  field: Field | undefined,
+  nested: boolean,
+  mode: Mode,
+) {
+  if (!field) return !("required" in send && send.required);
+  return isOptional(field, nested, mode);
 }
 
 // The fields of an object type. A response has only the fields that its call
@@ -354,9 +366,7 @@ export function requestOf(
           values,
         );
         const optional =
-          inPlaces[0] === "path"
-            ? false
-            : !field || isOptional(field, !!nested, mode);
+          inPlaces[0] !== "path" && sendIsOptional(send, field, !!nested, mode);
         insert(root, send.path, { kind: "leaf", type, optional });
       }
       continue;
@@ -377,7 +387,7 @@ export function requestOf(
     );
     const optional =
       !inPlaces.includes("path") &&
-      (!field || isOptional(field, !!nested, mode));
+      sends.every((send) => sendIsOptional(send, field, !!nested, mode));
     insert(root, top, { kind: "leaf", type, optional });
   }
   return { places, type: render(root, mode) };
@@ -405,7 +415,7 @@ export function sdkRequestOf(
       );
     }
     const { type, field, nested } = mappingType(blueprint, send, mode, values);
-    const optional = !field || isOptional(field, !!nested, mode);
+    const optional = sendIsOptional(send, field, !!nested, mode);
     const path = send.path.replace(/\[\d+\]/g, "[]");
     insert(root, path, { kind: "leaf", type, optional });
   }

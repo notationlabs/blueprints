@@ -13,6 +13,7 @@ import {
   callsHaveOneBlueprint,
   omittedWhenIsInReturns,
   pathParamsAreSent,
+  requiredIsInSends,
 } from "./functions.ts";
 import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
@@ -46,6 +47,7 @@ const CHECKS: Check[] = [
   callsHaveOneBlueprint,
   pathParamsAreSent,
   omittedWhenIsInReturns,
+  requiredIsInSends,
 ];
 
 /**

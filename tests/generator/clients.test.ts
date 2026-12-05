@@ -3,7 +3,9 @@ import type { Blueprint, Call } from "../../schema/index.d.ts";
 import {
   callsHaveOneBlueprint,
   omittedWhenIsInReturns,
+  requiredIsInSends,
 } from "../../cli/lib/checks/functions.ts";
+import { requiredCallsSend } from "../../cli/lib/checks/fields.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
@@ -366,4 +368,118 @@ test("an AWS service's client has a camelCase method for each call, which sends 
   expect(source).toContain(
     "describeThings(input: never, options?: CallOptions): Promise<unknown>;",
   );
+});
+
+test("a request member is required when the field's required names the call, even when the call doesn't set the field, or when an unmapped name has required", async () => {
+  const a = awsFixture("aws/fixture/a", {
+    fields: [
+      field("id", { role: "output", required: [{ call: "DeleteThing" }] }),
+      field("size", { type: "integer" }),
+    ],
+    calls: [
+      call("DescribeThings", {
+        sends: [{ path: "ids[0]", field: "id" }],
+        returns: [{ path: "things[].size", field: "size" }],
+      }),
+      call("DeleteThing", {
+        sends: [
+          { path: "thingId", field: "id" },
+          { path: "reason", type: "string", required: true },
+          { path: "note", type: "string" },
+        ],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  const source = generated
+    .get("blueprints/aws/fixture.ts")!
+    .replace(/\s+/g, " ");
+  expect(source).toContain(
+    "type DeleteThingInput = { thingId: string; reason: string; note?: string; };",
+  );
+  // Only the calls that the field's required names require it.
+  expect(source).toContain(
+    "type DescribeThingsInput = { ids?: Array<string> };",
+  );
+});
+
+test("a REST call's body or query member is required when the field's required names the call, or when an unmapped name has required", async () => {
+  const source = await putSource({
+    sends: [
+      ...getThing().sends,
+      { path: "size", field: "size" },
+      { path: "mode", type: "string", in: "query", required: true },
+    ],
+  });
+  expect(source).toContain(
+    "type PutThingInput = { account_id: string; id: string; size?: number; mode: string; };",
+  );
+  const a = fixture("cloudflare/fixture/a", {
+    fields: [
+      ...fields().slice(0, 2),
+      field("size", { type: "integer", required: [{ call: PUT }] }),
+    ],
+    calls: [
+      call(PUT, {
+        function: "putThing",
+        sends: [...getThing().sends, { path: "size", field: "size" }],
+      }),
+    ],
+  });
+  const { generated } = await clients([file(a)]);
+  expect(generated.get(SERVICE)!.replace(/\s+/g, " ")).toContain(
+    "type PutThingInput = { account_id: string; id: string; size: number };",
+  );
+});
+
+test("a field's required may name a call that sends the field, a field that it is inside or a field inside it, and no other call", () => {
+  const a = fixture("cloudflare/fixture/a", {
+    fields: [
+      field("account_id", { required: [{ call: GET }] }),
+      field("id", { required: [{ call: PUT }] }),
+      field("size", { type: "integer", required: [{ call: GET }] }),
+      field("spec", {
+        type: "object",
+        fields: [field("colour", { required: [{ call: PUT }] })],
+      }),
+      field("shape", {
+        type: "object",
+        required: [{ call: PUT }],
+        fields: [field("sides", { type: "integer" })],
+      }),
+    ],
+    calls: [
+      getThing(),
+      call(PUT, {
+        function: "putThing",
+        sends: [
+          ...getThing().sends,
+          { path: "spec", field: "spec" },
+          { path: "shape.sides", field: "shape.sides" },
+        ],
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  expect(requiredCallsSend(subject, [subject])).toEqual([
+    `field size.required[0].call names ${GET}, and its sends don't map the field`,
+  ]);
+});
+
+test("required on a path in a call's returns is refused", () => {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      getThing({
+        returns: [
+          { path: "result.size", field: "size" },
+          { path: "result.note", type: "string", required: true },
+        ],
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  expect(requiredIsInSends(subject, [subject])).toEqual([
+    `call ${GET} returns result.note with required, which only a path in sends has`,
+  ]);
 });

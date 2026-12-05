@@ -305,14 +305,14 @@ export interface Field {
    */
   role: "input" | "output";
   /**
-   * The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it.
+   * The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it. The calls include those that create or change the field, and those that send it for another purpose, such as a call that sends the identifier of the resource that it deletes.
    *
    * @minItems 1
    */
   required?: [
     {
       /**
-       * The call that refuses the request. It is one of the field's `createCall` or `changeCall`.
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
        */
       call: string;
       error?: ErrorRef;
@@ -320,7 +320,7 @@ export interface Field {
     },
     ...{
       /**
-       * The call that refuses the request. It is one of the field's `createCall` or `changeCall`.
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
        */
       call: string;
       error?: ErrorRef;
@@ -564,6 +564,10 @@ export interface Unmapped {
    * The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.
    */
   omittedWhen?: string;
+  /**
+   * The call refuses a request that leaves out the name. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.
+   */
+  required?: true;
   in?: RequestPart;
 }
 export interface Operation {

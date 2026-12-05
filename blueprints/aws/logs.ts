@@ -1252,22 +1252,22 @@ export type ListLogGroupsOutput = {
 };
 
 /** The input of the method `deleteLogGroup`. */
-export type DeleteLogGroupInput = { logGroupName?: string };
+export type DeleteLogGroupInput = { logGroupName: string };
 
 /** What the method `deleteLogGroup` returns. */
 export type DeleteLogGroupOutput = {};
 
 /** The input of the method `putRetentionPolicy`. */
 export type PutRetentionPolicyInput = {
-  logGroupName?: string;
-  retentionInDays?: logGroup.LogGroupRetentionInDays;
+  logGroupName: string;
+  retentionInDays: logGroup.LogGroupRetentionInDays;
 };
 
 /** What the method `putRetentionPolicy` returns. */
 export type PutRetentionPolicyOutput = {};
 
 /** The input of the method `deleteRetentionPolicy`. */
-export type DeleteRetentionPolicyInput = { logGroupName?: string };
+export type DeleteRetentionPolicyInput = { logGroupName: string };
 
 /** What the method `deleteRetentionPolicy` returns. */
 export type DeleteRetentionPolicyOutput = {};
@@ -1275,7 +1275,7 @@ export type DeleteRetentionPolicyOutput = {};
 /** The input of the method `associateKmsKey`. */
 export type AssociateKmsKeyInput = {
   logGroupName?: string;
-  kmsKeyId?: string;
+  kmsKeyId: string;
   resourceIdentifier?: string;
 };
 
@@ -1293,8 +1293,8 @@ export type DisassociateKmsKeyOutput = {};
 
 /** The input of the method `tagResource`. */
 export type TagResourceInput = {
-  resourceArn?: string;
-  tags?: Record<string, string>;
+  resourceArn: string;
+  tags: Record<string, string>;
 };
 
 /** What the method `tagResource` returns. */
@@ -1302,23 +1302,23 @@ export type TagResourceOutput = {};
 
 /** The input of the method `untagResource`. */
 export type UntagResourceInput = {
-  resourceArn?: string;
-  tagKeys?: Array<string>;
+  resourceArn: string;
+  tagKeys: Array<string>;
 };
 
 /** What the method `untagResource` returns. */
 export type UntagResourceOutput = {};
 
 /** The input of the method `listTagsForResource`. */
-export type ListTagsForResourceInput = { resourceArn?: string };
+export type ListTagsForResourceInput = { resourceArn: string };
 
 /** What the method `listTagsForResource` returns. */
 export type ListTagsForResourceOutput = { tags: Record<string, string> };
 
 /** The input of the method `putLogGroupDeletionProtection`. */
 export type PutLogGroupDeletionProtectionInput = {
-  logGroupIdentifier?: string;
-  deletionProtectionEnabled?: boolean;
+  logGroupIdentifier: string;
+  deletionProtectionEnabled: boolean;
 };
 
 /** What the method `putLogGroupDeletionProtection` returns. */
@@ -1326,8 +1326,8 @@ export type PutLogGroupDeletionProtectionOutput = {};
 
 /** The input of the method `putBearerTokenAuthentication`. */
 export type PutBearerTokenAuthenticationInput = {
-  logGroupIdentifier?: string;
-  bearerTokenAuthenticationEnabled?: boolean;
+  logGroupIdentifier: string;
+  bearerTokenAuthenticationEnabled: boolean;
 };
 
 /** What the method `putBearerTokenAuthentication` returns. */
@@ -1335,8 +1335,8 @@ export type PutBearerTokenAuthenticationOutput = {};
 
 /** The input of the method `putDataProtectionPolicy`. */
 export type PutDataProtectionPolicyInput = {
-  logGroupIdentifier?: string;
-  policyDocument?: string;
+  logGroupIdentifier: string;
+  policyDocument: string;
 };
 
 /** What the method `putDataProtectionPolicy` returns. */
@@ -1347,7 +1347,7 @@ export type PutDataProtectionPolicyOutput = {
 };
 
 /** The input of the method `getDataProtectionPolicy`. */
-export type GetDataProtectionPolicyInput = { logGroupIdentifier?: string };
+export type GetDataProtectionPolicyInput = { logGroupIdentifier: string };
 
 /** What the method `getDataProtectionPolicy` returns. */
 export type GetDataProtectionPolicyOutput = {
@@ -1357,15 +1357,15 @@ export type GetDataProtectionPolicyOutput = {
 };
 
 /** The input of the method `deleteDataProtectionPolicy`. */
-export type DeleteDataProtectionPolicyInput = { logGroupIdentifier?: string };
+export type DeleteDataProtectionPolicyInput = { logGroupIdentifier: string };
 
 /** What the method `deleteDataProtectionPolicy` returns. */
 export type DeleteDataProtectionPolicyOutput = {};
 
 /** The input of the method `putIndexPolicy`. */
 export type PutIndexPolicyInput = {
-  logGroupIdentifier?: string;
-  policyDocument?: string;
+  logGroupIdentifier: string;
+  policyDocument: string;
 };
 
 /** What the method `putIndexPolicy` returns. */
@@ -1381,7 +1381,7 @@ export type PutIndexPolicyOutput = {
 
 /** The input of the method `describeIndexPolicies`. */
 export type DescribeIndexPoliciesInput = {
-  logGroupIdentifiers?: Array<string>;
+  logGroupIdentifiers: Array<string>;
   nextToken?: string;
 };
 
@@ -1398,14 +1398,14 @@ export type DescribeIndexPoliciesOutput = {
 };
 
 /** The input of the method `deleteIndexPolicy`. */
-export type DeleteIndexPolicyInput = { logGroupIdentifier?: string };
+export type DeleteIndexPolicyInput = { logGroupIdentifier: string };
 
 /** What the method `deleteIndexPolicy` returns. */
 export type DeleteIndexPolicyOutput = {};
 
 /** The input of the method `putTransformer`. */
 export type PutTransformerInput = {
-  logGroupIdentifier?: string;
+  logGroupIdentifier: string;
   transformerConfig: Array<{
     addKeys?: {
       entries: Array<{
@@ -1502,7 +1502,7 @@ export type PutTransformerInput = {
 export type PutTransformerOutput = {};
 
 /** The input of the method `getTransformer`. */
-export type GetTransformerInput = { logGroupIdentifier?: string };
+export type GetTransformerInput = { logGroupIdentifier: string };
 
 /** What the method `getTransformer` returns. */
 export type GetTransformerOutput = {
@@ -1602,7 +1602,7 @@ export type GetTransformerOutput = {
 };
 
 /** The input of the method `deleteTransformer`. */
-export type DeleteTransformerInput = { logGroupIdentifier?: string };
+export type DeleteTransformerInput = { logGroupIdentifier: string };
 
 /** What the method `deleteTransformer` returns. */
 export type DeleteTransformerOutput = {};
