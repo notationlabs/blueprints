@@ -134,7 +134,13 @@ export function clientMethod<
       throw error;
     }
   };
-  return Object.assign(method, { [CALL]: call });
+  // The brand isn't enumerable, so that it stays out of `Object.keys` and
+  // spreads of the method.
+  return Object.defineProperty(method, CALL, {
+    value: call,
+  }) as typeof method & {
+    readonly [CALL]: string;
+  };
 }
 
 /**

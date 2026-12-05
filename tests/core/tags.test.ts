@@ -169,6 +169,11 @@ test("matchError with a call reads only that call's tags", async () => {
   expect(matchError(error, [createBucket, createLogGroup])).toBeUndefined();
 });
 
+test("a client method's brand isn't one of its keys", () => {
+  expect(Object.keys(deleteBucket)).toEqual([]);
+  expect({ ...deleteBucket }).toEqual({});
+});
+
 test("an untagged error matches nothing", () => {
   const error = cloudflare(
     404,
