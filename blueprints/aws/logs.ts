@@ -1354,7 +1354,7 @@ type PutIndexPolicyOutput = {
 };
 
 type DescribeIndexPoliciesInput = {
-  logGroupIdentifiers?: string;
+  logGroupIdentifiers?: Array<string>;
   nextToken?: string;
 };
 
