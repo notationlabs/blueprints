@@ -1,13 +1,13 @@
 import { type BlueprintError, describe, match } from "./match.ts";
 
-// The key is a global symbol, so that a copy of this package reads the call
-// of a method that another copy made, such as when a provider package and its
-// consumer resolve to different versions. Its version changes when the
-// identifier of a call does.
-const CALL: unique symbol = Symbol.for("@notation/blueprints-core/call/v1");
+// The keys are strings rather than unique symbols, so that the ClientMethod of
+// one copy of this package is the ClientMethod of another, such as when a
+// provider package and its consumer resolve to different versions. The
+// version in CALL changes when the identifier of a call does.
+const CALL = "@notation/blueprints-core/call/v1";
 
 // Carries a method's errors in its type only. No method has the property.
-declare const ERRORS: unique symbol;
+declare const ERRORS: "@notation/blueprints-core/errors";
 
 /**
  * A method of a Blueprints service client. It carries the identifier of its

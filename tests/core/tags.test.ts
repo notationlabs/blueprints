@@ -208,6 +208,29 @@ test("a client method carries its input, output and errors in its type", () => {
   expectTypeOf<Errors<typeof createBucket>>().toEqualTypeOf<typeof exists>();
 });
 
+test("matchError accepts and narrows the client method of another copy of the package", () => {
+  // The ClientMethod declaration of another copy, such as one that a provider
+  // package resolves to.
+  interface OtherClientMethod<Input, Output, Errors extends BlueprintError> {
+    (input: Input): Promise<Output>;
+    readonly "@notation/blueprints-core/call/v1": string;
+    readonly "@notation/blueprints-core/errors"?: Errors;
+  }
+  const other = createBucket as OtherClientMethod<
+    Bucket,
+    Bucket,
+    typeof exists
+  >;
+  expectTypeOf(other).toExtend<ClientMethod<Bucket, Bucket, typeof exists>>();
+  const error: unknown = new Error();
+  expectTypeOf(matchError(error, other)).toEqualTypeOf<
+    typeof exists | undefined
+  >();
+  expectTypeOf(matchError(error, [other, deleteBucket])).toEqualTypeOf<
+    typeof exists | typeof notFound | typeof notEmpty | undefined
+  >();
+});
+
 test("errorMetadata reads the metadata of an AWS command, with the code and status of the SDK's error", async () => {
   const details: CallDetails = {
     provider: "AWS",
