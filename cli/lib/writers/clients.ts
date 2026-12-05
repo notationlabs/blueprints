@@ -192,8 +192,8 @@ function methodSource(provider: Provider, method: Method) {
       `${inputDoc}\nexport type ${type}Input = ${sdkRequestOf(owner, call, values)};`,
       output,
     ],
-    member: `${head}(sdk, input, options) => sdk.${name}(input as never, options));`,
-    sdk: `${name}(input: never, options?: CallOptions): Promise<unknown>;`,
+    member: `${head}(sdk, input, options) => sdk.${name}(input, options));`,
+    sdk: `${name}: (input: ${type}Input, options?: CallOptions) => Promise<unknown>;`,
   };
 }
 
@@ -243,15 +243,14 @@ function classSource(
   return `${doc}\nexport class ${name} extends ${base} {\n${members.join("\n\n")}\n}`;
 }
 
-// The SDK client type of an AWS service's client.
+// The SDK client type of an AWS service's client. Each method is a property,
+// not a method signature, so that its input is compared contravariantly: an
+// SDK client fits only when each of its methods accepts the generated input.
 const sdkSource = (name: string, sdk: string[]) =>
-  `// The input is \`never\`, so that the SDK's input types aren't compared with
-// the blueprints'. A blueprint doesn't say which members a call requires
-// unless the call creates or changes the field, and the SDK requires more,
-// such as the identifier in a call that deletes the resource.
-/**
+  `/**
  * The methods of an AWS SDK v3 \`${name}\` client that {@link ${name}}
- * calls.
+ * calls. A client fits when each of its methods accepts the input of the
+ * method of {@link ${name}} that has its name.
  */
 type SdkClient = {
   ${sdk.join("\n")}

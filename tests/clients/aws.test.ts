@@ -26,6 +26,25 @@ test("an AWS SDK client fits the client's options", () => {
   expect(new CloudWatchLogs({ client })).toBeInstanceOf(CloudWatchLogs);
 });
 
+// An SDK client whose deleteLogGroup takes `Input` in place of the SDK's
+// input.
+type WithDeleteLogGroup<Input> = Omit<AwsCloudWatchLogs, "deleteLogGroup"> & {
+  deleteLogGroup: (input: Input) => Promise<unknown>;
+};
+
+test("an SDK client whose method doesn't accept the method's input doesn't fit the client's options", () => {
+  const client = new AwsCloudWatchLogs({ region: "us-east-1" });
+  const renamed = client as unknown as WithDeleteLogGroup<{ name: string }>;
+  const stricter = client as unknown as WithDeleteLogGroup<{
+    logGroupName: string;
+    force: boolean;
+  }>;
+  // @ts-expect-error deleteLogGroup doesn't take logGroupName.
+  new CloudWatchLogs({ client: renamed });
+  // @ts-expect-error deleteLogGroup requires a member that the input lacks.
+  new CloudWatchLogs({ client: stricter });
+});
+
 test("each method sends its input and options with the SDK's method of the same name, and returns its answer", async () => {
   const putRetentionPolicy = vi.fn(async () => ({ $metadata: {} }));
   const logs = fake({ putRetentionPolicy });

@@ -1656,58 +1656,112 @@ export type DeleteResourcePolicyInput = {
 /** What the method `deleteResourcePolicy` returns. */
 export type DeleteResourcePolicyOutput = {};
 
-// The input is `never`, so that the SDK's input types aren't compared with
-// the blueprints'. A blueprint doesn't say which members a call requires
-// unless the call creates or changes the field, and the SDK requires more,
-// such as the identifier in a call that deletes the resource.
 /**
  * The methods of an AWS SDK v3 `CloudWatchLogs` client that {@link CloudWatchLogs}
- * calls.
+ * calls. A client fits when each of its methods accepts the input of the
+ * method of {@link CloudWatchLogs} that has its name.
  */
 type SdkClient = {
-  createLogGroup(input: never, options?: CallOptions): Promise<unknown>;
-  describeLogGroups(input: never, options?: CallOptions): Promise<unknown>;
-  listLogGroups(input: never, options?: CallOptions): Promise<unknown>;
-  deleteLogGroup(input: never, options?: CallOptions): Promise<unknown>;
-  putRetentionPolicy(input: never, options?: CallOptions): Promise<unknown>;
-  deleteRetentionPolicy(input: never, options?: CallOptions): Promise<unknown>;
-  associateKmsKey(input: never, options?: CallOptions): Promise<unknown>;
-  disassociateKmsKey(input: never, options?: CallOptions): Promise<unknown>;
-  tagResource(input: never, options?: CallOptions): Promise<unknown>;
-  untagResource(input: never, options?: CallOptions): Promise<unknown>;
-  listTagsForResource(input: never, options?: CallOptions): Promise<unknown>;
-  putLogGroupDeletionProtection(
-    input: never,
+  createLogGroup: (
+    input: CreateLogGroupInput,
     options?: CallOptions,
-  ): Promise<unknown>;
-  putBearerTokenAuthentication(
-    input: never,
+  ) => Promise<unknown>;
+  describeLogGroups: (
+    input: DescribeLogGroupsInput,
     options?: CallOptions,
-  ): Promise<unknown>;
-  putDataProtectionPolicy(
-    input: never,
+  ) => Promise<unknown>;
+  listLogGroups: (
+    input: ListLogGroupsInput,
     options?: CallOptions,
-  ): Promise<unknown>;
-  getDataProtectionPolicy(
-    input: never,
+  ) => Promise<unknown>;
+  deleteLogGroup: (
+    input: DeleteLogGroupInput,
     options?: CallOptions,
-  ): Promise<unknown>;
-  deleteDataProtectionPolicy(
-    input: never,
+  ) => Promise<unknown>;
+  putRetentionPolicy: (
+    input: PutRetentionPolicyInput,
     options?: CallOptions,
-  ): Promise<unknown>;
-  putIndexPolicy(input: never, options?: CallOptions): Promise<unknown>;
-  describeIndexPolicies(input: never, options?: CallOptions): Promise<unknown>;
-  deleteIndexPolicy(input: never, options?: CallOptions): Promise<unknown>;
-  putTransformer(input: never, options?: CallOptions): Promise<unknown>;
-  getTransformer(input: never, options?: CallOptions): Promise<unknown>;
-  deleteTransformer(input: never, options?: CallOptions): Promise<unknown>;
-  putResourcePolicy(input: never, options?: CallOptions): Promise<unknown>;
-  describeResourcePolicies(
-    input: never,
+  ) => Promise<unknown>;
+  deleteRetentionPolicy: (
+    input: DeleteRetentionPolicyInput,
     options?: CallOptions,
-  ): Promise<unknown>;
-  deleteResourcePolicy(input: never, options?: CallOptions): Promise<unknown>;
+  ) => Promise<unknown>;
+  associateKmsKey: (
+    input: AssociateKmsKeyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  disassociateKmsKey: (
+    input: DisassociateKmsKeyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  tagResource: (
+    input: TagResourceInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  untagResource: (
+    input: UntagResourceInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  listTagsForResource: (
+    input: ListTagsForResourceInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  putLogGroupDeletionProtection: (
+    input: PutLogGroupDeletionProtectionInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  putBearerTokenAuthentication: (
+    input: PutBearerTokenAuthenticationInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  putDataProtectionPolicy: (
+    input: PutDataProtectionPolicyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  getDataProtectionPolicy: (
+    input: GetDataProtectionPolicyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  deleteDataProtectionPolicy: (
+    input: DeleteDataProtectionPolicyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  putIndexPolicy: (
+    input: PutIndexPolicyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  describeIndexPolicies: (
+    input: DescribeIndexPoliciesInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  deleteIndexPolicy: (
+    input: DeleteIndexPolicyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  putTransformer: (
+    input: PutTransformerInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  getTransformer: (
+    input: GetTransformerInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  deleteTransformer: (
+    input: DeleteTransformerInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  putResourcePolicy: (
+    input: PutResourcePolicyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  describeResourcePolicies: (
+    input: DescribeResourcePoliciesInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
+  deleteResourcePolicy: (
+    input: DeleteResourcePolicyInput,
+    options?: CallOptions,
+  ) => Promise<unknown>;
 };
 
 const method = serviceMethod<SdkClient>("logs");
@@ -1728,7 +1782,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     CreateLogGroupOutput,
     Errors<"createLogGroup">
   >(this, "CreateLogGroup", errors.createLogGroup, (sdk, input, options) =>
-    sdk.createLogGroup(input as never, options),
+    sdk.createLogGroup(input, options),
   );
 
   /** `DescribeLogGroups` */
@@ -1740,7 +1794,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DescribeLogGroups",
     errors.describeLogGroups,
-    (sdk, input, options) => sdk.describeLogGroups(input as never, options),
+    (sdk, input, options) => sdk.describeLogGroups(input, options),
   );
 
   /** `ListLogGroups` */
@@ -1749,7 +1803,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     ListLogGroupsOutput,
     Errors<"listLogGroups">
   >(this, "ListLogGroups", errors.listLogGroups, (sdk, input, options) =>
-    sdk.listLogGroups(input as never, options),
+    sdk.listLogGroups(input, options),
   );
 
   /** `DeleteLogGroup` */
@@ -1758,7 +1812,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     DeleteLogGroupOutput,
     Errors<"deleteLogGroup">
   >(this, "DeleteLogGroup", errors.deleteLogGroup, (sdk, input, options) =>
-    sdk.deleteLogGroup(input as never, options),
+    sdk.deleteLogGroup(input, options),
   );
 
   /** `PutRetentionPolicy` */
@@ -1770,7 +1824,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "PutRetentionPolicy",
     errors.putRetentionPolicy,
-    (sdk, input, options) => sdk.putRetentionPolicy(input as never, options),
+    (sdk, input, options) => sdk.putRetentionPolicy(input, options),
   );
 
   /** `DeleteRetentionPolicy` */
@@ -1782,7 +1836,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DeleteRetentionPolicy",
     errors.deleteRetentionPolicy,
-    (sdk, input, options) => sdk.deleteRetentionPolicy(input as never, options),
+    (sdk, input, options) => sdk.deleteRetentionPolicy(input, options),
   );
 
   /** `AssociateKmsKey` */
@@ -1791,7 +1845,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     AssociateKmsKeyOutput,
     Errors<"associateKmsKey">
   >(this, "AssociateKmsKey", errors.associateKmsKey, (sdk, input, options) =>
-    sdk.associateKmsKey(input as never, options),
+    sdk.associateKmsKey(input, options),
   );
 
   /** `DisassociateKmsKey` */
@@ -1803,7 +1857,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DisassociateKmsKey",
     errors.disassociateKmsKey,
-    (sdk, input, options) => sdk.disassociateKmsKey(input as never, options),
+    (sdk, input, options) => sdk.disassociateKmsKey(input, options),
   );
 
   /** `TagResource` */
@@ -1812,7 +1866,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     TagResourceOutput,
     Errors<"tagResource">
   >(this, "TagResource", errors.tagResource, (sdk, input, options) =>
-    sdk.tagResource(input as never, options),
+    sdk.tagResource(input, options),
   );
 
   /** `UntagResource` */
@@ -1821,7 +1875,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     UntagResourceOutput,
     Errors<"untagResource">
   >(this, "UntagResource", errors.untagResource, (sdk, input, options) =>
-    sdk.untagResource(input as never, options),
+    sdk.untagResource(input, options),
   );
 
   /** `ListTagsForResource` */
@@ -1833,7 +1887,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "ListTagsForResource",
     errors.listTagsForResource,
-    (sdk, input, options) => sdk.listTagsForResource(input as never, options),
+    (sdk, input, options) => sdk.listTagsForResource(input, options),
   );
 
   /** `PutLogGroupDeletionProtection` */
@@ -1845,8 +1899,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "PutLogGroupDeletionProtection",
     errors.putLogGroupDeletionProtection,
-    (sdk, input, options) =>
-      sdk.putLogGroupDeletionProtection(input as never, options),
+    (sdk, input, options) => sdk.putLogGroupDeletionProtection(input, options),
   );
 
   /** `PutBearerTokenAuthentication` */
@@ -1858,8 +1911,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "PutBearerTokenAuthentication",
     errors.putBearerTokenAuthentication,
-    (sdk, input, options) =>
-      sdk.putBearerTokenAuthentication(input as never, options),
+    (sdk, input, options) => sdk.putBearerTokenAuthentication(input, options),
   );
 
   /** `PutDataProtectionPolicy` */
@@ -1871,8 +1923,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "PutDataProtectionPolicy",
     errors.putDataProtectionPolicy,
-    (sdk, input, options) =>
-      sdk.putDataProtectionPolicy(input as never, options),
+    (sdk, input, options) => sdk.putDataProtectionPolicy(input, options),
   );
 
   /** `GetDataProtectionPolicy` */
@@ -1884,8 +1935,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "GetDataProtectionPolicy",
     errors.getDataProtectionPolicy,
-    (sdk, input, options) =>
-      sdk.getDataProtectionPolicy(input as never, options),
+    (sdk, input, options) => sdk.getDataProtectionPolicy(input, options),
   );
 
   /** `DeleteDataProtectionPolicy` */
@@ -1897,8 +1947,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DeleteDataProtectionPolicy",
     errors.deleteDataProtectionPolicy,
-    (sdk, input, options) =>
-      sdk.deleteDataProtectionPolicy(input as never, options),
+    (sdk, input, options) => sdk.deleteDataProtectionPolicy(input, options),
   );
 
   /** `PutIndexPolicy` */
@@ -1907,7 +1956,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     PutIndexPolicyOutput,
     Errors<"putIndexPolicy">
   >(this, "PutIndexPolicy", errors.putIndexPolicy, (sdk, input, options) =>
-    sdk.putIndexPolicy(input as never, options),
+    sdk.putIndexPolicy(input, options),
   );
 
   /** `DescribeIndexPolicies` */
@@ -1919,7 +1968,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DescribeIndexPolicies",
     errors.describeIndexPolicies,
-    (sdk, input, options) => sdk.describeIndexPolicies(input as never, options),
+    (sdk, input, options) => sdk.describeIndexPolicies(input, options),
   );
 
   /** `DeleteIndexPolicy` */
@@ -1931,7 +1980,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DeleteIndexPolicy",
     errors.deleteIndexPolicy,
-    (sdk, input, options) => sdk.deleteIndexPolicy(input as never, options),
+    (sdk, input, options) => sdk.deleteIndexPolicy(input, options),
   );
 
   /** `PutTransformer` */
@@ -1940,7 +1989,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     PutTransformerOutput,
     Errors<"putTransformer">
   >(this, "PutTransformer", errors.putTransformer, (sdk, input, options) =>
-    sdk.putTransformer(input as never, options),
+    sdk.putTransformer(input, options),
   );
 
   /** `GetTransformer` */
@@ -1949,7 +1998,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     GetTransformerOutput,
     Errors<"getTransformer">
   >(this, "GetTransformer", errors.getTransformer, (sdk, input, options) =>
-    sdk.getTransformer(input as never, options),
+    sdk.getTransformer(input, options),
   );
 
   /** `DeleteTransformer` */
@@ -1961,7 +2010,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DeleteTransformer",
     errors.deleteTransformer,
-    (sdk, input, options) => sdk.deleteTransformer(input as never, options),
+    (sdk, input, options) => sdk.deleteTransformer(input, options),
   );
 
   /** `PutResourcePolicy` */
@@ -1973,7 +2022,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "PutResourcePolicy",
     errors.putResourcePolicy,
-    (sdk, input, options) => sdk.putResourcePolicy(input as never, options),
+    (sdk, input, options) => sdk.putResourcePolicy(input, options),
   );
 
   /** `DescribeResourcePolicies` */
@@ -1985,8 +2034,7 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DescribeResourcePolicies",
     errors.describeResourcePolicies,
-    (sdk, input, options) =>
-      sdk.describeResourcePolicies(input as never, options),
+    (sdk, input, options) => sdk.describeResourcePolicies(input, options),
   );
 
   /** `DeleteResourcePolicy` */
@@ -1998,6 +2046,6 @@ export class CloudWatchLogs extends AwsClient<SdkClient> {
     this,
     "DeleteResourcePolicy",
     errors.deleteResourcePolicy,
-    (sdk, input, options) => sdk.deleteResourcePolicy(input as never, options),
+    (sdk, input, options) => sdk.deleteResourcePolicy(input, options),
   );
 }

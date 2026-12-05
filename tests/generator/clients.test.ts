@@ -363,10 +363,10 @@ test("an AWS service's client has a camelCase method for each call, which sends 
     "type DescribeThingsInput = { ids?: Array<string>; limit?: number };",
   );
   expect(source.replace(/\s+/g, " ")).toContain(
-    "(sdk, input, options) => sdk.describeThings(input as never, options),",
+    "(sdk, input, options) => sdk.describeThings(input, options),",
   );
-  expect(source).toContain(
-    "describeThings(input: never, options?: CallOptions): Promise<unknown>;",
+  expect(source.replace(/\s+/g, " ")).toContain(
+    "describeThings: ( input: DescribeThingsInput, options?: CallOptions, ) => Promise<unknown>;",
   );
 });
 
