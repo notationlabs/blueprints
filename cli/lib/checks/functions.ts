@@ -29,8 +29,8 @@ const sortedPlaces = (places: Map<string, string[]>) =>
 // blueprints compare by structure: each value type is written as its literals
 // rather than its alias name, and the literals and the members of each object
 // are in sorted order. The input also has the places in the request that each
-// member is sent to, and whether the call needs a body. An input or output is
-// undefined when it can't be written.
+// member is sent to. An input or output is undefined when it can't be
+// written.
 const types = ({ subject, call }: Listing) => {
   const values = new Map(
     [...valueTypes(subject.blueprint)].map(([path, { literals }]) => {
@@ -42,8 +42,7 @@ const types = ({ subject, call }: Listing) => {
   return {
     input: attempt(() => {
       const { type, places } = requestOf(blueprint, call, values, true);
-      const body = call.needsBody ? ", needs a body" : "";
-      return `${type} (${sortedPlaces(places)}${body})`;
+      return `${type} (${sortedPlaces(places)})`;
     }),
     output: attempt(() => responseOf(blueprint, call, values, true)),
   };

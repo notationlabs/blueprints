@@ -377,68 +377,25 @@ async function putSource(parts: Partial<Call> = {}) {
     .replace(/\s+/g, " ");
 }
 
-test("a function sends no body when the input has none of the body's members", async () => {
+test("a function always sends the body when the call has body members", async () => {
   const source = await putSource();
   expect(source).toContain(
     "export type PutThingInput = { account_id: string; id: string; size?: number };",
   );
-  expect(source).toContain(
-    "body: input.size === undefined ? undefined : { size: input.size },",
-  );
-});
-
-test("a function sends the body when the input must have one of its members", async () => {
-  const source = await putSource({
+  expect(source).toContain("body: { size: input.size },");
+  const two = await putSource({
     sends: [
       ...getThing().sends,
       { path: "size", field: "size" },
       { path: "note", type: "string", text: "Optional." },
     ],
   });
-  expect(source).toContain(
-    "body: input.size === undefined && input.note === undefined ? undefined : { size: input.size, note: input.note },",
-  );
-  const required = fixture("cloudflare/fixture/a", {
-    fields: [
-      field("account_id"),
-      field("id"),
-      field("size", {
-        type: "integer",
-        createCall: PUT,
-        required: [{ call: PUT }],
-      }),
-    ],
-    calls: [
-      call(PUT, {
-        function: "putThing",
-        sends: [...getThing().sends, { path: "size", field: "size" }],
-      }),
-    ],
-  });
-  const { generated } = await clients([file(required)]);
-  expect(generated.get("blueprints/cloudflare/fixture/a.ts")).toContain(
-    "body: { size: input.size },",
-  );
+  expect(two).toContain("body: { size: input.size, note: input.note },");
 });
 
-test("the function of a call that needs a body always sends one, and sends {} when the call has no body members", async () => {
-  const source = await putSource({ needsBody: true });
-  expect(source).toContain("body: { size: input.size },");
-  const empty = await putSource({ needsBody: true, sends: getThing().sends });
-  expect(empty).toContain("body: {} }");
-});
-
-test("a call that needs a body in one blueprint and not in another is refused in both", () => {
-  const put = (parts: Partial<Call> = {}) =>
-    call(PUT, { function: "putThing", sends: getThing().sends, ...parts });
-  const a = fixture("cloudflare/fixture/a", { name: "A", calls: [put()] });
-  const b = fixture("cloudflare/fixture/b", {
-    name: "B",
-    calls: [put({ needsBody: true })],
-  });
-  const error = `call ${PUT} has different inputs in cloudflare/fixture/a, cloudflare/fixture/b. A call shared by two blueprints must have the same input in each.`;
-  expect(check(a, [a, b])).toEqual([error]);
-  expect(check(b, [a, b])).toEqual([error]);
+test("a function sends no body when the call has no body members", async () => {
+  const source = await putSource({ sends: getThing().sends });
+  expect(source).not.toContain("body:");
 });
 
 test("a returned path that maps no field is optional only when it has omittedWhen", async () => {
