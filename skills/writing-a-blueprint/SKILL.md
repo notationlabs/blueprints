@@ -46,7 +46,7 @@ Once you have recorded all the data, check that it conforms to the schema. Ensur
 
 ## 5. Validate the blueprint
 
-Run `pok generate` to write the blueprint's client, then `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
+Run `pok generate` to write the service's client and the blueprint's `values` module, then `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
 
 Run `pok coverage <provider>/<service>`. For each unaccounted operation:
 - it manages this resource: add it to the blueprint
