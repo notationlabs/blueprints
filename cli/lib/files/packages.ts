@@ -21,8 +21,22 @@ export function workspaceDependencies(dir: string) {
   const dependencies = Object.entries(pkg.dependencies ?? {})
     .filter(([, spec]) => spec.startsWith("workspace:"))
     .map(([name]) => {
-      const { version } = readPackage(path.join(dir, "node_modules", name));
+      const { version } = installedPackage(dir, pkg.name, name);
       return { name, version };
     });
   return { name: pkg.name, dependencies };
+}
+
+// The package `name` that pnpm linked into the node_modules of `dependent`,
+// which is in `dir`.
+function installedPackage(dir: string, dependent: string, name: string) {
+  try {
+    return readPackage(path.join(dir, "node_modules", name));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    throw new Error(
+      `${dependent} depends on ${name}, which isn't installed: run pnpm install`,
+      { cause: error },
+    );
+  }
 }
