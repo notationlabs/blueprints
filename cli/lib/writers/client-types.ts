@@ -8,7 +8,9 @@ import type {
 } from "../../../schema/index.d.ts";
 import { hasValueType, valueTypeName } from "../naming.ts";
 import { asArray } from "../../utils/array.ts";
+import { memberProblems } from "../queries/calls.ts";
 import { nestedFields } from "../queries/fields.ts";
+import { isInside, objectDepth } from "../queries/paths.ts";
 
 /**
  * Which members of an object type are optional. In the resource, every member
@@ -200,11 +202,17 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
 // A tree of the names in a request or response. A leaf holds a type. An
 // object or a list is optional when `optional` says so. Else, in a request,
 // an object is optional when each of its members is, and in a response it is
-// required.
+// required. `implicit` marks an object or list that a member's path made
+// before its own name was placed.
 type Node =
   | { kind: "leaf"; type: string; optional: boolean }
-  | { kind: "object"; members: Map<string, Node>; optional?: boolean }
-  | { kind: "list"; entry: Node; optional?: boolean };
+  | {
+      kind: "object";
+      members: Map<string, Node>;
+      optional?: boolean;
+      implicit?: boolean;
+    }
+  | { kind: "list"; entry: Node; optional?: boolean; implicit?: boolean };
 
 function render(node: Node, mode: Mode): string {
   if (node.kind === "leaf") return node.type;
@@ -245,9 +253,15 @@ function insert(
     if (i === segments.length - 1) {
       const placed = node.members.get(name);
       // A member placed first made the container. The container's own name
-      // only sets whether it is optional.
-      if (placed && leaf.kind !== "leaf" && sameShape(placed, leaf)) {
+      // only sets whether it is optional, and can be placed once.
+      if (
+        placed?.kind !== "leaf" &&
+        placed?.implicit &&
+        leaf.kind !== "leaf" &&
+        sameShape(placed, leaf)
+      ) {
         placed.optional = leaf.optional;
+        placed.implicit = false;
         return;
       }
       if (placed) throw new Error(`${path} is given twice`);
@@ -256,7 +270,9 @@ function insert(
     }
     let child = node.members.get(name);
     if (!child) {
-      child = wrap({ kind: "object", members: new Map() }, depth);
+      const made = wrap({ kind: "object", members: new Map() }, depth);
+      if (made.kind !== "leaf") made.implicit = true;
+      child = made;
       node.members.set(name, child);
     }
     if (child.kind !== "leaf" && child.optional === undefined) {
@@ -281,34 +297,15 @@ function sameShape(a: Node, b: Node): boolean {
   return a.kind === "object" && b.kind === "object";
 }
 
-/**
- * The number of lists around the object in a type such as `list<object>`, or
- * undefined when the type isn't an object or a list of them.
- */
-export function objectDepth(type: string): number | undefined {
-  const match = /^((?:list<\s*)*)object((?:\s*>)*)$/.exec(type.trim());
-  if (!match) return undefined;
-  const depth = (match[1]!.match(/list</g) ?? []).length;
-  return (match[2]!.match(/>/g) ?? []).length === depth ? depth : undefined;
-}
-
-/** Whether another name of `names` is a member of the value of `name`. */
-export const hasMembers = (name: { path: string }, names: { path: string }[]) =>
-  names.some(
-    (other) =>
-      other.path.startsWith(`${name.path}.`) ||
-      other.path.startsWith(`${name.path}[`),
-  );
+// Whether another name of `names` is a member of the value of `name`.
+const hasMembers = (name: { path: string }, names: { path: string }[]) =>
+  names.some((other) => isInside(other.path, name.path));
 
 // The node of an unmapped name whose members other names give: an empty
 // object, in as many lists as its type has.
+// `throwOnMemberProblems` has refused a type without members.
 function containerOf(send: Unmapped, optional: boolean): Node {
-  const depth = objectDepth(send.type);
-  if (depth === undefined) {
-    throw new Error(
-      `${send.path} has members, and its type ${send.type} has none`,
-    );
-  }
+  const depth = objectDepth(send.type)!;
   const node = wrap({ kind: "object", members: new Map() }, depth);
   node.optional = optional;
   return node;
@@ -408,6 +405,13 @@ function requestOptional(
   });
 }
 
+// Throws the first problem with the members of unmapped names in a call's
+// `sends` or `returns`, which `pok check` reports too.
+function throwOnMemberProblems(call: Call, side: "sends" | "returns") {
+  const [problem] = memberProblems(side, call[side]);
+  if (problem) throw new Error(`${call.name} ${problem}`);
+}
+
 // What a name in a request carries: a field's path, or an unmapped type.
 const sourceOf = (send: Mapping | Unmapped) =>
   "field" in send ? `field ${send.field}` : `unmapped ${send.type}`;
@@ -424,6 +428,7 @@ export function requestOf(
   call: Call,
   values: ValueTypes,
 ) {
+  throwOnMemberProblems(call, "sends");
   const mode: Mode = { kind: "request", call: call.name };
   const root: Node & { kind: "object" } = {
     kind: "object",
@@ -499,6 +504,7 @@ export function sdkRequestOf(
   call: Call,
   values: ValueTypes,
 ) {
+  throwOnMemberProblems(call, "sends");
   const mode: Mode = { kind: "request", call: call.name };
   const root: Node & { kind: "object" } = {
     kind: "object",
@@ -532,6 +538,7 @@ export function responseOf(
   call: Call,
   values: ValueTypes,
 ) {
+  throwOnMemberProblems(call, "returns");
   const mode: Mode = { kind: "response", call: call.name };
   const root: Node & { kind: "object" } = {
     kind: "object",

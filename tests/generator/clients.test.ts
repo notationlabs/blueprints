@@ -612,3 +612,98 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
     "call DescribeThings sends sizes[], which maps a field with []. A request gives the field's position in a list, such as [0].",
   ]);
 });
+
+const AWS_SERVICE = "blueprints/aws/fixture.ts";
+
+// What `pok check` and the client generator say about a DescribeThings call
+// with these sends and returns.
+async function describeThings(parts: Partial<Call>) {
+  const a = awsFixture("aws/fixture/a", {
+    calls: [
+      call("DescribeThings", {
+        sends: [],
+        returns: [{ path: "things[].size", field: "size" }],
+        ...parts,
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  const { failed } = await clients([file(a)]);
+  return {
+    checked: unmappedMembersFit(subject, [subject]),
+    failed: failed.get(AWS_SERVICE),
+  };
+}
+
+test("a member in a request is refused unless its container is listed", async () => {
+  const { checked, failed } = await describeThings({
+    sends: [
+      { path: "filters[].key", type: "string", required: true },
+      { path: "owner", type: "object" },
+      { path: "owner.name.first", type: "string" },
+    ],
+  });
+  expect(checked).toEqual([
+    "call DescribeThings sends filters[].key, a member of filters, which sends doesn't list. List filters with the type list<object>.",
+    "call DescribeThings sends owner.name.first, a member of owner.name, which sends doesn't list. List owner.name with the type object.",
+  ]);
+  expect(failed).toBe(checked[0]!.replace(/^call /, ""));
+});
+
+test("an unmapped object given twice fails to generate", async () => {
+  for (const order of [
+    ["filters", "filters[].key", "filters"],
+    ["filters[].key", "filters", "filters"],
+  ]) {
+    const { checked, failed } = await describeThings({
+      sends: order.map((path) =>
+        path === "filters"
+          ? { path, type: "list<object>" }
+          : { path, type: "string" },
+      ),
+    });
+    expect(checked).toEqual([]);
+    expect(failed).toBe("filters is given twice");
+  }
+});
+
+test("a name that maps a field inside an unmapped name is refused", async () => {
+  const { checked, failed } = await describeThings({
+    returns: [
+      { path: "page", type: "object" },
+      { path: "page.size", field: "size" },
+    ],
+  });
+  expect(checked).toEqual([
+    "call DescribeThings returns page.size, which maps a field, inside the unmapped page. A member of an unmapped name maps no field: give page.size a type instead.",
+  ]);
+  expect(failed).toBe(checked[0]!.replace(/^call /, ""));
+});
+
+test("a name inside a name that maps a field is refused", async () => {
+  const { checked, failed } = await describeThings({
+    returns: [
+      { path: "thing", field: "id" },
+      { path: "thing.note", type: "string" },
+    ],
+  });
+  expect(checked).toEqual([
+    "call DescribeThings returns thing.note inside thing, which maps a field. Only an unmapped object or list<object> has members.",
+  ]);
+  expect(failed).toBe(checked[0]!.replace(/^call /, ""));
+});
+
+test("a REST call that maps a field with [] in its request fails to generate", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      call(PUT, {
+        function: "putThing",
+        sends: [...getThing().sends, { path: "sizes[]", field: "size" }],
+      }),
+    ],
+  });
+  const { failed } = await clients([file(a)]);
+  expect(failed.get(SERVICE)).toBe(
+    `${PUT} sends sizes[], which maps a field with []. A request gives the field's position in a list, such as [0].`,
+  );
+});

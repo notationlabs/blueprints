@@ -534,7 +534,7 @@ export interface Call {
  */
 export interface Mapping {
   /**
-   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. In a response, `[]` means every entry of a list. In a request, `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`.
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. In a response, `[]` means every entry of a list. In a request, `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`. A request never maps a field with `[]`, which is only for the members of an unmapped list.
    */
   path: string;
   field: FieldPath;
@@ -549,7 +549,7 @@ export interface Mapping {
  */
 export interface Unmapped {
   /**
-   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list, in a request too. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`.
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. In a request, `[]` is only for the members of an unmapped list, and a name that maps a field gives its position in a list with `[0]`. A request lists the unmapped name of each object that its members are in.
    */
   path: string;
   /**
@@ -571,7 +571,7 @@ export interface Unmapped {
    */
   omittedWhen?: string;
   /**
-   * The call refuses a request that leaves out the name. A member of another unmapped name is required in that name's value. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.
+   * The call refuses a request that leaves out the name. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.
    */
   required?: true;
   in?: RequestPart;

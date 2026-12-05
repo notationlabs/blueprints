@@ -1,7 +1,6 @@
-import type { Call, Mapping, Unmapped } from "../../../schema/index.d.ts";
-import { objectDepth } from "../writers/client-types.ts";
+import type { Call } from "../../../schema/index.d.ts";
 import { serviceIdOf } from "../files/services.ts";
-import { isRestCall, operationKey } from "../queries/calls.ts";
+import { isRestCall, memberProblems, operationKey } from "../queries/calls.ts";
 import type { Check, Subject } from "./subject.ts";
 
 type Listing = { subject: Subject; call: Call };
@@ -93,52 +92,13 @@ export const requiredIsInSends: Check = ({ blueprint }) =>
       ),
   );
 
-// The unmapped name of `names` that `name` is nearest inside, such as
-// `dataSources` for `dataSources[].name`.
-function unmappedOuter(
-  name: Mapping | Unmapped,
-  names: (Mapping | Unmapped)[],
-) {
-  return names
-    .filter(
-      (outer): outer is Unmapped =>
-        !("field" in outer) &&
-        outer !== name &&
-        (name.path.startsWith(`${outer.path}.`) ||
-          name.path.startsWith(`${outer.path}[`)),
-    )
-    .sort((a, b) => b.path.length - a.path.length)[0];
-}
-
-// A name inside an unmapped name is a member of its value, so the value is an
-// object or a list of objects, and the path steps into each list with `[]`.
-// In a request, `[]` gives a member of each entry of an unmapped list, and a
-// name that maps a field gives its position in a list instead, such as `[0]`.
+// The members of unmapped names fit them, as `memberProblems` says. The
+// client generator throws for the same problems.
 export const unmappedMembersFit: Check = ({ blueprint }) =>
   blueprint.calls.flatMap((call) =>
     (["sends", "returns"] as const).flatMap((side) =>
-      call[side].flatMap((name) => {
-        const errors: string[] = [];
-        const outer = unmappedOuter(name, call[side]);
-        if (outer) {
-          const depth = objectDepth(outer.type);
-          const prefix = `${outer.path}${"[]".repeat(depth ?? 0)}.`;
-          if (depth === undefined) {
-            errors.push(
-              `call ${call.name} ${side} ${name.path} inside ${outer.path}, whose type ${outer.type} has no members. Give ${outer.path} the type object or list<object>.`,
-            );
-          } else if (!name.path.startsWith(prefix)) {
-            errors.push(
-              `call ${call.name} ${side} ${name.path} inside ${outer.path}, a ${outer.type}. Its members' paths start with ${prefix}`,
-            );
-          }
-        }
-        if (side === "sends" && "field" in name && name.path.includes("[]")) {
-          errors.push(
-            `call ${call.name} sends ${name.path}, which maps a field with []. A request gives the field's position in a list, such as [0].`,
-          );
-        }
-        return errors;
-      }),
+      memberProblems(side, call[side]).map(
+        (problem) => `call ${call.name} ${problem}`,
+      ),
     ),
   );
