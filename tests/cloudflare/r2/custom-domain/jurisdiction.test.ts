@@ -81,8 +81,11 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
   );
 
   expect(
-    await failure(
-      r2.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
+    matchError(
+      await failure(
+        r2.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
+      ),
+      r2.updateCustomDomain,
     ),
   ).toEqual(noSuchBucket);
   expect(
@@ -180,13 +183,16 @@ test("a domain attached to an eu bucket can also be attached to a default bucket
 
   // The eu attachment is still listed, so the domain can't be attached to it again.
   expect(
-    await failure(
-      r2.createCustomDomain({
-        ...onEu(euBucket),
-        domain,
-        zoneId,
-        enabled: true,
-      }),
+    matchError(
+      await failure(
+        r2.createCustomDomain({
+          ...onEu(euBucket),
+          domain,
+          zoneId,
+          enabled: true,
+        }),
+      ),
+      r2.createCustomDomain,
     ),
   ).toEqual({
     kind: "already exists",
