@@ -1656,9 +1656,11 @@ const method = serviceMethod<SdkClient>("logs");
 /**
  * A client of AWS CloudWatch Logs. It sends each call with an AWS SDK v3 `CloudWatchLogs`
  * client, such as `new CloudWatchLogs({ client: new AwsSdkCloudWatchLogs({ region }) })`,
- * and throws what the SDK throws. A thrown error is tagged with the call's
- * blueprint error, which `matchError` reads, and the details of the call,
- * which `errorMetadata` reads.
+ * and throws what the SDK throws. A method returns the SDK's response as it
+ * is, so it also has the SDK's `$metadata`, which its type leaves out. A
+ * thrown error is tagged with the call's blueprint error, which
+ * `matchError` reads, and the details of the call, which `errorMetadata`
+ * reads.
  */
 export class CloudWatchLogs extends AwsClient<SdkClient> {
   /** `CreateLogGroup` */

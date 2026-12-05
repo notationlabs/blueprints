@@ -226,9 +226,11 @@ function classSource(
       : `/**
  * A client of ${title}. It sends each call with an AWS SDK v3 \`${name}\`
  * client, such as \`new ${name}({ client: new AwsSdk${name}({ region }) })\`,
- * and throws what the SDK throws. A thrown error is tagged with the call's
- * blueprint error, which \`matchError\` reads, and the details of the call,
- * which \`errorMetadata\` reads.
+ * and throws what the SDK throws. A method returns the SDK's response as it
+ * is, so it also has the SDK's \`$metadata\`, which its type leaves out. A
+ * thrown error is tagged with the call's blueprint error, which
+ * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
+ * reads.
  */`;
   const base =
     provider === "cloudflare" ? "CloudflareClient" : "AwsClient<SdkClient>";
