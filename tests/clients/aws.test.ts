@@ -86,12 +86,7 @@ test("an AWS SDK client fits the client's options", () => {
 test("each method's input is an input of the SDK's command", () => {
   expectTypeOf<CreateLogGroupInput>().toExtend<CreateLogGroupCommandInput>();
   expectTypeOf<DescribeLogGroupsInput>().toExtend<DescribeLogGroupsCommandInput>();
-  // The blueprint types dataSources and logGroupTags as lists of objects with
-  // no members, and the SDK's entries require a name or a key.
-  type Untyped = "dataSources" | "logGroupTags";
-  expectTypeOf<Omit<ListLogGroupsInput, Untyped>>().toExtend<
-    Omit<ListLogGroupsCommandInput, Untyped>
-  >();
+  expectTypeOf<ListLogGroupsInput>().toExtend<ListLogGroupsCommandInput>();
   expectTypeOf<DeleteLogGroupInput>().toExtend<DeleteLogGroupCommandInput>();
   expectTypeOf<PutRetentionPolicyInput>().toExtend<PutRetentionPolicyCommandInput>();
   expectTypeOf<DeleteRetentionPolicyInput>().toExtend<DeleteRetentionPolicyCommandInput>();

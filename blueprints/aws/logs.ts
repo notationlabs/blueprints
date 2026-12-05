@@ -1234,9 +1234,9 @@ export type ListLogGroupsInput = {
   logGroupClass?: logGroup.LogGroupClass;
   includeLinkedAccounts?: boolean;
   accountIdentifiers?: Array<string>;
-  dataSources?: Array<Record<string, unknown>>;
+  dataSources?: Array<{ name: string; type?: string }>;
   fieldIndexNames?: Array<string>;
-  logGroupTags?: Array<Record<string, unknown>>;
+  logGroupTags?: Array<{ key: string; values?: Array<string> }>;
   limit?: number;
   nextToken?: string;
 };
