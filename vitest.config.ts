@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // Tests named *.slow.test.ts take hours. They run only when SLOW_TESTS is set,
@@ -5,7 +6,24 @@ import { defineConfig } from "vitest/config";
 const SLOW_TESTS = "tests/**/*.slow.test.ts";
 const slow = !!process.env.SLOW_TESTS;
 
+const source = (file: string) =>
+  fileURLToPath(new URL(file, import.meta.url));
+
 export default defineConfig({
+  // As in tsconfig.json, the tests use the sources of the packages, not their
+  // builds.
+  resolve: {
+    alias: [
+      {
+        find: /^@notation\/blueprints-core$/,
+        replacement: source("./core/index.ts"),
+      },
+      {
+        find: /^@notation\/blueprints-core\/internal$/,
+        replacement: source("./core/internal.ts"),
+      },
+    ],
+  },
   test: {
     include: slow ? [SLOW_TESTS] : ["tests/**/*.test.ts"],
     exclude: slow ? [] : [SLOW_TESTS],

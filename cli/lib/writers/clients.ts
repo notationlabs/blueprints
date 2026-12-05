@@ -106,7 +106,7 @@ function clientSource(
   const shared = functions.filter((c) => ownerOf(blueprint, c) !== filePath);
 
   const imports = [
-    `import type { BlueprintError } from "${importPath(target, "blueprints/errors.ts")}";`,
+    `import type { BlueprintError } from "@notation/blueprints-core";`,
   ];
   if (own.length > 0) {
     const transport = path.join(

@@ -1,6 +1,6 @@
 // Generated from bucket.json by `pok generate`. Do not edit.
 
-import type { BlueprintError } from "../../errors.ts";
+import type { BlueprintError } from "@notation/blueprints-core";
 import { call, type CallOptions } from "../transport.ts";
 
 /** The values of `jurisdiction`. */

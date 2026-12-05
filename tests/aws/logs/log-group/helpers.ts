@@ -8,7 +8,7 @@ import {
   type LogGroup,
 } from "@aws-sdk/client-cloudwatch-logs";
 import { errors } from "../../../../blueprints/aws/logs/log-group.ts";
-import { match } from "../../../../blueprints/errors.ts";
+import { match } from "@notation/blueprints-core";
 
 export const region = process.env.AWS_REGION!;
 export const logs = new CloudWatchLogsClient({ region });

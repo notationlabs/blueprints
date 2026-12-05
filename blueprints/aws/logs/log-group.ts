@@ -1,6 +1,6 @@
 // Generated from log-group.json by `pok generate`. Do not edit.
 
-import type { BlueprintError } from "../../errors.ts";
+import type { BlueprintError } from "@notation/blueprints-core";
 
 /** The values of `logGroupClass`. */
 export type LogGroupClass =

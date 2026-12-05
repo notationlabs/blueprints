@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { match, type BlueprintError } from "../blueprints/errors.ts";
+import { match, type BlueprintError } from "@notation/blueprints-core";
 import { CloudflareError } from "../blueprints/cloudflare/transport.ts";
 import { errors as bucket } from "../blueprints/cloudflare/r2/bucket.ts";
 import { errors as logGroup } from "../blueprints/aws/logs/log-group.ts";

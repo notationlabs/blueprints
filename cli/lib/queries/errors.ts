@@ -5,7 +5,7 @@ import type {
   ErrorRef,
   Field,
 } from "../../../schema/index.d.ts";
-import type { BlueprintError as ErrorEntry } from "../../../blueprints/errors.ts";
+import type { BlueprintError as ErrorEntry } from "../../../core/match.ts";
 import { asArray } from "../../utils/array.ts";
 
 // A reference to an error in `errors`, from another part of the blueprint.
