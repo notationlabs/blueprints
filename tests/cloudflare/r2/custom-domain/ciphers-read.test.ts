@@ -1,15 +1,10 @@
 import { test, expect, afterAll } from "vitest";
 import {
-  createCustomDomain,
-  getCustomDomain,
-  listCustomDomains,
-  updateCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
-import {
   accountId,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
+  r2,
   zoneId,
 } from "./helpers";
 
@@ -28,8 +23,8 @@ const C1 = "ECDHE-RSA-AES128-GCM-SHA256";
 // from one whose value is undefined.
 async function readCiphers(bucket: string, domain: string) {
   const at = { account_id: accountId, bucket_name: bucket };
-  const item = await getCustomDomain({ ...at, domain });
-  const list = await listCustomDomains(at);
+  const item = await r2.getCustomDomain({ ...at, domain });
+  const list = await r2.listCustomDomains(at);
   const entry = list.result.domains.find((d) => d.domain === domain)!;
   return {
     item: "ciphers" in item.result ? item.result.ciphers : "absent",
@@ -44,23 +39,23 @@ test("GET leaves out the ciphers member when no ciphers are set, after a PUT of 
   const item = { account_id: accountId, bucket_name: bucket, domain };
   const absent = { item: "absent", list: "absent" };
 
-  await createCustomDomain({ ...item, zoneId, enabled: true });
+  await r2.createCustomDomain({ ...item, zoneId, enabled: true });
   expect(await readCiphers(bucket, domain)).toEqual(absent);
 
   // An empty list on a domain without ciphers.
-  await updateCustomDomain({ ...item, ciphers: [] });
+  await r2.updateCustomDomain({ ...item, ciphers: [] });
   expect(await readCiphers(bucket, domain)).toEqual(absent);
 
   // An empty list on a domain with ciphers.
-  await updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1] });
+  await r2.updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1] });
   expect(await readCiphers(bucket, domain)).toEqual({ item: [C1], list: [C1] });
-  await updateCustomDomain({ ...item, ciphers: [] });
+  await r2.updateCustomDomain({ ...item, ciphers: [] });
   expect(await readCiphers(bucket, domain)).toEqual(absent);
 
   // minTLS 1.3 with an empty list, on a domain with ciphers.
-  await updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1] });
-  await updateCustomDomain({ ...item, minTLS: "1.3", ciphers: [] });
+  await r2.updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1] });
+  await r2.updateCustomDomain({ ...item, minTLS: "1.3", ciphers: [] });
   expect(await readCiphers(bucket, domain)).toEqual(absent);
-  const { status, ...stored } = (await getCustomDomain(item)).result;
+  const { status, ...stored } = (await r2.getCustomDomain(item)).result;
   expect(stored.minTLS).toBe("1.3");
 });

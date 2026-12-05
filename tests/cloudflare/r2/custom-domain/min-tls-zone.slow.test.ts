@@ -4,15 +4,12 @@ import { connect } from "node:tls";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
 import {
-  createCustomDomain,
-  getCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
-import {
   accountId,
   authoritativeResolver,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
+  r2,
   zoneId,
   zoneName,
 } from "./helpers";
@@ -268,8 +265,8 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
     bucket_name: bucket,
     domain,
   });
-  await createCustomDomain({ ...item(unsetDomain), zoneId, enabled: true });
-  await createCustomDomain({
+  await r2.createCustomDomain({ ...item(unsetDomain), zoneId, enabled: true });
+  await r2.createCustomDomain({
     ...item(lowDomain),
     zoneId,
     enabled: true,
@@ -277,7 +274,7 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
   });
   const activeAfter = await waitFor(async () => {
     for (const domain of [unsetDomain, lowDomain]) {
-      const { ssl, ownership } = (await getCustomDomain(item(domain))).result
+      const { ssl, ownership } = (await r2.getCustomDomain(item(domain))).result
         .status;
       if (ssl !== "active" || ownership !== "active") return false;
     }
@@ -329,7 +326,7 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
     //    If a domain took the zone's value when it was attached, this
     //    domain would refuse TLS 1.0.
     const laterDomain = domainName("tls-later");
-    await createCustomDomain({
+    await r2.createCustomDomain({
       ...item(laterDomain),
       zoneId,
       enabled: true,
@@ -376,7 +373,7 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
         controlRefusedAt = at;
       }
       if (laterActiveAt === undefined) {
-        const { ssl, ownership } = (await getCustomDomain(item(laterDomain)))
+        const { ssl, ownership } = (await r2.getCustomDomain(item(laterDomain)))
           .result.status;
         if (ssl === "active" && ownership === "active") laterActiveAt = at;
       }
@@ -424,9 +421,9 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
 
     // 8. GET item while the zone is at 1.2.
     const got = {
-      unset: (await getCustomDomain(item(unsetDomain))).result,
-      low: (await getCustomDomain(item(lowDomain))).result,
-      later: (await getCustomDomain(item(laterDomain))).result,
+      unset: (await r2.getCustomDomain(item(unsetDomain))).result,
+      low: (await r2.getCustomDomain(item(lowDomain))).result,
+      later: (await r2.getCustomDomain(item(laterDomain))).result,
     };
     console.log("GET item", JSON.stringify(got));
 

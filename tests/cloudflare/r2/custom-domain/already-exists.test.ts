@@ -1,9 +1,5 @@
 import { test, expect, afterAll } from "vitest";
-import {
-  createCustomDomain,
-  getCustomDomain,
-  listCustomDomains,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { matchError } from "@notation/blueprints-core";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -11,6 +7,7 @@ import {
   failure,
   makeBucket,
   ok,
+  r2,
   zoneId,
   zoneName,
 } from "./helpers";
@@ -24,14 +21,16 @@ afterAll(async () => {
 });
 
 const inUse = {
+  kind: "already exists",
+  code: "10052",
   status: 409,
-  body: {
-    success: false,
-    errors: [{ code: 10052, message: "Domain already in use." }],
-    messages: [],
-    result: null,
-  },
+  message: "Domain already in use.",
+  callMayHaveApplied: false,
 };
+
+// The error of POST's blueprint that the call failed with.
+const createError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), r2.createCustomDomain);
 
 const on = (bucket_name: string) => ({ account_id: accountId, bucket_name });
 
@@ -40,16 +39,16 @@ test("a second POST of an attached domain to the same bucket is refused with 409
   buckets.push(bucket);
   const domain = domainName("again");
 
-  await createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true });
+  await r2.createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true });
 
   expect(
-    await failure(
-      createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true }),
+    await createError(
+      r2.createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true }),
     ),
   ).toEqual(inUse);
   expect(
-    await failure(
-      createCustomDomain({
+    await createError(
+      r2.createCustomDomain({
         ...on(bucket),
         domain,
         zoneId,
@@ -59,7 +58,7 @@ test("a second POST of an attached domain to the same bucket is refused with 409
     ),
   ).toEqual(inUse);
 
-  const stored = await getCustomDomain({ ...on(bucket), domain });
+  const stored = await r2.getCustomDomain({ ...on(bucket), domain });
   expect(stored.result).toEqual({
     domain,
     status: expect.any(Object),
@@ -67,7 +66,7 @@ test("a second POST of an attached domain to the same bucket is refused with 409
     zoneName,
     enabled: true,
   });
-  const list = await listCustomDomains(on(bucket));
+  const list = await r2.listCustomDomains(on(bucket));
   expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
 });
 
@@ -78,15 +77,15 @@ test("a POST of a domain attached to bucket A onto bucket B is refused with 409,
   buckets.push(b);
   const domain = domainName("taken");
 
-  await createCustomDomain({ ...on(a), domain, zoneId, enabled: true });
+  await r2.createCustomDomain({ ...on(a), domain, zoneId, enabled: true });
 
   expect(
-    await failure(
-      createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
+    await createError(
+      r2.createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
     ),
   ).toEqual(inUse);
 
-  const onA = await getCustomDomain({ ...on(a), domain });
+  const onA = await r2.getCustomDomain({ ...on(a), domain });
   expect(onA.result.enabled).toBe(true);
-  expect(await listCustomDomains(on(b))).toEqual(ok({ domains: [] }));
+  expect(await r2.listCustomDomains(on(b))).toEqual(ok({ domains: [] }));
 });

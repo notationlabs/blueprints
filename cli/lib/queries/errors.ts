@@ -5,7 +5,7 @@ import type {
   ErrorRef,
   Field,
 } from "../../../schema/index.d.ts";
-import type { BlueprintError as ErrorEntry } from "../../../blueprints/errors.ts";
+import type { BlueprintError as ErrorEntry } from "../../../core/match.ts";
 import { asArray } from "../../utils/array.ts";
 
 // A reference to an error in `errors`, from another part of the blueprint.
@@ -135,6 +135,17 @@ const entryOf = (
  * out.
  */
 export function callErrors(blueprint: Blueprint, call: Call): ErrorEntry[] {
+  return unique(callEntries(blueprint, call));
+}
+
+/**
+ * The entries of one call in the order of {@link callErrors}, before the
+ * entries that equal an earlier one are left out, so that a check can find
+ * two entries in `errors` that describe the same error. Entries that
+ * references give the same message are one entry, because they describe the
+ * same case of their entry in `errors`.
+ */
+export function callEntries(blueprint: Blueprint, call: Call): ErrorEntry[] {
   const specific = placedRefs(blueprint).flatMap(({ ref, calls }) => {
     const error = blueprint.errors.find((e) => sameError(ref, e));
     if (!error || ref.message === undefined) return [];
@@ -148,8 +159,12 @@ export function callErrors(blueprint: Blueprint, call: Call): ErrorEntry[] {
   const general = blueprint.errors
     .filter((e) => !e.calls)
     .map((e) => entryOf(e));
+  return [...unique(specific), ...named, ...general];
+}
+
+function unique(entries: ErrorEntry[]) {
   const seen = new Set<string>();
-  return [...specific, ...named, ...general].filter((entry) => {
+  return entries.filter((entry) => {
     const key = JSON.stringify(entry);
     if (seen.has(key)) return false;
     seen.add(key);

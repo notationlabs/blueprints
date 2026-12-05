@@ -1,13 +1,20 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createBucket,
-  listBuckets,
-  type ListBucketsInput,
-  type ListBucketsOutput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, client, failure, removeBucket } from "./helpers.js";
+import { matchError } from "@notation/blueprints-core";
+import type {
+  ListBucketsInput,
+  ListBucketsOutput,
+} from "../../../../blueprints/cloudflare/r2.ts";
+import { accountId, client, failure, r2, removeBucket } from "./helpers.js";
+
+// The entry for every 10029 of the list. Its template is the whole message, so
+// the tests check the message as well.
+const invalidQuery = {
+  kind: "invalid input",
+  code: "10029",
+  status: 400,
+  message: "{reason}",
+};
 
 const prefix = `bp-list-${randomBytes(4).toString("hex")}`;
 const small = [0, 1, 2].map((i) => `${prefix}-a-${i}`);
@@ -20,7 +27,7 @@ const made = [...small, ...filtered];
 
 beforeAll(async () => {
   await Promise.all(
-    made.map((name) => createBucket({ account_id: accountId, name })),
+    made.map((name) => r2.createBucket({ account_id: accountId, name })),
   );
 });
 
@@ -31,7 +38,7 @@ afterAll(async () => {
 type Query = Omit<ListBucketsInput, "account_id">;
 
 function list(query: Query) {
-  return listBuckets({ account_id: accountId, ...query });
+  return r2.listBuckets({ account_id: accountId, ...query });
 }
 
 function names(res: ListBucketsOutput): string[] {
@@ -88,14 +95,8 @@ test("per_page accepts 1000, 1001 and 1000000, and refuses 1000001", async () =>
   const over = await failure(
     list({ name_contains: prefix, per_page: 1000001 }),
   );
-  expect(over.status).toBe(400);
-  expect(over.body).toEqual(
-    expect.objectContaining({
-      errors: [
-        { code: 10029, message: "per_page must be between 1 and 1000000" },
-      ],
-    }),
-  );
+  expect(matchError(over, r2.listBuckets)).toEqual(invalidQuery);
+  expect(over.message).toBe("per_page must be between 1 and 1000000");
 });
 
 test("per_page=0 is accepted, returns no buckets, and its cursor skips the first bucket", async () => {
@@ -111,37 +112,36 @@ test("per_page=0 is accepted, returns no buckets, and its cursor skips the first
 });
 
 test("invalid query values are refused with 400", async () => {
-  // per_page "abc" isn't a number, so the types refuse it and the test sends
-  // it through the transport.
+  // per_page "abc" isn't a number, so the types refuse it.
   const abc = () =>
-    call("GET /accounts/{account_id}/r2/buckets", {
-      path: { account_id: accountId },
-      query: { name_contains: prefix, per_page: "abc" },
-    });
-  const cases: [() => Promise<unknown>, number, string][] = [
+    list({ name_contains: prefix, per_page: "abc" as never as number });
+  const cases: [() => Promise<unknown>, object, string][] = [
     [
       () => list({ name_contains: prefix, per_page: -1 }),
-      10029,
+      invalidQuery,
       "per_page must be between 1 and 1000000",
     ],
-    [abc, 10029, "per_page must be between 1 and 1000000"],
+    [abc, invalidQuery, "per_page must be between 1 and 1000000"],
     [
       () => list({ name_contains: prefix, order: "creation_date" }),
-      10029,
+      invalidQuery,
       "only order=name is supported",
     ],
     [
       () => list({ name_contains: prefix, cursor: "garbage" }),
-      10023,
+      {
+        kind: "invalid input",
+        code: "10023",
+        status: 400,
+        message: "Continuation token is not valid.",
+      },
       "Continuation token is not valid.",
     ],
   ];
-  for (const [send, code, message] of cases) {
-    const res = await failure(send());
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual(
-      expect.objectContaining({ errors: [{ code, message }] }),
-    );
+  for (const [send, entry, message] of cases) {
+    const error = await failure(send());
+    expect(matchError(error, r2.listBuckets)).toEqual(entry);
+    expect(error.message).toBe(message);
   }
 });
 

@@ -1,25 +1,32 @@
 import { afterAll, expect, test } from "vitest";
+import { matchError } from "@notation/blueprints-core";
 import {
-  CreateLogGroupCommand,
-  DeleteLogGroupCommand,
-  DeleteResourcePolicyCommand,
-  DescribeResourcePoliciesCommand,
-  PutResourcePolicyCommand,
-  type LogGroup,
-} from "@aws-sdk/client-cloudwatch-logs";
-import {
-  caught,
   describe as read,
   destroy,
+  failure,
   groupName,
+  httpStatus,
+  invalidParameter,
+  invalidValidation,
   logs,
+  missingGroup,
+  type LogGroup,
 } from "./helpers.ts";
 
+// PutResourcePolicy and DeleteResourcePolicy list the same entry.
 const conflict = {
-  name: "OperationAbortedException",
+  kind: "refused",
+  code: "OperationAbortedException",
+  status: 400,
   message:
     "A conflicting operation is currently in progress against this resource. Please try again.",
+  callMayHaveApplied: false,
+};
+const noPolicy = {
+  kind: "not found",
+  code: "ResourceNotFoundException",
   status: 400,
+  message: "No policy found for ResourceArn",
 };
 
 const names: string[] = [];
@@ -30,7 +37,7 @@ afterAll(async () => {
 async function create(label: string): Promise<LogGroup> {
   const name = groupName(label);
   names.push(name);
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name }));
+  await logs.createLogGroup({ logGroupName: name });
   return (await read(name))!;
 }
 
@@ -58,52 +65,45 @@ function put(
     policyName?: string;
   } = {},
 ) {
-  return logs.send(
-    new PutResourcePolicyCommand({
-      resourceArn: group.logGroupArn,
-      policyDocument: documentFor(group),
-      ...input,
-    }),
-  );
+  return logs.putResourcePolicy({
+    resourceArn: group.logGroupArn,
+    policyDocument: documentFor(group),
+    ...input,
+  });
 }
 
+const putError = async (promise: Promise<unknown>) =>
+  matchError(await failure(promise), logs.putResourcePolicy);
+
 async function policies(group: LogGroup) {
-  const { resourcePolicies } = await logs.send(
-    new DescribeResourcePoliciesCommand({
-      resourceArn: group.logGroupArn,
-      policyScope: "RESOURCE",
-    }),
-  );
+  const { resourcePolicies } = await logs.describeResourcePolicies({
+    resourceArn: group.logGroupArn,
+    policyScope: "RESOURCE",
+  });
   return resourcePolicies;
 }
 
 test("a resource policy cannot be attached by the log group arn ending in :*, only by logGroupArn", async () => {
   const group = await create("rp-arn");
-  expect(
-    await caught(() =>
-      logs.send(
-        new PutResourcePolicyCommand({
-          resourceArn: group.arn,
-          policyDocument: documentFor(group),
-        }),
-      ),
-    ),
-  ).toEqual({
-    name: "ValidationException",
-    message: "Invalid resourceArn",
-    status: 400,
-  });
+  const error = await failure(
+    logs.putResourcePolicy({
+      resourceArn: group.arn,
+      policyDocument: documentFor(group),
+    }),
+  );
+  expect(matchError(error, logs.putResourcePolicy)).toEqual(invalidValidation);
+  // The entry has no message, so this checks the one that the service sent.
+  expect(error.message).toBe("Invalid resourceArn");
   expect(await policies(group)).toEqual([]);
 });
 
 test("a resource policy on a log group is refused when a policyName is also given", async () => {
   const group = await create("rp-name");
-  expect(await caught(() => put(group, { policyName: "delivery" }))).toEqual({
-    name: "InvalidParameterException",
-    message:
-      "Both policy name and resource arn cannot be specified at the same time.",
-    status: 400,
-  });
+  const error = await failure(put(group, { policyName: "delivery" }));
+  expect(matchError(error, logs.putResourcePolicy)).toEqual(invalidParameter);
+  expect(error.message).toBe(
+    "Both policy name and resource arn cannot be specified at the same time.",
+  );
   expect(await policies(group)).toEqual([]);
 });
 
@@ -114,17 +114,15 @@ test("a log group with no resource policy describes as an empty list", async () 
 
 test("describing resource policies by resourceArn without policyScope RESOURCE is refused", async () => {
   const group = await create("rp-scope");
-  expect(
-    await caught(() =>
-      logs.send(
-        new DescribeResourcePoliciesCommand({ resourceArn: group.logGroupArn }),
-      ),
-    ),
-  ).toEqual({
-    name: "InvalidParameterException",
-    message: "Cannot provide ResourceArn for PolicyScope ACCOUNT",
-    status: 400,
-  });
+  const error = await failure(
+    logs.describeResourcePolicies({ resourceArn: group.logGroupArn }),
+  );
+  expect(matchError(error, logs.describeResourcePolicies)).toEqual(
+    invalidParameter,
+  );
+  expect(error.message).toBe(
+    "Cannot provide ResourceArn for PolicyScope ACCOUNT",
+  );
 });
 
 test("a first resource policy is created with no name or expectedRevisionId, gets revisionId 1, and reads back with a normalised document", async () => {
@@ -144,7 +142,7 @@ test("a first resource policy is created with no name or expectedRevisionId, get
   const described = await policies(group);
   expect(described).toHaveLength(1);
   // The read document collapses one-element arrays to strings, so it differs from the sent one.
-  expect(described![0]).toEqual({
+  expect(described[0]).toEqual({
     policyDocument: document.replace(
       '"Action":["logs:PutLogEvents"]',
       '"Action":"logs:PutLogEvents"',
@@ -154,13 +152,13 @@ test("a first resource policy is created with no name or expectedRevisionId, get
     resourceArn: group.logGroupArn,
     revisionId: "1",
   });
-  expect(described![0].policyDocument).not.toBe(document);
-  expect(described![0].lastUpdatedTime).toBeGreaterThanOrEqual(before - 60_000);
+  expect(described[0]!.policyDocument).not.toBe(document);
+  expect(described[0]!.lastUpdatedTime).toBeGreaterThanOrEqual(before - 60_000);
 });
 
 test("creating a first resource policy with an expectedRevisionId is refused as a conflict", async () => {
   const group = await create("rp-create-rev");
-  expect(await caught(() => put(group, { expectedRevisionId: "1" }))).toEqual(
+  expect(await putError(put(group, { expectedRevisionId: "1" }))).toEqual(
     conflict,
   );
   expect(await policies(group)).toEqual([]);
@@ -170,7 +168,7 @@ test("updating a resource policy without expectedRevisionId is refused as a conf
   const group = await create("rp-update-norev");
   await put(group);
   expect(
-    await caught(() =>
+    await putError(
       put(group, {
         policyDocument: documentFor(group, "logs:CreateLogStream"),
       }),
@@ -178,24 +176,24 @@ test("updating a resource policy without expectedRevisionId is refused as a conf
   ).toEqual(conflict);
   const described = await policies(group);
   expect(described).toHaveLength(1);
-  expect(described![0].policyDocument).toContain(
+  expect(described[0]!.policyDocument).toContain(
     '"Action":"logs:PutLogEvents"',
   );
-  expect(described![0].revisionId).toBe("1");
+  expect(described[0]!.revisionId).toBe("1");
 });
 
 test("updating a resource policy with a wrong expectedRevisionId is refused as a conflict", async () => {
   const group = await create("rp-update-wrongrev");
   await put(group);
   expect(
-    await caught(() =>
+    await putError(
       put(group, {
         expectedRevisionId: "7",
         policyDocument: documentFor(group, "logs:CreateLogStream"),
       }),
     ),
   ).toEqual(conflict);
-  expect((await policies(group))![0].policyDocument).toContain(
+  expect((await policies(group))[0]!.policyDocument).toContain(
     '"Action":"logs:PutLogEvents"',
   );
 });
@@ -214,8 +212,8 @@ test("each update of a resource policy increments revisionId by one, even when t
   ).toBe("3");
   const described = await policies(group);
   expect(described).toHaveLength(1);
-  expect(described![0].revisionId).toBe("3");
-  expect(described![0].policyDocument).toContain(
+  expect(described[0]!.revisionId).toBe("3");
+  expect(described[0]!.policyDocument).toContain(
     '"Action":"logs:CreateLogStream"',
   );
 });
@@ -228,35 +226,36 @@ test("deleting a resource policy needs the current expectedRevisionId, and a new
     expectedRevisionId?: string;
     policyName?: string;
   }) =>
-    logs.send(
-      new DeleteResourcePolicyCommand({
-        resourceArn: group.logGroupArn,
-        ...input,
-      }),
-    );
+    logs.deleteResourcePolicy({
+      resourceArn: group.logGroupArn,
+      ...input,
+    });
 
-  expect(await caught(() => remove({}))).toEqual({
-    name: "InvalidParameterException",
-    message: "Invalid ExpectedRevisionId",
-    status: 400,
-  });
-  expect(await caught(() => remove({ expectedRevisionId: "1" }))).toEqual(
-    conflict,
+  const noRevision = await failure(remove({}));
+  expect(matchError(noRevision, logs.deleteResourcePolicy)).toEqual(
+    invalidParameter,
   );
+  // The entry has no message, so these check the ones that the service sent.
+  expect(noRevision.message).toBe("Invalid ExpectedRevisionId");
   expect(
-    await caught(() =>
-      remove({ expectedRevisionId: "2", policyName: "delivery" }),
+    matchError(
+      await failure(remove({ expectedRevisionId: "1" })),
+      logs.deleteResourcePolicy,
     ),
-  ).toEqual({
-    name: "InvalidParameterException",
-    message:
-      "Both policy name and resource arn cannot be specified at the same time.",
-    status: 400,
-  });
+  ).toEqual(conflict);
+  const named = await failure(
+    remove({ expectedRevisionId: "2", policyName: "delivery" }),
+  );
+  expect(matchError(named, logs.deleteResourcePolicy)).toEqual(
+    invalidParameter,
+  );
+  expect(named.message).toBe(
+    "Both policy name and resource arn cannot be specified at the same time.",
+  );
   expect(await policies(group)).toHaveLength(1);
 
   const response = await remove({ expectedRevisionId: "2" });
-  expect(response.$metadata.httpStatusCode).toBe(200);
+  expect(httpStatus(response)).toBe(200);
   expect(await policies(group)).toEqual([]);
   expect((await put(group)).revisionId).toBe("1");
 });
@@ -264,31 +263,24 @@ test("deleting a resource policy needs the current expectedRevisionId, and a new
 test("deleting a resource policy from a log group that has none fails with ResourceNotFoundException", async () => {
   const group = await create("rp-delete-none");
   expect(
-    await caught(() =>
-      logs.send(
-        new DeleteResourcePolicyCommand({
+    matchError(
+      await failure(
+        logs.deleteResourcePolicy({
           resourceArn: group.logGroupArn,
           expectedRevisionId: "1",
         }),
       ),
+      logs.deleteResourcePolicy,
     ),
-  ).toEqual({
-    name: "ResourceNotFoundException",
-    message: "No policy found for ResourceArn",
-    status: 400,
-  });
+  ).toEqual(noPolicy);
 });
 
 test("deleting a log group removes its resource policy, so a re-created group of the same name has none", async () => {
   const group = await create("rp-recreate");
   await put(group);
-  await logs.send(
-    new DeleteLogGroupCommand({ logGroupName: group.logGroupName }),
-  );
-  await logs.send(
-    new CreateLogGroupCommand({ logGroupName: group.logGroupName }),
-  );
-  const recreated = (await read(group.logGroupName!))!;
+  await logs.deleteLogGroup({ logGroupName: group.logGroupName });
+  await logs.createLogGroup({ logGroupName: group.logGroupName });
+  const recreated = (await read(group.logGroupName))!;
   expect(recreated.logGroupArn).toBe(group.logGroupArn);
   expect(await policies(recreated)).toEqual([]);
   expect((await put(recreated)).revisionId).toBe("1");
@@ -296,40 +288,27 @@ test("deleting a log group removes its resource policy, so a re-created group of
 
 test("putting a resource policy on a log group that does not exist fails with ResourceNotFoundException", async () => {
   const group = await create("rp-missing");
-  await logs.send(
-    new DeleteLogGroupCommand({ logGroupName: group.logGroupName }),
-  );
-  expect(await caught(() => put(group))).toEqual({
-    name: "ResourceNotFoundException",
-    message: "The specified log group does not exist.",
-    status: 400,
-  });
+  await logs.deleteLogGroup({ logGroupName: group.logGroupName });
+  expect(await putError(put(group))).toEqual(missingGroup);
 });
 
 test("on a log group that does not exist, DescribeResourcePolicies returns an empty list and DeleteResourcePolicy fails with ResourceNotFoundException", async () => {
   const group = await create("rp-missing-read");
-  await logs.send(
-    new DeleteLogGroupCommand({ logGroupName: group.logGroupName }),
-  );
-  const { resourcePolicies } = await logs.send(
-    new DescribeResourcePoliciesCommand({
-      resourceArn: group.logGroupArn,
-      policyScope: "RESOURCE",
-    }),
-  );
+  await logs.deleteLogGroup({ logGroupName: group.logGroupName });
+  const { resourcePolicies } = await logs.describeResourcePolicies({
+    resourceArn: group.logGroupArn,
+    policyScope: "RESOURCE",
+  });
   expect(resourcePolicies).toEqual([]);
   expect(
-    await caught(() =>
-      logs.send(
-        new DeleteResourcePolicyCommand({
+    matchError(
+      await failure(
+        logs.deleteResourcePolicy({
           resourceArn: group.logGroupArn,
           expectedRevisionId: "1",
         }),
       ),
+      logs.deleteResourcePolicy,
     ),
-  ).toEqual({
-    name: "ResourceNotFoundException",
-    message: "No policy found for ResourceArn",
-    status: 400,
-  });
+  ).toEqual(noPolicy);
 });

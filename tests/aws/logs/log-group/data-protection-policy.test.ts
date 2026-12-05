@@ -1,34 +1,34 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, expect, test } from "vitest";
+import { matchError } from "@notation/blueprints-core";
 import {
-  CreateLogGroupCommand,
-  DeleteDataProtectionPolicyCommand,
-  GetDataProtectionPolicyCommand,
-  PutDataProtectionPolicyCommand,
-} from "@aws-sdk/client-cloudwatch-logs";
-import {
-  caught,
   describe as read,
   destroy,
+  failure,
   groupName,
+  httpStatus,
   logs,
+  withoutMetadata,
 } from "./helpers.ts";
 import { accountId } from "./kms.ts";
 
 const names: string[] = [];
-let account: string;
-
-beforeAll(async () => {
-  account = await accountId();
-});
 
 afterAll(async () => {
   for (const name of names) await destroy(name);
 });
 
+const missingGroup = {
+  kind: "not found",
+  code: "ResourceNotFoundException",
+  status: 400,
+  message:
+    "Log group '{log_group_name}' for owner '{account_id}' cannot be found",
+};
+
 async function newGroup(label: string): Promise<string> {
   const name = groupName(label);
   names.push(name);
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name }));
+  await logs.createLogGroup({ logGroupName: name });
   return name;
 }
 
@@ -61,15 +61,11 @@ test("a data protection policy reads back byte-for-byte as sent and the group's 
   const name = await newGroup("dp-put");
   expect(await read(name)).not.toHaveProperty("dataProtectionStatus");
   const document = JSON.stringify(policy("EmailAddress"), null, 2);
-  await logs.send(
-    new PutDataProtectionPolicyCommand({
-      logGroupIdentifier: name,
-      policyDocument: document,
-    }),
-  );
-  const got = await logs.send(
-    new GetDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-  );
+  await logs.putDataProtectionPolicy({
+    logGroupIdentifier: name,
+    policyDocument: document,
+  });
+  const got = await logs.getDataProtectionPolicy({ logGroupIdentifier: name });
   expect(got.logGroupIdentifier).toBe(name);
   expect(got.policyDocument).toBe(document);
   expect(got.lastUpdatedTime).toBeTypeOf("number");
@@ -78,151 +74,122 @@ test("a data protection policy reads back byte-for-byte as sent and the group's 
 
 test("get on a log group that never had a data protection policy returns an empty response", async () => {
   const name = await newGroup("dp-get-none");
-  const { $metadata, ...rest } = await logs.send(
-    new GetDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-  );
-  expect($metadata.httpStatusCode).toBe(200);
-  expect(rest).toEqual({});
+  const response = await logs.getDataProtectionPolicy({
+    logGroupIdentifier: name,
+  });
+  expect(httpStatus(response)).toBe(200);
+  expect(withoutMetadata(response)).toEqual({});
 });
 
 test("a second put replaces the whole data protection policy document", async () => {
   const name = await newGroup("dp-replace");
-  await logs.send(
-    new PutDataProtectionPolicyCommand({
-      logGroupIdentifier: name,
-      policyDocument: JSON.stringify(policy("EmailAddress")),
-    }),
-  );
+  await logs.putDataProtectionPolicy({
+    logGroupIdentifier: name,
+    policyDocument: JSON.stringify(policy("EmailAddress")),
+  });
   const second = JSON.stringify(policy("Address"));
-  await logs.send(
-    new PutDataProtectionPolicyCommand({
-      logGroupIdentifier: name,
-      policyDocument: second,
-    }),
-  );
-  const got = await logs.send(
-    new GetDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-  );
+  await logs.putDataProtectionPolicy({
+    logGroupIdentifier: name,
+    policyDocument: second,
+  });
+  const got = await logs.getDataProtectionPolicy({ logGroupIdentifier: name });
   expect(got.policyDocument).toBe(second);
 });
 
 test("put, get and delete of a data protection policy accept the log group ARN, and get returns the group name", async () => {
   const name = await newGroup("dp-arn");
-  const arn = (await read(name))!.logGroupArn!;
+  const arn = (await read(name))!.logGroupArn;
   const document = JSON.stringify(policy("EmailAddress"));
-  const put = await logs.send(
-    new PutDataProtectionPolicyCommand({
-      logGroupIdentifier: arn,
-      policyDocument: document,
-    }),
-  );
+  const put = await logs.putDataProtectionPolicy({
+    logGroupIdentifier: arn,
+    policyDocument: document,
+  });
   expect(put.logGroupIdentifier).toBe(name);
-  const got = await logs.send(
-    new GetDataProtectionPolicyCommand({ logGroupIdentifier: arn }),
-  );
+  const got = await logs.getDataProtectionPolicy({ logGroupIdentifier: arn });
   expect(got.logGroupIdentifier).toBe(name);
   expect(got.policyDocument).toBe(document);
-  await logs.send(
-    new DeleteDataProtectionPolicyCommand({ logGroupIdentifier: arn }),
-  );
-  const after = await logs.send(
-    new GetDataProtectionPolicyCommand({ logGroupIdentifier: arn }),
-  );
+  await logs.deleteDataProtectionPolicy({ logGroupIdentifier: arn });
+  const after = await logs.getDataProtectionPolicy({ logGroupIdentifier: arn });
   expect(after).not.toHaveProperty("policyDocument");
 });
 
 test("delete removes the data protection policy, leaves dataProtectionStatus DELETED, and a second delete succeeds", async () => {
   const name = await newGroup("dp-delete");
-  await logs.send(
-    new PutDataProtectionPolicyCommand({
-      logGroupIdentifier: name,
-      policyDocument: JSON.stringify(policy("EmailAddress")),
-    }),
-  );
-  await logs.send(
-    new DeleteDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-  );
-  const { $metadata, ...rest } = await logs.send(
-    new GetDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-  );
-  expect(rest).toEqual({});
+  await logs.putDataProtectionPolicy({
+    logGroupIdentifier: name,
+    policyDocument: JSON.stringify(policy("EmailAddress")),
+  });
+  await logs.deleteDataProtectionPolicy({ logGroupIdentifier: name });
+  expect(
+    withoutMetadata(
+      await logs.getDataProtectionPolicy({ logGroupIdentifier: name }),
+    ),
+  ).toEqual({});
   expect((await read(name))!.dataProtectionStatus).toBe("DELETED");
-  const again = await logs.send(
-    new DeleteDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-  );
-  expect(again.$metadata.httpStatusCode).toBe(200);
+  const again = await logs.deleteDataProtectionPolicy({
+    logGroupIdentifier: name,
+  });
+  expect(httpStatus(again)).toBe(200);
   expect((await read(name))!.dataProtectionStatus).toBe("DELETED");
 });
 
 test("delete on a log group that never had a data protection policy is refused with ResourceNotFoundException", async () => {
   const name = await newGroup("dp-delete-none");
-  const error = await caught(() =>
-    logs.send(
-      new DeleteDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-    ),
+  const error = await failure(
+    logs.deleteDataProtectionPolicy({ logGroupIdentifier: name }),
   );
-  expect(error).toEqual({
-    name: "ResourceNotFoundException",
-    message: `In DeleteDataProtectionPolicyInternalImpl request, there is no related DataProtectionPolicy with policyKey ${account}:${name}.`,
-    status: 400,
-  });
+  // The blueprint lists no entry for this message.
+  expect(matchError(error, logs.deleteDataProtectionPolicy)).toBeUndefined();
+  expect(error.name).toBe("ResourceNotFoundException");
+  expect(error.message).toBe(
+    `In DeleteDataProtectionPolicyInternalImpl request, there is no related DataProtectionPolicy with policyKey ${await accountId()}:${name}.`,
+  );
   expect(await read(name)).not.toHaveProperty("dataProtectionStatus");
 });
 
 test("put of a data protection policy without a Version is refused with InvalidParameterException and sets no policy", async () => {
   const name = await newGroup("dp-invalid");
-  const error = await caught(() =>
-    logs.send(
-      new PutDataProtectionPolicyCommand({
-        logGroupIdentifier: name,
-        policyDocument: '{"Name":"x"}',
-      }),
-    ),
+  const error = await failure(
+    logs.putDataProtectionPolicy({
+      logGroupIdentifier: name,
+      policyDocument: '{"Name":"x"}',
+    }),
   );
-  expect(error).toEqual({
-    name: "InvalidParameterException",
-    message: "Policy Version is required",
+  expect(matchError(error, logs.putDataProtectionPolicy)).toEqual({
+    kind: "invalid input",
+    code: "InvalidParameterException",
     status: 400,
+    message: "Policy Version is required",
+    callMayHaveApplied: false,
   });
   expect(await read(name)).not.toHaveProperty("dataProtectionStatus");
 });
 
 test("put of a data protection policy on a missing log group is refused with ResourceNotFoundException", async () => {
   const name = groupName("dp-missing");
-  const error = await caught(() =>
-    logs.send(
-      new PutDataProtectionPolicyCommand({
-        logGroupIdentifier: name,
-        policyDocument: JSON.stringify(policy("EmailAddress")),
-      }),
-    ),
+  const error = await failure(
+    logs.putDataProtectionPolicy({
+      logGroupIdentifier: name,
+      policyDocument: JSON.stringify(policy("EmailAddress")),
+    }),
   );
-  expect(error).toEqual({
-    name: "ResourceNotFoundException",
-    message: `Log group '${name}' for owner '${account}' cannot be found`,
-    status: 400,
-  });
+  expect(matchError(error, logs.putDataProtectionPolicy)).toEqual(missingGroup);
 });
 
 test("get and delete of a data protection policy on a missing log group are refused with ResourceNotFoundException", async () => {
   const name = groupName("dp-missing");
-  const expected = {
-    name: "ResourceNotFoundException",
-    message: `Log group '${name}' for owner '${account}' cannot be found`,
-    status: 400,
-  };
   expect(
-    await caught(() =>
-      logs.send(
-        new GetDataProtectionPolicyCommand({ logGroupIdentifier: name }),
-      ),
+    matchError(
+      await failure(logs.getDataProtectionPolicy({ logGroupIdentifier: name })),
+      logs.getDataProtectionPolicy,
     ),
-  ).toEqual(expected);
+  ).toEqual(missingGroup);
   expect(
-    await caught(() =>
-      logs.send(
-        new DeleteDataProtectionPolicyCommand({ logGroupIdentifier: name }),
+    matchError(
+      await failure(
+        logs.deleteDataProtectionPolicy({ logGroupIdentifier: name }),
       ),
+      logs.deleteDataProtectionPolicy,
     ),
-  ).toEqual(expected);
+  ).toEqual(missingGroup);
 });

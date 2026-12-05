@@ -1,15 +1,12 @@
 import { test, expect, afterAll } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createCustomDomain,
-  listCustomDomains,
-  type ListCustomDomainsOutput,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import type { ListCustomDomainsOutput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
+  r2,
   zoneId,
 } from "./helpers";
 
@@ -28,7 +25,7 @@ test("the list returns every domain in one page in the order they were attached,
   // Attached out of alphabetical order, so that a sorted list would differ.
   const domains = [domainName("lc"), domainName("la"), domainName("lb")];
   for (const domain of domains) {
-    await createCustomDomain({ ...input, domain, zoneId, enabled: true });
+    await r2.createCustomDomain({ ...input, domain, zoneId, enabled: true });
   }
 
   // A domain's status can change between two calls, so each answer is compared
@@ -44,7 +41,7 @@ test("the list returns every domain in one page in the order they were attached,
     domains,
   };
 
-  expect(namesAndShape(await listCustomDomains(input))).toEqual(expected);
+  expect(namesAndShape(await r2.listCustomDomains(input))).toEqual(expected);
 
   // The call has no paging parameters, so the types refuse them.
   const paged = await call<ListCustomDomainsOutput>(

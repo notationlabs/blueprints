@@ -21,7 +21,7 @@ export interface BlueprintError {
 // The code, status and message of an error that a provider's client threw. An
 // AWS SDK error carries its code in `name` and its status in `$metadata`. Any
 // other error carries them in `code` and `status`.
-function describe(error: unknown) {
+export function describe(error: unknown) {
   if (!error || typeof error !== "object") return undefined;
   const e = error as Record<string, any>;
   const aws = "$metadata" in e;
@@ -55,8 +55,16 @@ const literalLength = (template: string) =>
  * with its code that no other entry describes. An entry without a code
  * describes only an error that has a status and no code, so that it doesn't
  * describe an error that the provider didn't answer with, such as a network
- * failure. When several templates match, the one with the most literal text
- * wins.
+ * failure.
+ *
+ * In a message template, a placeholder such as `{bucket_name}` matches any
+ * text, and the rest matches as written. When several templates match, the one
+ * with the most literal text wins, so `Cannot have more than {n} rules` wins
+ * over `{reason}`.
+ *
+ * An AWS SDK error gives its code in `name` and its status in
+ * `$metadata.httpStatusCode`. Any other error gives them in `code` and
+ * `status`.
  */
 export function match<const E extends readonly BlueprintError[]>(
   entries: E,

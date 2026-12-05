@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { hasValueType, valueTypeName } from "../blueprints/naming.ts";
+import { hasValueType, valueTypeName } from "../cli/lib/naming.ts";
 
 test("a value type's name is the resource's name and the field's path", () => {
   expect(valueTypeName("Bucket", "location")).toBe("BucketLocation");

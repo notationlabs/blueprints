@@ -1,38 +1,31 @@
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
-import { clientPath, clients } from "../lib/writers/clients.ts";
-
-const BANNER = /^\/\/ Generated from \S+ by `pok generate`\. Do not edit\.$/;
+import { BANNER, clients } from "../lib/writers/clients.ts";
 
 const read = (filePath: string) =>
   fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : undefined;
 
-// The files that have the banner of a generated client but no blueprint. A
-// blueprint whose client failed to generate still has its client.
+// The files that have the banner of a generated module but no blueprint or
+// service. A module that failed to generate keeps its file.
 function orphans(generated: Map<string, string>, failed: Map<string, string>) {
-  const clientPaths = new Set([
-    ...generated.keys(),
-    ...[...failed.keys()].map(clientPath),
-  ]);
+  const modulePaths = new Set([...generated.keys(), ...failed.keys()]);
   return fs
-    .globSync("blueprints/*/*/*.ts", {
-      exclude: ["blueprints/dist/**", "blueprints/node_modules/**"],
+    .globSync(["blueprints/*/*.ts", "blueprints/*/*/*.ts"], {
+      exclude: ["blueprints/*/dist/**", "blueprints/*/node_modules/**"],
     })
     .filter(
       (filePath) =>
-        !clientPaths.has(filePath) &&
+        !modulePaths.has(filePath) &&
         BANNER.test(fs.readFileSync(filePath, "utf8").split("\n")[0]!),
     );
 }
 
-// An error that lists the blueprints whose clients can't be generated.
+// An error that lists the modules that can't be generated.
 function failure(failed: Map<string, string>) {
   const lines = [...failed].map(
     ([filePath, message]) => `  - ${filePath}: ${message}`,
   );
-  return new Error(
-    `Can't generate the clients of these blueprints:\n${lines.join("\n")}`,
-  );
+  return new Error(`Can't generate these modules:\n${lines.join("\n")}`);
 }
 
 export const writeClientsTask = defineTask({
@@ -42,12 +35,12 @@ export const writeClientsTask = defineTask({
     for (const [filePath, source] of generated) {
       if (read(filePath) !== source) fs.writeFileSync(filePath, source);
     }
-    reporter.success(`Wrote ${generated.size} clients`);
+    reporter.success(`Wrote ${generated.size} modules`);
     const extra = orphans(generated, failed);
     for (const filePath of extra) fs.rmSync(filePath);
     if (extra.length > 0) {
       reporter.success(
-        `Deleted the clients that have no blueprint: ${extra.join(", ")}`,
+        `Deleted the generated modules that have no blueprint: ${extra.join(", ")}`,
       );
     }
     if (failed.size > 0) throw failure(failed);
@@ -70,7 +63,7 @@ export const checkClientsTask = defineTask({
     const extra = orphans(generated, failed);
     if (extra.length > 0) {
       throw new Error(
-        `Generated clients with no blueprint: ${extra.join(", ")}. Run \`pok generate\` to delete them.`,
+        `Generated modules with no blueprint: ${extra.join(", ")}. Run \`pok generate\` to delete them.`,
       );
     }
     reporter.success("The clients match the blueprints");

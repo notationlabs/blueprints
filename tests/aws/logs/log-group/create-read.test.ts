@@ -1,6 +1,11 @@
 import { afterAll, expect, test } from "vitest";
-import { CreateLogGroupCommand } from "@aws-sdk/client-cloudwatch-logs";
-import { describe as read, destroy, groupName, logs } from "./helpers.ts";
+import {
+  describe as read,
+  destroy,
+  groupName,
+  httpStatus,
+  logs,
+} from "./helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -11,10 +16,8 @@ test("a log group created with only a name can be read at once", async () => {
   const name = groupName("create-read");
   names.push(name);
   const before = Date.now();
-  const response = await logs.send(
-    new CreateLogGroupCommand({ logGroupName: name }),
-  );
-  expect(response.$metadata.httpStatusCode).toBe(200);
+  const response = await logs.createLogGroup({ logGroupName: name });
+  expect(httpStatus(response)).toBe(200);
   const group = await read(name);
   expect(group).toBeDefined();
   expect(group!.logGroupName).toBe(name);

@@ -1,10 +1,5 @@
 import { test, expect, afterAll } from "vitest";
-import {
-  createBucket,
-  getManagedDomain,
-  putManagedDomain,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, ok, removeBucket } from "./helpers";
+import { accountId, bucketName, ok, r2, removeBucket } from "./helpers";
 
 const created: string[] = [];
 
@@ -16,11 +11,11 @@ afterAll(async () => {
 
 test("a PUT of the r2.dev domain state that is already set succeeds and keeps the same domain and bucketId", async () => {
   const name = bucketName("mdom-idem");
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
   created.push(name);
   const bucket = { account_id: accountId, bucket_name: name };
-  const get = () => getManagedDomain(bucket);
-  const put = (enabled: boolean) => putManagedDomain({ ...bucket, enabled });
+  const get = () => r2.getManagedDomain(bucket);
+  const put = (enabled: boolean) => r2.putManagedDomain({ ...bucket, enabled });
 
   const initial = await get();
   const { bucketId, domain } = initial.result;

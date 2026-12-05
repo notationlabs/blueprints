@@ -8,17 +8,20 @@ const cwd = process.cwd();
 
 afterEach(() => process.chdir(cwd));
 
-test("a JSON file in blueprints at another depth than a blueprint's is misplaced, and the package's own files aren't", () => {
+test("a JSON file in blueprints at another depth than a blueprint's is misplaced, and the providers' package files aren't", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-files-"));
   const files = [
     "blueprints/package.json",
-    "blueprints/tsconfig.json",
     "blueprints/top.json",
+    "blueprints/cloudflare/package.json",
+    "blueprints/cloudflare/tsconfig.json",
     "blueprints/cloudflare/service.json",
     "blueprints/cloudflare/r2/bucket.json",
     "blueprints/cloudflare/r2/old/bucket.json",
-    "blueprints/dist/cloudflare/r2/x.json",
-    "blueprints/node_modules/a/b/c.json",
+    "blueprints/cloudflare/dist/r2/x.json",
+    "blueprints/cloudflare/dist/x.json",
+    "blueprints/cloudflare/node_modules/a/b.json",
+    "blueprints/cloudflare/node_modules/a/b/c.json",
   ];
   for (const file of files) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
@@ -28,6 +31,7 @@ test("a JSON file in blueprints at another depth than a blueprint's is misplaced
   expect(misplacedBlueprintFiles()).toEqual([
     "blueprints/cloudflare/r2/old/bucket.json",
     "blueprints/cloudflare/service.json",
+    "blueprints/package.json",
     "blueprints/top.json",
   ]);
 });

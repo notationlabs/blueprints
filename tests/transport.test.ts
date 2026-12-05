@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { getBucket } from "../blueprints/cloudflare/r2/bucket.ts";
+import { R2 } from "../blueprints/cloudflare/r2.ts";
 import {
   call,
   CloudflareError,
@@ -295,13 +295,13 @@ test("the last 429 throws a CloudflareError with Cloudflare's answer", async () 
   expect(error.body).toEqual(envelope);
 });
 
-test("a generated function passes its options to the transport", async () => {
+test("a client method passes its token and signal to the transport", async () => {
   vi.stubGlobal("fetch", hang);
   const controller = new AbortController();
   const reason = new Error("stopped");
-  const promise = getBucket(
+  const promise = new R2({ token: "t" }).getBucket(
     { account_id: "a", bucket_name: "b" },
-    { token: "t", signal: controller.signal },
+    { signal: controller.signal },
   );
   controller.abort(reason);
   await expect(promise).rejects.toBe(reason);
@@ -310,4 +310,37 @@ test("a generated function passes its options to the transport", async () => {
     "https://api.cloudflare.com/client/v4/accounts/a/r2/buckets/b",
   );
   expect(new Headers(init.headers).get("authorization")).toBe("Bearer t");
+});
+
+test("an empty or unset token in the environment is a missing token", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+  try {
+    await expect(call("GET /")).rejects.toThrow("No Cloudflare API token");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", undefined);
+    await expect(call("GET /")).rejects.toThrow("No Cloudflare API token");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("an empty token from the options sends no Authorization header", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true,"result":[]}'));
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+  try {
+    await call("GET /", {}, { token: "" });
+    await new R2({ token: () => "" }).listBuckets({ account_id: "a" });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const [, init] of fetch.mock.calls as unknown as [
+    string,
+    RequestInit,
+  ][]) {
+    expect(new Headers(init.headers).has("authorization")).toBe(false);
+  }
 });

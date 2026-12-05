@@ -7,19 +7,19 @@ const pascal = (path: string) =>
     .join("");
 
 /**
- * Whether a field has a type of its values in its blueprint's client. A field
- * has one when its `values` lists at least one value. The schema refuses an
- * empty `values`. A field with an empty `values` has no type of its values,
- * as a field without `values` has none.
+ * Whether a field has a type of its values in its blueprint's `values`
+ * module, which it has when its `values` lists at least one value. The schema
+ * refuses an empty `values`, but a field with one gets no type, as a field
+ * without `values` gets none.
  */
 export function hasValueType(field: { readonly values?: readonly string[] }) {
   return (field.values?.length ?? 0) > 0;
 }
 
 /**
- * The name of the type of a field's values in its blueprint's client: the
- * resource's name and the field's path, such as `BucketLocation` for
- * `location` in `Bucket`, or `BucketCorsRulesAllowedMethods` for
+ * The name of the type of a field's values in its blueprint's `values`
+ * module: the resource's name and the field's path, such as `BucketLocation`
+ * for `location` in `Bucket`, or `BucketCorsRulesAllowedMethods` for
  * `cors.rules[].allowed.methods`. The resource's name keeps the type from
  * having the name of a global, such as `Location`. A path whose first word is
  * the resource's name, such as `logGroupClass` in `LogGroup`, isn't given the

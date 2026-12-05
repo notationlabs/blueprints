@@ -1,14 +1,12 @@
 import { afterAll, expect, test } from "vitest";
+import { matchError } from "@notation/blueprints-core";
 import {
-  CreateLogGroupCommand,
-  PutBearerTokenAuthenticationCommand,
-} from "@aws-sdk/client-cloudwatch-logs";
-import {
-  caught,
   describe as read,
   destroy,
+  failure,
   groupName,
   logs,
+  missingGroup,
 } from "./helpers.ts";
 
 const names: string[] = [];
@@ -19,37 +17,29 @@ afterAll(async () => {
 test("PutBearerTokenAuthentication turns bearerTokenAuthenticationEnabled on and off, shown at once", async () => {
   const name = groupName("bearer-token");
   names.push(name);
-  await logs.send(new CreateLogGroupCommand({ logGroupName: name }));
+  await logs.createLogGroup({ logGroupName: name });
   expect((await read(name))!.bearerTokenAuthenticationEnabled).toBe(false);
-  await logs.send(
-    new PutBearerTokenAuthenticationCommand({
-      logGroupIdentifier: name,
-      bearerTokenAuthenticationEnabled: true,
-    }),
-  );
+  await logs.putBearerTokenAuthentication({
+    logGroupIdentifier: name,
+    bearerTokenAuthenticationEnabled: true,
+  });
   expect((await read(name))!.bearerTokenAuthenticationEnabled).toBe(true);
-  await logs.send(
-    new PutBearerTokenAuthenticationCommand({
-      logGroupIdentifier: name,
-      bearerTokenAuthenticationEnabled: false,
-    }),
-  );
+  await logs.putBearerTokenAuthentication({
+    logGroupIdentifier: name,
+    bearerTokenAuthenticationEnabled: false,
+  });
   expect((await read(name))!.bearerTokenAuthenticationEnabled).toBe(false);
 });
 
 test("PutBearerTokenAuthentication refuses a missing group with ResourceNotFoundException", async () => {
   const name = groupName("bearer-token-missing");
-  const error = await caught(() =>
-    logs.send(
-      new PutBearerTokenAuthenticationCommand({
-        logGroupIdentifier: name,
-        bearerTokenAuthenticationEnabled: true,
-      }),
-    ),
+  const error = await failure(
+    logs.putBearerTokenAuthentication({
+      logGroupIdentifier: name,
+      bearerTokenAuthenticationEnabled: true,
+    }),
   );
-  expect(error).toEqual({
-    name: "ResourceNotFoundException",
-    message: "The specified log group does not exist.",
-    status: 400,
-  });
+  expect(matchError(error, logs.putBearerTokenAuthentication)).toEqual(
+    missingGroup,
+  );
 });

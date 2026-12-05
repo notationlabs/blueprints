@@ -1,13 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import {
-  CreateLogGroupCommand,
-  DescribeLogGroupsCommand,
-  ListLogGroupsCommand,
-  type LogGroup,
-  type LogGroupSummary,
-} from "@aws-sdk/client-cloudwatch-logs";
-import { destroy, groupName, logs } from "./helpers.ts";
+import { destroy, groupName, logs, type LogGroup } from "./helpers.ts";
+import type { ListLogGroupsOutput } from "../../../../blueprints/aws/logs.ts";
+
+type LogGroupSummary = ListLogGroupsOutput["logGroups"][number];
 
 const base = groupName("page");
 // Created out of order to show that results come back sorted by name.
@@ -15,8 +11,7 @@ const names = [`${base}/c`, `${base}/a`, `${base}/b`];
 const sorted = [...names].sort();
 
 beforeAll(async () => {
-  for (const name of names)
-    await logs.send(new CreateLogGroupCommand({ logGroupName: name }));
+  for (const name of names) await logs.createLogGroup({ logGroupName: name });
 });
 afterAll(async () => {
   for (const name of names) await destroy(name);
@@ -26,14 +21,12 @@ test("DescribeLogGroups with limit 1 returns one group per page, follows nextTok
   const pages: LogGroup[][] = [];
   let nextToken: string | undefined;
   do {
-    const response = await logs.send(
-      new DescribeLogGroupsCommand({
-        logGroupNamePrefix: `${base}/`,
-        limit: 1,
-        nextToken,
-      }),
-    );
-    pages.push(response.logGroups!);
+    const response = await logs.describeLogGroups({
+      logGroupNamePrefix: `${base}/`,
+      limit: 1,
+      nextToken,
+    });
+    pages.push(response.logGroups);
     nextToken = response.nextToken;
   } while (nextToken);
   expect(pages.map((page) => page.length)).toEqual([1, 1, 1]);
@@ -45,10 +38,10 @@ test("ListLogGroups with a ^prefix pattern and limit 1 returns one summary per p
   expect(pattern.length).toBeLessThanOrEqual(24);
   // ListLogGroups shows new log groups a second or two after they are created.
   for (let attempt = 0; ; attempt++) {
-    const { logGroups } = await logs.send(
-      new ListLogGroupsCommand({ logGroupNamePattern: pattern }),
-    );
-    if (logGroups!.length === names.length) break;
+    const { logGroups } = await logs.listLogGroups({
+      logGroupNamePattern: pattern,
+    });
+    if (logGroups.length === names.length) break;
     if (attempt === 30)
       throw new Error(
         "ListLogGroups did not show the log groups within 30 seconds",
@@ -58,14 +51,12 @@ test("ListLogGroups with a ^prefix pattern and limit 1 returns one summary per p
   const pages: LogGroupSummary[][] = [];
   let nextToken: string | undefined;
   do {
-    const response = await logs.send(
-      new ListLogGroupsCommand({
-        logGroupNamePattern: pattern,
-        limit: 1,
-        nextToken,
-      }),
-    );
-    pages.push(response.logGroups!);
+    const response = await logs.listLogGroups({
+      logGroupNamePattern: pattern,
+      limit: 1,
+      nextToken,
+    });
+    pages.push(response.logGroups);
     nextToken = response.nextToken;
   } while (nextToken);
   expect(pages.map((page) => page.length)).toEqual([1, 1, 1, 0]);
@@ -77,9 +68,9 @@ test("ListLogGroups with a ^prefix pattern and limit 1 returns one summary per p
       "logGroupClass",
       "logGroupName",
     ]);
-    expect(
-      group.logGroupArn!.endsWith(`:log-group:${group.logGroupName}`),
-    ).toBe(true);
+    expect(group.logGroupArn.endsWith(`:log-group:${group.logGroupName}`)).toBe(
+      true,
+    );
     expect(group.logGroupClass).toBe("STANDARD");
   }
 });

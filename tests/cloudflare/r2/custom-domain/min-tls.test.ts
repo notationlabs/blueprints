@@ -1,12 +1,6 @@
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createCustomDomain,
-  deleteCustomDomain,
-  getCustomDomain,
-  updateCustomDomain,
-  type CustomDomainMinTLS,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { matchError } from "@notation/blueprints-core";
+import type { CustomDomainMinTLS } from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -14,6 +8,7 @@ import {
   failure,
   makeBucket,
   ok,
+  r2,
   zoneId,
   zoneName,
 } from "./helpers";
@@ -27,24 +22,18 @@ afterAll(async () => {
 });
 
 const notWellFormed = {
+  kind: "invalid input",
+  code: "10040",
   status: 400,
-  body: {
-    success: false,
-    errors: [
-      { code: 10040, message: "The JSON you provided was not well formed." },
-    ],
-    messages: [],
-    result: null,
-  },
+  message: "The JSON you provided was not well formed.",
+  callMayHaveApplied: false,
 };
-
-const CUSTOM = "/accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom";
 
 type Item = { account_id: string; bucket_name: string; domain: string };
 
 // The GET result without `status`, which changes while the certificate is issued.
 async function stored(item: Item) {
-  const { status, ...rest } = (await getCustomDomain(item)).result;
+  const { status, ...rest } = (await r2.getCustomDomain(item)).result;
   return rest;
 }
 
@@ -53,20 +42,24 @@ async function attach(label: string): Promise<Item> {
   buckets.push(bucket);
   const domain = domainName(label);
   const item = { account_id: accountId, bucket_name: bucket, domain };
-  await createCustomDomain({ ...item, zoneId, enabled: true });
+  await r2.createCustomDomain({ ...item, zoneId, enabled: true });
   return item;
 }
 
-// A minTLS that the types refuse goes through the transport.
-const rawPut = (item: Item, body: unknown) =>
-  call(`PUT ${CUSTOM}/{domain}`, { path: item, body });
+// Sends a minTLS that the types refuse. The client sends `minTLS` as it is
+// given, and returns the blueprint error that the PUT failed with.
+const rawPut = async (item: Item, body: { minTLS: unknown }) =>
+  matchError(
+    await failure(r2.updateCustomDomain({ ...item, ...body } as never)),
+    r2.updateCustomDomain,
+  );
 
 test("a PUT accepts and stores each minTLS from 1.0 to 1.3", async () => {
   const item = await attach("cd-tls-ok");
   const { domain } = item;
 
   for (const minTLS of ["1.0", "1.1", "1.2", "1.3"] as CustomDomainMinTLS[]) {
-    expect(await updateCustomDomain({ ...item, minTLS })).toEqual(
+    expect(await r2.updateCustomDomain({ ...item, minTLS })).toEqual(
       ok({ domain, minTLS, enabled: true }),
     );
     expect(await stored(item)).toEqual({
@@ -82,10 +75,10 @@ test("a PUT accepts and stores each minTLS from 1.0 to 1.3", async () => {
 test("a PUT with a minTLS outside 1.0 to 1.3 is refused with 400 and changes nothing", async () => {
   const item = await attach("cd-tls-bad");
   const { domain } = item;
-  await updateCustomDomain({ ...item, minTLS: "1.2" });
+  await r2.updateCustomDomain({ ...item, minTLS: "1.2" });
 
   for (const minTLS of ["1.4", "TLSv1.2", 1.2, "", "default", null]) {
-    expect(await failure(rawPut(item, { minTLS }))).toEqual(notWellFormed);
+    expect(await rawPut(item, { minTLS })).toEqual(notWellFormed);
   }
   expect(await stored(item)).toEqual({
     domain,
@@ -103,7 +96,7 @@ test("a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 
 
   const domain = domainName("cd-tls-post");
   expect(
-    await createCustomDomain({
+    await r2.createCustomDomain({
       ...input,
       domain,
       zoneId,
@@ -122,33 +115,39 @@ test("a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 
   const refused = domainName("cd-tls-post");
   for (const minTLS of ["1.4", "TLSv1.2", 1.2, "", "default", null]) {
     expect(
-      await failure(
-        call(`POST ${CUSTOM}`, {
-          path: input,
-          body: { domain: refused, zoneId, enabled: true, minTLS },
-        }),
+      matchError(
+        await failure(
+          r2.createCustomDomain({
+            ...input,
+            domain: refused,
+            zoneId,
+            enabled: true,
+            minTLS,
+          } as never),
+        ),
+        r2.createCustomDomain,
       ),
     ).toEqual(notWellFormed);
   }
   expect(
-    (await failure(getCustomDomain({ ...input, domain: refused }))).status,
+    (await failure(r2.getCustomDomain({ ...input, domain: refused }))).status,
   ).toBe(404);
 });
 
 test("a stored minTLS can't be removed with a PUT, only by detaching and attaching the domain again", async () => {
   const item = await attach("cd-tls-unset");
   const { domain } = item;
-  await updateCustomDomain({ ...item, minTLS: "1.2" });
+  await r2.updateCustomDomain({ ...item, minTLS: "1.2" });
 
   for (const minTLS of [null, ""]) {
-    expect(await failure(rawPut(item, { minTLS }))).toEqual(notWellFormed);
+    expect(await rawPut(item, { minTLS })).toEqual(notWellFormed);
   }
   // Each call below throws unless the answer is a 2xx.
-  await updateCustomDomain(item);
+  await r2.updateCustomDomain(item);
   expect((await stored(item)).minTLS).toBe("1.2");
 
-  await deleteCustomDomain(item);
-  await createCustomDomain({ ...item, zoneId, enabled: true });
+  await r2.deleteCustomDomain(item);
+  await r2.createCustomDomain({ ...item, zoneId, enabled: true });
   expect(await stored(item)).toEqual({
     domain,
     zoneId,

@@ -3,16 +3,12 @@ import { request } from "node:https";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
 import {
-  createCustomDomain,
-  getCustomDomain,
-  updateCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
-import {
   accountId,
   client,
   deleteBucketAndDomains,
   domainName,
   makeBucket,
+  r2,
   zoneId,
   zoneName,
 } from "./helpers";
@@ -78,7 +74,7 @@ test("a custom domain becomes active within 8 minutes, with ownership active no 
   });
 
   const at = { account_id: accountId, bucket_name: name, domain };
-  await createCustomDomain({ ...at, zoneId, enabled: true });
+  await r2.createCustomDomain({ ...at, zoneId, enabled: true });
   const start = Date.now();
   const seconds = (since: number) => (Date.now() - since) / 1000;
 
@@ -86,7 +82,7 @@ test("a custom domain becomes active within 8 minutes, with ownership active no 
   const seen: { ssl: string; ownership: string; seconds: number }[] = [];
   let status: { ssl: string; ownership: string } = { ssl: "", ownership: "" };
   while (seconds(start) < 480) {
-    const item = await getCustomDomain(at);
+    const item = await r2.getCustomDomain(at);
     status = item.result.status;
     const last = seen.at(-1);
     if (last?.ssl !== status.ssl || last?.ownership !== status.ownership) {
@@ -119,7 +115,7 @@ test("a custom domain becomes active within 8 minutes, with ownership active no 
   expect(served).toEqual({ status: 200, body: "hello" });
 
   // 3. Disable the domain and fetch until the object is no longer served.
-  await updateCustomDomain({ ...at, enabled: false });
+  await r2.updateCustomDomain({ ...at, enabled: false });
   const disabledAt = Date.now();
   let after = await fetchVia(resolver, url);
   while (
