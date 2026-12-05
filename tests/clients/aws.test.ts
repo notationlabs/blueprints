@@ -1,7 +1,61 @@
 import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
-import { expect, test, vi } from "vitest";
+import type {
+  CreateLogGroupCommandInput,
+  DescribeLogGroupsCommandInput,
+  ListLogGroupsCommandInput,
+  DeleteLogGroupCommandInput,
+  PutRetentionPolicyCommandInput,
+  DeleteRetentionPolicyCommandInput,
+  AssociateKmsKeyCommandInput,
+  DisassociateKmsKeyCommandInput,
+  TagResourceCommandInput,
+  UntagResourceCommandInput,
+  ListTagsForResourceCommandInput,
+  PutLogGroupDeletionProtectionCommandInput,
+  PutBearerTokenAuthenticationCommandInput,
+  PutDataProtectionPolicyCommandInput,
+  GetDataProtectionPolicyCommandInput,
+  DeleteDataProtectionPolicyCommandInput,
+  PutIndexPolicyCommandInput,
+  DescribeIndexPoliciesCommandInput,
+  DeleteIndexPolicyCommandInput,
+  PutTransformerCommandInput,
+  GetTransformerCommandInput,
+  DeleteTransformerCommandInput,
+  PutResourcePolicyCommandInput,
+  DescribeResourcePoliciesCommandInput,
+  DeleteResourcePolicyCommandInput,
+} from "@aws-sdk/client-cloudwatch-logs";
+import { expect, expectTypeOf, test, vi } from "vitest";
 import { errorMetadata, matchError } from "@notation/blueprints-core";
 import { CloudWatchLogs } from "../../blueprints/aws/logs.ts";
+import type {
+  CreateLogGroupInput,
+  DescribeLogGroupsInput,
+  ListLogGroupsInput,
+  DeleteLogGroupInput,
+  PutRetentionPolicyInput,
+  DeleteRetentionPolicyInput,
+  AssociateKmsKeyInput,
+  DisassociateKmsKeyInput,
+  TagResourceInput,
+  UntagResourceInput,
+  ListTagsForResourceInput,
+  PutLogGroupDeletionProtectionInput,
+  PutBearerTokenAuthenticationInput,
+  PutDataProtectionPolicyInput,
+  GetDataProtectionPolicyInput,
+  DeleteDataProtectionPolicyInput,
+  PutIndexPolicyInput,
+  DescribeIndexPoliciesInput,
+  DeleteIndexPolicyInput,
+  PutTransformerInput,
+  GetTransformerInput,
+  DeleteTransformerInput,
+  PutResourcePolicyInput,
+  DescribeResourcePoliciesInput,
+  DeleteResourcePolicyInput,
+} from "../../blueprints/aws/logs.ts";
 
 // An error as the AWS SDK throws it: its code in `name`, and its status in
 // `$metadata`.
@@ -24,6 +78,42 @@ const BUSY =
 test("an AWS SDK client fits the client's options", () => {
   const client = new AwsCloudWatchLogs({ region: "us-east-1" });
   expect(new CloudWatchLogs({ client })).toBeInstanceOf(CloudWatchLogs);
+});
+
+// The client's options check each SDK method against the method's input. A
+// call whose members are all optional matches the SDK's overload that takes no
+// input, which fits any input, so this checks each input against the SDK's.
+test("each method's input is an input of the SDK's command", () => {
+  expectTypeOf<CreateLogGroupInput>().toExtend<CreateLogGroupCommandInput>();
+  expectTypeOf<DescribeLogGroupsInput>().toExtend<DescribeLogGroupsCommandInput>();
+  // The blueprint types dataSources and logGroupTags as lists of objects with
+  // no members, and the SDK's entries require a name or a key.
+  type Untyped = "dataSources" | "logGroupTags";
+  expectTypeOf<Omit<ListLogGroupsInput, Untyped>>().toExtend<
+    Omit<ListLogGroupsCommandInput, Untyped>
+  >();
+  expectTypeOf<DeleteLogGroupInput>().toExtend<DeleteLogGroupCommandInput>();
+  expectTypeOf<PutRetentionPolicyInput>().toExtend<PutRetentionPolicyCommandInput>();
+  expectTypeOf<DeleteRetentionPolicyInput>().toExtend<DeleteRetentionPolicyCommandInput>();
+  expectTypeOf<AssociateKmsKeyInput>().toExtend<AssociateKmsKeyCommandInput>();
+  expectTypeOf<DisassociateKmsKeyInput>().toExtend<DisassociateKmsKeyCommandInput>();
+  expectTypeOf<TagResourceInput>().toExtend<TagResourceCommandInput>();
+  expectTypeOf<UntagResourceInput>().toExtend<UntagResourceCommandInput>();
+  expectTypeOf<ListTagsForResourceInput>().toExtend<ListTagsForResourceCommandInput>();
+  expectTypeOf<PutLogGroupDeletionProtectionInput>().toExtend<PutLogGroupDeletionProtectionCommandInput>();
+  expectTypeOf<PutBearerTokenAuthenticationInput>().toExtend<PutBearerTokenAuthenticationCommandInput>();
+  expectTypeOf<PutDataProtectionPolicyInput>().toExtend<PutDataProtectionPolicyCommandInput>();
+  expectTypeOf<GetDataProtectionPolicyInput>().toExtend<GetDataProtectionPolicyCommandInput>();
+  expectTypeOf<DeleteDataProtectionPolicyInput>().toExtend<DeleteDataProtectionPolicyCommandInput>();
+  expectTypeOf<PutIndexPolicyInput>().toExtend<PutIndexPolicyCommandInput>();
+  expectTypeOf<DescribeIndexPoliciesInput>().toExtend<DescribeIndexPoliciesCommandInput>();
+  expectTypeOf<DeleteIndexPolicyInput>().toExtend<DeleteIndexPolicyCommandInput>();
+  expectTypeOf<PutTransformerInput>().toExtend<PutTransformerCommandInput>();
+  expectTypeOf<GetTransformerInput>().toExtend<GetTransformerCommandInput>();
+  expectTypeOf<DeleteTransformerInput>().toExtend<DeleteTransformerCommandInput>();
+  expectTypeOf<PutResourcePolicyInput>().toExtend<PutResourcePolicyCommandInput>();
+  expectTypeOf<DescribeResourcePoliciesInput>().toExtend<DescribeResourcePoliciesCommandInput>();
+  expectTypeOf<DeleteResourcePolicyInput>().toExtend<DeleteResourcePolicyCommandInput>();
 });
 
 // An SDK client whose deleteLogGroup takes `Input` in place of the SDK's

@@ -1200,7 +1200,7 @@ export type DescribeLogGroupsInput = {
   logGroupNamePrefix?: string;
   logGroupIdentifiers?: Array<string>;
   logGroupNamePattern?: string;
-  logGroupClass?: string;
+  logGroupClass?: logGroup.LogGroupClass;
   includeLinkedAccounts?: boolean;
   accountIdentifiers?: Array<string>;
   limit?: number;
@@ -1225,13 +1225,13 @@ export type DescribeLogGroupsOutput = {
     deletionProtectionEnabled: boolean;
     bearerTokenAuthenticationEnabled: boolean;
   }>;
-  nextToken: string;
+  nextToken?: string;
 };
 
 /** The input of the method `listLogGroups`. */
 export type ListLogGroupsInput = {
   logGroupNamePattern?: string;
-  logGroupClass?: string;
+  logGroupClass?: logGroup.LogGroupClass;
   includeLinkedAccounts?: boolean;
   accountIdentifiers?: Array<string>;
   dataSources?: Array<Record<string, unknown>>;
@@ -1248,7 +1248,7 @@ export type ListLogGroupsOutput = {
     logGroupArn: string;
     logGroupClass: logGroup.LogGroupClass;
   }>;
-  nextToken: string;
+  nextToken?: string;
 };
 
 /** The input of the method `deleteLogGroup`. */
@@ -1394,7 +1394,7 @@ export type DescribeIndexPoliciesOutput = {
     source: logGroup.LogGroupIndexPolicySource;
     policyName: string;
   }>;
-  nextToken: string;
+  nextToken?: string;
 };
 
 /** The input of the method `deleteIndexPolicy`. */
@@ -1629,7 +1629,7 @@ export type PutResourcePolicyOutput = {
 /** The input of the method `describeResourcePolicies`. */
 export type DescribeResourcePoliciesInput = {
   resourceArn?: string;
-  policyScope?: string;
+  policyScope?: "ACCOUNT" | "RESOURCE";
   limit?: number;
   nextToken?: string;
 };
@@ -1643,7 +1643,7 @@ export type DescribeResourcePoliciesOutput = {
     resourceArn: string;
     revisionId: string;
   }>;
-  nextToken: string;
+  nextToken?: string;
 };
 
 /** The input of the method `deleteResourcePolicy`. */

@@ -31,7 +31,7 @@ Use subagents, working in parallel, to provide proof of any unverified claims. Y
 
 Give each call of a REST API a `function`: a short name in camelCase, such as `getCustomDomain`. Use a name that no other call of the service has.
 
-Record every name that a call refuses to leave out. When the name maps a field, add the call to the field's `required`. This covers every call that sends the field, not only the calls that create or change it: list each call that needs the resource's identifier, such as the call that deletes the resource. When the name maps no field, give it `"required": true` in the call's `sends`. The generated clients make these members required, and an AWS client checks the SDK client that it is given against them, so a missing entry makes the SDK client fail to fit.
+Record every name that a call refuses to leave out. When the name maps a field, add the call to the field's `required`. This covers every call that sends the field, not only the calls that create or change it: list each call that needs the resource's identifier, such as the call that deletes the resource. When the name maps no field, give it `"required": true` in the call's `sends`. The generated clients make these members required. An AWS client's constructor checks each SDK method against the method's input, which catches a missing entry for a call that has a required member. It can't catch one for a call whose members are all optional, because the SDK's overload that takes no input fits any input, so `tests/clients/aws.test.ts` also checks each input against the SDK command's input.
 
 List a call in only one blueprint of a service. `pok generate` and `pok check` refuse a call that two blueprints of a service list.
 
