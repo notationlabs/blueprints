@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { matchError } from "@notation/blueprints-core";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   bucketName,
@@ -10,8 +10,6 @@ import {
   r2,
   removeBucket,
 } from "./helpers";
-
-type PutBucketLifecycleInput = Parameters<R2["putBucketLifecycle"]>[0];
 
 const name = bucketName("lifecycle");
 const bucket = { account_id: accountId, bucket_name: name };

@@ -172,22 +172,24 @@ function methodSource(provider: Provider, method: Method) {
     ]),
   );
   const type = capitalise(name);
+  const inputDoc = `/** The input of the method \`${name}\`. */`;
+  const outputDoc = `/** What the method \`${name}\` returns. */`;
   const head = [
     `/** \`${call.name}\` */`,
     `readonly ${name} = method<${type}Input, ${type}Output, Errors<${JSON.stringify(name)}>>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
   ].join("\n");
-  const output = `type ${type}Output = ${responseOf(owner, call, values)};`;
+  const output = `${outputDoc}\nexport type ${type}Output = ${responseOf(owner, call, values)};`;
   if (provider === "cloudflare") {
     const { places, type: input } = requestOf(owner, call, values);
     return {
-      types: [`type ${type}Input = ${input};`, output],
+      types: [`${inputDoc}\nexport type ${type}Input = ${input};`, output],
       member: `${head}(input) => ${requestSource(places)});`,
       sdk: undefined,
     };
   }
   return {
     types: [
-      `type ${type}Input = ${sdkRequestOf(owner, call, values)};`,
+      `${inputDoc}\nexport type ${type}Input = ${sdkRequestOf(owner, call, values)};`,
       output,
     ],
     member: `${head}(sdk, input, options) => sdk.${name}(input as never, options));`,

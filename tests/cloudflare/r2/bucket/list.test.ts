@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { matchError } from "@notation/blueprints-core";
-import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type {
+  ListBucketsInput,
+  ListBucketsOutput,
+} from "../../../../blueprints/cloudflare/r2.ts";
 import { accountId, client, failure, r2, removeBucket } from "./helpers.js";
-
-type ListBucketsInput = Parameters<R2["listBuckets"]>[0];
-type ListBucketsOutput = Awaited<ReturnType<R2["listBuckets"]>>;
 
 // The entry for every 10029 of the list. Its template is the whole message, so
 // the tests check the message as well.

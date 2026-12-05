@@ -874,7 +874,8 @@ const errors = {
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
 
-type CreateBucketInput = {
+/** The input of the method `createBucket`. */
+export type CreateBucketInput = {
   account_id: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   name: string;
@@ -882,7 +883,8 @@ type CreateBucketInput = {
   storageClass?: bucket.BucketStorageClass;
 };
 
-type CreateBucketOutput = {
+/** What the method `createBucket` returns. */
+export type CreateBucketOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -895,14 +897,16 @@ type CreateBucketOutput = {
   };
 };
 
-type PutBucketInput = {
+/** The input of the method `putBucket`. */
+export type PutBucketInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   "cf-r2-storage-class"?: bucket.BucketStorageClass;
 };
 
-type PutBucketOutput = {
+/** What the method `putBucket` returns. */
+export type PutBucketOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -915,13 +919,15 @@ type PutBucketOutput = {
   };
 };
 
-type GetBucketInput = {
+/** The input of the method `getBucket`. */
+export type GetBucketInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type GetBucketOutput = {
+/** What the method `getBucket` returns. */
+export type GetBucketOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -934,14 +940,16 @@ type GetBucketOutput = {
   };
 };
 
-type UpdateBucketInput = {
+/** The input of the method `updateBucket`. */
+export type UpdateBucketInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   "cf-r2-storage-class": bucket.BucketStorageClass;
 };
 
-type UpdateBucketOutput = {
+/** What the method `updateBucket` returns. */
+export type UpdateBucketOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -954,20 +962,23 @@ type UpdateBucketOutput = {
   };
 };
 
-type DeleteBucketInput = {
+/** The input of the method `deleteBucket`. */
+export type DeleteBucketInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type DeleteBucketOutput = {
+/** What the method `deleteBucket` returns. */
+export type DeleteBucketOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: Record<string, unknown>;
 };
 
-type ListBucketsInput = {
+/** The input of the method `listBuckets`. */
+export type ListBucketsInput = {
   account_id: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   name_contains?: string;
@@ -976,7 +987,8 @@ type ListBucketsInput = {
   cursor?: string;
 };
 
-type ListBucketsOutput = {
+/** What the method `listBuckets` returns. */
+export type ListBucketsOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -984,7 +996,8 @@ type ListBucketsOutput = {
   result_info: { cursor?: string; per_page?: number; total_count: number };
 };
 
-type PutBucketCorsInput = {
+/** The input of the method `putBucketCors`. */
+export type PutBucketCorsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
@@ -1000,20 +1013,23 @@ type PutBucketCorsInput = {
   }>;
 };
 
-type PutBucketCorsOutput = {
+/** What the method `putBucketCors` returns. */
+export type PutBucketCorsOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: Record<string, unknown>;
 };
 
-type GetBucketCorsInput = {
+/** The input of the method `getBucketCors`. */
+export type GetBucketCorsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type GetBucketCorsOutput = {
+/** What the method `getBucketCors` returns. */
+export type GetBucketCorsOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1031,20 +1047,23 @@ type GetBucketCorsOutput = {
   };
 };
 
-type DeleteBucketCorsInput = {
+/** The input of the method `deleteBucketCors`. */
+export type DeleteBucketCorsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type DeleteBucketCorsOutput = {
+/** What the method `deleteBucketCors` returns. */
+export type DeleteBucketCorsOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: Record<string, unknown>;
 };
 
-type PutBucketLifecycleInput = {
+/** The input of the method `putBucketLifecycle`. */
+export type PutBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
@@ -1076,20 +1095,23 @@ type PutBucketLifecycleInput = {
   }>;
 };
 
-type PutBucketLifecycleOutput = {
+/** What the method `putBucketLifecycle` returns. */
+export type PutBucketLifecycleOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: Record<string, unknown>;
 };
 
-type GetBucketLifecycleInput = {
+/** The input of the method `getBucketLifecycle`. */
+export type GetBucketLifecycleInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type GetBucketLifecycleOutput = {
+/** What the method `getBucketLifecycle` returns. */
+export type GetBucketLifecycleOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1123,7 +1145,8 @@ type GetBucketLifecycleOutput = {
   };
 };
 
-type PutBucketLockInput = {
+/** The input of the method `putBucketLock`. */
+export type PutBucketLockInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
@@ -1139,20 +1162,23 @@ type PutBucketLockInput = {
   }>;
 };
 
-type PutBucketLockOutput = {
+/** What the method `putBucketLock` returns. */
+export type PutBucketLockOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: { rules: Array<Record<string, unknown>> };
 };
 
-type GetBucketLockInput = {
+/** The input of the method `getBucketLock`. */
+export type GetBucketLockInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type GetBucketLockOutput = {
+/** What the method `getBucketLock` returns. */
+export type GetBucketLockOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1170,69 +1196,83 @@ type GetBucketLockOutput = {
   };
 };
 
-type DeleteBucketLockInput = {
+/** The input of the method `deleteBucketLock`. */
+export type DeleteBucketLockInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type DeleteBucketLockOutput = {
+/** What the method `deleteBucketLock` returns. */
+export type DeleteBucketLockOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: Record<string, unknown>;
 };
 
-type PutManagedDomainInput = {
+/** The input of the method `putManagedDomain`. */
+export type PutManagedDomainInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   enabled: boolean;
 };
 
-type PutManagedDomainOutput = {
+/** What the method `putManagedDomain` returns. */
+export type PutManagedDomainOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: { enabled: boolean; domain: string; bucketId: string };
 };
 
-type GetManagedDomainInput = {
+/** The input of the method `getManagedDomain`. */
+export type GetManagedDomainInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type GetManagedDomainOutput = {
+/** What the method `getManagedDomain` returns. */
+export type GetManagedDomainOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: { enabled: boolean; domain: string; bucketId: string };
 };
 
-type PutLocalUploadsInput = {
+/** The input of the method `putLocalUploads`. */
+export type PutLocalUploadsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
   enabled: boolean;
 };
 
-type PutLocalUploadsOutput = {
+/** What the method `putLocalUploads` returns. */
+export type PutLocalUploadsOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: Record<string, unknown>;
 };
 
-type GetLocalUploadsInput = {
+/** The input of the method `getLocalUploads`. */
+export type GetLocalUploadsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type GetLocalUploadsOutput = { success: boolean; result: { enabled: boolean } };
+/** What the method `getLocalUploads` returns. */
+export type GetLocalUploadsOutput = {
+  success: boolean;
+  result: { enabled: boolean };
+};
 
-type PutSippyInput = {
+/** The input of the method `putSippy`. */
+export type PutSippyInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
@@ -1257,7 +1297,8 @@ type PutSippyInput = {
   };
 };
 
-type PutSippyOutput = {
+/** What the method `putSippy` returns. */
+export type PutSippyOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1279,13 +1320,15 @@ type PutSippyOutput = {
   };
 };
 
-type GetSippyInput = {
+/** The input of the method `getSippy`. */
+export type GetSippyInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type GetSippyOutput = {
+/** What the method `getSippy` returns. */
+export type GetSippyOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1307,20 +1350,23 @@ type GetSippyOutput = {
   };
 };
 
-type DeleteSippyInput = {
+/** The input of the method `deleteSippy`. */
+export type DeleteSippyInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
 };
 
-type DeleteSippyOutput = {
+/** What the method `deleteSippy` returns. */
+export type DeleteSippyOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
   result: { enabled: boolean };
 };
 
-type CreateCustomDomainInput = {
+/** The input of the method `createCustomDomain`. */
+export type CreateCustomDomainInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
@@ -1331,7 +1377,8 @@ type CreateCustomDomainInput = {
   ciphers?: Array<string>;
 };
 
-type CreateCustomDomainOutput = {
+/** What the method `createCustomDomain` returns. */
+export type CreateCustomDomainOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1344,14 +1391,16 @@ type CreateCustomDomainOutput = {
   };
 };
 
-type GetCustomDomainInput = {
+/** The input of the method `getCustomDomain`. */
+export type GetCustomDomainInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
   domain: string;
 };
 
-type GetCustomDomainOutput = {
+/** What the method `getCustomDomain` returns. */
+export type GetCustomDomainOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1369,13 +1418,15 @@ type GetCustomDomainOutput = {
   };
 };
 
-type ListCustomDomainsInput = {
+/** The input of the method `listCustomDomains`. */
+export type ListCustomDomainsInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
 };
 
-type ListCustomDomainsOutput = {
+/** What the method `listCustomDomains` returns. */
+export type ListCustomDomainsOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1395,7 +1446,8 @@ type ListCustomDomainsOutput = {
   };
 };
 
-type UpdateCustomDomainInput = {
+/** The input of the method `updateCustomDomain`. */
+export type UpdateCustomDomainInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
@@ -1405,7 +1457,8 @@ type UpdateCustomDomainInput = {
   ciphers?: Array<string>;
 };
 
-type UpdateCustomDomainOutput = {
+/** What the method `updateCustomDomain` returns. */
+export type UpdateCustomDomainOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;
@@ -1417,14 +1470,16 @@ type UpdateCustomDomainOutput = {
   };
 };
 
-type DeleteCustomDomainInput = {
+/** The input of the method `deleteCustomDomain`. */
+export type DeleteCustomDomainInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: customDomain.CustomDomainJurisdiction;
   domain: string;
 };
 
-type DeleteCustomDomainOutput = {
+/** What the method `deleteCustomDomain` returns. */
+export type DeleteCustomDomainOutput = {
   success: boolean;
   errors: Array<Record<string, unknown>>;
   messages: Array<Record<string, unknown>>;

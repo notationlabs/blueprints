@@ -1,12 +1,12 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { matchError } from "@notation/blueprints-core";
-import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { PutBucketCorsInput } from "../../../../blueprints/cloudflare/r2.ts";
 import { accountId, bucketName, failure, r2, removeBucket } from "./helpers.js";
 
 const name = bucketName("cors");
 const bucket = { account_id: accountId, bucket_name: name };
 
-type Rule = Parameters<R2["putBucketCors"]>[0]["rules"][number];
+type Rule = PutBucketCorsInput["rules"][number];
 
 // Sends rules that the types refuse. The client sends `rules` as it is given.
 function putRaw(body: object) {

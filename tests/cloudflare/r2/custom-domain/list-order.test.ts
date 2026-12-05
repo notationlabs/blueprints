@@ -1,6 +1,6 @@
 import { test, expect, afterAll } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { ListCustomDomainsOutput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -9,8 +9,6 @@ import {
   r2,
   zoneId,
 } from "./helpers";
-
-type ListCustomDomainsOutput = Awaited<ReturnType<R2["listCustomDomains"]>>;
 
 const buckets: string[] = [];
 

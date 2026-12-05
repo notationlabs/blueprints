@@ -2,7 +2,10 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
 import { matchError } from "@notation/blueprints-core";
-import { CloudWatchLogs } from "../../../../blueprints/aws/logs.ts";
+import {
+  CloudWatchLogs,
+  type DescribeLogGroupsOutput,
+} from "../../../../blueprints/aws/logs.ts";
 
 export const region = process.env.AWS_REGION!;
 // The AWS SDK client, for the commands that the blueprint doesn't describe,
@@ -10,9 +13,7 @@ export const region = process.env.AWS_REGION!;
 export const sdk = new AwsCloudWatchLogs({ region });
 export const logs = new CloudWatchLogs({ client: sdk });
 
-export type LogGroup = Awaited<
-  ReturnType<CloudWatchLogs["describeLogGroups"]>
->["logGroups"][number];
+export type LogGroup = DescribeLogGroupsOutput["logGroups"][number];
 
 // Entries that the blueprint lists for many calls.
 export const missingGroup = {

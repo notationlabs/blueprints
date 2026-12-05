@@ -12,10 +12,9 @@ import {
   standardOnly,
   withoutMetadata,
 } from "./helpers.ts";
+import type { PutTransformerInput } from "../../../../blueprints/aws/logs.ts";
 
-type Processor = Parameters<
-  typeof logs.putTransformer
->[0]["transformerConfig"][number];
+type Processor = PutTransformerInput["transformerConfig"][number];
 
 const names: string[] = [];
 afterAll(async () => {

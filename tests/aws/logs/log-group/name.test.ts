@@ -9,6 +9,7 @@ import {
   invalidParameter,
   logs,
 } from "./helpers.ts";
+import type { CreateLogGroupInput } from "../../../../blueprints/aws/logs.ts";
 
 // Only names that the service could accept go here. `destroy` throws on a name
 // that fails validation.
@@ -17,9 +18,8 @@ afterAll(async () => {
   for (const name of names) await destroy(name);
 });
 
-const create = (input: Parameters<typeof logs.createLogGroup>[0]) =>
-  logs.createLogGroup(input);
-const createError = async (input: Parameters<typeof logs.createLogGroup>[0]) =>
+const create = (input: CreateLogGroupInput) => logs.createLogGroup(input);
+const createError = async (input: CreateLogGroupInput) =>
   matchError(await failure(create(input)), logs.createLogGroup);
 
 // An entry of CreateLogGroup that refuses the name.

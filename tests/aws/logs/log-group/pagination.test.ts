@@ -1,10 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { destroy, groupName, logs, type LogGroup } from "./helpers.ts";
+import type { ListLogGroupsOutput } from "../../../../blueprints/aws/logs.ts";
 
-type LogGroupSummary = Awaited<
-  ReturnType<typeof logs.listLogGroups>
->["logGroups"][number];
+type LogGroupSummary = ListLogGroupsOutput["logGroups"][number];
 
 const base = groupName("page");
 // Created out of order to show that results come back sorted by name.

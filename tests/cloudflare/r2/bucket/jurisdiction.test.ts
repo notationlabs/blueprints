@@ -1,6 +1,6 @@
 import { test, expect, afterAll } from "vitest";
 import { matchError } from "@notation/blueprints-core";
-import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { CreateBucketInput } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
@@ -30,7 +30,7 @@ const invalidJurisdiction = {
   message: "BadRequest: invalid jurisdiction",
 };
 
-type Extra = Pick<Parameters<R2["createBucket"]>[0], "locationHint">;
+type Extra = Pick<CreateBucketInput, "locationHint">;
 
 async function record(name: string, send: Promise<any>) {
   const res = await settle(send);

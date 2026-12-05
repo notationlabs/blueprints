@@ -10,6 +10,10 @@ import {
   logs,
   missingGroup,
 } from "./helpers.ts";
+import type {
+  CreateLogGroupInput,
+  TagResourceInput,
+} from "../../../../blueprints/aws/logs.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -56,9 +60,9 @@ const emptyMap = refused(
 );
 const reserved = refused("Tags starting with 'AWS:' are reserved for AWS use.");
 
-const createError = async (input: Parameters<typeof logs.createLogGroup>[0]) =>
+const createError = async (input: CreateLogGroupInput) =>
   matchError(await failure(logs.createLogGroup(input)), logs.createLogGroup);
-const tagError = async (input: Parameters<typeof logs.tagResource>[0]) =>
+const tagError = async (input: TagResourceInput) =>
   matchError(await failure(logs.tagResource(input)), logs.tagResource);
 
 test("tags given to CreateLogGroup are listed by ListTagsForResource on logGroupArn and are not in DescribeLogGroups", async () => {

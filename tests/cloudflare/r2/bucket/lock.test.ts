@@ -1,7 +1,7 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { matchError } from "@notation/blueprints-core";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { PutBucketLockInput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   bucketName,
@@ -11,8 +11,6 @@ import {
   r2,
   removeBucket,
 } from "./helpers";
-
-type PutBucketLockInput = Parameters<R2["putBucketLock"]>[0];
 
 const made: string[] = [];
 let bucket: string;

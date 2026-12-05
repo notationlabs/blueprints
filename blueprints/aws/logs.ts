@@ -1183,7 +1183,8 @@ const errors = {
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
 
-type CreateLogGroupInput = {
+/** The input of the method `createLogGroup`. */
+export type CreateLogGroupInput = {
   logGroupName: string;
   logGroupClass?: logGroup.LogGroupClass;
   kmsKeyId?: string;
@@ -1191,9 +1192,11 @@ type CreateLogGroupInput = {
   deletionProtectionEnabled?: boolean;
 };
 
-type CreateLogGroupOutput = {};
+/** What the method `createLogGroup` returns. */
+export type CreateLogGroupOutput = {};
 
-type DescribeLogGroupsInput = {
+/** The input of the method `describeLogGroups`. */
+export type DescribeLogGroupsInput = {
   logGroupNamePrefix?: string;
   logGroupIdentifiers?: Array<string>;
   logGroupNamePattern?: string;
@@ -1204,7 +1207,8 @@ type DescribeLogGroupsInput = {
   nextToken?: string;
 };
 
-type DescribeLogGroupsOutput = {
+/** What the method `describeLogGroups` returns. */
+export type DescribeLogGroupsOutput = {
   logGroups: Array<{
     logGroupName: string;
     creationTime: number;
@@ -1224,7 +1228,8 @@ type DescribeLogGroupsOutput = {
   nextToken: string;
 };
 
-type ListLogGroupsInput = {
+/** The input of the method `listLogGroups`. */
+export type ListLogGroupsInput = {
   logGroupNamePattern?: string;
   logGroupClass?: string;
   includeLinkedAccounts?: boolean;
@@ -1236,7 +1241,8 @@ type ListLogGroupsInput = {
   nextToken?: string;
 };
 
-type ListLogGroupsOutput = {
+/** What the method `listLogGroups` returns. */
+export type ListLogGroupsOutput = {
   logGroups: Array<{
     logGroupName: string;
     logGroupArn: string;
@@ -1245,91 +1251,125 @@ type ListLogGroupsOutput = {
   nextToken: string;
 };
 
-type DeleteLogGroupInput = { logGroupName?: string };
+/** The input of the method `deleteLogGroup`. */
+export type DeleteLogGroupInput = { logGroupName?: string };
 
-type DeleteLogGroupOutput = {};
+/** What the method `deleteLogGroup` returns. */
+export type DeleteLogGroupOutput = {};
 
-type PutRetentionPolicyInput = {
+/** The input of the method `putRetentionPolicy`. */
+export type PutRetentionPolicyInput = {
   logGroupName?: string;
   retentionInDays?: logGroup.LogGroupRetentionInDays;
 };
 
-type PutRetentionPolicyOutput = {};
+/** What the method `putRetentionPolicy` returns. */
+export type PutRetentionPolicyOutput = {};
 
-type DeleteRetentionPolicyInput = { logGroupName?: string };
+/** The input of the method `deleteRetentionPolicy`. */
+export type DeleteRetentionPolicyInput = { logGroupName?: string };
 
-type DeleteRetentionPolicyOutput = {};
+/** What the method `deleteRetentionPolicy` returns. */
+export type DeleteRetentionPolicyOutput = {};
 
-type AssociateKmsKeyInput = {
+/** The input of the method `associateKmsKey`. */
+export type AssociateKmsKeyInput = {
   logGroupName?: string;
   kmsKeyId?: string;
   resourceIdentifier?: string;
 };
 
-type AssociateKmsKeyOutput = {};
+/** What the method `associateKmsKey` returns. */
+export type AssociateKmsKeyOutput = {};
 
-type DisassociateKmsKeyInput = {
+/** The input of the method `disassociateKmsKey`. */
+export type DisassociateKmsKeyInput = {
   logGroupName?: string;
   resourceIdentifier?: string;
 };
 
-type DisassociateKmsKeyOutput = {};
+/** What the method `disassociateKmsKey` returns. */
+export type DisassociateKmsKeyOutput = {};
 
-type TagResourceInput = { resourceArn?: string; tags?: Record<string, string> };
+/** The input of the method `tagResource`. */
+export type TagResourceInput = {
+  resourceArn?: string;
+  tags?: Record<string, string>;
+};
 
-type TagResourceOutput = {};
+/** What the method `tagResource` returns. */
+export type TagResourceOutput = {};
 
-type UntagResourceInput = { resourceArn?: string; tagKeys?: Array<string> };
+/** The input of the method `untagResource`. */
+export type UntagResourceInput = {
+  resourceArn?: string;
+  tagKeys?: Array<string>;
+};
 
-type UntagResourceOutput = {};
+/** What the method `untagResource` returns. */
+export type UntagResourceOutput = {};
 
-type ListTagsForResourceInput = { resourceArn?: string };
+/** The input of the method `listTagsForResource`. */
+export type ListTagsForResourceInput = { resourceArn?: string };
 
-type ListTagsForResourceOutput = { tags: Record<string, string> };
+/** What the method `listTagsForResource` returns. */
+export type ListTagsForResourceOutput = { tags: Record<string, string> };
 
-type PutLogGroupDeletionProtectionInput = {
+/** The input of the method `putLogGroupDeletionProtection`. */
+export type PutLogGroupDeletionProtectionInput = {
   logGroupIdentifier?: string;
   deletionProtectionEnabled?: boolean;
 };
 
-type PutLogGroupDeletionProtectionOutput = {};
+/** What the method `putLogGroupDeletionProtection` returns. */
+export type PutLogGroupDeletionProtectionOutput = {};
 
-type PutBearerTokenAuthenticationInput = {
+/** The input of the method `putBearerTokenAuthentication`. */
+export type PutBearerTokenAuthenticationInput = {
   logGroupIdentifier?: string;
   bearerTokenAuthenticationEnabled?: boolean;
 };
 
-type PutBearerTokenAuthenticationOutput = {};
+/** What the method `putBearerTokenAuthentication` returns. */
+export type PutBearerTokenAuthenticationOutput = {};
 
-type PutDataProtectionPolicyInput = {
+/** The input of the method `putDataProtectionPolicy`. */
+export type PutDataProtectionPolicyInput = {
   logGroupIdentifier?: string;
   policyDocument?: string;
 };
 
-type PutDataProtectionPolicyOutput = {
+/** What the method `putDataProtectionPolicy` returns. */
+export type PutDataProtectionPolicyOutput = {
   logGroupIdentifier: string;
   policyDocument?: string;
   lastUpdatedTime: number;
 };
 
-type GetDataProtectionPolicyInput = { logGroupIdentifier?: string };
+/** The input of the method `getDataProtectionPolicy`. */
+export type GetDataProtectionPolicyInput = { logGroupIdentifier?: string };
 
-type GetDataProtectionPolicyOutput = {
+/** What the method `getDataProtectionPolicy` returns. */
+export type GetDataProtectionPolicyOutput = {
   logGroupIdentifier: string;
   policyDocument?: string;
   lastUpdatedTime: number;
 };
 
-type DeleteDataProtectionPolicyInput = { logGroupIdentifier?: string };
+/** The input of the method `deleteDataProtectionPolicy`. */
+export type DeleteDataProtectionPolicyInput = { logGroupIdentifier?: string };
 
-type DeleteDataProtectionPolicyOutput = {};
+/** What the method `deleteDataProtectionPolicy` returns. */
+export type DeleteDataProtectionPolicyOutput = {};
 
-type PutIndexPolicyInput = {
+/** The input of the method `putIndexPolicy`. */
+export type PutIndexPolicyInput = {
   logGroupIdentifier?: string;
   policyDocument?: string;
 };
 
-type PutIndexPolicyOutput = {
+/** What the method `putIndexPolicy` returns. */
+export type PutIndexPolicyOutput = {
   indexPolicy: {
     logGroupIdentifier: string;
     policyDocument?: string;
@@ -1339,12 +1379,14 @@ type PutIndexPolicyOutput = {
   };
 };
 
-type DescribeIndexPoliciesInput = {
+/** The input of the method `describeIndexPolicies`. */
+export type DescribeIndexPoliciesInput = {
   logGroupIdentifiers?: Array<string>;
   nextToken?: string;
 };
 
-type DescribeIndexPoliciesOutput = {
+/** What the method `describeIndexPolicies` returns. */
+export type DescribeIndexPoliciesOutput = {
   indexPolicies: Array<{
     logGroupIdentifier: string;
     policyDocument?: string;
@@ -1355,11 +1397,14 @@ type DescribeIndexPoliciesOutput = {
   nextToken: string;
 };
 
-type DeleteIndexPolicyInput = { logGroupIdentifier?: string };
+/** The input of the method `deleteIndexPolicy`. */
+export type DeleteIndexPolicyInput = { logGroupIdentifier?: string };
 
-type DeleteIndexPolicyOutput = {};
+/** What the method `deleteIndexPolicy` returns. */
+export type DeleteIndexPolicyOutput = {};
 
-type PutTransformerInput = {
+/** The input of the method `putTransformer`. */
+export type PutTransformerInput = {
   logGroupIdentifier?: string;
   transformerConfig: Array<{
     addKeys?: {
@@ -1453,11 +1498,14 @@ type PutTransformerInput = {
   }>;
 };
 
-type PutTransformerOutput = {};
+/** What the method `putTransformer` returns. */
+export type PutTransformerOutput = {};
 
-type GetTransformerInput = { logGroupIdentifier?: string };
+/** The input of the method `getTransformer`. */
+export type GetTransformerInput = { logGroupIdentifier?: string };
 
-type GetTransformerOutput = {
+/** What the method `getTransformer` returns. */
+export type GetTransformerOutput = {
   logGroupIdentifier: string;
   transformerConfig: Array<{
     addKeys?: {
@@ -1553,18 +1601,22 @@ type GetTransformerOutput = {
   lastModifiedTime?: number;
 };
 
-type DeleteTransformerInput = { logGroupIdentifier?: string };
+/** The input of the method `deleteTransformer`. */
+export type DeleteTransformerInput = { logGroupIdentifier?: string };
 
-type DeleteTransformerOutput = {};
+/** What the method `deleteTransformer` returns. */
+export type DeleteTransformerOutput = {};
 
-type PutResourcePolicyInput = {
+/** The input of the method `putResourcePolicy`. */
+export type PutResourcePolicyInput = {
   resourceArn?: string;
   policyName?: string;
   policyDocument?: string;
   expectedRevisionId?: string;
 };
 
-type PutResourcePolicyOutput = {
+/** What the method `putResourcePolicy` returns. */
+export type PutResourcePolicyOutput = {
   resourcePolicy: {
     policyDocument?: string;
     lastUpdatedTime: number;
@@ -1574,14 +1626,16 @@ type PutResourcePolicyOutput = {
   revisionId: string;
 };
 
-type DescribeResourcePoliciesInput = {
+/** The input of the method `describeResourcePolicies`. */
+export type DescribeResourcePoliciesInput = {
   resourceArn?: string;
   policyScope?: string;
   limit?: number;
   nextToken?: string;
 };
 
-type DescribeResourcePoliciesOutput = {
+/** What the method `describeResourcePolicies` returns. */
+export type DescribeResourcePoliciesOutput = {
   resourcePolicies: Array<{
     policyDocument?: string;
     lastUpdatedTime: number;
@@ -1592,13 +1646,15 @@ type DescribeResourcePoliciesOutput = {
   nextToken: string;
 };
 
-type DeleteResourcePolicyInput = {
+/** The input of the method `deleteResourcePolicy`. */
+export type DeleteResourcePolicyInput = {
   resourceArn?: string;
   policyName?: string;
   expectedRevisionId?: string;
 };
 
-type DeleteResourcePolicyOutput = {};
+/** What the method `deleteResourcePolicy` returns. */
+export type DeleteResourcePolicyOutput = {};
 
 // The input is `never`, so that the SDK's input types aren't compared with
 // the blueprints'. A blueprint doesn't say which members a call requires

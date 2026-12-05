@@ -6,7 +6,7 @@ import {
   matchError,
 } from "@notation/blueprints-core";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import type { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { PutSippyInput } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import { accountId, bucketName, ok, r2, removeBucket, settle } from "./helpers";
 import {
@@ -20,8 +20,6 @@ import {
   type R2Credentials,
   type S3Source,
 } from "./sippy-fixtures";
-
-type PutSippyInput = Parameters<R2["putSippy"]>[0];
 
 const name = bucketName("sippy");
 const other = bucketName("sippy-other");
