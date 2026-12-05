@@ -336,3 +336,39 @@ test("an entry without a status is refused beside an entry with the same code an
   ]);
   expect(errorsOn(429)).toEqual([]);
 });
+
+test("two entries without a code that are the same apart from their calls are refused", () => {
+  const busy = { kind: "retry", status: 409, message: "Busy." } as const;
+  expect(
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE), call(UPDATE)],
+            errors: [busy, { ...busy, calls: [UPDATE] }],
+          }),
+        ),
+      ),
+      [],
+    ),
+  ).toEqual([
+    `error without a code with message "Busy." has more than one entry, of the kinds "retry" (status 409), "retry" (status 409), on the calls ${UPDATE}`,
+  ]);
+});
+
+test("two entries with the same code and kind are reported once", () => {
+  const busy = { code: "2", kind: "retry", message: "Busy." } as const;
+  expect(
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE)],
+            errors: [busy, { ...busy, status: 409 }],
+          }),
+        ),
+      ),
+      [],
+    ),
+  ).toEqual(['error 2 has more than one entry of the kind "retry"']);
+});

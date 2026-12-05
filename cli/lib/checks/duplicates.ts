@@ -1,6 +1,6 @@
 import type { BlueprintError as ErrorEntry } from "../../../core/match.ts";
 import { repeats } from "../../utils/array.ts";
-import { callErrors } from "../queries/errors.ts";
+import { callEntries } from "../queries/errors.ts";
 import { type Check, errorKey } from "./subject.ts";
 
 export const uniqueNames: Check = ({ blueprint, fields }) => [
@@ -30,7 +30,8 @@ export const uniqueSteps: Check = ({ blueprint }) =>
 // The entries of a call, including those that a reference such as a field's
 // `refuses` gives a message of its own, describe each error once: two entries
 // with the same code and message differ in status, and both have one, because
-// `match` takes an entry without `status` to match any status.
+// `match` takes an entry without `status` to match any status. This holds for
+// entries without a code too, also when they are the same apart from `calls`.
 export const uniqueErrors: Check = ({ blueprint }) => {
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);
@@ -40,12 +41,12 @@ export const uniqueErrors: Check = ({ blueprint }) => {
     { entries: ErrorEntry[]; calls: string[] }
   >();
   for (const call of blueprint.calls) {
-    const groups = Map.groupBy(callErrors(blueprint, call), (e) =>
+    const groups = Map.groupBy(callEntries(blueprint, call), (e) =>
       JSON.stringify([e.code, e.message]),
     );
     for (const group of groups.values()) {
       const entries = group
-        .filter((a) => group.some((b) => a !== b && overlap(a, b)))
+        .filter((a) => group.some((b) => a !== b && duplicate(a, b)))
         .sort((a, b) => a.kind.localeCompare(b.kind));
       if (entries.length === 0) continue;
       const key = JSON.stringify(entries);
@@ -87,5 +88,8 @@ export const uniqueErrors: Check = ({ blueprint }) => {
 };
 
 // Whether two entries with the same code and message can match one error.
-const overlap = (a: ErrorEntry, b: ErrorEntry) =>
-  a.status === undefined || b.status === undefined || a.status === b.status;
+// Entries with the same code and kind are left to the check of `repeats`, so
+// that they are reported once.
+const duplicate = (a: ErrorEntry, b: ErrorEntry) =>
+  (a.code === undefined || a.code !== b.code || a.kind !== b.kind) &&
+  (a.status === undefined || b.status === undefined || a.status === b.status);
