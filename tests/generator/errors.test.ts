@@ -287,8 +287,52 @@ test("two entries with the same code, status and message are refused on a call t
       ),
       [],
     );
-  const error = `call ${UPDATE} has more than one entry for error 2 with status 409 and message "Busy.", of the kinds "retry", "refused"`;
+  const error = `error 2 with message "Busy." has more than one entry, of the kinds "refused" (status 409), "retry" (status 409), on the calls ${UPDATE}`;
   expect(errorsOn()).toEqual([error]);
   expect(errorsOn([CREATE, UPDATE])).toEqual([error]);
   expect(errorsOn([CREATE])).toEqual([]);
+});
+
+test("an entry that a reference gives a message of its own is refused when another entry of its calls has the same code, status and message, once for all those calls", () => {
+  const b = fixture([
+    {
+      refuses: [
+        {
+          input: "x",
+          error: { code: "1", kind: "invalid input", message: "Invalid: x" },
+        },
+      ],
+    },
+  ]);
+  b.errors.push({
+    code: "1",
+    kind: "refused",
+    status: 400,
+    message: "Invalid: x",
+  });
+  expect(uniqueErrors(toSubject(file(b)), [])).toEqual([
+    `error 1 with message "Invalid: x" has more than one entry, of the kinds "invalid input" (status 400), "refused" (status 400), on the calls ${CREATE}, ${UPDATE}`,
+  ]);
+});
+
+test("an entry without a status is refused beside an entry with the same code and message, whatever its status", () => {
+  const errorsOn = (status: number | undefined) =>
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE)],
+            errors: [
+              { code: "2", kind: "retry", status: 409, message: "Busy." },
+              { code: "2", kind: "refused", status, message: "Busy." },
+            ],
+          }),
+        ),
+      ),
+      [],
+    );
+  expect(errorsOn(undefined)).toEqual([
+    `error 2 with message "Busy." has more than one entry, of the kinds "refused" (any status), "retry" (status 409), on the calls ${CREATE}`,
+  ]);
+  expect(errorsOn(429)).toEqual([]);
 });

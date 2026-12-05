@@ -1,4 +1,6 @@
+import type { BlueprintError as ErrorEntry } from "../../../core/match.ts";
 import { repeats } from "../../utils/array.ts";
+import { callErrors } from "../queries/errors.ts";
 import { type Check, errorKey } from "./subject.ts";
 
 export const uniqueNames: Check = ({ blueprint, fields }) => [
@@ -25,15 +27,33 @@ export const uniqueSteps: Check = ({ blueprint }) =>
   );
 
 // Entries that share a code differ in kind. At most one of them has no message.
-// Two entries that apply to a common call differ in code, status or message,
-// because a blueprint describes each error of a call once. An entry without
-// `calls` applies to every call. An entry without `status` is compared as its
-// own value, although it matches any status, so an entry without `status` and
-// an entry with `status: 400` that share a code and message pass this check
-// but can match the same error.
+// The entries of a call, including those that a reference such as a field's
+// `refuses` gives a message of its own, describe each error once: two entries
+// with the same code and message differ in status, and both have one, because
+// `match` takes an entry without `status` to match any status.
 export const uniqueErrors: Check = ({ blueprint }) => {
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);
+  // The calls of each set of entries that describe the same error.
+  const duplicates = new Map<
+    string,
+    { entries: ErrorEntry[]; calls: string[] }
+  >();
+  for (const call of blueprint.calls) {
+    const groups = Map.groupBy(callErrors(blueprint, call), (e) =>
+      JSON.stringify([e.code, e.message]),
+    );
+    for (const group of groups.values()) {
+      const entries = group
+        .filter((a) => group.some((b) => a !== b && overlap(a, b)))
+        .sort((a, b) => a.kind.localeCompare(b.kind));
+      if (entries.length === 0) continue;
+      const key = JSON.stringify(entries);
+      const found = duplicates.get(key) ?? { entries, calls: [] };
+      found.calls.push(call.name);
+      duplicates.set(key, found);
+    }
+  }
   return [
     ...repeats(coded, errorKey).map(
       (e) => `error ${e.code} has more than one entry of the kind "${e.kind}"`,
@@ -45,20 +65,27 @@ export const uniqueErrors: Check = ({ blueprint }) => {
         `error ${code} has ${withoutMessage} entries that have no message, and only one entry can have no message`,
       ];
     }),
-    ...blueprint.calls.flatMap((call) => {
-      const entries = blueprint.errors.filter(
-        (e) => !e.calls || e.calls.includes(call.name),
-      );
-      const groups = Map.groupBy(entries, (e) =>
-        JSON.stringify([e.code, e.status, e.message]),
-      );
-      return [...groups.values()]
-        .filter((group) => group.length > 1)
-        .map((group) => {
-          const { code, status, message } = group[0];
-          const kinds = group.map((e) => `"${e.kind}"`).join(", ");
-          return `call ${call.name} has more than one entry for error ${code} with status ${status} and message ${JSON.stringify(message)}, of the kinds ${kinds}`;
-        });
+    ...[...duplicates.values()].map(({ entries, calls }) => {
+      const { code, message } = entries[0];
+      const error = [
+        "error",
+        code ?? "without a code",
+        message !== undefined && `with message ${JSON.stringify(message)}`,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const kinds = entries
+        .map((e) =>
+          e.status === undefined
+            ? `"${e.kind}" (any status)`
+            : `"${e.kind}" (status ${e.status})`,
+        )
+        .join(", ");
+      return `${error} has more than one entry, of the kinds ${kinds}, on the calls ${calls.join(", ")}`;
     }),
   ];
 };
+
+// Whether two entries with the same code and message can match one error.
+const overlap = (a: ErrorEntry, b: ErrorEntry) =>
+  a.status === undefined || b.status === undefined || a.status === b.status;
