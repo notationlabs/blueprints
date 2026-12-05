@@ -224,9 +224,9 @@ function retryAfter(header: string | null) {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : 5;
 }
 
+// An empty token, from the options or the environment, is missing too.
 function token(options: CallOptions) {
-  if (options.token !== undefined) return options.token;
-  const token = env("CLOUDFLARE_API_TOKEN");
+  const token = options.token ?? env("CLOUDFLARE_API_TOKEN");
   if (!token) throw new Error("No Cloudflare API token");
   return token;
 }
