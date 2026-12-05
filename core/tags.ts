@@ -2,8 +2,9 @@ import { type BlueprintError, describe, match } from "./match.ts";
 
 // The key is a global symbol, so that a copy of this package reads the call
 // of a method that another copy made, such as when a provider package and its
-// consumer resolve to different versions.
-const CALL: unique symbol = Symbol.for("@notation/blueprints-core/call");
+// consumer resolve to different versions. Its version changes when the
+// identifier of a call does.
+const CALL: unique symbol = Symbol.for("@notation/blueprints-core/call/v1");
 
 // Carries a method's errors in its type only. No method has the property.
 declare const ERRORS: unique symbol;
@@ -66,9 +67,10 @@ interface ErrorTag {
 
 // The tags by error. Every copy of this package shares the map, so that one
 // copy reads the tags that another wrote. A WeakMap tags a frozen error too,
-// and leaves every error as it was.
+// and leaves every error as it was. The key's version changes when ErrorTag
+// does, so that copies that disagree on its shape don't share the map.
 const shared = globalThis as { [key: symbol]: WeakMap<object, ErrorTag> };
-const tags = (shared[Symbol.for("@notation/blueprints-core/tags")] ??=
+const tags = (shared[Symbol.for("@notation/blueprints-core/tags/v1")] ??=
   new WeakMap());
 
 const isObject = (value: unknown): value is object =>
@@ -88,6 +90,9 @@ export type CallDetails =
  * it, and its metadata, and throws the same error again. The metadata is
  * `details(error)`, with the error's code and status when it has a status.
  * `call` must tell the call apart from every other call of every client.
+ *
+ * It leaves untagged an error for which `untagged(error, options)` is true,
+ * such as an abort reason that every call on one signal throws.
  */
 export function clientMethod<
   Input,
@@ -99,13 +104,14 @@ export function clientMethod<
   errors: readonly Errors[],
   details: (error: unknown) => CallDetails,
   run: (input: Input, options?: Options) => Promise<Output>,
+  untagged?: (error: unknown, options?: Options) => boolean,
 ): ClientMethod<Input, Output, Errors> &
   ((input: Input, options?: Options) => Promise<Output>) {
   const method = async (input: Input, options?: Options) => {
     try {
       return await run(input, options);
     } catch (error) {
-      if (isObject(error)) {
+      if (isObject(error) && !untagged?.(error, options)) {
         const { code, status } = describe(error) ?? {};
         tags.set(error, {
           call,

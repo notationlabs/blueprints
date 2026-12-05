@@ -274,7 +274,7 @@ test("a tag written by another copy of the package is read", () => {
   const error = Object.freeze(new Error("x"));
   const metadata = http("GET /");
   const tags = (globalThis as Record<symbol, WeakMap<object, unknown>>)[
-    Symbol.for("@notation/blueprints-core/tags")
+    Symbol.for("@notation/blueprints-core/tags/v1")
   ]!;
   tags.set(error, { call: "other", error: notFound, metadata });
   expect(matchError(error)).toEqual(notFound);

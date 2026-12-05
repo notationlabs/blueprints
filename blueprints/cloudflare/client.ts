@@ -12,6 +12,7 @@ import {
   type CallRequest,
   CloudflareError,
   CloudflareNetworkError,
+  methodOf,
 } from "./transport.ts";
 
 /** The options of a Cloudflare client. */
@@ -29,12 +30,7 @@ export interface ClientOptions {
 
 /** The options of one call. */
 export interface CallOptions {
-  /**
-   * Stops the call, as it stops fetch. The call throws the signal's reason.
-   * Every call that one signal stops throws that same reason, and each call
-   * tags it, so `matchError` and `errorMetadata` read the tag of the call
-   * that stopped last.
-   */
+  /** Stops the call, as it stops fetch. The call throws the signal's reason. */
   signal?: AbortSignal;
 }
 
@@ -59,22 +55,22 @@ export class CloudflareClient {
 // The details of a failed call. An error that came before the request was
 // sent, such as a missing token, has the call's path with its names.
 function details(service: string, name: string, error: unknown): CallDetails {
-  const space = name.indexOf(" ");
   const sent =
     error instanceof CloudflareError || error instanceof CloudflareNetworkError;
   return {
     provider: "Cloudflare",
     service,
     call: name,
-    method: name.slice(0, space),
-    path: sent ? error.path : name.slice(space + 1),
+    method: methodOf(name),
+    path: sent ? error.path : name.slice(methodOf(name).length + 1),
   };
 }
 
 /**
  * The function that makes the methods of the client of `service`, such as
  * `r2`. A method makes one call, as the transport's `call` does, and throws
- * what `call` throws, tagged with the call's blueprint error and details.
+ * what `call` throws, tagged with the call's blueprint error and details. The
+ * signal's reason, when the signal stops the call, isn't tagged.
  */
 export const serviceMethod =
   (service: string) =>
@@ -97,4 +93,8 @@ export const serviceMethod =
           signal: options?.signal,
         });
       },
+      // The abort reason is the same error for every call on the signal, so
+      // a tag would say only which of them stopped last.
+      (error, options) =>
+        options?.signal?.aborted === true && error === options.signal.reason,
     );

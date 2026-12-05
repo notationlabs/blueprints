@@ -94,8 +94,8 @@ function firstError(body: unknown) {
   return typeof message === "string" ? { code, message } : undefined;
 }
 
-// The method of a call's name, such as `GET` in `GET /accounts/{account_id}`.
-const methodOf = (call: string) => call.slice(0, call.indexOf(" "));
+/** Reads the method of a call's name, such as `GET` in `GET /accounts/{account_id}`. */
+export const methodOf = (call: string) => call.slice(0, call.indexOf(" "));
 
 /**
  * The answer to a call that failed. `call` is the call's name as a blueprint

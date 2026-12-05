@@ -143,3 +143,16 @@ test("the token comes from CLOUDFLARE_API_TOKEN by default, and baseUrl replaces
   );
   expect(init.body).toBeUndefined();
 });
+
+test("the reason of the signal that stops a call isn't tagged", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const reason = new Error("stopped");
+  const signal = AbortSignal.abort(reason);
+  const r2 = new R2({ token: "t" });
+  await expect(r2.deleteBucket(bucket, { signal })).rejects.toBe(reason);
+  await expect(r2.getBucket(bucket, { signal })).rejects.toBe(reason);
+  expect(matchError(reason)).toBeUndefined();
+  expect(errorMetadata(reason)).toBeUndefined();
+  expect(fetch).not.toHaveBeenCalled();
+});
