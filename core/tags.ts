@@ -82,7 +82,10 @@ const isObject = (value: unknown): value is object =>
 const tagOf = (error: unknown) =>
   isObject(error) ? tags.get(error) : undefined;
 
-/** The details of a failed call that its client gives, without those of the answer. */
+/**
+ * The details of a failed call that its client gives, without those of the
+ * answer.
+ */
 export type CallDetails =
   | Omit<HttpCallMetadata, "code" | "status">
   | Omit<AwsCallMetadata, "code" | "status">;

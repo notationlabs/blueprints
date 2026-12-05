@@ -25,7 +25,10 @@ import {
 export const blueprintModulePath = (blueprintPath: string) =>
   blueprintPath.replace(/\.json$/, ".ts");
 
-/** The path of a service's client module, such as `blueprints/cloudflare/r2.ts`. */
+/**
+ * The path of a service's client module, such as
+ * `blueprints/cloudflare/r2.ts`.
+ */
 export const serviceModulePath = (serviceId: string) =>
   path.join("blueprints", `${serviceId}.ts`);
 
@@ -107,8 +110,8 @@ type Method = {
 };
 
 // The methods of a service's client, in the order of the blueprints and of
-// their calls. No two blueprints of a service list the same call, so that a
-// method has the types and errors of one blueprint.
+// their calls. Throws when two blueprints of the service list the same call,
+// so that each method has the types and errors of one blueprint.
 function methodsOf(provider: Provider, files: BlueprintFile[]) {
   const methods = files.flatMap(({ blueprint }) =>
     blueprint.calls
@@ -218,10 +221,11 @@ function classSource(
   const doc =
     provider === "cloudflare"
       ? `/**
- * A client of ${title}. Each method makes one call, as the transport's
- * \`call\` does, and throws what \`call\` throws. A thrown error is tagged with
- * the call's blueprint error, which \`matchError\` reads, and the details of
- * the call, which \`errorMetadata\` reads.
+ * A client of ${title}. Each method makes one call, as \`call\` from the
+ * package's \`transport\` module does, and throws what \`call\` throws. A
+ * thrown error is tagged with the call's blueprint error, which
+ * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
+ * reads.
  */`
       : `/**
  * A client of ${title}. It sends each call with an AWS SDK v3 \`${name}\`
@@ -243,7 +247,10 @@ const sdkSource = (name: string, sdk: string[]) =>
 // the blueprints'. A blueprint doesn't say which members a call requires
 // unless the call creates or changes the field, and the SDK requires more,
 // such as the identifier in a call that deletes the resource.
-/** The methods of an AWS SDK v3 \`${name}\` client that {@link ${name}} calls. */
+/**
+ * The methods of an AWS SDK v3 \`${name}\` client that {@link ${name}}
+ * calls.
+ */
 type SdkClient = {
   ${sdk.join("\n")}
 };`;

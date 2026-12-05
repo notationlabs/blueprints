@@ -16,7 +16,7 @@ const isPublished = (name: string, version: string) => {
 
 // A package depends on the versions of its workspace dependencies, so those
 // have to be on the registry before it is published. pok's release runs the
-// groups one at a time and doesn't order them. The order is
+// groups one at a time and doesn't order them, so release
 // `@notation/blueprints-schema`, then `@notation/blueprints-core`, then the
 // provider packages.
 export const checkDependenciesPublishedTask = defineTask({

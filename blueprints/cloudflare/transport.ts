@@ -98,7 +98,6 @@ function firstError(body: unknown) {
 }
 
 // The method of a call's name, such as `GET` in `GET /accounts/{account_id}`.
-// The method of a call's name, such as `GET` in `GET /accounts/{account_id}`.
 const methodOf = (call: string) => call.slice(0, call.indexOf(" "));
 
 /**

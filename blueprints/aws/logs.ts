@@ -1604,7 +1604,10 @@ type DeleteResourcePolicyOutput = {};
 // the blueprints'. A blueprint doesn't say which members a call requires
 // unless the call creates or changes the field, and the SDK requires more,
 // such as the identifier in a call that deletes the resource.
-/** The methods of an AWS SDK v3 `CloudWatchLogs` client that {@link CloudWatchLogs} calls. */
+/**
+ * The methods of an AWS SDK v3 `CloudWatchLogs` client that {@link CloudWatchLogs}
+ * calls.
+ */
 type SdkClient = {
   createLogGroup(input: never, options?: CallOptions): Promise<unknown>;
   describeLogGroups(input: never, options?: CallOptions): Promise<unknown>;

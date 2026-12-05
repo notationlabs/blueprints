@@ -26,12 +26,13 @@ export const uniqueSteps: Check = ({ blueprint }) =>
     ),
   );
 
-// Entries that share a code differ in kind. At most one of them has no message.
-// The entries of a call, including those that a reference such as a field's
-// `refuses` gives a message of its own, describe each error once: two entries
-// with the same code and message differ in status, and both have one, because
-// `match` takes an entry without `status` to match any status. This holds for
-// entries without a code too, also when they are the same apart from `calls`.
+// Entries that share a code differ in kind, and at most one of them has no
+// message. The entries of a call describe each error once, including those
+// that a reference such as a field's `refuses` gives a message of its own:
+// two entries with the same code and message must both have a status, and
+// differ in it, because `match` takes an entry without `status` to match any
+// status. This holds for entries without a code too, including two that are
+// the same apart from `calls`.
 export const uniqueErrors: Check = ({ blueprint }) => {
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);

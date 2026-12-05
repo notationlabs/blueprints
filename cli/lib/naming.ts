@@ -8,9 +8,9 @@ const pascal = (path: string) =>
 
 /**
  * Whether a field has a type of its values in its blueprint's `values`
- * module. A field has one when its `values` lists at least one value. The
- * schema refuses an empty `values`. A field with an empty `values` has no type of its values,
- * as a field without `values` has none.
+ * module, which it has when its `values` lists at least one value. The schema
+ * refuses an empty `values`, but a field with one gets no type, as a field
+ * without `values` gets none.
  */
 export function hasValueType(field: { readonly values?: readonly string[] }) {
   return (field.values?.length ?? 0) > 0;

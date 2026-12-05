@@ -31,7 +31,8 @@ const getThing = (parts = {}) =>
 const fixture = (id: string, parts: Partial<Blueprint> = {}) =>
   blueprint(id, { fields: fields(), calls: [getThing()], ...parts });
 
-// The errors of `callsHaveOneBlueprint` for `subject`, with every blueprint in `all`.
+// The errors of `callsHaveOneBlueprint` for `subject`, with every blueprint
+// in `all`.
 function check(subject: Blueprint, all: Blueprint[]) {
   const subjects = all.map((b) => toSubject(file(b)));
   return callsHaveOneBlueprint(subjects[all.indexOf(subject)]!, subjects);

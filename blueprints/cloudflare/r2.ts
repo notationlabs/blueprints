@@ -1434,10 +1434,11 @@ type DeleteCustomDomainOutput = {
 const method = serviceMethod("r2");
 
 /**
- * A client of Cloudflare R2. Each method makes one call, as the transport's
- * `call` does, and throws what `call` throws. A thrown error is tagged with
- * the call's blueprint error, which `matchError` reads, and the details of
- * the call, which `errorMetadata` reads.
+ * A client of Cloudflare R2. Each method makes one call, as `call` from the
+ * package's `transport` module does, and throws what `call` throws. A
+ * thrown error is tagged with the call's blueprint error, which
+ * `matchError` reads, and the details of the call, which `errorMetadata`
+ * reads.
  */
 export class R2 extends CloudflareClient {
   /** `POST /accounts/{account_id}/r2/buckets` */

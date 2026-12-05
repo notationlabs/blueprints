@@ -18,12 +18,17 @@ import {
 export interface ClientOptions {
   /**
    * The API token, or a function that gives it before each call.
-   * `CLOUDFLARE_API_TOKEN` from the environment by default.
+   * `CLOUDFLARE_API_TOKEN` from the environment by default. An empty token
+   * sends no Authorization header.
    */
   token?: string | (() => string);
   /** The API's URL. Cloudflare's API by default. */
   baseUrl?: string;
-  /** How long one request may take, as the transport's `timeoutMs` says. */
+  /**
+   * How long one request may take, from sending it to reading the whole
+   * answer, in milliseconds. 120000 by default. A request that takes longer
+   * throws a `CloudflareTimeoutError`.
+   */
   timeoutMs?: number;
 }
 
@@ -52,7 +57,8 @@ export class CloudflareClient {
 }
 
 // The details of a failed call. An error that came before the request was
-// sent, such as a missing token, has the call's path with its names.
+// sent, such as a missing token, gets the call's path template, such as
+// `/accounts/{account_id}`, since no values were put in it.
 function details(service: string, name: string, error: unknown): CallDetails {
   const sent =
     error instanceof CloudflareError || error instanceof CloudflareNetworkError;
