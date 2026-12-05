@@ -1,6 +1,24 @@
 import { defineConfig } from "@pokit/core";
 import { release } from "pok-plugins";
 
+// The build of a package that depends on another package of the workspace
+// runs `pok deps-published`. It fails when the version that the package
+// depends on isn't on the registry, because pok doesn't order the groups.
+// Release the schema, then core, then the providers.
+const provider = (dir: string, name: string) => ({
+  label: `@notation/blueprints-${name}`,
+  tag: `blueprints-${name}@%s`,
+  commit: `release: blueprints-${name}@%s`,
+  packages: [
+    // `pok check` fails when a client is out of date with its blueprint. The
+    // build compiles the clients to `dist`.
+    {
+      file: `${dir}/package.json`,
+      build: `pok check && pok deps-published --dir ${dir} && pnpm --filter @notation/blueprints-${name} build`,
+    },
+  ],
+});
+
 export default defineConfig({
   commandsDir: "./cli/commands",
   appName: "blueprints",
@@ -19,23 +37,20 @@ export default defineConfig({
             { file: "schema/blueprint.schema.json", publish: false },
           ],
         },
-        blueprints: {
-          label: "@notation/blueprints",
-          tag: "blueprints@%s",
-          commit: "release: blueprints@%s",
+        core: {
+          label: "@notation/blueprints-core",
+          tag: "blueprints-core@%s",
+          commit: "release: blueprints-core@%s",
           packages: [
-            // `pok check` fails when a client is out of date with its
-            // blueprint. `pok schema-published` fails when the schema version
-            // that the package depends on isn't on the registry, because pok
-            // doesn't release the schema group first. The build compiles the
-            // clients to `dist`.
             {
-              file: "blueprints/package.json",
+              file: "core/package.json",
               build:
-                "pok check && pok schema-published && pnpm --filter @notation/blueprints build",
+                "pok check && pok deps-published --dir core && pnpm --filter @notation/blueprints-core build",
             },
           ],
         },
+        cloudflare: provider("blueprints/cloudflare", "cloudflare"),
+        aws: provider("blueprints/aws", "aws"),
       },
     }),
   ],

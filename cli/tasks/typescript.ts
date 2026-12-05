@@ -14,6 +14,7 @@ export const typecheckPackageTask = defineTask({
   exec: [
     "pnpm exec tsc -p core --noEmit",
     "pnpm --filter @notation/blueprints-core build",
-    "pnpm exec tsc -p blueprints --noEmit",
+    "pnpm exec tsc -p blueprints/cloudflare --noEmit",
+    "pnpm exec tsc -p blueprints/aws --noEmit",
   ].join(" && "),
 });

@@ -6,7 +6,7 @@ import type {
   RequestPart,
   Unmapped,
 } from "../../../schema/index.d.ts";
-import { hasValueType, valueTypeName } from "../../../blueprints/naming.ts";
+import { hasValueType, valueTypeName } from "../naming.ts";
 import { asArray } from "../../utils/array.ts";
 import { nestedFields } from "../queries/fields.ts";
 

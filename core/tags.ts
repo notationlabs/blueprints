@@ -23,10 +23,7 @@ export interface ClientMethod<Input, Output, Errors extends BlueprintError> {
 
 type AnyClientMethod = ClientMethod<never, unknown, BlueprintError>;
 
-type ErrorsOf<M> =
-  M extends ClientMethod<never, unknown, infer E>
-    ? Exclude<E, undefined>
-    : never;
+type ErrorsOf<M> = M extends ClientMethod<never, unknown, infer E> ? E : never;
 
 /** The details of the call of a Blueprints client that threw an error. */
 interface CallMetadata {

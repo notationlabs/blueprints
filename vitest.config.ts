@@ -6,8 +6,7 @@ import { defineConfig } from "vitest/config";
 const SLOW_TESTS = "tests/**/*.slow.test.ts";
 const slow = !!process.env.SLOW_TESTS;
 
-const source = (file: string) =>
-  fileURLToPath(new URL(file, import.meta.url));
+const source = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
 export default defineConfig({
   // As in tsconfig.json, the tests use the sources of the packages, not their
