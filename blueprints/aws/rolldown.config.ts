@@ -13,9 +13,14 @@ import { defineConfig, type Plugin } from "rolldown";
 
 const NOTICES = "THIRD-PARTY-NOTICES.txt";
 
-// The NOTICE files of the repositories whose npm packages leave theirs out.
-// Apache 2.0 §4(d) requires that a copy of the code carries them.
-const UPSTREAM_NOTICES: Record<string, string> = {
+// The NOTICE file of each repository whose packages the bundle holds, for the
+// packages that leave it out of npm. Apache 2.0 §4(d) requires that a copy of
+// the code carries it. `null` marks a repository that has been checked and has
+// no NOTICE. The build fails on a repository that isn't here, so that a new
+// one is checked before it ships.
+const UPSTREAM_NOTICES: Record<string, string | null> = {
+  // https://github.com/aws/aws-sdk-js-v3 has no NOTICE.
+  "aws/aws-sdk-js-v3": null,
   // https://github.com/smithy-lang/smithy-typescript/blob/main/NOTICE
   "smithy-lang/smithy-typescript":
     "Smithy Typescript\nCopyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.",
@@ -63,14 +68,18 @@ function readPackage(dir: string): Package {
       : (json.repository?.url ?? "");
   const upstream = Object.entries(UPSTREAM_NOTICES).find(([repo]) =>
     repository.includes(repo),
-  )?.[1];
+  );
+  if (!upstream)
+    throw new Error(
+      `${json.name} is from ${repository || "no repository"}, which UPSTREAM_NOTICES doesn't list`,
+    );
   return {
     name: json.name,
     version: json.version,
     license: json.license,
     repository: repository.replace(/^git\+/, ""),
     licenceText: readFile(dir, /^(licen[cs]e|copying)(\..*)?$/i),
-    noticeText: readFile(dir, /^notice(\..*)?$/i) ?? upstream,
+    noticeText: readFile(dir, /^notice(\..*)?$/i) ?? upstream[1] ?? undefined,
   };
 }
 
@@ -130,17 +139,18 @@ const notices = (): Plugin => ({
   },
 });
 
-// Every module of the package but `client.ts` is an entry, at the path that
-// the package's exports give.
-const entries = fs
-  .globSync("**/*.ts", {
-    cwd: import.meta.dirname,
-    exclude: ["node_modules/**", "dist/**"],
-  })
-  .filter(
-    (f) =>
-      !f.endsWith(".d.ts") && f !== "client.ts" && f !== "rolldown.config.ts",
-  );
+// Every module of the package but `client.ts`, which its exports hide, is an
+// entry, at the path that the exports give. Config files aren't modules.
+const entries = fs.globSync("**/*.ts", {
+  cwd: import.meta.dirname,
+  exclude: [
+    "node_modules/**",
+    "dist/**",
+    "**/*.d.ts",
+    "*.config.ts",
+    "client.ts",
+  ],
+});
 
 export default defineConfig({
   input: Object.fromEntries(entries.map((f) => [f.replace(/\.ts$/, ""), f])),
@@ -153,13 +163,13 @@ export default defineConfig({
   output: {
     dir: "dist",
     format: "esm",
-    // The shared chunks aren't entries, so they stay out of the way of the
-    // package's `./*` export.
+    // The shared chunks aren't entries. The package's exports hide
+    // `./chunks/*`, which `./*` would otherwise give.
     chunkFileNames: "chunks/[name]-[hash].js",
     minify: true,
     postBanner: (chunk) =>
       chunk.moduleIds.some(isThirdParty)
-        ? `/*! This file bundles third-party code, such as the AWS SDK for JavaScript v3, which is under the Apache License 2.0. Their licences and notices are in ${NOTICES} in the package's dist. */`
+        ? `/*! This file bundles third-party code, such as the AWS SDK for JavaScript v3, under the Apache License 2.0 and other licences. The build has modified it by bundling and minifying it. See ${NOTICES} in the package's dist for the licences and notices. */`
         : "",
   },
 });
