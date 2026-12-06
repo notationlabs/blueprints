@@ -362,24 +362,24 @@ const awsFixture = (id: string, parts: Partial<Blueprint> = {}) =>
     ...parts,
   });
 
-test("an AWS service's client has a camelCase method for each call, which sends the input with the SDK's method of that name", async () => {
+test("an AWS service's client has a camelCase method for each call, which sends the input as the SDK's command of that name", async () => {
   const a = awsFixture("aws/fixture/a");
   expect(check(a, [a])).toEqual([]);
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
   const source = generated.get("blueprints/aws/fixture.ts")!;
-  expect(source).toContain(
-    "export class FixtureThings extends AwsClient<SdkClient> {",
+  expect(source.replace(/\s+/g, " ")).toContain(
+    'import { FixtureThingsClient, DescribeThingsCommand, } from "@aws-sdk/client-fixture-things";',
+  );
+  expect(source.replace(/\s+/g, " ")).toContain(
+    "export class FixtureThings extends AwsClient { constructor(options: ClientOptions = {}) { super(new FixtureThingsClient(options)); }",
   );
   // A path that names a list entry makes its member a list.
   expect(source).toContain(
     "type DescribeThingsInput = { ids?: Array<string>; limit?: number };",
   );
   expect(source.replace(/\s+/g, " ")).toContain(
-    "(sdk, input, options) => sdk.describeThings(input, options),",
-  );
-  expect(source.replace(/\s+/g, " ")).toContain(
-    "describeThings: ( input: DescribeThingsInput, options?: CallOptions, ) => Promise<unknown>;",
+    "(input) => new DescribeThingsCommand(input),",
   );
 });
 

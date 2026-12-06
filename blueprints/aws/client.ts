@@ -1,52 +1,83 @@
 // The parts of the generated AWS clients that are the same in every service.
-// A generated client extends AwsClient with the type of the SDK client that it
-// sends calls with, and makes each of its methods with the `method` of
-// `serviceMethod`.
+// A generated client extends AwsClient, passing it an SDK client of its
+// service that it builds from its options, and makes each of its methods with
+// the `method` of `serviceMethod`.
+//
+// The package's build bundles the AWS SDK. Nothing here names the SDK's
+// types, so that the package's declarations don't depend on it.
 
 import type { BlueprintError } from "@notation/blueprints-core";
 import { clientMethod } from "@notation/blueprints-core/internal";
 
+/** The credentials of an AWS identity. */
+export interface Credentials {
+  accessKeyId: string;
+  secretAccessKey: string;
+  sessionToken?: string;
+  /** When the credentials stop working. The SDK asks for new ones before. */
+  expiration?: Date;
+}
+
+/** The options of an AWS client. */
+export interface ClientOptions {
+  /**
+   * The region, such as `us-east-1`. `AWS_REGION` from the environment, or the
+   * profile's region in the shared config files, by default.
+   */
+  region?: string;
+  /**
+   * The credentials, or a function that gives them. The SDK's default chain,
+   * which reads the environment, the shared config files, SSO, and the
+   * container's or instance's role, by default.
+   */
+  credentials?: Credentials | (() => Promise<Credentials>);
+  /** The service's URL. The region's endpoint by default. */
+  endpoint?: string;
+}
+
 /** The options of one call, as the AWS SDK takes them. */
 export interface CallOptions {
   abortSignal?: AbortSignal;
+  /** How long the request may take, in milliseconds. */
   requestTimeout?: number;
+}
+
+/** An SDK client of a service, which sends the service's commands. */
+export interface SdkClient {
+  send(command: never, options?: CallOptions): Promise<unknown>;
 }
 
 // Reads a client's SDK client. Set by AwsClient's static block, so that the
 // SDK client stays private and the generated client has no member that isn't
 // a method.
-let sdkOf: (client: AwsClient<unknown>) => unknown;
+let sdkOf: (client: AwsClient) => SdkClient;
 
-/**
- * A client of an AWS service, which the service's client extends. `Sdk` has
- * the methods of the AWS SDK v3 client that the service's client calls.
- */
-export class AwsClient<Sdk> {
-  readonly #client: Sdk;
+/** A client of an AWS service, which the service's client extends. */
+export class AwsClient {
+  readonly #sdk: SdkClient;
 
-  /** @param options.client An AWS SDK v3 client of the service. */
-  constructor(options: { client: Sdk }) {
-    this.#client = options.client;
+  constructor(sdk: SdkClient) {
+    this.#sdk = sdk;
   }
 
   static {
-    sdkOf = (client) => client.#client;
+    sdkOf = (client) => client.#sdk;
   }
 }
 
 /**
  * The function that makes the methods of the client of `service`, such as
- * `logs`, which sends calls with an SDK client of type `Sdk`. A method sends
- * its call with `send` and throws what the SDK throws, tagged with the call's
- * blueprint error and details.
+ * `logs`. A method sends the command that `command` makes from its input with
+ * the client's SDK client, and throws what the SDK throws, tagged with the
+ * call's blueprint error and details.
  */
 export const serviceMethod =
-  <Sdk>(service: string) =>
+  (service: string) =>
   <Input, Output, Errors extends BlueprintError>(
-    client: AwsClient<Sdk>,
+    client: AwsClient,
     name: string,
     errors: readonly Errors[],
-    send: (sdk: Sdk, input: Input, options?: CallOptions) => Promise<unknown>,
+    command: (input: Input) => unknown,
   ) =>
     clientMethod(
       `aws/${service} ${name}`,
@@ -58,5 +89,5 @@ export const serviceMethod =
         command: `${name}Command`,
       }),
       (input: Input, options?: CallOptions) =>
-        send(sdkOf(client) as Sdk, input, options) as Promise<Output>,
+        sdkOf(client).send(command(input) as never, options) as Promise<Output>,
     );

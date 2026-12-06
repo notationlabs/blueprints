@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
 import { matchError } from "@notation/blueprints-core";
 import { CloudWatchLogs } from "../../../../blueprints/aws/logs.ts";
 import {
@@ -64,14 +63,12 @@ beforeAll(async () => {
         }),
       );
       denied = new CloudWatchLogs({
-        client: new AwsCloudWatchLogs({
-          region,
-          credentials: {
-            accessKeyId: Credentials!.AccessKeyId!,
-            secretAccessKey: Credentials!.SecretAccessKey!,
-            sessionToken: Credentials!.SessionToken!,
-          },
-        }),
+        region,
+        credentials: {
+          accessKeyId: Credentials!.AccessKeyId!,
+          secretAccessKey: Credentials!.SecretAccessKey!,
+          sessionToken: Credentials!.SessionToken!,
+        },
       });
       return;
     } catch (error: any) {
@@ -123,13 +120,11 @@ test("a principal with no logs permissions is refused DescribeLogGroups with Acc
 
 test("a made-up access key is refused with UnrecognizedClientException (400)", async () => {
   const unknown = new CloudWatchLogs({
-    client: new AwsCloudWatchLogs({
-      region,
-      credentials: {
-        accessKeyId: "AKIAIOSFODNN7EXAMPLE",
-        secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-      },
-    }),
+    region,
+    credentials: {
+      accessKeyId: "AKIAIOSFODNN7EXAMPLE",
+      secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    },
   });
   expect(
     matchError(

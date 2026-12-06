@@ -11,7 +11,7 @@ export const region = process.env.AWS_REGION!;
 // The AWS SDK client, for the commands that the blueprint doesn't describe,
 // such as the account policies.
 export const sdk = new AwsCloudWatchLogs({ region });
-export const logs = new CloudWatchLogs({ client: sdk });
+export const logs = new CloudWatchLogs({ region });
 
 export type LogGroup = DescribeLogGroupsOutput["logGroups"][number];
 

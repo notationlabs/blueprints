@@ -100,6 +100,15 @@ const hasMethod = (provider: Provider, call: Call) =>
 // in camelCase, as on the SDK's aggregate client.
 const methodName = (call: Call) => call.function ?? uncapitalise(call.name);
 
+// The class of the AWS SDK's command that makes a call.
+const commandName = (call: Call) => `${call.name}Command`;
+
+// The AWS SDK's package of a service, named as the SDK names it from the
+// service's name, such as `@aws-sdk/client-cloudwatch-logs` for `CloudWatch
+// Logs`.
+const sdkPackage = (service: string) =>
+  `@aws-sdk/client-${service.toLowerCase().replace(/\s+/g, "-")}`;
+
 /** A method of a service's client. */
 type Method = {
   name: string;
@@ -184,7 +193,6 @@ function methodSource(provider: Provider, method: Method) {
     return {
       types: [`${inputDoc}\nexport type ${type}Input = ${input};`, output],
       member: `${head}(input) => ${requestSource(places)});`,
-      sdk: undefined,
     };
   }
   return {
@@ -192,8 +200,7 @@ function methodSource(provider: Provider, method: Method) {
       `${inputDoc}\nexport type ${type}Input = ${sdkRequestOf(owner, call, values)};`,
       output,
     ],
-    member: `${head}(sdk, input, options) => sdk.${name}(input, options));`,
-    sdk: `${name}: (input: ${type}Input, options?: CallOptions) => Promise<unknown>;`,
+    member: `${head}(input) => new ${commandName(call)}(input));`,
   };
 }
 
@@ -230,31 +237,20 @@ function classSource(
  * reads.
  */`
       : `/**
- * A client of ${title}. It sends each call with an AWS SDK v3 \`${name}\`
- * client, such as \`new ${name}({ client: new AwsSdk${name}({ region }) })\`,
- * and throws what the SDK throws. A method returns the SDK's response as it
+ * A client of ${title}, such as \`new ${name}({ region })\`. It sends each
+ * call with the AWS SDK v3, which the package bundles, and throws what the
+ * SDK throws. A method returns the SDK's response as it
  * is, so it also has the SDK's \`$metadata\`, which its type leaves out. A
  * thrown error is tagged with the call's blueprint error, which
  * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
  * reads.
  */`;
-  const base =
-    provider === "cloudflare" ? "CloudflareClient" : "AwsClient<SdkClient>";
-  return `${doc}\nexport class ${name} extends ${base} {\n${members.join("\n\n")}\n}`;
+  if (provider === "cloudflare") {
+    return `${doc}\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
+  }
+  const constructor = `constructor(options: ClientOptions = {}) {\n super(new ${name}Client(options));\n }`;
+  return `${doc}\nexport class ${name} extends AwsClient {\n${[constructor, ...members].join("\n\n")}\n}`;
 }
-
-// The SDK client type of an AWS service's client. Each method is a property,
-// not a method signature, so that its input is compared contravariantly: an
-// SDK client fits only when each of its methods accepts the generated input.
-const sdkSource = (name: string, sdk: string[]) =>
-  `/**
- * The methods of an AWS SDK v3 \`${name}\` client that {@link ${name}}
- * calls. A client fits when each of its methods accepts the input of the
- * method of {@link ${name}} that has its name.
- */
-type SdkClient = {
-  ${sdk.join("\n")}
-};`;
 
 async function serviceSource(serviceId: string, files: BlueprintFile[]) {
   const provider = providerOf(serviceId);
@@ -268,13 +264,18 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
     target,
     path.join("blueprints", provider, "client.ts"),
   );
-  const base = provider === "cloudflare" ? "CloudflareClient" : "AwsClient";
-  const imports = [
-    `import type { BlueprintError } from "@notation/blueprints-core";`,
+  const sdk = [`${name}Client`, ...methods.map((m) => commandName(m.call))];
+  const imports =
     provider === "cloudflare"
-      ? `import { ${base}, serviceMethod } from "${client}";`
-      : `import { ${base}, type CallOptions, serviceMethod } from "${client}";`,
-  ];
+      ? [
+          `import type { BlueprintError } from "@notation/blueprints-core";`,
+          `import { CloudflareClient, serviceMethod } from "${client}";`,
+        ]
+      : [
+          `import { ${sdk.join(", ")} } from "${sdkPackage(files[0]!.blueprint.service)}";`,
+          `import type { BlueprintError } from "@notation/blueprints-core";`,
+          `import { AwsClient, type ClientOptions, serviceMethod } from "${client}";`,
+        ];
   const owners = new Set(methods.map((m) => m.owner));
   for (const { filePath, blueprint } of files) {
     if (!owners.has(blueprint) || valueTypes(blueprint).size === 0) continue;
@@ -297,15 +298,7 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
     ].join("\n"),
     "type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];",
     written.flatMap((w) => w.types).join("\n\n"),
-    provider === "cloudflare"
-      ? `const method = serviceMethod(${JSON.stringify(service)});`
-      : [
-          sdkSource(
-            name,
-            written.map((w) => w.sdk!),
-          ),
-          `const method = serviceMethod<SdkClient>(${JSON.stringify(service)});`,
-        ].join("\n\n"),
+    `const method = serviceMethod(${JSON.stringify(service)});`,
     classSource(
       provider,
       name,
