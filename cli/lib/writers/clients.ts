@@ -97,7 +97,7 @@ const hasMethod = (provider: Provider, call: Call) =>
   provider === "cloudflare" ? hasGeneratedFunction(call) : !isRestCall(call);
 
 // A REST call's method is its `function`. An AWS call's method is its name
-// in camelCase, as on the SDK's aggregate client.
+// in camelCase, such as `createLogGroup` for `CreateLogGroup`.
 const methodName = (call: Call) => call.function ?? uncapitalise(call.name);
 
 // The class of the AWS SDK's command that makes a call.

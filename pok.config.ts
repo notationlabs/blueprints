@@ -12,7 +12,9 @@ const provider = (dir: string, name: string) => ({
   packages: [
     // `pok check` fails when a client is out of date with its blueprint. The
     // build compiles the clients to `dist`, and the AWS package's build
-    // bundles the AWS SDK in them.
+    // bundles the AWS SDK in them. `pok check` builds core and the AWS package
+    // too, to check them, but each release builds its package itself so that
+    // what it publishes doesn't depend on what `pok check` runs.
     {
       file: `${dir}/package.json`,
       build: `pok check && pok deps-published --dir ${dir} && pnpm --filter @notation/blueprints-${name} build`,
