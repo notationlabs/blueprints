@@ -1,7 +1,7 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { readJson } from "../../utils/json.ts";
-import { sdkPackage } from "../writers/clients.ts";
 import type { BlueprintFile } from "./blueprints.ts";
 import { serviceIdOf } from "./services.ts";
 
@@ -15,14 +15,28 @@ export const readPackage = (dir: string): PackageJson =>
   readJson(path.join(dir, "package.json"));
 
 /**
+ * The globs of the directories of the provider packages: Cloudflare's
+ * directory is its package, and each AWS service's directory is its own
+ * package. `pnpm-workspace.yaml` lists the same globs. They name the
+ * directories in place of globbing for `package.json`, which would find a
+ * blueprint named `package.json`, such as `blueprints/cloudflare/r2/package.json`.
+ */
+export const PROVIDER_PACKAGE_DIRS = [
+  "blueprints/cloudflare",
+  "blueprints/aws/*",
+];
+
+/** Whether `dir` is the directory of a provider package. */
+export const isProviderPackageDir = (dir: string) =>
+  PROVIDER_PACKAGE_DIRS.some((glob) => path.matchesGlob(dir, glob));
+
+/**
  * The directories of the provider packages, such as `blueprints/cloudflare`,
  * and of the AWS packages, one for each service, such as `blueprints/aws/logs`.
  */
 export function providerPackageDirs() {
   return fs
-    .globSync(["blueprints/*/package.json", "blueprints/*/*/package.json"], {
-      exclude: ["blueprints/**/node_modules/**"],
-    })
+    .globSync(PROVIDER_PACKAGE_DIRS.map((dir) => `${dir}/package.json`))
     .map((file) => path.dirname(file))
     .sort();
 }
@@ -58,21 +72,98 @@ function installedPackage(dir: string, dependent: string, name: string) {
   }
 }
 
+/** The AWS SDK v3's package of a service and the class of its client. */
+export type AwsSdk = {
+  /** Such as `@aws-sdk/client-sfn`. */
+  package: string;
+  /** Such as `SFNClient`. */
+  client: string;
+};
+
+/** Gives the exports of the package `name`, or undefined when it isn't installed. */
+export type LoadPackage = (name: string) => Record<string, unknown> | undefined;
+
+const SDK_PACKAGE = /^@aws-sdk\/client-/;
+
+/**
+ * Gives the AWS SDK of the service whose package is `pkg`, in `dir`: the
+ * package's one `@aws-sdk/client-*` dependency, and the client class that it
+ * exports. The SDK doesn't name either for the service's name, such as
+ * `@aws-sdk/client-sfn` and `SFNClient` for Step Functions, so both are read
+ * from the packages. Throws when the package doesn't depend on one SDK
+ * package, or the SDK package isn't installed or exports no one client class.
+ */
+export function awsSdk(
+  dir: string,
+  pkg: PackageJson = readPackage(dir),
+  load: LoadPackage = loadFrom(dir),
+): AwsSdk {
+  const sdks = Object.keys(pkg.dependencies ?? {}).filter((name) =>
+    SDK_PACKAGE.test(name),
+  );
+  if (sdks.length !== 1) {
+    throw new Error(
+      `${dir}/package.json depends on ${sdks.length === 0 ? "no @aws-sdk/client-* package" : sdks.join(", ")}, not one @aws-sdk/client-* package`,
+    );
+  }
+  const sdk = sdks[0]!;
+  const exports = load(sdk);
+  if (!exports) {
+    throw new Error(
+      `${pkg.name} depends on ${sdk}, which isn't installed: run pnpm install`,
+    );
+  }
+  // Every SDK client class extends the SDK's base class, which the package
+  // exports as `__Client`. The package's aggregated class, such as `SFN`,
+  // extends the client class in turn, so it isn't one.
+  const base = exports.__Client;
+  const clients = Object.keys(exports).filter(
+    (name) =>
+      typeof exports[name] === "function" &&
+      Object.getPrototypeOf(exports[name]) === base,
+  );
+  if (base === undefined || clients.length !== 1) {
+    throw new Error(
+      `${sdk} exports ${clients.length === 0 ? "no client class" : `the client classes ${clients.join(", ")}`}, not one`,
+    );
+  }
+  return { package: sdk, client: clients[0]! };
+}
+
+// Loads a package as the package in `dir` imports it, from the node_modules
+// that pnpm links its dependencies into.
+const loadFrom =
+  (dir: string): LoadPackage =>
+  (name) => {
+    try {
+      return createRequire(path.resolve(dir, "package.json"))(name);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "MODULE_NOT_FOUND") {
+        return undefined;
+      }
+      throw error;
+    }
+  };
+
 /**
  * The errors of the package of each AWS service, such as `blueprints/aws/logs`
  * for `aws/logs`: the package must exist, be named for the service, such as
- * `@notation/blueprints-aws-logs`, and depend on the service's SDK package.
- * `read` gives the package in a directory, or undefined when it has none.
+ * `@notation/blueprints-aws-logs`, and depend on one installed AWS SDK
+ * package that exports one client class, which `awsSdk` gives. `read` gives
+ * the package in a directory, or undefined when it has none, and `load` the
+ * exports of the SDK package that the package in a directory depends on.
  */
 export function awsPackageErrors(
   files: BlueprintFile[],
   read: (dir: string) => PackageJson | undefined = readPackageIfExists,
+  load: (dir: string) => LoadPackage = loadFrom,
 ) {
-  const byService = Map.groupBy(
-    files.filter((f) => f.blueprint.id.startsWith("aws/")),
-    (f) => serviceIdOf(f.blueprint.id),
+  const serviceIds = new Set(
+    files
+      .filter((f) => f.blueprint.id.startsWith("aws/"))
+      .map((f) => serviceIdOf(f.blueprint.id)),
   );
-  return [...byService].flatMap(([serviceId, [first]]) => {
+  return [...serviceIds].flatMap((serviceId) => {
     const dir = path.join("blueprints", serviceId);
     const pkg = read(dir);
     if (!pkg) return [`${dir} has no package.json`];
@@ -81,9 +172,10 @@ export function awsPackageErrors(
     if (pkg.name !== name) {
       errors.push(`${dir}/package.json is named ${pkg.name}, not ${name}`);
     }
-    const sdk = sdkPackage(first!.blueprint.service);
-    if (!pkg.dependencies?.[sdk]) {
-      errors.push(`${dir}/package.json doesn't depend on ${sdk}`);
+    try {
+      awsSdk(dir, pkg, load(dir));
+    } catch (error) {
+      errors.push((error as Error).message);
     }
     return errors;
   });

@@ -4,6 +4,7 @@ import type { Blueprint, Call } from "../../../schema/index.d.ts";
 import type { BlueprintError } from "../../../core/match.ts";
 import { formatAs } from "../../utils/prettier.ts";
 import { type BlueprintFile, readBlueprints } from "../files/blueprints.ts";
+import { type AwsSdk, awsSdk } from "../files/packages.ts";
 import { serviceIdOf } from "../files/services.ts";
 import {
   hasGeneratedFunction,
@@ -123,12 +124,6 @@ const methodName = (call: Call) => call.function ?? uncapitalise(call.name);
 // The class of the AWS SDK's command that makes a call.
 const commandName = (call: Call) => `${call.name}Command`;
 
-// The AWS SDK's package of a service, named as the SDK names it from the
-// service's name, such as `@aws-sdk/client-cloudwatch-logs` for `CloudWatch
-// Logs`.
-export const sdkPackage = (service: string) =>
-  `@aws-sdk/client-${service.toLowerCase().replace(/\s+/g, "-")}`;
-
 /** A method of a service's client. */
 type Method = {
   name: string;
@@ -246,6 +241,7 @@ function classSource(
   name: string,
   title: string,
   members: string[],
+  sdk: AwsSdk | undefined,
 ) {
   const doc =
     provider === "cloudflare"
@@ -258,7 +254,7 @@ function classSource(
  */`
       : `/**
  * A client of ${title}, such as \`new ${name}({ region })\`. It sends each
- * call with the AWS SDK v3's \`${name}Client\`, and throws what the SDK
+ * call with the AWS SDK v3's \`${sdk!.client}\`, and throws what the SDK
  * throws. A method returns the SDK's response as it is, so it also has the
  * SDK's \`$metadata\`, which its type leaves out. A
  * thrown error is tagged with the call's blueprint error, which
@@ -271,12 +267,17 @@ function classSource(
   // The SDK client is given only the options that ClientOptions names, so a
   // property that a caller's object has besides them, such as the SDK's
   // `maxAttempts`, doesn't configure it.
-  const constructor = `constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {\n super(new ${name}Client({ region, profile, credentials, endpoint }));\n }`;
+  const constructor = `constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {\n super(new ${sdk!.client}({ region, profile, credentials, endpoint }));\n }`;
   return `${doc}\nexport class ${name} extends AwsClient {\n${[constructor, ...members].join("\n\n")}\n}`;
 }
 
-async function serviceSource(serviceId: string, files: BlueprintFile[]) {
+async function serviceSource(
+  serviceId: string,
+  files: BlueprintFile[],
+  sdkOf: (serviceId: string) => AwsSdk,
+) {
   const provider = providerOf(serviceId);
+  const sdk = provider === "aws" ? sdkOf(serviceId) : undefined;
   const service = serviceId.split("/")[1]!;
   const target = serviceModulePath(serviceId);
   const name = className(serviceId, files);
@@ -289,18 +290,16 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
       ? awsClientPath(serviceId)
       : path.join("blueprints", provider, "client.ts"),
   );
-  const sdk = [`${name}Client`, ...methods.map((m) => commandName(m.call))];
-  const imports =
-    provider === "cloudflare"
-      ? [
-          `import type { BlueprintError } from "@notation/blueprints-core";`,
-          `import { CloudflareClient, serviceMethod } from "${client}";`,
-        ]
-      : [
-          `import { ${sdk.join(", ")} } from "${sdkPackage(files[0]!.blueprint.service)}";`,
-          `import type { BlueprintError } from "@notation/blueprints-core";`,
-          `import { AwsClient, type ClientOptions, serviceMethod } from "${client}";`,
-        ];
+  const imports = !sdk
+    ? [
+        `import type { BlueprintError } from "@notation/blueprints-core";`,
+        `import { CloudflareClient, serviceMethod } from "${client}";`,
+      ]
+    : [
+        `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,
+        `import type { BlueprintError } from "@notation/blueprints-core";`,
+        `import { AwsClient, type ClientOptions, serviceMethod } from "${client}";`,
+      ];
   const owners = new Set(methods.map((m) => m.owner));
   for (const { filePath, blueprint } of files) {
     if (!owners.has(blueprint) || valueTypes(blueprint).size === 0) continue;
@@ -339,6 +338,7 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
       name,
       title,
       written.map((w) => w.member),
+      sdk,
     ),
   ].filter((s) => s !== "");
   return formatAs(target, sections.join("\n\n"));
@@ -350,9 +350,14 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
  * AWS service's copy of `blueprints/aws/client.ts`. Also
  * gives the error of each module that can't be generated, by its path. A
  * service's client can't be generated when the module of one of its
- * blueprints can't be.
+ * blueprints can't be. `sdkOf` gives the AWS SDK of an AWS service, which is
+ * read from the service's package by default.
  */
-export async function clients(files: BlueprintFile[] = readBlueprints()) {
+export async function clients(
+  files: BlueprintFile[] = readBlueprints(),
+  sdkOf: (serviceId: string) => AwsSdk = (serviceId) =>
+    awsSdk(path.join("blueprints", serviceId)),
+) {
   const generated = new Map<string, string>();
   const failed = new Map<string, string>();
   for (const file of files) {
@@ -377,7 +382,10 @@ export async function clients(files: BlueprintFile[] = readBlueprints()) {
       continue;
     }
     try {
-      generated.set(target, await serviceSource(serviceId, serviceFiles));
+      generated.set(
+        target,
+        await serviceSource(serviceId, serviceFiles, sdkOf),
+      );
     } catch (error) {
       failed.set(target, (error as Error).message);
     }

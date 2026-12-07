@@ -345,6 +345,12 @@ test("omittedWhen on a path in a call's sends is refused", () => {
   ]);
 });
 
+// The SDK of the fixture AWS service, which has no package to read it from.
+const fixtureSdk = () => ({
+  package: "@aws-sdk/client-fixture-things",
+  client: "FixtureThingsClient",
+});
+
 const awsFixture = (id: string, parts: Partial<Blueprint> = {}) =>
   blueprint(id, {
     provider: "AWS",
@@ -365,7 +371,7 @@ const awsFixture = (id: string, parts: Partial<Blueprint> = {}) =>
 test("an AWS service's client has a camelCase method for each call, which sends the input as the SDK's command of that name", async () => {
   const a = awsFixture("aws/fixture/a");
   expect(check(a, [a])).toEqual([]);
-  const { generated, failed } = await clients([file(a)]);
+  const { generated, failed } = await clients([file(a)], fixtureSdk);
   expect(failed).toEqual(new Map());
   const source = generated.get("blueprints/aws/fixture/index.ts")!;
   // The client is the root module of the service's package, beside a copy of
@@ -390,6 +396,31 @@ test("an AWS service's client has a camelCase method for each call, which sends 
   );
 });
 
+test("an AWS service's client sends its calls with the client class of the SDK package that it is given, which the service's name needn't give", async () => {
+  const a = awsFixture("aws/sfn/a", { service: "Step Functions" });
+  const { generated, failed } = await clients([file(a)], () => ({
+    package: "@aws-sdk/client-sfn",
+    client: "SFNClient",
+  }));
+  expect(failed).toEqual(new Map());
+  const source = generated
+    .get("blueprints/aws/sfn/index.ts")!
+    .replace(/\s+/g, " ");
+  expect(source).toContain(
+    'import { SFNClient, DescribeThingsCommand } from "@aws-sdk/client-sfn";',
+  );
+  expect(source).toContain("export class StepFunctions extends AwsClient {");
+  expect(source).toContain("super(new SFNClient({");
+});
+
+test("an AWS service's client fails to generate when its SDK can't be read", async () => {
+  const a = awsFixture("aws/fixture/a");
+  const { failed } = await clients([file(a)], () => {
+    throw new Error("no SDK");
+  });
+  expect(failed.get("blueprints/aws/fixture/index.ts")).toBe("no SDK");
+});
+
 test("a request member is required when the field's required names the call, even when the call doesn't set the field, or when an unmapped name has required", async () => {
   const a = awsFixture("aws/fixture/a", {
     fields: [
@@ -410,7 +441,7 @@ test("a request member is required when the field's required names the call, eve
       }),
     ],
   });
-  const { generated, failed } = await clients([file(a)]);
+  const { generated, failed } = await clients([file(a)], fixtureSdk);
   expect(failed).toEqual(new Map());
   const source = generated
     .get("blueprints/aws/fixture/index.ts")!
@@ -547,7 +578,7 @@ test("an AWS call's unmapped list of objects has the members that its sends give
       }),
     ],
   });
-  const { generated, failed } = await clients([file(a)]);
+  const { generated, failed } = await clients([file(a)], fixtureSdk);
   expect(failed).toEqual(new Map());
   expect(
     generated.get("blueprints/aws/fixture/index.ts")!.replace(/\s+/g, " "),
@@ -635,7 +666,7 @@ async function describeThings(parts: Partial<Call>) {
     ],
   });
   const subject = toSubject(file(a));
-  const { failed } = await clients([file(a)]);
+  const { failed } = await clients([file(a)], fixtureSdk);
   return {
     checked: unmappedMembersFit(subject, [subject]),
     failed: failed.get(AWS_SERVICE),

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Blueprint } from "../../../schema/index.d.ts";
 import { formatAs } from "../../utils/prettier.ts";
 import { readJson } from "../../utils/json.ts";
+import { isProviderPackageDir } from "./packages.ts";
 
 const BLUEPRINTS_DIR = "blueprints";
 
@@ -17,12 +18,13 @@ const EXCLUDE = [
   `${BLUEPRINTS_DIR}/**/node_modules/**`,
 ];
 
-// The JSON files of a package, in a provider's directory or a service's, that
-// aren't blueprints.
+// The JSON files at the root of a provider package that aren't blueprints. A
+// Cloudflare blueprint can have the name of one, such as
+// `blueprints/cloudflare/r2/package.json`, as its service's directory isn't
+// a package.
 const isPackageFile = (filePath: string) =>
-  [2, 3].includes(
-    path.relative(BLUEPRINTS_DIR, filePath).split(path.sep).length,
-  ) && ["package.json", "tsconfig.json"].includes(path.basename(filePath));
+  ["package.json", "tsconfig.json"].includes(path.basename(filePath)) &&
+  isProviderPackageDir(path.dirname(filePath));
 
 /** The blueprints' files, each at `blueprints/<provider>/<service>/<resource>.json`. */
 export function listBlueprintFiles() {
