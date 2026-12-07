@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
 import { matchError } from "@notation/blueprints-core";
 import {
+  AwsError,
   CloudWatchLogs,
   type DescribeLogGroupsOutput,
 } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
@@ -47,16 +48,14 @@ export function groupName(label: string): string {
   return `/bp/${label}/${randomBytes(4).toString("hex")}`;
 }
 
-// Awaits a call that must fail and returns the error that it threw, as it
-// threw it, when AWS answered it with a status. Throws any other error, such
-// as one from before the request was sent, and fails when the call succeeds.
-export async function failure(promise: Promise<unknown>): Promise<Error> {
+// Awaits a call that must fail and returns the error that AWS answered with,
+// as the call threw it. Throws any other error, such as one from before the
+// request was sent, and fails when the call succeeds.
+export async function failure(promise: Promise<unknown>): Promise<AwsError> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof Error && typeof httpStatus(error) === "number") {
-      return error;
-    }
+    if (error instanceof AwsError) return error;
     throw error;
   }
   throw new Error("expected the call to fail, but it succeeded");
