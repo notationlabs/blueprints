@@ -83,6 +83,14 @@ const errors = {
       code: "InvalidParameterException",
       status: 400,
       message:
+        "2 validation errors detected: Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+; Value at 'logGroupName' failed to satisfy constraint: Member must have length greater than or equal to 1",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
         "1 validation error detected: Value at 'logGroupClass' failed to satisfy constraint: Member must satisfy enum value set: [ESSENTIALS, INFREQUENT_ACCESS, DELIVERY, STANDARD]",
       callMayHaveApplied: false,
     },
@@ -294,6 +302,12 @@ const errors = {
       kind: "refused",
       code: "ValidationException",
       status: 400,
+      message: "This operation is not supported for Delivery log class",
+    },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
     {
@@ -333,6 +347,12 @@ const errors = {
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
   deleteRetentionPolicy: [
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
+      message: "This operation is not supported for Delivery log class",
+    },
     {
       kind: "refused",
       code: "ValidationException",
@@ -630,6 +650,12 @@ const errors = {
       kind: "refused",
       code: "ValidationException",
       status: 400,
+      message: "This operation is not supported for Delivery log class",
+    },
+    {
+      kind: "refused",
+      code: "ValidationException",
+      status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
     { kind: "refused", code: "InvalidOperationException" },
@@ -752,12 +778,20 @@ const errors = {
   ],
   deleteDataProtectionPolicy: [
     {
+      kind: "refused",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message:
+        "In DeleteDataProtectionPolicyInternalImpl request, there is no related DataProtectionPolicy with policyKey {account_id}:{log_group_name}.",
+    },
+    {
       kind: "not found",
       code: "ResourceNotFoundException",
       status: 400,
       message:
         "Log group '{log_group_name}' for owner '{account_id}' cannot be found",
     },
+    { kind: "refused", code: "ResourceNotFoundException", status: 400 },
     {
       kind: "invalid input",
       code: "InvalidParameterException",
@@ -876,11 +910,18 @@ const errors = {
   ],
   deleteIndexPolicy: [
     {
+      kind: "refused",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "Specified resource does not exist!",
+    },
+    {
       kind: "not found",
       code: "ResourceNotFoundException",
       status: 400,
       message: "Log group cannot be found.",
     },
+    { kind: "refused", code: "ResourceNotFoundException", status: 400 },
     { kind: "quota", code: "LimitExceededException" },
     {
       kind: "invalid input",
@@ -1057,10 +1098,17 @@ const errors = {
   deleteTransformer: [
     {
       kind: "refused",
+      code: "ResourceNotFoundException",
+      status: 400,
+      message: "Transformer does not exist on log group '{log_group_name}'",
+    },
+    {
+      kind: "refused",
       code: "ValidationException",
       status: 400,
       message: "This operation is only supported on the Standard log class.",
     },
+    { kind: "refused", code: "ResourceNotFoundException", status: 400 },
     { kind: "refused", code: "InvalidOperationException" },
     {
       kind: "invalid input",

@@ -138,9 +138,14 @@ test("delete on a log group that never had a data protection policy is refused w
   const error = await failure(
     logs.deleteDataProtectionPolicy({ logGroupIdentifier: name }),
   );
-  // The blueprint lists no entry for this message.
-  expect(matchError(error, logs.deleteDataProtectionPolicy)).toBeUndefined();
-  expect(error.name).toBe("ResourceNotFoundException");
+  expect(matchError(error, logs.deleteDataProtectionPolicy)).toEqual({
+    kind: "refused",
+    code: "ResourceNotFoundException",
+    status: 400,
+    message:
+      "In DeleteDataProtectionPolicyInternalImpl request, there is no related DataProtectionPolicy with policyKey {account_id}:{log_group_name}.",
+  });
+  // The values of the template's placeholders.
   expect(error.message).toBe(
     `In DeleteDataProtectionPolicyInternalImpl request, there is no related DataProtectionPolicy with policyKey ${await accountId()}:${name}.`,
   );

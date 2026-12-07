@@ -68,10 +68,12 @@ test("delete removes the field index policy, and a second delete is refused with
   const error = await failure(
     logs.deleteIndexPolicy({ logGroupIdentifier: name }),
   );
-  // The blueprint lists no entry for this message.
-  expect(matchError(error, logs.deleteIndexPolicy)).toBeUndefined();
-  expect(error.name).toBe("ResourceNotFoundException");
-  expect(error.message).toBe("Specified resource does not exist!");
+  expect(matchError(error, logs.deleteIndexPolicy)).toEqual({
+    kind: "refused",
+    code: "ResourceNotFoundException",
+    status: 400,
+    message: "Specified resource does not exist!",
+  });
 });
 
 test("put of a field index policy that isn't JSON, or whose Fields is not a list, is refused with InvalidParameterException", async () => {

@@ -44,15 +44,14 @@ const dataProtectionPolicy = JSON.stringify({
   ],
 });
 
-// The blueprint lists no entry for this message, so the tests check the error
-// that the service sent.
-async function notForDelivery(error: Error, matched: unknown) {
-  expect(matched).toBeUndefined();
-  expect(error.name).toBe("ValidationException");
-  expect(error.message).toBe(
-    "This operation is not supported for Delivery log class",
-  );
-}
+// The entry of PutRetentionPolicy, DeleteRetentionPolicy and
+// PutBearerTokenAuthentication for a DELIVERY log group.
+const notForDelivery = {
+  kind: "refused",
+  code: "ValidationException",
+  status: 400,
+  message: "This operation is not supported for Delivery log class",
+};
 
 test("CreateLogGroup accepts the four classes and DescribeLogGroups returns each class as given", async () => {
   for (const logGroupClass of [
@@ -141,12 +140,12 @@ test("a DELIVERY group reports retentionInDays 2 and refuses PutRetentionPolicy 
     const error = await failure(
       logs.putRetentionPolicy({ logGroupName: name, retentionInDays: days }),
     );
-    await notForDelivery(error, matchError(error, logs.putRetentionPolicy));
+    expect(matchError(error, logs.putRetentionPolicy)).toEqual(notForDelivery);
   }
   const error = await failure(
     logs.deleteRetentionPolicy({ logGroupName: name }),
   );
-  await notForDelivery(error, matchError(error, logs.deleteRetentionPolicy));
+  expect(matchError(error, logs.deleteRetentionPolicy)).toEqual(notForDelivery);
   expect((await read(name))!.retentionInDays).toBe(2);
 });
 
@@ -218,9 +217,8 @@ test("a DELIVERY group refuses PutIndexPolicy, PutDataProtectionPolicy and PutBe
       bearerTokenAuthenticationEnabled: true,
     }),
   );
-  await notForDelivery(
-    error,
-    matchError(error, logs.putBearerTokenAuthentication),
+  expect(matchError(error, logs.putBearerTokenAuthentication)).toEqual(
+    notForDelivery,
   );
   await logs.putLogGroupDeletionProtection({
     logGroupIdentifier: name,

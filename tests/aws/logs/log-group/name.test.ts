@@ -6,7 +6,6 @@ import {
   destroy,
   failure,
   groupName,
-  invalidParameter,
   logs,
 } from "./helpers.ts";
 import type { CreateLogGroupInput } from "../../../../blueprints/aws/logs/index.ts";
@@ -81,22 +80,23 @@ test("a name starting with aws/ is refused in any letter case, while /aws/ and a
 });
 
 test("an empty name is refused by the service with a length and a pattern error", async () => {
-  const error = await failure(create({ logGroupName: "" }));
-  // The blueprint's entry has the two errors in one order. In the other order,
-  // the entry without a message describes the error.
-  expect([
-    refused(
-      "2 validation errors detected: Value at 'logGroupName' failed to satisfy constraint: Member must have length greater than or equal to 1; Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+",
-    ),
-    invalidParameter,
-  ]).toContainEqual(matchError(error, logs.createLogGroup));
-  // The service lists the two errors in either order.
-  const prefix = "2 validation errors detected: ";
-  expect(error.message.startsWith(prefix)).toBe(true);
-  expect(error.message.slice(prefix.length).split("; ").sort()).toEqual([
-    "Value at 'logGroupName' failed to satisfy constraint: Member must have length greater than or equal to 1",
-    "Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+",
-  ]);
+  const length =
+    "Value at 'logGroupName' failed to satisfy constraint: Member must have length greater than or equal to 1";
+  const pattern =
+    "Value at 'logGroupName' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_/#A-Za-z0-9]+";
+  // The service lists the two errors in either order, and the blueprint has an
+  // entry for each order.
+  const orders = [
+    `2 validation errors detected: ${length}; ${pattern}`,
+    `2 validation errors detected: ${pattern}; ${length}`,
+  ];
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const error = await failure(create({ logGroupName: "" }));
+    expect(orders).toContain(error.message);
+    expect(matchError(error, logs.createLogGroup)).toEqual(
+      refused(error.message),
+    );
+  }
 });
 
 test("a create without logGroupName is sent by the SDK and refused by the service", async () => {
