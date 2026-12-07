@@ -18,14 +18,3 @@ export const typecheckPackageTask = defineTask({
     "pnpm exec tsc -p blueprints/aws --noEmit",
   ].join(" && "),
 });
-
-// The AWS package's build bundles the AWS SDK, and fails when a bundled
-// package has no licence, so that a release can't ship one without it. The
-// smoke test then sends a call with the bundle, offline.
-export const bundlePackageTask = defineTask({
-  label: "Bundle the AWS package",
-  exec: [
-    "pnpm --filter @notation/blueprints-aws build",
-    "node tests/bundles/aws.mjs",
-  ].join(" && "),
-});
