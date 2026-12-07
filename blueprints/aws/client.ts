@@ -20,22 +20,28 @@ export interface Credentials {
   expiration?: Date;
 }
 
-/** The options of an AWS client. */
+/**
+ * The options of an AWS client. On Node, the SDK reads a region and
+ * credentials that the options don't give from the environment and the shared
+ * config files. Workers and browsers have neither, so a client there must be
+ * given `region` and `credentials`.
+ */
 export interface ClientOptions {
   /**
-   * The region, such as `us-east-1`. `AWS_REGION` from the environment, or the
-   * profile's region in the shared config files, by default.
+   * The region, such as `us-east-1`. On Node, `AWS_REGION` from the
+   * environment, or the profile's region in the shared config files, by
+   * default.
    */
   region?: string;
   /**
    * The profile of the shared config and credentials files that the region and
-   * credentials are read from. `AWS_PROFILE` from the environment, or
+   * credentials are read from. On Node, `AWS_PROFILE` from the environment, or
    * `default`, by default. Only Node has the files.
    */
   profile?: string;
   /**
-   * The credentials, or a function that gives them. The SDK's default chain,
-   * which reads the environment, the shared config files, SSO, and the
+   * The credentials, or a function that gives them. On Node, the SDK's default
+   * chain, which reads the environment, the shared config files, SSO, and the
    * container's or instance's role, by default.
    */
   credentials?: Credentials | (() => Promise<Credentials>);
