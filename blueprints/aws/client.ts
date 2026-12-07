@@ -14,7 +14,7 @@ import {
   type ErrorKind,
   match,
 } from "@notation/blueprints-core";
-import { brandError, clientMethod } from "@notation/blueprints-core/internal";
+import { markError } from "@notation/blueprints-core/internal";
 
 /** The credentials of an AWS identity. */
 export interface Credentials {
@@ -57,8 +57,8 @@ export interface ClientOptions {
 /** The options of one call, as the AWS SDK takes them. */
 export interface CallOptions {
   /**
-   * Stops the call. The call throws the SDK's `AbortError` as it is, without
-   * the details of the call.
+   * Stops the call. The call throws an `AwsCancelledError`, with the SDK's
+   * `AbortError` as its `cause`.
    */
   abortSignal?: AbortSignal;
   /** How long the request may take, in milliseconds. */
@@ -95,7 +95,6 @@ interface AwsErrorDetails {
   message: string;
   status?: number;
   code?: string;
-  matched?: BlueprintError;
 }
 
 /**
@@ -111,25 +110,22 @@ interface AwsErrorDetails {
  * `error.cause instanceof ResourceNotFoundException`, and the request's ID is
  * `error.cause.$metadata.requestId`.
  *
- * `matched` is the call's blueprint error that the answer matched, and
- * `metadata` the details of the call, which `matchError` and `errorMetadata`
- * read. Each call throws its own error.
+ * `metadata` is the details of the call, which `errorMetadata` reads. Each
+ * call throws its own error.
  */
 export class AwsError extends Error {
   override name = "AwsError";
   readonly call: string;
   readonly status: number | undefined;
   readonly code: string | undefined;
-  readonly matched: BlueprintError | undefined;
   readonly metadata: AwsCallMetadata;
 
   constructor(details: AwsErrorDetails, options?: ErrorOptions) {
-    const { service, call, message, status, code, matched } = details;
+    const { service, call, message, status, code } = details;
     super(message, options);
     this.call = call;
     this.status = status;
     this.code = code;
-    this.matched = matched;
     this.metadata = {
       provider: "AWS",
       service,
@@ -140,9 +136,7 @@ export class AwsError extends Error {
         ...(code !== undefined && { code }),
       }),
     };
-    // The same identifier as the client's method, which serviceMethod gives
-    // it.
-    brandError(this, `aws/${service} ${call}`);
+    markError(this);
   }
 }
 
@@ -197,6 +191,15 @@ export class AwsNetworkError extends AwsError {
   override name = "AwsNetworkError";
 }
 
+/**
+ * A call that its `abortSignal` stopped. A call that changes something may
+ * have changed it. `cause` is the SDK's `AbortError`, whose own `cause` is the
+ * signal's reason.
+ */
+export class AwsCancelledError extends AwsError {
+  override name = "AwsCancelledError";
+}
+
 // The class of an answer that matched an entry of each kind.
 const kindClasses: Record<ErrorKind, typeof AwsError> = {
   "not found": AwsNotFoundError,
@@ -238,10 +241,7 @@ function failure(
   const code = String(e.name);
   const matched = match(errors, { code, status, message });
   const Class = kindClasses[matched?.kind ?? "unknown"];
-  return new Class(
-    { service, call, message, status, code, matched },
-    { cause: error },
-  );
+  return new Class({ service, call, message, status, code }, { cause: error });
 }
 
 /**
@@ -249,36 +249,35 @@ function failure(
  * `cloudwatch-logs`. A method sends the command that `command` makes from its
  * input with the client's SDK client. A failed call throws a new error of the
  * class of the kind of its blueprint error, such as {@link AwsNotFoundError},
- * with the entry, the details of the call and the SDK's error as its `cause`.
- * When the call's signal stops it, it throws the SDK's `AbortError` as it is.
+ * with the details of the call and the SDK's error as its `cause`. When the
+ * call's signal stops it, it throws an {@link AwsCancelledError}.
  */
 export const serviceMethod =
   (service: string) =>
-  <Input, Output, Errors extends BlueprintError>(
+  <Input, Output>(
     client: AwsClient,
     name: string,
-    errors: readonly Errors[],
+    errors: readonly BlueprintError[],
     command: (input: Input) => unknown,
   ) =>
-    clientMethod<Input, Output, Errors, CallOptions>(
-      `aws/${service} ${name}`,
-      async (input, options) => {
-        try {
-          return (await sdkOf(client).send(
-            command(input) as never,
-            options,
-          )) as Output;
-        } catch (error) {
-          // The SDK makes a new AbortError for each call, with the signal's
-          // reason as its cause. It is thrown as it is, so that a check of
-          // its name still works.
-          if (
-            options?.abortSignal?.aborted &&
-            (error as { name?: unknown } | null)?.name === "AbortError"
-          ) {
-            throw error;
-          }
-          throw failure(service, name, errors, error);
-        }
-      },
-    );
+  async (input: Input, options?: CallOptions): Promise<Output> => {
+    try {
+      return (await sdkOf(client).send(
+        command(input) as never,
+        options,
+      )) as Output;
+    } catch (error) {
+      // The SDK makes a new AbortError for each call, with the signal's
+      // reason as its cause.
+      if (
+        options?.abortSignal?.aborted &&
+        (error as { name?: unknown } | null)?.name === "AbortError"
+      ) {
+        throw new AwsCancelledError(
+          { service, call: name, message: `${name} was cancelled` },
+          { cause: error },
+        );
+      }
+      throw failure(service, name, errors, error);
+    }
+  };

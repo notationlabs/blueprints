@@ -1,8 +1,9 @@
-import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
-import { errorMetadata, matchError } from "@notation/blueprints-core";
+import { afterEach, expect, test, vi } from "vitest";
+import { errorMetadata } from "@notation/blueprints-core";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
 import {
   CloudflareAlreadyExistsError,
+  CloudflareCancelledError,
   CloudflareError,
   CloudflareInvalidInputError,
   CloudflareNetworkError,
@@ -39,7 +40,7 @@ function answer(status: number, code: number, message: string) {
   return fetch;
 }
 
-test("an error that a call's blueprint lists is thrown with its entry and the call's details", async () => {
+test("an error that a call's blueprint lists is thrown with its kind's class and the call's details", async () => {
   answer(404, 10006, "The specified bucket does not exist.");
   const r2 = new R2({ token: "t" });
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
@@ -53,21 +54,8 @@ test("an error that a call's blueprint lists is thrown with its entry and the ca
   expect(cloudflare.path).toBe("/accounts/a/r2/buckets/b");
   expect(cloudflare.status).toBe(404);
   expect(cloudflare.code).toBe("10006");
-  const entry = {
-    kind: "not found",
-    code: "10006",
-    status: 404,
-    message: "The specified bucket does not exist.",
-  };
-  expect(matchError(error)).toEqual(entry);
-  expect(matchError(error, r2.deleteBucket)).toEqual(entry);
-  expect(matchError(error, [r2.getBucket, r2.deleteBucket])).toEqual(entry);
-  expect(matchError(error, r2.getBucket)).toBeUndefined();
-  // Another client's method has the same call.
-  expect(matchError(error, new R2().deleteBucket)).toEqual(entry);
   const metadata = {
     provider: "Cloudflare",
-    service: "r2",
     call: DELETE,
     method: "DELETE",
     path: "/accounts/a/r2/buckets/b",
@@ -75,16 +63,7 @@ test("an error that a call's blueprint lists is thrown with its entry and the ca
     code: "10006",
   };
   expect(errorMetadata(error)).toEqual(metadata);
-  expect((error as CloudflareError).matched).toEqual(entry);
   expect((error as CloudflareError).metadata).toEqual(metadata);
-});
-
-test("matchError narrows to the errors of the client's method", () => {
-  const r2 = new R2();
-  const known = (error: unknown) => matchError(error, r2.deleteBucket);
-  expectTypeOf<NonNullable<ReturnType<typeof known>>["code"]>().toEqualTypeOf<
-    "10006" | "10008" | "10000" | "9106" | "10040"
-  >();
 });
 
 // An answer that matches an entry of each kind, and the method whose call
@@ -150,7 +129,7 @@ const kinds = [
 
 test.for(kinds)(
   "an answer that matches an entry of kind $kind throws its class",
-  async ({ kind, Class, method, status, code, message }) => {
+  async ({ Class, method, status, code, message }) => {
     answer(status, code, message);
     const r2 = new R2({ token: "t" });
     // Each method takes an object with these fields.
@@ -158,7 +137,6 @@ test.for(kinds)(
     const error = await send({ ...bucket, name: "b" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Class);
     expect((error as Error).name).toBe(Class.name);
-    expect(matchError(error, r2[method])?.kind).toBe(kind);
     for (const other of kinds) {
       if (other.Class !== Class) expect(error).not.toBeInstanceOf(other.Class);
     }
@@ -166,13 +144,11 @@ test.for(kinds)(
   },
 );
 
-test("an error that no entry describes is a CloudflareError, with the call's details and no entry", async () => {
+test("an error that no entry describes is a CloudflareError, with the call's details", async () => {
   answer(500, 99999, "Something broke");
   const r2 = new R2({ token: "t" });
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
   expect(Object.getPrototypeOf(error)).toBe(CloudflareError.prototype);
-  expect((error as CloudflareError).matched).toBeUndefined();
-  expect(matchError(error, r2.deleteBucket)).toBeUndefined();
   expect(errorMetadata(error)).toMatchObject({ status: 500, code: "99999" });
 });
 
@@ -184,10 +160,8 @@ test("a failed request has the path it was sent to and no status or code", async
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(CloudflareNetworkError);
   expect((error as CloudflareNetworkError).status).toBeUndefined();
-  expect(matchError(error, r2.deleteBucket)).toBeUndefined();
   expect(errorMetadata(error)).toEqual({
     provider: "Cloudflare",
-    service: "r2",
     call: DELETE,
     method: "DELETE",
     path: "/accounts/a/r2/buckets/b",
@@ -228,10 +202,8 @@ test("a call without a token throws a CloudflarePermissionError with the call's 
     .finally(() => vi.unstubAllEnvs());
   expect(error).toBeInstanceOf(CloudflarePermissionError);
   expect((error as Error).message).toBe("No Cloudflare API token");
-  expect(matchError(error, r2.deleteBucket)).toBeUndefined();
   expect(errorMetadata(error)).toEqual({
     provider: "Cloudflare",
-    service: "r2",
     call: DELETE,
     method: "DELETE",
     path: "/accounts/{account_id}/r2/buckets/{bucket_name}",
@@ -248,10 +220,8 @@ test("a path value that can't be sent throws a CloudflareInvalidInputError with 
       .deleteBucket({ account_id: "a", bucket_name } as never)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(CloudflareInvalidInputError);
-    expect(matchError(error, r2.deleteBucket)).toBeUndefined();
     expect(errorMetadata(error)).toEqual({
       provider: "Cloudflare",
-      service: "r2",
       call: DELETE,
       method: "DELETE",
       path: "/accounts/{account_id}/r2/buckets/{bucket_name}",
@@ -274,7 +244,6 @@ test("a request that takes longer than the client's timeoutMs throws a Cloudflar
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(CloudflareTimeoutError);
   expect(errorMetadata(error)?.call).toBe(DELETE);
-  expect(matchError(error, r2.deleteBucket)).toBeUndefined();
 });
 
 test("the token comes from CLOUDFLARE_API_TOKEN by default, and baseUrl replaces Cloudflare's API", async () => {
@@ -314,19 +283,32 @@ test("calls that fetch rejects with the same error each throw their own, with th
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}",
   );
   expect(errorMetadata(deleted)?.call).toBe(DELETE);
-  expect(matchError(got, r2.deleteBucket)).toBeUndefined();
   expect(errorMetadata(shared)).toBeUndefined();
 });
 
-test("the reason of the signal that stops a call is thrown as it is", async () => {
+test("a call that its signal stops throws its own CloudflareCancelledError, with the signal's reason as its cause", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const reason = new Error("stopped");
   const signal = AbortSignal.abort(reason);
   const r2 = new R2({ token: "t" });
-  await expect(r2.deleteBucket(bucket, { signal })).rejects.toBe(reason);
-  await expect(r2.getBucket(bucket, { signal })).rejects.toBe(reason);
-  expect(matchError(reason)).toBeUndefined();
+  const [deleted, got] = await Promise.all([
+    r2.deleteBucket(bucket, { signal }).catch((e: unknown) => e),
+    r2.getBucket(bucket, { signal }).catch((e: unknown) => e),
+  ]);
+  for (const error of [deleted, got]) {
+    expect(error).toBeInstanceOf(CloudflareCancelledError);
+    expect(error).toBeInstanceOf(CloudflareError);
+    expect((error as Error).name).toBe("CloudflareCancelledError");
+    expect((error as Error).cause).toBe(reason);
+  }
+  expect(deleted).not.toBe(got);
+  expect(errorMetadata(deleted)).toEqual({
+    provider: "Cloudflare",
+    call: DELETE,
+    method: "DELETE",
+    path: "/accounts/{account_id}/r2/buckets/{bucket_name}",
+  });
   expect(errorMetadata(reason)).toBeUndefined();
   expect(fetch).not.toHaveBeenCalled();
 });

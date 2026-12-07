@@ -43,6 +43,7 @@ export {
   AwsInvalidInputError,
   AwsPermissionError,
   AwsNetworkError,
+  AwsCancelledError,
   type CallOptions,
   type ClientOptions,
   type Credentials,
@@ -1273,8 +1274,6 @@ const errors = {
   ],
 } as const satisfies Record<string, readonly BlueprintError[]>;
 
-type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
-
 /** The input of the method `createLogGroup`. */
 export type CreateLogGroupInput = {
   logGroupName: string;
@@ -1757,10 +1756,9 @@ const method = serviceMethod("cloudwatch-logs");
  * leaves out. A failed call throws its own `AwsError`, of the class of
  * the kind of the call's blueprint error that it matched, such as
  * `AwsNotFoundError`, or an `AwsNetworkError` when no answer arrived.
- * The error has the SDK's error as its `cause`, the blueprint error,
- * which `matchError` reads, and the details of the call, which
- * `errorMetadata` reads. A call that its signal stops throws the SDK's
- * `AbortError` as it is.
+ * The error has the SDK's error as its `cause`, and the details of the
+ * call, which `errorMetadata` reads. A call that its signal stops throws
+ * an `AwsCancelledError`.
  */
 export class CloudWatchLogs extends AwsClient {
   constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {
@@ -1768,11 +1766,7 @@ export class CloudWatchLogs extends AwsClient {
   }
 
   /** `CreateLogGroup` */
-  readonly createLogGroup = method<
-    CreateLogGroupInput,
-    CreateLogGroupOutput,
-    Errors<"createLogGroup">
-  >(
+  readonly createLogGroup = method<CreateLogGroupInput, CreateLogGroupOutput>(
     this,
     "CreateLogGroup",
     errors.createLogGroup,
@@ -1782,8 +1776,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DescribeLogGroups` */
   readonly describeLogGroups = method<
     DescribeLogGroupsInput,
-    DescribeLogGroupsOutput,
-    Errors<"describeLogGroups">
+    DescribeLogGroupsOutput
   >(
     this,
     "DescribeLogGroups",
@@ -1792,11 +1785,7 @@ export class CloudWatchLogs extends AwsClient {
   );
 
   /** `ListLogGroups` */
-  readonly listLogGroups = method<
-    ListLogGroupsInput,
-    ListLogGroupsOutput,
-    Errors<"listLogGroups">
-  >(
+  readonly listLogGroups = method<ListLogGroupsInput, ListLogGroupsOutput>(
     this,
     "ListLogGroups",
     errors.listLogGroups,
@@ -1804,11 +1793,7 @@ export class CloudWatchLogs extends AwsClient {
   );
 
   /** `DeleteLogGroup` */
-  readonly deleteLogGroup = method<
-    DeleteLogGroupInput,
-    DeleteLogGroupOutput,
-    Errors<"deleteLogGroup">
-  >(
+  readonly deleteLogGroup = method<DeleteLogGroupInput, DeleteLogGroupOutput>(
     this,
     "DeleteLogGroup",
     errors.deleteLogGroup,
@@ -1818,8 +1803,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `PutRetentionPolicy` */
   readonly putRetentionPolicy = method<
     PutRetentionPolicyInput,
-    PutRetentionPolicyOutput,
-    Errors<"putRetentionPolicy">
+    PutRetentionPolicyOutput
   >(
     this,
     "PutRetentionPolicy",
@@ -1830,8 +1814,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DeleteRetentionPolicy` */
   readonly deleteRetentionPolicy = method<
     DeleteRetentionPolicyInput,
-    DeleteRetentionPolicyOutput,
-    Errors<"deleteRetentionPolicy">
+    DeleteRetentionPolicyOutput
   >(
     this,
     "DeleteRetentionPolicy",
@@ -1842,8 +1825,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `AssociateKmsKey` */
   readonly associateKmsKey = method<
     AssociateKmsKeyInput,
-    AssociateKmsKeyOutput,
-    Errors<"associateKmsKey">
+    AssociateKmsKeyOutput
   >(
     this,
     "AssociateKmsKey",
@@ -1854,8 +1836,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DisassociateKmsKey` */
   readonly disassociateKmsKey = method<
     DisassociateKmsKeyInput,
-    DisassociateKmsKeyOutput,
-    Errors<"disassociateKmsKey">
+    DisassociateKmsKeyOutput
   >(
     this,
     "DisassociateKmsKey",
@@ -1864,11 +1845,7 @@ export class CloudWatchLogs extends AwsClient {
   );
 
   /** `TagResource` */
-  readonly tagResource = method<
-    TagResourceInput,
-    TagResourceOutput,
-    Errors<"tagResource">
-  >(
+  readonly tagResource = method<TagResourceInput, TagResourceOutput>(
     this,
     "TagResource",
     errors.tagResource,
@@ -1876,11 +1853,7 @@ export class CloudWatchLogs extends AwsClient {
   );
 
   /** `UntagResource` */
-  readonly untagResource = method<
-    UntagResourceInput,
-    UntagResourceOutput,
-    Errors<"untagResource">
-  >(
+  readonly untagResource = method<UntagResourceInput, UntagResourceOutput>(
     this,
     "UntagResource",
     errors.untagResource,
@@ -1890,8 +1863,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `ListTagsForResource` */
   readonly listTagsForResource = method<
     ListTagsForResourceInput,
-    ListTagsForResourceOutput,
-    Errors<"listTagsForResource">
+    ListTagsForResourceOutput
   >(
     this,
     "ListTagsForResource",
@@ -1902,8 +1874,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `PutLogGroupDeletionProtection` */
   readonly putLogGroupDeletionProtection = method<
     PutLogGroupDeletionProtectionInput,
-    PutLogGroupDeletionProtectionOutput,
-    Errors<"putLogGroupDeletionProtection">
+    PutLogGroupDeletionProtectionOutput
   >(
     this,
     "PutLogGroupDeletionProtection",
@@ -1914,8 +1885,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `PutBearerTokenAuthentication` */
   readonly putBearerTokenAuthentication = method<
     PutBearerTokenAuthenticationInput,
-    PutBearerTokenAuthenticationOutput,
-    Errors<"putBearerTokenAuthentication">
+    PutBearerTokenAuthenticationOutput
   >(
     this,
     "PutBearerTokenAuthentication",
@@ -1926,8 +1896,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `PutDataProtectionPolicy` */
   readonly putDataProtectionPolicy = method<
     PutDataProtectionPolicyInput,
-    PutDataProtectionPolicyOutput,
-    Errors<"putDataProtectionPolicy">
+    PutDataProtectionPolicyOutput
   >(
     this,
     "PutDataProtectionPolicy",
@@ -1938,8 +1907,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `GetDataProtectionPolicy` */
   readonly getDataProtectionPolicy = method<
     GetDataProtectionPolicyInput,
-    GetDataProtectionPolicyOutput,
-    Errors<"getDataProtectionPolicy">
+    GetDataProtectionPolicyOutput
   >(
     this,
     "GetDataProtectionPolicy",
@@ -1950,8 +1918,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DeleteDataProtectionPolicy` */
   readonly deleteDataProtectionPolicy = method<
     DeleteDataProtectionPolicyInput,
-    DeleteDataProtectionPolicyOutput,
-    Errors<"deleteDataProtectionPolicy">
+    DeleteDataProtectionPolicyOutput
   >(
     this,
     "DeleteDataProtectionPolicy",
@@ -1960,11 +1927,7 @@ export class CloudWatchLogs extends AwsClient {
   );
 
   /** `PutIndexPolicy` */
-  readonly putIndexPolicy = method<
-    PutIndexPolicyInput,
-    PutIndexPolicyOutput,
-    Errors<"putIndexPolicy">
-  >(
+  readonly putIndexPolicy = method<PutIndexPolicyInput, PutIndexPolicyOutput>(
     this,
     "PutIndexPolicy",
     errors.putIndexPolicy,
@@ -1974,8 +1937,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DescribeIndexPolicies` */
   readonly describeIndexPolicies = method<
     DescribeIndexPoliciesInput,
-    DescribeIndexPoliciesOutput,
-    Errors<"describeIndexPolicies">
+    DescribeIndexPoliciesOutput
   >(
     this,
     "DescribeIndexPolicies",
@@ -1986,8 +1948,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DeleteIndexPolicy` */
   readonly deleteIndexPolicy = method<
     DeleteIndexPolicyInput,
-    DeleteIndexPolicyOutput,
-    Errors<"deleteIndexPolicy">
+    DeleteIndexPolicyOutput
   >(
     this,
     "DeleteIndexPolicy",
@@ -1996,11 +1957,7 @@ export class CloudWatchLogs extends AwsClient {
   );
 
   /** `PutTransformer` */
-  readonly putTransformer = method<
-    PutTransformerInput,
-    PutTransformerOutput,
-    Errors<"putTransformer">
-  >(
+  readonly putTransformer = method<PutTransformerInput, PutTransformerOutput>(
     this,
     "PutTransformer",
     errors.putTransformer,
@@ -2008,11 +1965,7 @@ export class CloudWatchLogs extends AwsClient {
   );
 
   /** `GetTransformer` */
-  readonly getTransformer = method<
-    GetTransformerInput,
-    GetTransformerOutput,
-    Errors<"getTransformer">
-  >(
+  readonly getTransformer = method<GetTransformerInput, GetTransformerOutput>(
     this,
     "GetTransformer",
     errors.getTransformer,
@@ -2022,8 +1975,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DeleteTransformer` */
   readonly deleteTransformer = method<
     DeleteTransformerInput,
-    DeleteTransformerOutput,
-    Errors<"deleteTransformer">
+    DeleteTransformerOutput
   >(
     this,
     "DeleteTransformer",
@@ -2034,8 +1986,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `PutResourcePolicy` */
   readonly putResourcePolicy = method<
     PutResourcePolicyInput,
-    PutResourcePolicyOutput,
-    Errors<"putResourcePolicy">
+    PutResourcePolicyOutput
   >(
     this,
     "PutResourcePolicy",
@@ -2046,8 +1997,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DescribeResourcePolicies` */
   readonly describeResourcePolicies = method<
     DescribeResourcePoliciesInput,
-    DescribeResourcePoliciesOutput,
-    Errors<"describeResourcePolicies">
+    DescribeResourcePoliciesOutput
   >(
     this,
     "DescribeResourcePolicies",
@@ -2058,8 +2008,7 @@ export class CloudWatchLogs extends AwsClient {
   /** `DeleteResourcePolicy` */
   readonly deleteResourcePolicy = method<
     DeleteResourcePolicyInput,
-    DeleteResourcePolicyOutput,
-    Errors<"deleteResourcePolicy">
+    DeleteResourcePolicyOutput
   >(
     this,
     "DeleteResourcePolicy",

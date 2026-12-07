@@ -1,229 +1,51 @@
-import { expect, expectTypeOf, test } from "vitest";
-import {
-  type BlueprintError,
-  type ClientMethod,
-  type ErrorMetadata,
-  errorMetadata,
-  matchError,
-} from "@notation/blueprints-core";
-import { brandError, clientMethod } from "@notation/blueprints-core/internal";
+import { expect, test } from "vitest";
+import { type ErrorMetadata, errorMetadata } from "@notation/blueprints-core";
+import { markError } from "@notation/blueprints-core/internal";
 
-const notFound = {
-  kind: "not found",
-  code: "10006",
-  status: 404,
-  message: "The specified bucket does not exist.",
-} as const;
-const notEmpty = {
-  kind: "refused",
-  code: "10008",
-  status: 409,
-  message: "The bucket you tried to delete ({name}) is not empty.",
-} as const;
-const exists = { kind: "already exists", code: "10004" } as const;
-const busy = { kind: "retry", code: "OperationAbortedException" } as const;
-
-const deleteErrors = [notFound, notEmpty] as const;
-const createErrors = [exists] as const;
-const logErrors = [busy] as const;
-
-type Bucket = { name: string };
-
-const DELETE = "cloudflare/r2 DELETE /buckets/{name}";
-
-// A provider's error, which gives itself the identifier of its call in its
-// constructor, as the providers' errors do.
+// A provider's error, which marks itself in its constructor, as the
+// providers' base errors do.
 class ProviderError extends Error {
   constructor(
-    call: string,
     message: string,
-    readonly matched?: BlueprintError,
     readonly metadata?: ErrorMetadata,
   ) {
     super(message);
-    brandError(this, call);
+    markError(this);
   }
 }
 
 const http = (call: string): ErrorMetadata => ({
   provider: "Cloudflare",
-  service: "r2",
   call,
   method: call.split(" ")[0]!,
   path: "/buckets/b",
 });
 
-const deleteBucket = clientMethod<
-  Bucket,
-  void,
-  (typeof deleteErrors)[number],
-  unknown
->(DELETE, async () => {});
-const createBucket = clientMethod<
-  Bucket,
-  Bucket,
-  (typeof createErrors)[number],
-  unknown
->("cloudflare/r2 POST /buckets", async (input) => input);
-const createLogGroup = clientMethod<
-  { logGroupName: string },
-  {},
-  (typeof logErrors)[number],
-  unknown
->("aws/cloudwatch-logs CreateLogGroup", async () => ({}));
-
-test("a method throws what its run throws, as it is", async () => {
-  const reason = Object.freeze(new Error("stopped"));
-  const method = clientMethod(DELETE, async () => {
-    throw reason;
-  });
-  await expect(method(undefined)).rejects.toBe(reason);
-  expect(matchError(reason)).toBeUndefined();
-  expect(errorMetadata(reason)).toBeUndefined();
-});
-
-test("a method rejects with an error that its run throws before it returns a promise", async () => {
-  const thrown = new Error("No token");
-  const method = clientMethod(DELETE, () => {
-    throw thrown;
-  });
-  const result = method(undefined);
-  expect(result).toBeInstanceOf(Promise);
-  await expect(result).rejects.toBe(thrown);
-});
-
-test("a method passes its input and options to its run", async () => {
-  const method = clientMethod(
-    DELETE,
-    async (input: number, options?: string) => [input, options],
-  );
-  expect(await method(1, "o")).toEqual([1, "o"]);
-});
-
-test("an error's call identifier isn't one of its keys", () => {
-  const error = new ProviderError(DELETE, "x", notFound, http("GET /"));
-  expect(Object.keys(error)).toEqual(["matched", "metadata"]);
+test("an error's marker isn't one of its keys", () => {
+  const error = new ProviderError("x", http("GET /"));
+  expect(Object.keys(error)).toEqual(["metadata"]);
   expect(Object.getOwnPropertySymbols(error)).toEqual([]);
   expect(JSON.stringify(error)).not.toContain("blueprints-core");
 });
 
-test("an error of a provider gives its blueprint error and metadata", () => {
+test("an error of a provider gives its metadata", () => {
   const metadata = { ...http("DELETE /buckets/{name}"), status: 409 };
-  const error = new ProviderError(DELETE, "x", notEmpty, metadata);
-  expect(matchError(error)).toEqual(notEmpty);
-  expect(matchError(error, deleteBucket)).toEqual(notEmpty);
+  const error = new ProviderError("x", metadata);
   expect(errorMetadata(error)).toEqual(metadata);
 });
 
-test("an error that matched no blueprint error has no match, but has metadata", () => {
-  const error = new ProviderError(
-    DELETE,
-    "Internal error",
-    undefined,
-    http("DELETE /buckets/{name}"),
-  );
-  expect(matchError(error)).toBeUndefined();
-  expect(matchError(error, deleteBucket)).toBeUndefined();
-  expect(errorMetadata(error)?.call).toBe("DELETE /buckets/{name}");
-});
-
-test("matchError with a call reads only that call's errors", () => {
-  const error = new ProviderError(DELETE, "x", notFound);
-  expect(matchError(error, deleteBucket)).toEqual(notFound);
-  expect(matchError(error, createBucket)).toBeUndefined();
-  expect(matchError(error, [createBucket, deleteBucket])).toEqual(notFound);
-  expect(matchError(error, [createBucket, createLogGroup])).toBeUndefined();
-});
-
-test("a client method's brand isn't one of its keys", () => {
-  expect(Object.keys(deleteBucket)).toEqual([]);
-  expect({ ...deleteBucket }).toEqual({});
-});
-
-test("an error without a call identifier matches nothing", () => {
-  const error = Object.assign(
-    new Error("The specified bucket does not exist."),
-    {
-      status: 404,
-      code: "10006",
-      matched: notFound,
-      metadata: http("GET /"),
-    },
-  );
-  expect(matchError(error)).toBeUndefined();
-  expect(matchError(error, deleteBucket)).toBeUndefined();
+test("an error without the marker has no metadata", () => {
+  const error = Object.assign(new Error("x"), { metadata: http("GET /") });
   expect(errorMetadata(error)).toBeUndefined();
-});
-
-test("an error with the identifier under the key of a method's brand matches nothing", () => {
-  const error = Object.defineProperties(new Error("x"), {
-    matched: { value: notFound, enumerable: true },
-    "@notation/blueprints-core/call/v1": { value: DELETE },
-  });
-  expect(matchError(error)).toBeUndefined();
-  expect(matchError(error, deleteBucket)).toBeUndefined();
-});
-
-test("matchError narrows to the errors of the calls it is given", () => {
-  const error: unknown = new Error();
-  expectTypeOf(matchError(error)).toEqualTypeOf<BlueprintError | undefined>();
-  expectTypeOf(matchError(error, deleteBucket)).toEqualTypeOf<
-    typeof notFound | typeof notEmpty | undefined
-  >();
-  expectTypeOf(matchError(error, [deleteBucket, createLogGroup])).toEqualTypeOf<
-    typeof notFound | typeof notEmpty | typeof busy | undefined
-  >();
-  // A kind or code that none of the calls lists is a type error.
-  const known = matchError(error, createBucket);
-  // @ts-expect-error
-  known?.kind === "not found";
-  // @ts-expect-error
-  known?.code === "10006";
-});
-
-test("a client method carries its input, output and errors in its type", () => {
-  expectTypeOf(deleteBucket).toExtend<
-    ClientMethod<Bucket, void, (typeof deleteErrors)[number]>
-  >();
-  expectTypeOf(deleteBucket).parameter(0).toEqualTypeOf<Bucket>();
-  expectTypeOf(createBucket).returns.toEqualTypeOf<Promise<Bucket>>();
-  // An adapter can read the parts of any client method with a mapped type.
-  type Errors<M> = M extends ClientMethod<any, any, infer E> ? E : never;
-  expectTypeOf<Errors<typeof createBucket>>().toEqualTypeOf<typeof exists>();
-});
-
-test("matchError accepts and narrows the client method of another copy of the package", () => {
-  // The ClientMethod declaration of another copy, such as one that a provider
-  // package resolves to.
-  interface OtherClientMethod<Input, Output, Errors extends BlueprintError> {
-    (input: Input): Promise<Output>;
-    readonly "@notation/blueprints-core/call/v1": string;
-    readonly "@notation/blueprints-core/errors"?: Errors;
-  }
-  const other = createBucket as OtherClientMethod<
-    Bucket,
-    Bucket,
-    typeof exists
-  >;
-  expectTypeOf(other).toExtend<ClientMethod<Bucket, Bucket, typeof exists>>();
-  const error: unknown = new Error();
-  expectTypeOf(matchError(error, other)).toEqualTypeOf<
-    typeof exists | undefined
-  >();
-  expectTypeOf(matchError(error, [other, deleteBucket])).toEqualTypeOf<
-    typeof exists | typeof notFound | typeof notEmpty | undefined
-  >();
 });
 
 test("errorMetadata follows the chain of causes of a wrapped error", () => {
   const metadata = { ...http("DELETE /buckets/{name}"), status: 409 };
-  const original = new ProviderError(DELETE, "x", notEmpty, metadata);
+  const original = new ProviderError("x", metadata);
   const wrapped = new Error("Empty the bucket first", {
     cause: new Error("Can't delete", { cause: original }),
   });
   expect(errorMetadata(wrapped)).toEqual(metadata);
-  // matchError reads only the error it is given.
-  expect(matchError(wrapped)).toBeUndefined();
 });
 
 test("errorMetadata stops at a cycle of causes", () => {
@@ -233,25 +55,16 @@ test("errorMetadata stops at a cycle of causes", () => {
   expect(errorMetadata(a)).toBeUndefined();
 });
 
-test("an error that a method of another copy of the package threw is read", () => {
+test("an error that another copy of the package marked is read", () => {
   const metadata = http("GET /");
   const error = Object.defineProperties(new Error("x"), {
-    matched: { value: notFound, enumerable: true },
     metadata: { value: metadata, enumerable: true },
-    "@notation/blueprints-core/error/v1": { value: DELETE },
+    "@notation/blueprints-core/error/v1": { value: true },
   });
-  expect(matchError(error)).toEqual(notFound);
-  expect(matchError(error, deleteBucket)).toEqual(notFound);
   expect(errorMetadata(error)).toEqual(metadata);
 });
 
-test("a client method isn't read as an error", () => {
-  expect(matchError(deleteBucket)).toBeUndefined();
-  expect(errorMetadata(deleteBucket)).toBeUndefined();
-});
-
-test("a value that isn't an object matches nothing", () => {
-  expect(matchError("failed")).toBeUndefined();
+test("a value that isn't an object has no metadata", () => {
   expect(errorMetadata("failed")).toBeUndefined();
-  expect(matchError(undefined)).toBeUndefined();
+  expect(errorMetadata(undefined)).toBeUndefined();
 });

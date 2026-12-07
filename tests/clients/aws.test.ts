@@ -31,9 +31,10 @@ import type {
   DeleteResourcePolicyCommandInput,
 } from "@aws-sdk/client-cloudwatch-logs";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
-import { errorMetadata, matchError } from "@notation/blueprints-core";
+import { errorMetadata } from "@notation/blueprints-core";
 import {
   AwsAlreadyExistsError,
+  AwsCancelledError,
   AwsError,
   AwsInvalidInputError,
   AwsNetworkError,
@@ -176,7 +177,7 @@ test("a client gives the SDK client only the options that ClientOptions names", 
   expect(config.client).toBeUndefined();
 });
 
-test("an error that AWS answers with is thrown as an AwsError, with the call's blueprint error and details, and the SDK's error as its cause", async () => {
+test("an error that AWS answers with is thrown as an AwsError of its kind's class, with the call's details, and the SDK's error as its cause", async () => {
   const thrown = sdkError("OperationAbortedException", 400, BUSY);
   const logs = stubbed(async () => {
     throw thrown;
@@ -194,15 +195,6 @@ test("an error that AWS answers with is thrown as an AwsError, with the call's b
   expect(aws.status).toBe(400);
   expect(aws.call).toBe("PutRetentionPolicy");
   expect(aws.cause).toBe(thrown);
-  const entry = {
-    kind: "retry",
-    code: "OperationAbortedException",
-    status: 400,
-    message: BUSY,
-  };
-  expect(aws.matched).toEqual(entry);
-  expect(matchError(error, logs.putRetentionPolicy)).toEqual(entry);
-  expect(matchError(error, logs.putResourcePolicy)).toBeUndefined();
   const metadata = {
     provider: "AWS",
     service: "cloudwatch-logs",
@@ -224,7 +216,6 @@ test("the same answer matches each call's own entry, and throws the class of its
   const error = await logs
     .putResourcePolicy({ resourceArn: "arn" })
     .catch((e: unknown) => e);
-  expect(matchError(error, logs.putResourcePolicy)?.kind).toBe("refused");
   expect(error).toBeInstanceOf(AwsPreconditionError);
 });
 
@@ -285,7 +276,7 @@ const kinds = [
 
 test.for(kinds)(
   "an answer that matches an entry of kind $kind throws its class",
-  async ({ kind, Class, method, code, message }) => {
+  async ({ Class, method, code, message }) => {
     const logs = stubbed(async () => {
       throw sdkError(code, 400, message);
     });
@@ -294,7 +285,6 @@ test.for(kinds)(
     );
     expect(error).toBeInstanceOf(Class);
     expect((error as Error).name).toBe(Class.name);
-    expect(matchError(error, logs[method])?.kind).toBe(kind);
     for (const other of kinds) {
       if (other.Class !== Class) expect(error).not.toBeInstanceOf(other.Class);
     }
@@ -335,16 +325,6 @@ test("an answer that matches an entry of kind unknown, or none, throws an AwsErr
       status: 500,
     });
   }
-  const fake = new Fake(sdkError("Odd", 500, "x"));
-  const error = await fake.call({}).catch((e: unknown) => e);
-  expect(matchError(error, fake.call)).toEqual({
-    kind: "unknown",
-    code: "Odd",
-  });
-  const other = await new Fake(sdkError("Other", 500, "x"))
-    .call({})
-    .catch((e: unknown) => e);
-  expect(matchError(other, fake.call)).toBeUndefined();
 });
 
 test("the SDK's class of an error is its cause's", async () => {
@@ -360,7 +340,6 @@ test("the SDK's class of an error is its cause's", async () => {
   expect(error).toBeInstanceOf(AwsNotFoundError);
   expect((error as AwsError).cause).toBeInstanceOf(ResourceNotFoundException);
   expect((error as AwsError).code).toBe("ResourceNotFoundException");
-  expect(matchError(error, logs.deleteLogGroup)?.kind).toBe("not found");
 });
 
 test("an error without an answer from AWS is thrown as an AwsNetworkError, with the call's details and no code or status", async () => {
@@ -379,7 +358,6 @@ test("an error without an answer from AWS is thrown as an AwsNetworkError, with 
   expect((error as AwsNetworkError).status).toBeUndefined();
   expect((error as AwsNetworkError).code).toBeUndefined();
   expect(error).toBeInstanceOf(AwsError);
-  expect(matchError(error, logs.deleteLogGroup)).toBeUndefined();
   expect(errorMetadata(error)).toEqual({
     provider: "AWS",
     service: "cloudwatch-logs",
@@ -412,7 +390,7 @@ test("calls that the SDK rejects with the same error each throw their own, with 
   expect(errorMetadata(shared)).toBeUndefined();
 });
 
-test("a call that its signal stops throws the SDK's AbortError as it is", async () => {
+test("a call that its signal stops throws its own AwsCancelledError, with the SDK's AbortError as its cause", async () => {
   const logs = new CloudWatchLogs({
     region: "us-east-1",
     endpoint: "http://127.0.0.1:1",
@@ -428,11 +406,21 @@ test("a call that its signal stops throws the SDK's AbortError as it is", async 
       .createLogGroup({ logGroupName: "g" }, { abortSignal })
       .catch((e: unknown) => e),
   ]);
-  for (const error of errors) {
-    expect((error as Error).name).toBe("AbortError");
-    expect((error as Error).cause).toBe(reason);
-    expect(matchError(error)).toBeUndefined();
-    expect(errorMetadata(error)).toBeUndefined();
-  }
+  const calls = ["DeleteLogGroup", "CreateLogGroup"];
+  errors.forEach((error, i) => {
+    expect(error).toBeInstanceOf(AwsCancelledError);
+    expect(error).toBeInstanceOf(AwsError);
+    expect((error as Error).name).toBe("AwsCancelledError");
+    const abort = (error as Error).cause as Error;
+    expect(abort.name).toBe("AbortError");
+    expect(abort.cause).toBe(reason);
+    expect(errorMetadata(error)).toEqual({
+      provider: "AWS",
+      service: "cloudwatch-logs",
+      call: calls[i],
+      command: `${calls[i]}Command`,
+    });
+  });
+  expect(errors[0]).not.toBe(errors[1]);
   expect(Object.keys(reason)).toEqual([]);
 });

@@ -1,9 +1,8 @@
 // The parts of the generated Cloudflare clients that are the same in every
 // service. A generated client extends CloudflareClient and makes each of its
-// methods with the `method` of `serviceMethod`.
+// methods with `method`.
 
 import type { BlueprintError } from "@notation/blueprints-core";
-import { clientMethod } from "@notation/blueprints-core/internal";
 import { call, type CallRequest } from "./transport.ts";
 
 /** The options of a Cloudflare client. */
@@ -27,8 +26,8 @@ export interface ClientOptions {
 /** The options of one call. */
 export interface CallOptions {
   /**
-   * Stops the call, as it stops fetch. The call throws the signal's reason as
-   * it is, without the details of the call.
+   * Stops the call. The call throws a `CloudflareCancelledError`, with the
+   * signal's reason as its `cause`.
    */
   signal?: AbortSignal;
 }
@@ -52,34 +51,29 @@ export class CloudflareClient {
 }
 
 /**
- * The function that makes the methods of the client of `service`, such as
- * `r2`. A method makes one call, as the transport's `call` does, with the
- * call's blueprint errors, so a failed call throws a new error of the class of
- * the kind of its blueprint error, such as `CloudflareNotFoundError`, with
- * the entry and the details of the call. When the signal stops the call, it
- * throws the signal's reason as it is, and when the client's token function
- * throws, it throws that function's error as it is.
+ * Makes a method of a client. The method makes the call `name`, as the
+ * transport's `call` does, with the call's blueprint errors, so a failed call
+ * throws a new error of the class of the kind of its blueprint error, such as
+ * `CloudflareNotFoundError`, with the details of the call. When the signal
+ * stops the call, it throws a `CloudflareCancelledError`, and when the
+ * client's token function throws, it throws that function's error as it is.
  */
-export const serviceMethod =
-  (service: string) =>
-  <Input, Output, Errors extends BlueprintError>(
+export const method =
+  <Input, Output>(
     client: CloudflareClient,
     name: string,
-    errors: readonly Errors[],
+    errors: readonly BlueprintError[],
     request: (input: Input) => CallRequest,
   ) =>
-    // The transport gives the call's errors the same identifier.
-    clientMethod<Input, Output, Errors, CallOptions>(
-      `cloudflare/${service} ${name}`,
-      (input, options) => {
-        const { token, baseUrl, timeoutMs } = optionsOf(client);
-        return call<Output>(name, request(input), {
-          token: typeof token === "function" ? token() : token,
-          baseUrl,
-          timeoutMs,
-          signal: options?.signal,
-          errors,
-          service,
-        });
-      },
-    );
+  // Async, so that an error that the token function throws rejects the
+  // promise.
+  async (input: Input, options?: CallOptions): Promise<Output> => {
+    const { token, baseUrl, timeoutMs } = optionsOf(client);
+    return call<Output>(name, request(input), {
+      token: typeof token === "function" ? token() : token,
+      baseUrl,
+      timeoutMs,
+      signal: options?.signal,
+      errors,
+    });
+  };

@@ -4,7 +4,7 @@ import {
   type HttpCallMetadata,
   match,
 } from "@notation/blueprints-core";
-import { brandError } from "@notation/blueprints-core/internal";
+import { markError } from "@notation/blueprints-core/internal";
 
 const BASE_URL = "https://api.cloudflare.com/client/v4";
 
@@ -12,13 +12,17 @@ const MAX_TRIES = 5;
 
 const TIMEOUT_MS = 120_000;
 
-// Waits `ms`, or rejects with the signal's reason when the signal aborts first.
-function sleep(ms: number, signal: AbortSignal | undefined) {
+// Waits `ms`, or rejects with `cancelled()` when the signal aborts first.
+function sleep(
+  ms: number,
+  signal: AbortSignal | undefined,
+  cancelled: () => Error,
+) {
   return new Promise<void>((resolve, reject) => {
-    signal?.throwIfAborted();
+    if (signal?.aborted) return reject(cancelled());
     const abort = () => {
       clearTimeout(timer);
-      reject(signal!.reason);
+      reject(cancelled());
     };
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", abort);
@@ -55,7 +59,8 @@ export interface CallOptions {
   baseUrl?: string;
   /**
    * Stops the call: the request, and the wait after a 429. The call then
-   * throws the signal's reason, as fetch does.
+   * throws a {@link CloudflareCancelledError}, with the signal's reason as its
+   * `cause`.
    */
   signal?: AbortSignal;
   /**
@@ -68,15 +73,9 @@ export interface CallOptions {
   /**
    * The call's blueprint errors. A failed call throws the class of the kind of
    * the entry that Cloudflare's answer matches, such as
-   * {@link CloudflareNotFoundError}, with the entry as `matched`.
+   * {@link CloudflareNotFoundError}.
    */
   errors?: readonly BlueprintError[];
-  /**
-   * The service of the client whose method makes the call, such as `r2`. An
-   * error of a call that has it has `metadata`, which `errorMetadata` reads,
-   * and `matchError` reads its `matched`.
-   */
-  service?: string;
 }
 
 /** An entry of the `errors` or `messages` list of Cloudflare's answer. */
@@ -137,9 +136,6 @@ interface CloudflareErrorDetails {
   status?: number;
   code?: string;
   body?: unknown;
-  matched?: BlueprintError;
-  /** The service of the client whose method made the call, such as `r2`. */
-  service?: string;
 }
 
 /**
@@ -160,10 +156,8 @@ interface CloudflareErrorDetails {
  * most 200 characters and isn't HTML, and else `HTTP` and the status. Any
  * other answer gives `HTTP` and the status.
  *
- * `matched` is the call's blueprint error that the answer matched, and
- * `metadata` the details of the call, which `matchError` and `errorMetadata`
- * read. A call that a client's method made has `metadata`. Each call throws
- * its own error.
+ * `metadata` is the details of the call, which `errorMetadata` reads. Each
+ * call throws its own error.
  */
 export class CloudflareError extends Error {
   override name = "CloudflareError";
@@ -172,36 +166,27 @@ export class CloudflareError extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
   readonly body: unknown;
-  readonly matched: BlueprintError | undefined;
-  readonly metadata: HttpCallMetadata | undefined;
+  readonly metadata: HttpCallMetadata;
 
   constructor(details: CloudflareErrorDetails, options?: ErrorOptions) {
-    const { call, path, message, status, code, body, matched, service } =
-      details;
+    const { call, path, message, status, code, body } = details;
     super(message, options);
     this.call = call;
     this.path = path;
     this.status = status;
     this.code = code;
     this.body = body;
-    this.matched = matched;
-    this.metadata =
-      service === undefined
-        ? undefined
-        : {
-            provider: "Cloudflare",
-            service,
-            call,
-            method: methodOf(call),
-            path,
-            ...(status !== undefined && {
-              status,
-              ...(code !== undefined && { code }),
-            }),
-          };
-    // The same identifier as the client's method, which client.ts gives it.
-    if (service !== undefined)
-      brandError(this, `cloudflare/${service} ${call}`);
+    this.metadata = {
+      provider: "Cloudflare",
+      call,
+      method: methodOf(call),
+      path,
+      ...(status !== undefined && {
+        status,
+        ...(code !== undefined && { code }),
+      }),
+    };
+    markError(this);
   }
 }
 
@@ -280,6 +265,23 @@ export class CloudflareTimeoutError extends CloudflareNetworkError {
   }
 }
 
+/**
+ * A call that its `signal` stopped, before or while it waited for an answer.
+ * A call that changes something may have changed it. `cause` is the signal's
+ * reason.
+ */
+export class CloudflareCancelledError extends CloudflareError {
+  override name = "CloudflareCancelledError";
+}
+
+// The error of a call that `signal` stopped. `path` is the call's path
+// template when the call stopped before its request was sent.
+const cancelled = (name: string, path: string, signal: AbortSignal) =>
+  new CloudflareCancelledError(
+    { call: name, path, message: `${methodOf(name)} ${path} was cancelled` },
+    { cause: signal.reason },
+  );
+
 // The class of an answer that matched an entry of each kind.
 const kindClasses: Record<ErrorKind, typeof CloudflareError> = {
   "not found": CloudflareNotFoundError,
@@ -296,49 +298,33 @@ function env(name: string): string | undefined {
   return (globalThis as any).process?.env?.[name];
 }
 
-// The error of a call that failed before its request was sent. `path` is the
-// call's path template, since no values were put in it.
-function unsent(
-  Class: typeof CloudflareError,
-  name: string,
-  path: string,
-  message: string,
-  options: CallOptions,
-) {
-  return new Class({ call: name, path, message, service: options.service });
-}
-
 function url(name: string, request: CallRequest, options: CallOptions) {
   const parts = /^([A-Z]+) (\/\S*)$/.exec(name);
   if (!parts) {
     const message = `Not a REST call: ${name}`;
-    throw unsent(CloudflareInvalidInputError, name, name, message, options);
+    throw new CloudflareInvalidInputError({ call: name, path: name, message });
   }
   const template = parts[2]!;
   const path = template.replace(/\{([^}]+)\}/g, (_, param: string) => {
     const value = request.path?.[param];
     if (value === undefined) {
       const message = `${name} needs ${param}`;
-      throw unsent(
-        CloudflareInvalidInputError,
-        name,
-        template,
+      throw new CloudflareInvalidInputError({
+        call: name,
+        path: template,
         message,
-        options,
-      );
+      });
     }
     const text = String(value);
     // An empty segment makes another path, such as the list call in place of
     // a get. The URL resolves `.` and `..` away.
     if (text === "" || text === "." || text === "..") {
       const message = `${name} can't send ${JSON.stringify(text)} as ${param}. A path value can't be empty, "." or "..".`;
-      throw unsent(
-        CloudflareInvalidInputError,
-        name,
-        template,
+      throw new CloudflareInvalidInputError({
+        call: name,
+        path: template,
         message,
-        options,
-      );
+      });
     }
     return encodeURIComponent(text);
   });
@@ -383,7 +369,11 @@ function token(name: string, template: string, options: CallOptions) {
   const token = env("CLOUDFLARE_API_TOKEN");
   if (!token) {
     const message = "No Cloudflare API token";
-    throw unsent(CloudflarePermissionError, name, template, message, options);
+    throw new CloudflarePermissionError({
+      call: name,
+      path: template,
+      message,
+    });
   }
   return token;
 }
@@ -391,7 +381,7 @@ function token(name: string, template: string, options: CallOptions) {
 // Sends one request and reads the whole answer. A failure before the whole
 // answer has arrived throws a CloudflareNetworkError, or a
 // CloudflareTimeoutError after `timeoutMs`. When the caller's signal aborts,
-// it throws the signal's reason.
+// it throws a CloudflareCancelledError.
 async function send(
   name: string,
   path: string,
@@ -408,20 +398,19 @@ async function send(
     const response = await fetch(href, { ...init, signal });
     return { response, text: await response.text() };
   } catch (error) {
-    if (options.signal?.aborted) throw options.signal.reason;
+    if (options.signal?.aborted) throw cancelled(name, path, options.signal);
     const request = `${methodOf(name)} ${path}`;
-    const { service } = options;
     if (timeout.aborted) {
       const message = `${request} had no answer after ${timeoutMs} ms`;
       throw new CloudflareTimeoutError(
-        { call: name, path, message, service, timeoutMs },
+        { call: name, path, message, timeoutMs },
         { cause: error },
       );
     }
     const reason = error instanceof Error ? error.message : String(error);
     const message = `${request} failed before Cloudflare answered: ${reason}`;
     throw new CloudflareNetworkError(
-      { call: name, path, message, service },
+      { call: name, path, message },
       { cause: error },
     );
   }
@@ -444,7 +433,8 @@ async function send(
  * Throws a {@link CloudflareInvalidInputError} before the request when a path
  * value is missing, empty, `.` or `..`, and a
  * {@link CloudflarePermissionError} when there is no token. When `signal`
- * aborts, it throws the signal's reason.
+ * aborts, it throws a {@link CloudflareCancelledError}, with the signal's
+ * reason as its `cause`.
  *
  * After a 429 it waits for `retry-after`, or 5 seconds when that isn't a
  * number of seconds, and calls again. It waits 60 seconds at most, and throws
@@ -455,8 +445,10 @@ export async function call<Output = Envelope>(
   request: CallRequest = {},
   options: CallOptions = {},
 ): Promise<Output> {
-  options.signal?.throwIfAborted();
   const { method, template, path, href } = url(name, request, options);
+  if (options.signal?.aborted) {
+    throw cancelled(name, template, options.signal);
+  }
   const init: RequestInit = {
     method,
     headers: headers(request, token(name, template, options)),
@@ -468,7 +460,9 @@ export async function call<Output = Envelope>(
     const { response, text } = await send(name, path, href, init, options);
     if (response.status === 429 && tries < MAX_TRIES) {
       const seconds = retryAfter(response.headers.get("retry-after"));
-      await sleep(Math.min(seconds, 60) * 1000, options.signal);
+      await sleep(Math.min(seconds, 60) * 1000, options.signal, () =>
+        cancelled(name, path, options.signal!),
+      );
       continue;
     }
     let body: unknown;
@@ -493,8 +487,6 @@ export async function call<Output = Envelope>(
         code,
         body,
         message,
-        matched,
-        service: options.service,
       });
     }
     return (text === "" ? undefined : body) as Output;
