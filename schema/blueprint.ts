@@ -21,7 +21,8 @@ function choice<const T extends string>(values: Record<T, string>) {
 // without a cast, but zod reports its empty array as a missing first item.
 const nonEmpty = <T extends z.ZodType>(item: T) =>
   z.array(item).nonempty() as unknown as z.ZodType<
-    [z.output<T>, ...z.output<T>[]]
+    [z.output<T>, ...z.output<T>[]],
+    [z.input<T>, ...z.input<T>[]]
   >;
 
 // A rule that exactly one of `keys` is present.
