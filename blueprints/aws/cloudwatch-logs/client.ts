@@ -16,7 +16,11 @@ import {
   type ErrorKind,
   match,
 } from "@notation/blueprints-core";
-import { markError } from "@notation/blueprints-core/internal";
+import {
+  brandError,
+  clientMethod,
+  markError,
+} from "@notation/blueprints-core/internal";
 
 /** The credentials of an AWS identity. */
 export interface Credentials {
@@ -97,6 +101,7 @@ interface AwsErrorDetails {
   message: string;
   status?: number;
   code?: string;
+  matched?: BlueprintError;
 }
 
 /**
@@ -112,22 +117,25 @@ interface AwsErrorDetails {
  * `error.cause instanceof ResourceNotFoundException`, and the request's ID is
  * `error.cause.$metadata.requestId`.
  *
- * `metadata` is the details of the call, which `errorMetadata` reads. Each
- * call throws its own error.
+ * `matched` is the call's blueprint error that the answer matched, and
+ * `metadata` the details of the call, which `matchError` and `errorMetadata`
+ * read. Each call throws its own error.
  */
 export class AwsError extends Error {
   override name = "AwsError";
   readonly call: string;
   readonly status: number | undefined;
   readonly code: string | undefined;
+  readonly matched: BlueprintError | undefined;
   readonly metadata: AwsCallMetadata;
 
   constructor(details: AwsErrorDetails, options?: ErrorOptions) {
-    const { service, call, message, status, code } = details;
+    const { service, call, message, status, code, matched } = details;
     super(message, options);
     this.call = call;
     this.status = status;
     this.code = code;
+    this.matched = matched;
     this.metadata = {
       provider: "AWS",
       service,
@@ -139,6 +147,9 @@ export class AwsError extends Error {
       }),
     };
     markError(this);
+    // The same identifier as the client's method, which serviceMethod gives
+    // it.
+    brandError(this, `aws/${service} ${call}`);
   }
 }
 
@@ -243,7 +254,10 @@ function failure(
   const code = String(e.name);
   const matched = match(errors, { code, status, message });
   const Class = kindClasses[matched?.kind ?? "unknown"];
-  return new Class({ service, call, message, status, code }, { cause: error });
+  return new Class(
+    { service, call, message, status, code, matched },
+    { cause: error },
+  );
 }
 
 /**
@@ -251,35 +265,38 @@ function failure(
  * `cloudwatch-logs`. A method sends the command that `command` makes from its
  * input with the client's SDK client. A failed call throws a new error of the
  * class of the kind of its blueprint error, such as {@link AwsNotFoundError},
- * with the details of the call and the SDK's error as its `cause`. When the
+ * with the entry, the details of the call and the SDK's error as its `cause`. When the
  * call's signal stops it, it throws an {@link AwsCancelledError}.
  */
 export const serviceMethod =
   (service: string) =>
-  <Input, Output>(
+  <Input, Output, Errors extends BlueprintError>(
     client: AwsClient,
     name: string,
-    errors: readonly BlueprintError[],
+    errors: readonly Errors[],
     command: (input: Input) => unknown,
   ) =>
-  async (input: Input, options?: CallOptions): Promise<Output> => {
-    try {
-      return (await sdkOf(client).send(
-        command(input) as never,
-        options,
-      )) as Output;
-    } catch (error) {
-      // The SDK makes a new AbortError for each call, with the signal's
-      // reason as its cause.
-      if (
-        options?.abortSignal?.aborted &&
-        (error as { name?: unknown } | null)?.name === "AbortError"
-      ) {
-        throw new AwsCancelledError(
-          { service, call: name, message: `${name} was cancelled` },
-          { cause: error },
-        );
-      }
-      throw failure(service, name, errors, error);
-    }
-  };
+    clientMethod<Input, Output, Errors, CallOptions>(
+      `aws/${service} ${name}`,
+      async (input, options) => {
+        try {
+          return (await sdkOf(client).send(
+            command(input) as never,
+            options,
+          )) as Output;
+        } catch (error) {
+          // The SDK makes a new AbortError for each call, with the signal's
+          // reason as its cause.
+          if (
+            options?.abortSignal?.aborted &&
+            (error as { name?: unknown } | null)?.name === "AbortError"
+          ) {
+            throw new AwsCancelledError(
+              { service, call: name, message: `${name} was cancelled` },
+              { cause: error },
+            );
+          }
+          throw failure(service, name, errors, error);
+        }
+      },
+    );

@@ -31,7 +31,7 @@ import type {
   DeleteResourcePolicyCommandInput,
 } from "@aws-sdk/client-cloudwatch-logs";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
-import { errorMetadata } from "@notation/blueprints-core";
+import { errorMetadata, matchError } from "@notation/blueprints-core";
 import {
   AwsAlreadyExistsError,
   AwsCancelledError,
@@ -177,7 +177,7 @@ test("a client gives the SDK client only the options that ClientOptions names", 
   expect(config.client).toBeUndefined();
 });
 
-test("an error that AWS answers with is thrown as an AwsError of its kind's class, with the call's details, and the SDK's error as its cause", async () => {
+test("an error that AWS answers with is thrown as an AwsError of its kind's class, with its entry, the call's details, and the SDK's error as its cause", async () => {
   const thrown = sdkError("OperationAbortedException", 400, BUSY);
   const logs = stubbed(async () => {
     throw thrown;
@@ -195,6 +195,19 @@ test("an error that AWS answers with is thrown as an AwsError of its kind's clas
   expect(aws.status).toBe(400);
   expect(aws.call).toBe("PutRetentionPolicy");
   expect(aws.cause).toBe(thrown);
+  const entry = {
+    kind: "retry",
+    code: "OperationAbortedException",
+    status: 400,
+    message: BUSY,
+  };
+  expect(aws.matched).toEqual(entry);
+  expect(matchError(error)).toEqual(entry);
+  expect(matchError(error, logs.putRetentionPolicy)).toEqual(entry);
+  expect(matchError(error, logs.putResourcePolicy)).toBeUndefined();
+  expect(
+    matchError(error, [logs.putResourcePolicy, logs.putRetentionPolicy]),
+  ).toEqual(entry);
   const metadata = {
     provider: "AWS",
     service: "cloudwatch-logs",
@@ -216,6 +229,7 @@ test("the same answer matches each call's own entry, and throws the class of its
   const error = await logs
     .putResourcePolicy({ resourceArn: "arn" })
     .catch((e: unknown) => e);
+  expect(matchError(error, logs.putResourcePolicy)?.kind).toBe("refused");
   expect(error).toBeInstanceOf(AwsPreconditionError);
 });
 
@@ -276,7 +290,7 @@ const kinds = [
 
 test.for(kinds)(
   "an answer that matches an entry of kind $kind throws its class",
-  async ({ Class, method, code, message }) => {
+  async ({ kind, Class, method, code, message }) => {
     const logs = stubbed(async () => {
       throw sdkError(code, 400, message);
     });
@@ -285,6 +299,7 @@ test.for(kinds)(
     );
     expect(error).toBeInstanceOf(Class);
     expect((error as Error).name).toBe(Class.name);
+    expect(matchError(error, logs[method])?.kind).toBe(kind);
     for (const other of kinds) {
       if (other.Class !== Class) expect(error).not.toBeInstanceOf(other.Class);
     }
@@ -325,6 +340,16 @@ test("an answer that matches an entry of kind unknown, or none, throws an AwsErr
       status: 500,
     });
   }
+  const fake = new Fake(sdkError("Odd", 500, "x"));
+  const error = await fake.call({}).catch((e: unknown) => e);
+  expect(matchError(error, fake.call)).toEqual({
+    kind: "unknown",
+    code: "Odd",
+  });
+  const other = await new Fake(sdkError("Other", 500, "x"))
+    .call({})
+    .catch((e: unknown) => e);
+  expect(matchError(other, fake.call)).toBeUndefined();
 });
 
 test("the SDK's class of an error is its cause's", async () => {
@@ -340,6 +365,33 @@ test("the SDK's class of an error is its cause's", async () => {
   expect(error).toBeInstanceOf(AwsNotFoundError);
   expect((error as AwsError).cause).toBeInstanceOf(ResourceNotFoundException);
   expect((error as AwsError).code).toBe("ResourceNotFoundException");
+  expect(matchError(error, logs.deleteLogGroup)?.kind).toBe("not found");
+});
+
+test("calls that the SDK rejects with the same answer each throw their own error, which matchError reads as its own call's", async () => {
+  const thrown = sdkError("OperationAbortedException", 400, BUSY);
+  const logs = stubbed(async () => {
+    throw thrown;
+  });
+  const [retention, policy] = await Promise.all([
+    logs
+      .putRetentionPolicy({ logGroupName: "g", retentionInDays: 7 })
+      .catch((e: unknown) => e),
+    logs.putResourcePolicy({ resourceArn: "arn" }).catch((e: unknown) => e),
+  ]);
+  expect(retention).not.toBe(policy);
+  expect(matchError(retention, logs.putRetentionPolicy)?.kind).toBe("retry");
+  expect(matchError(retention, logs.putResourcePolicy)).toBeUndefined();
+  expect(matchError(policy, logs.putResourcePolicy)?.kind).toBe("refused");
+  expect(matchError(policy, logs.putRetentionPolicy)).toBeUndefined();
+});
+
+test("matchError narrows to the errors of the client's methods", () => {
+  const logs = new CloudWatchLogs({ region: "us-east-1" });
+  const known = (error: unknown) => matchError(error, logs.deleteLogGroup);
+  expectTypeOf<NonNullable<ReturnType<typeof known>>["kind"]>().toEqualTypeOf<
+    "refused" | "invalid input" | "not found" | "permission" | "retry"
+  >();
 });
 
 test("an error without an answer from AWS is thrown as an AwsNetworkError, with the call's details and no code or status", async () => {

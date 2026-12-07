@@ -208,7 +208,7 @@ function methodSource(provider: Provider, method: Method) {
   const outputDoc = `/** What the method \`${name}\` returns. */`;
   const head = [
     `/** \`${call.name}\` */`,
-    `readonly ${name} = method<${type}Input, ${type}Output>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
+    `readonly ${name} = method<${type}Input, ${type}Output, Errors<${JSON.stringify(name)}>>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
   ].join("\n");
   const output = `${outputDoc}\nexport type ${type}Output = ${responseOf(owner, call, values)};`;
   if (provider === "cloudflare") {
@@ -259,9 +259,10 @@ function classSource(
  * \`CloudflareError\`, of the class of the kind of the call's blueprint
  * error that it matched, such as \`CloudflareNotFoundError\`, or a
  * \`CloudflareNetworkError\` when no answer arrived. The error has the
- * details of the call, which \`errorMetadata\` reads. A call that its signal
- * stops throws a \`CloudflareCancelledError\`, and one whose token function
- * throws throws that function's error as it is.
+ * blueprint error, which \`matchError\` reads, and the details of the call,
+ * which \`errorMetadata\` reads. A call that its signal stops throws a
+ * \`CloudflareCancelledError\`, and one whose token function throws throws
+ * that function's error as it is.
  */\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
   }
   const doc = `/**
@@ -271,9 +272,10 @@ function classSource(
  * leaves out. A failed call throws its own \`AwsError\`, of the class of
  * the kind of the call's blueprint error that it matched, such as
  * \`AwsNotFoundError\`, or an \`AwsNetworkError\` when no answer arrived.
- * The error has the SDK's error as its \`cause\`, and the details of the
- * call, which \`errorMetadata\` reads. A call that its signal stops throws
- * an \`AwsCancelledError\`.
+ * The error has the SDK's error as its \`cause\`, the blueprint error,
+ * which \`matchError\` reads, and the details of the call, which
+ * \`errorMetadata\` reads. A call that its signal stops throws an
+ * \`AwsCancelledError\`.
  */`;
   // The SDK client is given only the options that ClientOptions names, so a
   // property that a caller's object has besides them, such as the SDK's
@@ -341,6 +343,7 @@ async function serviceSource(
       "// the error that its call throws in them.",
       `const errors = { ${errorGroups.join("\n")} } as const satisfies Record<string, readonly BlueprintError[]>;`,
     ].join("\n"),
+    "type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];",
     written.flatMap((w) => w.types).join("\n\n"),
     sdk ? `const method = serviceMethod(${JSON.stringify(service)});` : "",
     classSource(

@@ -1,5 +1,5 @@
-import { afterEach, expect, test, vi } from "vitest";
-import { errorMetadata } from "@notation/blueprints-core";
+import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
+import { errorMetadata, matchError } from "@notation/blueprints-core";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
 import {
   CloudflareAlreadyExistsError,
@@ -40,7 +40,7 @@ function answer(status: number, code: number, message: string) {
   return fetch;
 }
 
-test("an error that a call's blueprint lists is thrown with its kind's class and the call's details", async () => {
+test("an error that a call's blueprint lists is thrown with its kind's class, its entry and the call's details", async () => {
   answer(404, 10006, "The specified bucket does not exist.");
   const r2 = new R2({ token: "t" });
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
@@ -54,6 +54,20 @@ test("an error that a call's blueprint lists is thrown with its kind's class and
   expect(cloudflare.path).toBe("/accounts/a/r2/buckets/b");
   expect(cloudflare.status).toBe(404);
   expect(cloudflare.code).toBe("10006");
+  const entry = {
+    kind: "not found",
+    code: "10006",
+    status: 404,
+    message: "The specified bucket does not exist.",
+  };
+  expect(cloudflare.matched).toEqual(entry);
+  expect(matchError(error)).toEqual(entry);
+  expect(matchError(error, r2.deleteBucket)).toEqual(entry);
+  expect(matchError(error, r2.getBucket)).toBeUndefined();
+  expect(matchError(error, [r2.getBucket, r2.deleteBucket])).toEqual(entry);
+  expect(matchError(error, [r2.getBucket, r2.putBucket])).toBeUndefined();
+  // Another client's method has the same call.
+  expect(matchError(error, new R2().deleteBucket)).toEqual(entry);
   const metadata = {
     provider: "Cloudflare",
     call: DELETE,
@@ -64,6 +78,23 @@ test("an error that a call's blueprint lists is thrown with its kind's class and
   };
   expect(errorMetadata(error)).toEqual(metadata);
   expect((error as CloudflareError).metadata).toEqual(metadata);
+});
+
+test("matchError narrows to the errors of the client's methods", () => {
+  const r2 = new R2();
+  const known = (error: unknown) => matchError(error, r2.deleteBucket);
+  expectTypeOf<NonNullable<ReturnType<typeof known>>["code"]>().toEqualTypeOf<
+    "10006" | "10008" | "10000" | "9106" | "10040"
+  >();
+  const lock = (error: unknown) => matchError(error, r2.putBucketLock);
+  const either = (error: unknown) =>
+    matchError(error, [r2.deleteBucket, r2.putBucketLock]);
+  expectTypeOf<ReturnType<typeof either>>().toEqualTypeOf<
+    ReturnType<typeof known> | ReturnType<typeof lock>
+  >();
+  // A kind that none of the calls lists is a type error.
+  // @ts-expect-error
+  known(undefined)?.kind === "already exists";
 });
 
 // An answer that matches an entry of each kind, and the method whose call
@@ -129,7 +160,7 @@ const kinds = [
 
 test.for(kinds)(
   "an answer that matches an entry of kind $kind throws its class",
-  async ({ Class, method, status, code, message }) => {
+  async ({ kind, Class, method, status, code, message }) => {
     answer(status, code, message);
     const r2 = new R2({ token: "t" });
     // Each method takes an object with these fields.
@@ -137,6 +168,7 @@ test.for(kinds)(
     const error = await send({ ...bucket, name: "b" }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Class);
     expect((error as Error).name).toBe(Class.name);
+    expect(matchError(error, r2[method])?.kind).toBe(kind);
     for (const other of kinds) {
       if (other.Class !== Class) expect(error).not.toBeInstanceOf(other.Class);
     }
@@ -149,6 +181,8 @@ test("an error that no entry describes is a CloudflareError, with the call's det
   const r2 = new R2({ token: "t" });
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
   expect(Object.getPrototypeOf(error)).toBe(CloudflareError.prototype);
+  expect((error as CloudflareError).matched).toBeUndefined();
+  expect(matchError(error, r2.deleteBucket)).toBeUndefined();
   expect(errorMetadata(error)).toMatchObject({ status: 500, code: "99999" });
 });
 
@@ -284,6 +318,20 @@ test("calls that fetch rejects with the same error each throw their own, with th
   );
   expect(errorMetadata(deleted)?.call).toBe(DELETE);
   expect(errorMetadata(shared)).toBeUndefined();
+});
+
+test("calls that get the same answer each throw their own error, which matchError reads as its own call's", async () => {
+  answer(404, 10006, "The specified bucket does not exist.");
+  const r2 = new R2({ token: "t" });
+  const [got, deleted] = await Promise.all([
+    r2.getBucket(bucket).catch((e: unknown) => e),
+    r2.deleteBucket(bucket).catch((e: unknown) => e),
+  ]);
+  expect(got).not.toBe(deleted);
+  expect(matchError(got, r2.getBucket)?.kind).toBe("not found");
+  expect(matchError(got, r2.deleteBucket)).toBeUndefined();
+  expect(matchError(deleted, r2.deleteBucket)?.kind).toBe("not found");
+  expect(matchError(deleted, r2.getBucket)).toBeUndefined();
 });
 
 test("a call that its signal stops throws its own CloudflareCancelledError, with the signal's reason as its cause", async () => {

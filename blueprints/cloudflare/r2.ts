@@ -872,6 +872,8 @@ const errors = {
   ],
 } as const satisfies Record<string, readonly BlueprintError[]>;
 
+type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
+
 /** The input of the method `createBucket`. */
 export type CreateBucketInput = {
   account_id: string;
@@ -1490,13 +1492,18 @@ export type DeleteCustomDomainOutput = {
  * `CloudflareError`, of the class of the kind of the call's blueprint
  * error that it matched, such as `CloudflareNotFoundError`, or a
  * `CloudflareNetworkError` when no answer arrived. The error has the
- * details of the call, which `errorMetadata` reads. A call that its signal
- * stops throws a `CloudflareCancelledError`, and one whose token function
- * throws throws that function's error as it is.
+ * blueprint error, which `matchError` reads, and the details of the call,
+ * which `errorMetadata` reads. A call that its signal stops throws a
+ * `CloudflareCancelledError`, and one whose token function throws throws
+ * that function's error as it is.
  */
 export class R2 extends CloudflareClient {
   /** `POST /accounts/{account_id}/r2/buckets` */
-  readonly createBucket = method<CreateBucketInput, CreateBucketOutput>(
+  readonly createBucket = method<
+    CreateBucketInput,
+    CreateBucketOutput,
+    Errors<"createBucket">
+  >(
     this,
     "POST /accounts/{account_id}/r2/buckets",
     errors.createBucket,
@@ -1512,7 +1519,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly putBucket = method<PutBucketInput, PutBucketOutput>(
+  readonly putBucket = method<
+    PutBucketInput,
+    PutBucketOutput,
+    Errors<"putBucket">
+  >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.putBucket,
@@ -1526,7 +1537,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly getBucket = method<GetBucketInput, GetBucketOutput>(
+  readonly getBucket = method<
+    GetBucketInput,
+    GetBucketOutput,
+    Errors<"getBucket">
+  >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.getBucket,
@@ -1537,7 +1552,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PATCH /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly updateBucket = method<UpdateBucketInput, UpdateBucketOutput>(
+  readonly updateBucket = method<
+    UpdateBucketInput,
+    UpdateBucketOutput,
+    Errors<"updateBucket">
+  >(
     this,
     "PATCH /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.updateBucket,
@@ -1551,7 +1570,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}` */
-  readonly deleteBucket = method<DeleteBucketInput, DeleteBucketOutput>(
+  readonly deleteBucket = method<
+    DeleteBucketInput,
+    DeleteBucketOutput,
+    Errors<"deleteBucket">
+  >(
     this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}",
     errors.deleteBucket,
@@ -1562,7 +1585,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets` */
-  readonly listBuckets = method<ListBucketsInput, ListBucketsOutput>(
+  readonly listBuckets = method<
+    ListBucketsInput,
+    ListBucketsOutput,
+    Errors<"listBuckets">
+  >(
     this,
     "GET /accounts/{account_id}/r2/buckets",
     errors.listBuckets,
@@ -1579,7 +1606,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly putBucketCors = method<PutBucketCorsInput, PutBucketCorsOutput>(
+  readonly putBucketCors = method<
+    PutBucketCorsInput,
+    PutBucketCorsOutput,
+    Errors<"putBucketCors">
+  >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
     errors.putBucketCors,
@@ -1591,7 +1622,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
-  readonly getBucketCors = method<GetBucketCorsInput, GetBucketCorsOutput>(
+  readonly getBucketCors = method<
+    GetBucketCorsInput,
+    GetBucketCorsOutput,
+    Errors<"getBucketCors">
+  >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
     errors.getBucketCors,
@@ -1604,7 +1639,8 @@ export class R2 extends CloudflareClient {
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors` */
   readonly deleteBucketCors = method<
     DeleteBucketCorsInput,
-    DeleteBucketCorsOutput
+    DeleteBucketCorsOutput,
+    Errors<"deleteBucketCors">
   >(
     this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/cors",
@@ -1618,7 +1654,8 @@ export class R2 extends CloudflareClient {
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle` */
   readonly putBucketLifecycle = method<
     PutBucketLifecycleInput,
-    PutBucketLifecycleOutput
+    PutBucketLifecycleOutput,
+    Errors<"putBucketLifecycle">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
@@ -1633,7 +1670,8 @@ export class R2 extends CloudflareClient {
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle` */
   readonly getBucketLifecycle = method<
     GetBucketLifecycleInput,
-    GetBucketLifecycleOutput
+    GetBucketLifecycleOutput,
+    Errors<"getBucketLifecycle">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle",
@@ -1645,7 +1683,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly putBucketLock = method<PutBucketLockInput, PutBucketLockOutput>(
+  readonly putBucketLock = method<
+    PutBucketLockInput,
+    PutBucketLockOutput,
+    Errors<"putBucketLock">
+  >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
     errors.putBucketLock,
@@ -1657,7 +1699,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
-  readonly getBucketLock = method<GetBucketLockInput, GetBucketLockOutput>(
+  readonly getBucketLock = method<
+    GetBucketLockInput,
+    GetBucketLockOutput,
+    Errors<"getBucketLock">
+  >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
     errors.getBucketLock,
@@ -1670,7 +1716,8 @@ export class R2 extends CloudflareClient {
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock` */
   readonly deleteBucketLock = method<
     DeleteBucketLockInput,
-    DeleteBucketLockOutput
+    DeleteBucketLockOutput,
+    Errors<"deleteBucketLock">
   >(
     this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/lock",
@@ -1684,7 +1731,8 @@ export class R2 extends CloudflareClient {
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed` */
   readonly putManagedDomain = method<
     PutManagedDomainInput,
-    PutManagedDomainOutput
+    PutManagedDomainOutput,
+    Errors<"putManagedDomain">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
@@ -1699,7 +1747,8 @@ export class R2 extends CloudflareClient {
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed` */
   readonly getManagedDomain = method<
     GetManagedDomainInput,
-    GetManagedDomainOutput
+    GetManagedDomainOutput,
+    Errors<"getManagedDomain">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed",
@@ -1713,7 +1762,8 @@ export class R2 extends CloudflareClient {
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads` */
   readonly putLocalUploads = method<
     PutLocalUploadsInput,
-    PutLocalUploadsOutput
+    PutLocalUploadsOutput,
+    Errors<"putLocalUploads">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
@@ -1728,7 +1778,8 @@ export class R2 extends CloudflareClient {
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads` */
   readonly getLocalUploads = method<
     GetLocalUploadsInput,
-    GetLocalUploadsOutput
+    GetLocalUploadsOutput,
+    Errors<"getLocalUploads">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
@@ -1740,7 +1791,7 @@ export class R2 extends CloudflareClient {
   );
 
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy` */
-  readonly putSippy = method<PutSippyInput, PutSippyOutput>(
+  readonly putSippy = method<PutSippyInput, PutSippyOutput, Errors<"putSippy">>(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
     errors.putSippy,
@@ -1752,7 +1803,7 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy` */
-  readonly getSippy = method<GetSippyInput, GetSippyOutput>(
+  readonly getSippy = method<GetSippyInput, GetSippyOutput, Errors<"getSippy">>(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
     errors.getSippy,
@@ -1763,7 +1814,11 @@ export class R2 extends CloudflareClient {
   );
 
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy` */
-  readonly deleteSippy = method<DeleteSippyInput, DeleteSippyOutput>(
+  readonly deleteSippy = method<
+    DeleteSippyInput,
+    DeleteSippyOutput,
+    Errors<"deleteSippy">
+  >(
     this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/sippy",
     errors.deleteSippy,
@@ -1776,7 +1831,8 @@ export class R2 extends CloudflareClient {
   /** `POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom` */
   readonly createCustomDomain = method<
     CreateCustomDomainInput,
-    CreateCustomDomainOutput
+    CreateCustomDomainOutput,
+    Errors<"createCustomDomain">
   >(
     this,
     "POST /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
@@ -1797,7 +1853,8 @@ export class R2 extends CloudflareClient {
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}` */
   readonly getCustomDomain = method<
     GetCustomDomainInput,
-    GetCustomDomainOutput
+    GetCustomDomainOutput,
+    Errors<"getCustomDomain">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
@@ -1815,7 +1872,8 @@ export class R2 extends CloudflareClient {
   /** `GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom` */
   readonly listCustomDomains = method<
     ListCustomDomainsInput,
-    ListCustomDomainsOutput
+    ListCustomDomainsOutput,
+    Errors<"listCustomDomains">
   >(
     this,
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom",
@@ -1829,7 +1887,8 @@ export class R2 extends CloudflareClient {
   /** `PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}` */
   readonly updateCustomDomain = method<
     UpdateCustomDomainInput,
-    UpdateCustomDomainOutput
+    UpdateCustomDomainOutput,
+    Errors<"updateCustomDomain">
   >(
     this,
     "PUT /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",
@@ -1852,7 +1911,8 @@ export class R2 extends CloudflareClient {
   /** `DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}` */
   readonly deleteCustomDomain = method<
     DeleteCustomDomainInput,
-    DeleteCustomDomainOutput
+    DeleteCustomDomainOutput,
+    Errors<"deleteCustomDomain">
   >(
     this,
     "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}",

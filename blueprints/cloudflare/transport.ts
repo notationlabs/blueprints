@@ -4,7 +4,7 @@ import {
   type HttpCallMetadata,
   match,
 } from "@notation/blueprints-core";
-import { markError } from "@notation/blueprints-core/internal";
+import { brandError, markError } from "@notation/blueprints-core/internal";
 
 const BASE_URL = "https://api.cloudflare.com/client/v4";
 
@@ -73,7 +73,7 @@ export interface CallOptions {
   /**
    * The call's blueprint errors. A failed call throws the class of the kind of
    * the entry that Cloudflare's answer matches, such as
-   * {@link CloudflareNotFoundError}.
+   * {@link CloudflareNotFoundError}, with the entry as `matched`.
    */
   errors?: readonly BlueprintError[];
 }
@@ -136,6 +136,7 @@ interface CloudflareErrorDetails {
   status?: number;
   code?: string;
   body?: unknown;
+  matched?: BlueprintError;
 }
 
 /**
@@ -156,8 +157,9 @@ interface CloudflareErrorDetails {
  * most 200 characters and isn't HTML, and else `HTTP` and the status. Any
  * other answer gives `HTTP` and the status.
  *
- * `metadata` is the details of the call, which `errorMetadata` reads. Each
- * call throws its own error.
+ * `matched` is the call's blueprint error that the answer matched, and
+ * `metadata` the details of the call, which `matchError` and `errorMetadata`
+ * read. Each call throws its own error.
  */
 export class CloudflareError extends Error {
   override name = "CloudflareError";
@@ -166,16 +168,18 @@ export class CloudflareError extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
   readonly body: unknown;
+  readonly matched: BlueprintError | undefined;
   readonly metadata: HttpCallMetadata;
 
   constructor(details: CloudflareErrorDetails, options?: ErrorOptions) {
-    const { call, path, message, status, code, body } = details;
+    const { call, path, message, status, code, body, matched } = details;
     super(message, options);
     this.call = call;
     this.path = path;
     this.status = status;
     this.code = code;
     this.body = body;
+    this.matched = matched;
     this.metadata = {
       provider: "Cloudflare",
       call,
@@ -187,6 +191,9 @@ export class CloudflareError extends Error {
       }),
     };
     markError(this);
+    // The same identifier as the client's method, which client.ts gives it.
+    // A call's name tells it apart from every other Cloudflare call.
+    brandError(this, `cloudflare ${call}`);
   }
 }
 
@@ -487,6 +494,7 @@ export async function call<Output = Envelope>(
         code,
         body,
         message,
+        matched,
       });
     }
     return (text === "" ? undefined : body) as Output;
