@@ -61,8 +61,9 @@ function objectType(schema: JsonObject, indent: string): string {
 function type(schema: JsonObject, indent = ""): string {
   if (schema.$ref) return typeName(schema.$ref);
   if ("const" in schema) return JSON.stringify(schema.const);
-  if (schema.anyOf) {
-    return schema.anyOf
+  const branches = schema.anyOf ?? schema.oneOf;
+  if (branches) {
+    return branches
       .map((branch: JsonObject) => type(branch, indent))
       .join(" | ");
   }
@@ -78,7 +79,8 @@ function type(schema: JsonObject, indent = ""): string {
       return objectType(schema, indent);
     case "array": {
       const item = type(schema.items, indent);
-      return item.includes(" | ") ? `(${item})[]` : `${item}[]`;
+      const items = item.includes(" | ") ? `(${item})[]` : `${item}[]`;
+      return schema.minItems === 1 ? `[${item}, ...${items}]` : items;
     }
   }
   throw new Error(`No type for the schema ${JSON.stringify(schema)}`);

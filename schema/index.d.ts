@@ -34,7 +34,7 @@ export interface Blueprint {
     /**
      * The field or fields whose combined values are unique to one resource.
      */
-    key: FieldPath | FieldPath[];
+    key: FieldPath | [FieldPath, ...FieldPath[]];
     /**
      * How long before you can create a resource with the same identifier
      */
@@ -121,7 +121,7 @@ export interface Proof {
   /**
    * The tests that prove the behaviour.
    */
-  tests?: Test[];
+  tests?: [Test, ...Test[]];
   /**
    * The source of a claim that a test disproves.
    */
@@ -214,7 +214,7 @@ export interface Field {
   /**
    * The values the provider accepts.
    */
-  values?: string[];
+  values?: [string, ...string[]];
   /**
    * Any rule that the field's value must comply with, such as its length, its pattern, its range or its number of entries.
    */
@@ -239,7 +239,7 @@ export interface Field {
       /**
        * The calls that fail or succeed. Omit `calls` when the result is the same for every call that sets the field.
        */
-      calls?: string[];
+      calls?: [string, ...string[]];
       /**
        * The error that a refused call returns.
        */
@@ -262,32 +262,58 @@ export interface Field {
   /**
    * The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it. The calls include those that create or change the field, and those that send it for another purpose, such as a call that sends the identifier of the resource that it deletes.
    */
-  required?: {
-    /**
-     * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
-     */
-    call: string;
-    /**
-     * The error that the call returns when the request leaves out the field.
-     */
-    error?: ErrorRef;
-    proof?: Proof;
-  }[];
+  required?: [
+    {
+      /**
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
+       */
+      call: string;
+      /**
+       * The error that the call returns when the request leaves out the field.
+       */
+      error?: ErrorRef;
+      proof?: Proof;
+    },
+    ...{
+      /**
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
+       */
+      call: string;
+      /**
+       * The error that the call returns when the request leaves out the field.
+       */
+      error?: ErrorRef;
+      proof?: Proof;
+    }[],
+  ];
   requiredWhen?: Condition;
   /**
    * The provider refuses a request in which two entries of the list have the same values of these fields.
    */
-  uniqueBy?: {
-    /**
-     * The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.
-     */
-    fields: string[];
-    /**
-     * The error that the provider returns.
-     */
-    error?: ErrorRef;
-    proof?: Proof;
-  }[];
+  uniqueBy?: [
+    {
+      /**
+       * The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.
+       */
+      fields: [string, ...string[]];
+      /**
+       * The error that the provider returns.
+       */
+      error?: ErrorRef;
+      proof?: Proof;
+    },
+    ...{
+      /**
+       * The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.
+       */
+      fields: [string, ...string[]];
+      /**
+       * The error that the provider returns.
+       */
+      error?: ErrorRef;
+      proof?: Proof;
+    }[],
+  ];
   /**
    * The provider accepts the field only under this condition.
    */
@@ -430,7 +456,7 @@ export interface Refusal {
   /**
    * The calls in which the provider refuses the values. Omit `calls` when the provider refuses the values in every call that sets the field.
    */
-  calls?: string[];
+  calls?: [string, ...string[]];
   /**
    * The error that the provider returns.
    */
@@ -441,7 +467,7 @@ export interface Refusal {
 /**
  * The API calls capable of performing an operation.
  */
-export type Calls = string | string[];
+export type Calls = string | [string, ...string[]];
 
 /**
  * A call to the provider's API.
@@ -546,7 +572,7 @@ export interface Unmapped {
   /**
    * The values the provider accepts, when the type is `enum`.
    */
-  values?: string[];
+  values?: [string, ...string[]];
   /**
    * The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.
    */
@@ -566,7 +592,7 @@ export interface Operation {
   /**
    * The calls of the operation. The order of the list has no meaning. A step's `after` gives the calls that must precede it.
    */
-  steps: Step[];
+  steps: [Step, ...Step[]];
   /**
    * What the provider does with a create request when a resource with the same identifier already exists.
    */
@@ -620,7 +646,7 @@ export interface Step {
     /**
      * The names of the calls.
      */
-    calls: string[];
+    calls: [string, ...string[]];
     proof: Proof;
   };
   /**
@@ -652,48 +678,97 @@ export type CreateResult = "refused" | "kept" | "changed";
 /**
  * An error that the provider returns. One entry per code and kind.
  */
-export interface Error {
-  /**
-   * The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.
-   */
-  code?: string;
-  kind: ErrorKind;
-  /**
-   * The reason that the provider refuses the call.
-   */
-  reason?: string;
-  /**
-   * A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
-   */
-  message?: string;
-  /**
-   * The HTTP status.
-   */
-  status?: number;
-  /**
-   * The names of the calls that return the error. Omit `calls` when every call can return the error.
-   */
-  calls?: string[];
-  /**
-   * A call returns the error and the provider's API model doesn't list the error for that call.
-   */
-  unlisted?: true;
-  proof?: Proof;
-  /**
-   * Whether a call that returned the error can have changed the resource.
-   */
-  callMayHaveApplied?: {
-    /**
-     * `true` when the call can have changed the resource. `false` when it changed nothing.
-     */
-    value: boolean;
-    proof?: Proof;
-  };
-  /**
-   * Other behaviours of the error.
-   */
-  notes?: Note[];
-}
+export type Error =
+  | {
+      /**
+       * The provider doesn't allow the call in the resource's current state.
+       */
+      kind: "refused";
+      /**
+       * The reason that the provider refuses the call.
+       */
+      reason?: string;
+      /**
+       * The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.
+       */
+      code?: string;
+      /**
+       * A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
+       */
+      message?: string;
+      /**
+       * The HTTP status.
+       */
+      status?: number;
+      /**
+       * The names of the calls that return the error. Omit `calls` when every call can return the error.
+       */
+      calls?: [string, ...string[]];
+      /**
+       * A call returns the error and the provider's API model doesn't list the error for that call.
+       */
+      unlisted?: true;
+      proof?: Proof;
+      /**
+       * Whether a call that returned the error can have changed the resource.
+       */
+      callMayHaveApplied?: {
+        /**
+         * `true` when the call can have changed the resource. `false` when it changed nothing.
+         */
+        value: boolean;
+        proof?: Proof;
+      };
+      /**
+       * Other behaviours of the error.
+       */
+      notes?: Note[];
+    }
+  | {
+      kind:
+        | "not found"
+        | "already exists"
+        | "retry"
+        | "quota"
+        | "invalid input"
+        | "permission"
+        | "unknown";
+      /**
+       * The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.
+       */
+      code?: string;
+      /**
+       * A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
+       */
+      message?: string;
+      /**
+       * The HTTP status.
+       */
+      status?: number;
+      /**
+       * The names of the calls that return the error. Omit `calls` when every call can return the error.
+       */
+      calls?: [string, ...string[]];
+      /**
+       * A call returns the error and the provider's API model doesn't list the error for that call.
+       */
+      unlisted?: true;
+      proof?: Proof;
+      /**
+       * Whether a call that returned the error can have changed the resource.
+       */
+      callMayHaveApplied?: {
+        /**
+         * `true` when the call can have changed the resource. `false` when it changed nothing.
+         */
+        value: boolean;
+        proof?: Proof;
+      };
+      /**
+       * Other behaviours of the error.
+       */
+      notes?: Note[];
+    };
 
 /**
  * A limit that applies to a call or to the resource as a whole.

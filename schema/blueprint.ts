@@ -15,6 +15,15 @@ function choice<const T extends string>(values: Record<T, string>) {
   return z.union([first!, ...rest]);
 }
 
+// An array of at least one `item`. zod types a non-empty array as `T[]`, and
+// the cast gives it the type `[T, ...T[]]`, which index.d.ts prints for an
+// array with `minItems: 1`. A tuple with a rest element would have that type
+// without a cast, but zod reports its empty array as a missing first item.
+const nonEmpty = <T extends z.ZodType>(item: T) =>
+  z.array(item).nonempty() as unknown as z.ZodType<
+    [z.output<T>, ...z.output<T>[]]
+  >;
+
 // A rule that exactly one of `keys` is present.
 const oneOfKeys = (description: string, keys: string[]) => ({
   description,
@@ -22,7 +31,7 @@ const oneOfKeys = (description: string, keys: string[]) => ({
 });
 
 const strings = z.array(z.string());
-const someStrings = z.array(z.string()).nonempty();
+const someStrings = nonEmpty(z.string());
 
 const resourceId = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+$/);
 
@@ -63,9 +72,7 @@ const test = z
 const proof = withRules(
   z.strictObject({
     source: source.optional(),
-    tests: z
-      .array(test)
-      .nonempty()
+    tests: nonEmpty(test)
       .describe("The tests that prove the behaviour.")
       .optional(),
     contradicts: source
@@ -166,9 +173,14 @@ const note = withRules(
   ],
 );
 
-const errorKind = choice({
-  refused:
+// `refused` is apart from the other kinds because only a `refused` error has a
+// `reason`.
+const refused = z
+  .literal("refused")
+  .describe(
     "The provider doesn't allow the call in the resource's current state.",
+  );
+const otherErrorKind = choice({
   "not found": "The resource doesn't exist.",
   "already exists": "A resource has the identifier.",
   retry: "The same call can succeed later.",
@@ -176,7 +188,10 @@ const errorKind = choice({
   "invalid input": "A value in the request is not valid.",
   permission: "The caller isn't allowed to make the call.",
   unknown: "The cause isn't known.",
-}).meta({ id: "errorKind", description: "The kind of error." });
+});
+const errorKind = z
+  .union([refused, ...otherErrorKind.options])
+  .meta({ id: "errorKind", description: "The kind of error." });
 
 const errorCode = z
   .string()
@@ -197,56 +212,64 @@ const errorRef = z
   })
   .meta({ id: "errorRef", description: "An error in `errors`." });
 
-const error = withRules(
-  z.strictObject({
-    code: errorCode.optional(),
-    kind: errorKind,
-    reason: z
-      .string()
-      .describe("The reason that the provider refuses the call.")
-      .optional(),
-    message: errorMessage.optional(),
-    status: z.int().describe("The HTTP status.").optional(),
-    calls: someStrings
-      .describe(
-        "The names of the calls that return the error. Omit `calls` when every call can return the error.",
-      )
-      .optional(),
-    unlisted: z
-      .literal(true)
-      .describe(
-        "A call returns the error and the provider's API model doesn't list the error for that call.",
-      )
-      .optional(),
-    proof: proof.optional(),
-    callMayHaveApplied: z
-      .strictObject({
-        value: z
-          .boolean()
-          .describe(
-            "`true` when the call can have changed the resource. `false` when it changed nothing.",
-          ),
-        proof: proof.optional(),
-      })
-      .describe(
-        "Whether a call that returned the error can have changed the resource.",
-      )
-      .optional(),
-    notes: z.array(note).describe("Other behaviours of the error.").optional(),
-  }),
-  {
+// The fields of an error besides its `kind` and `reason`.
+const errorFields = {
+  code: errorCode.optional(),
+  message: errorMessage.optional(),
+  status: z.int().describe("The HTTP status.").optional(),
+  calls: someStrings
+    .describe(
+      "The names of the calls that return the error. Omit `calls` when every call can return the error.",
+    )
+    .optional(),
+  unlisted: z
+    .literal(true)
+    .describe(
+      "A call returns the error and the provider's API model doesn't list the error for that call.",
+    )
+    .optional(),
+  proof: proof.optional(),
+  callMayHaveApplied: z
+    .strictObject({
+      value: z
+        .boolean()
+        .describe(
+          "`true` when the call can have changed the resource. `false` when it changed nothing.",
+        ),
+      proof: proof.optional(),
+    })
+    .describe(
+      "Whether a call that returned the error can have changed the resource.",
+    )
+    .optional(),
+  notes: z.array(note).describe("Other behaviours of the error.").optional(),
+};
+
+const error = z
+  .discriminatedUnion("kind", [
+    z.strictObject({
+      kind: refused,
+      reason: z
+        .string()
+        .describe("The reason that the provider refuses the call.")
+        .optional(),
+      ...errorFields,
+    }),
+    z.strictObject(
+      { kind: otherErrorKind, ...errorFields },
+      {
+        error: (issue) =>
+          issue.code === "unrecognized_keys" && issue.keys.includes("reason")
+            ? "Only an error of kind `refused` has a `reason`."
+            : undefined,
+      },
+    ),
+  ])
+  .meta({
     id: "error",
     description:
       "An error that the provider returns. One entry per code and kind.",
-  },
-  [
-    {
-      description: "Only an error of kind `refused` has a `reason`.",
-      if: { required: ["reason"] },
-      then: { properties: { kind: { const: "refused" } } },
-    },
-  ],
-);
+  });
 
 const condition = withRules(
   z.strictObject({
@@ -386,41 +409,37 @@ const field = withRules(
       input: "A caller can set it.",
       output: "Only the provider sets it.",
     }).describe("Who sets the field."),
-    required: z
-      .array(
-        z.strictObject({
-          call: z
-            .string()
-            .describe(
-              "The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.",
-            ),
-          error: errorRef
-            .describe(
-              "The error that the call returns when the request leaves out the field.",
-            )
-            .optional(),
-          proof: proof.optional(),
-        }),
-      )
-      .nonempty()
+    required: nonEmpty(
+      z.strictObject({
+        call: z
+          .string()
+          .describe(
+            "The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.",
+          ),
+        error: errorRef
+          .describe(
+            "The error that the call returns when the request leaves out the field.",
+          )
+          .optional(),
+        proof: proof.optional(),
+      }),
+    )
       .describe(
         "The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it. The calls include those that create or change the field, and those that send it for another purpose, such as a call that sends the identifier of the resource that it deletes.",
       )
       .optional(),
     requiredWhen: condition.optional(),
-    uniqueBy: z
-      .array(
-        z.strictObject({
-          fields: someStrings.describe(
-            "The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.",
-          ),
-          error: errorRef
-            .describe("The error that the provider returns.")
-            .optional(),
-          proof: proof.optional(),
-        }),
-      )
-      .nonempty()
+    uniqueBy: nonEmpty(
+      z.strictObject({
+        fields: someStrings.describe(
+          "The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.",
+        ),
+        error: errorRef
+          .describe("The error that the provider returns.")
+          .optional(),
+        proof: proof.optional(),
+      }),
+    )
       .describe(
         "The provider refuses a request in which two entries of the list have the same values of these fields.",
       )
@@ -648,12 +667,9 @@ const operation = z
       delete: "The operation that deletes the resource.",
       list: "The operation that lists the resources.",
     }),
-    steps: z
-      .array(step)
-      .nonempty()
-      .describe(
-        "The calls of the operation. The order of the list has no meaning. A step's `after` gives the calls that must precede it.",
-      ),
+    steps: nonEmpty(step).describe(
+      "The calls of the operation. The order of the list has no meaning. A step's `after` gives the calls that must precede it.",
+    ),
     whenExists: withRules(
       z.strictObject({
         sameInput: createResult
@@ -891,7 +907,7 @@ export const blueprint = z
       .describe("A short description of what the resource does."),
     identity: z.strictObject({
       key: z
-        .union([fieldPath, z.array(fieldPath).nonempty()])
+        .union([fieldPath, nonEmpty(fieldPath)])
         .describe(
           "The field or fields whose combined values are unique to one resource.",
         ),
