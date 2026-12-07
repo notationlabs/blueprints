@@ -1,16 +1,40 @@
 import { defineTask } from "@pokit/core";
 import { checkBlueprints } from "../lib/checks/index.ts";
 import { listBlueprintFiles } from "../lib/files/blueprints.ts";
-import { SCHEMA } from "../lib/files/schema.ts";
+import { schemaErrors } from "../lib/checks/schema.ts";
+import { readJson } from "../utils/json.ts";
+
+/**
+ * The schema errors of the blueprint at `filePath`, or the parser's message
+ * when it isn't JSON. Throws when the file can't be read.
+ */
+function fileErrors(filePath: string): string[] {
+  let value: unknown;
+  try {
+    value = readJson(filePath);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return [`not valid JSON: ${error.message}`];
+  }
+  return schemaErrors(value);
+}
 
 export const validateBlueprintsTask = defineTask({
   label: "Validate the blueprints against the schema",
-  // An AWS service's package has its package files beside its blueprints, so
-  // the task names each blueprint in place of a glob.
-  exec: () =>
-    `pnpm exec ajv validate --spec=draft2020 --strict=false -s ${SCHEMA} ${listBlueprintFiles()
-      .map((file) => `-d ${file}`)
-      .join(" ")}`,
+  run: async (_r, { reporter }) => {
+    const files = listBlueprintFiles();
+    const failed = files
+      .map((filePath) => ({ filePath, errors: fileErrors(filePath) }))
+      .filter(({ errors }) => errors.length > 0);
+    for (const { filePath, errors } of failed) {
+      reporter.error(
+        `${filePath}:\n${errors.map((e) => `  - ${e}`).join("\n")}`,
+      );
+    }
+    if (failed.length > 0)
+      throw new Error("The blueprints don't match the schema");
+    reporter.success(`Validated ${files.length} blueprints`);
+  },
 });
 
 export const checkBlueprintsTask = defineTask({

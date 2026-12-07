@@ -1,27 +1,28 @@
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
-import { SCHEMA, TYPES, versionMismatch } from "../lib/files/schema.ts";
-import { schemaTypes } from "../lib/writers/schema-types.ts";
+import { schemaFiles } from "../lib/writers/schema.ts";
 
-export const writeSchemaTypesTask = defineTask({
-  label: "Generate the schema types",
+export const writeSchemaTask = defineTask({
+  label: "Generate the schema's JSON schema and types",
   run: async (_r, { reporter }) => {
-    fs.writeFileSync(TYPES, await schemaTypes());
-    reporter.success(`Wrote ${TYPES}`);
+    for (const { file, text } of await schemaFiles()) {
+      fs.writeFileSync(file, text);
+      reporter.success(`Wrote ${file}`);
+    }
   },
 });
 
-// The package ships its files as they are committed, so its version and its
-// types have to match the schema before a release.
+// The package ships these files as they are committed, so they have to match
+// the zod schema and the package's version before a release.
 export const checkSchemaPackageTask = defineTask({
   label: "Check the schema package",
   run: async (_r, { reporter }) => {
-    const mismatch = versionMismatch();
-    if (mismatch) throw new Error(mismatch);
-    if (fs.readFileSync(TYPES, "utf8") !== (await schemaTypes())) {
-      throw new Error(
-        `${TYPES} is out of date with ${SCHEMA}. Run \`pok types\`.`,
-      );
+    for (const { file, text } of await schemaFiles()) {
+      if (fs.readFileSync(file, "utf8") !== text) {
+        throw new Error(
+          `${file} is out of date with schema/blueprint.ts or schema/package.json. Run \`pok schema\`.`,
+        );
+      }
     }
     reporter.success("The schema package matches the schema");
   },

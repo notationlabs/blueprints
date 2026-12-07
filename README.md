@@ -4,7 +4,7 @@ Blueprints are JSON documents that capture the ground truth of how infrastructur
 
 They serve as a reference for building infrastructure-as-code components, and as a source for generating schemas, type definitions and SDKs.
 
-Blueprints are written against a comprehensive [schema](./schema/blueprint.schema.json) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
+Blueprints are written against a comprehensive [schema](./schema/blueprint.ts) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
 
 The blueprint schema captures:
 - how a resource is identitied 

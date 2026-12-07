@@ -14,6 +14,7 @@ export const typecheckPackageTask = defineTask({
   label: "Typecheck the packages",
   exec: () =>
     [
+      "pnpm exec tsc -p schema --noEmit",
       "pnpm exec tsc -p core --noEmit",
       "pnpm --filter @notation/blueprints-core build",
       ...providerPackageDirs().map((dir) => `pnpm exec tsc -p ${dir} --noEmit`),
