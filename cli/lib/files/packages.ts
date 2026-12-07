@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readJson } from "../../utils/json.ts";
+import { sdkPackage } from "../writers/clients.ts";
+import type { BlueprintFile } from "./blueprints.ts";
+import { serviceIdOf } from "./services.ts";
 
-type PackageJson = {
+export type PackageJson = {
   name: string;
   version: string;
   dependencies?: Record<string, string>;
@@ -52,5 +55,45 @@ function installedPackage(dir: string, dependent: string, name: string) {
       `${dependent} depends on ${name}, which isn't installed: run pnpm install`,
       { cause: error },
     );
+  }
+}
+
+/**
+ * The errors of the package of each AWS service, such as `blueprints/aws/logs`
+ * for `aws/logs`: the package must exist, be named for the service, such as
+ * `@notation/blueprints-aws-logs`, and depend on the service's SDK package.
+ * `read` gives the package in a directory, or undefined when it has none.
+ */
+export function awsPackageErrors(
+  files: BlueprintFile[],
+  read: (dir: string) => PackageJson | undefined = readPackageIfExists,
+) {
+  const byService = Map.groupBy(
+    files.filter((f) => f.blueprint.id.startsWith("aws/")),
+    (f) => serviceIdOf(f.blueprint.id),
+  );
+  return [...byService].flatMap(([serviceId, [first]]) => {
+    const dir = path.join("blueprints", serviceId);
+    const pkg = read(dir);
+    if (!pkg) return [`${dir} has no package.json`];
+    const errors: string[] = [];
+    const name = `@notation/blueprints-${serviceId.replace("/", "-")}`;
+    if (pkg.name !== name) {
+      errors.push(`${dir}/package.json is named ${pkg.name}, not ${name}`);
+    }
+    const sdk = sdkPackage(first!.blueprint.service);
+    if (!pkg.dependencies?.[sdk]) {
+      errors.push(`${dir}/package.json doesn't depend on ${sdk}`);
+    }
+    return errors;
+  });
+}
+
+function readPackageIfExists(dir: string) {
+  try {
+    return readPackage(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
   }
 }

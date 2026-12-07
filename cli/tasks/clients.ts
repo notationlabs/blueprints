@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
+import { readBlueprints } from "../lib/files/blueprints.ts";
+import { awsPackageErrors } from "../lib/files/packages.ts";
 import { BANNER, clients } from "../lib/writers/clients.ts";
 
 const read = (filePath: string) =>
@@ -50,7 +52,8 @@ export const writeClientsTask = defineTask({
 export const checkClientsTask = defineTask({
   label: "Check the clients",
   run: async (_r, { reporter }) => {
-    const { generated, failed } = await clients();
+    const files = readBlueprints();
+    const { generated, failed } = await clients(files);
     if (failed.size > 0) throw failure(failed);
     const stale = [...generated].filter(
       ([filePath, source]) => read(filePath) !== source,
@@ -64,6 +67,12 @@ export const checkClientsTask = defineTask({
     if (extra.length > 0) {
       throw new Error(
         `Generated modules with no blueprint: ${extra.join(", ")}. Run \`pok generate\` to delete them.`,
+      );
+    }
+    const packageErrors = awsPackageErrors(files);
+    if (packageErrors.length > 0) {
+      throw new Error(
+        `The AWS services' packages don't fit their blueprints:\n${packageErrors.map((e) => `  - ${e}`).join("\n")}`,
       );
     }
     reporter.success("The clients match the blueprints");

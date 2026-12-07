@@ -126,7 +126,7 @@ const commandName = (call: Call) => `${call.name}Command`;
 // The AWS SDK's package of a service, named as the SDK names it from the
 // service's name, such as `@aws-sdk/client-cloudwatch-logs` for `CloudWatch
 // Logs`.
-const sdkPackage = (service: string) =>
+export const sdkPackage = (service: string) =>
   `@aws-sdk/client-${service.toLowerCase().replace(/\s+/g, "-")}`;
 
 /** A method of a service's client. */
