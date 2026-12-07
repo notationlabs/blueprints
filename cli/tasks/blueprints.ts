@@ -4,13 +4,15 @@ import { listBlueprintFiles } from "../lib/files/blueprints.ts";
 import { schemaErrors } from "../lib/checks/schema.ts";
 import { readJson } from "../utils/json.ts";
 
-// A file that isn't JSON fails with the parser's message, as its one error.
+// A file that isn't JSON fails with the parser's message, as its one error. A
+// file that can't be read fails the task.
 function fileErrors(filePath: string): string[] {
   let value: unknown;
   try {
     value = readJson(filePath);
   } catch (error) {
-    return [`not valid JSON: ${(error as Error).message}`];
+    if (!(error instanceof SyntaxError)) throw error;
+    return [`not valid JSON: ${error.message}`];
   }
   return schemaErrors(value);
 }
