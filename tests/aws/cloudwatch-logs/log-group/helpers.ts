@@ -4,6 +4,7 @@ import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-
 import { matchError } from "@notation/blueprints-core";
 import {
   AwsError,
+  AwsNetworkError,
   CloudWatchLogs,
   type DescribeLogGroupsOutput,
 } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
@@ -49,13 +50,16 @@ export function groupName(label: string): string {
 }
 
 // Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, such as one from before the
-// request was sent, and fails when the call succeeds.
+// as the call threw it: an AwsError, of the class of the kind of the
+// blueprint error that it matched. Throws any other error, such as an
+// AwsNetworkError, and fails when the call succeeds.
 export async function failure(promise: Promise<unknown>): Promise<AwsError> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof AwsError) return error;
+    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
+      return error;
+    }
     throw error;
   }
   throw new Error("expected the call to fail, but it succeeded");

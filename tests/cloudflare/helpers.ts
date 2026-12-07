@@ -5,16 +5,23 @@ import {
 
 export const accountId = process.env.CLOUDFLARE_ACCOUNT_ID!;
 
+// Whether a call threw `error` for Cloudflare's answer. A CloudflareError
+// without a status came before the answer, such as a network error.
+const answered = (error: unknown): error is CloudflareError =>
+  error instanceof CloudflareError && error.status !== undefined;
+
 // Awaits a call that must fail and returns the error that Cloudflare answered
-// with, as the call threw it. Fails when the call succeeds, or throws
-// something other than Cloudflare's answer, such as a network error.
+// with, as the call threw it: a CloudflareError, of the class of the kind of
+// the blueprint error that it matched. Fails when the call succeeds, or
+// throws for something other than Cloudflare's answer, such as a network
+// error.
 export async function failure(
   promise: Promise<unknown>,
 ): Promise<CloudflareError> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof CloudflareError) return error;
+    if (answered(error)) return error;
     throw error;
   }
   throw new Error("expected the call to fail, but it succeeded");
@@ -28,7 +35,7 @@ export async function settle<T>(
   try {
     return { ok: true, body: await promise };
   } catch (error) {
-    if (error instanceof CloudflareError) return { ok: false, error };
+    if (answered(error)) return { ok: false, error };
     throw error;
   }
 }
