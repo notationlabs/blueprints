@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudwatch-logs/log-group",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "provider": "AWS",
   "service": "CloudWatch Logs",
   "name": "LogGroup",
@@ -4770,6 +4770,29 @@
       },
       "notes": [
         {
+          "behaviour": "AWS sends `No policy found for ResourceArn` both when the log group doesn't exist and when an existing log group has no resource policy, so `not found` from this call also means that the group has no policy.",
+          "path": "notFound",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
+                "name": "on a log group that does not exist, DescribeResourcePolicies returns an empty list and DeleteResourcePolicy fails with ResourceNotFoundException",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
+                "name": "deleting a resource policy from a log group that has none fails with ResourceNotFoundException",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/operation-aborted.test.ts",
+                "name": "of 5 concurrent DeleteResourcePolicy calls with the current expectedRevisionId, one succeeds and 4 fail with ResourceNotFoundException",
+                "verifiedAt": "2026-12-07"
+              }
+            ]
+          }
+        },
+        {
           "behaviour": "The call is refused without `expectedRevisionId`, with `InvalidParameterException` and the message `Invalid ExpectedRevisionId`.",
           "proof": {
             "tests": [
@@ -5429,6 +5452,33 @@
               }
             ]
           }
+        },
+        {
+          "behaviour": "Removing a policy or transformer that the log group doesn't have is `refused`, so a caller that is removing the value can treat this error as the value being removed already. The entry has no message, so it also describes a `ResourceNotFoundException` from these calls whose message no other entry gives, as `core/match.ts` matches an entry without a message to every error of its code that no other entry describes.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/data-protection-policy.test.ts",
+                "name": "delete on a log group that never had a data protection policy is refused with ResourceNotFoundException",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/index-policy.test.ts",
+                "name": "delete removes the field index policy, and a second delete is refused with ResourceNotFoundException",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/transformer.test.ts",
+                "name": "delete removes the transformer, and delete on a log group without one is refused with ResourceNotFoundException",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/errors.test.ts",
+                "name": "an entry without a message matches its code when no template does",
+                "verifiedAt": "2026-12-07"
+              }
+            ]
+          }
         }
       ]
     },
@@ -5552,6 +5602,16 @@
               {
                 "path": "tests/aws/cloudwatch-logs/log-group/operation-aborted.test.ts",
                 "name": "of 10 concurrent PutResourcePolicy calls with the current expectedRevisionId, one succeeds and 9 are refused with OperationAbortedException (400)",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
+                "name": "updating a resource policy with a wrong expectedRevisionId is refused as a conflict",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
+                "name": "updating a resource policy without expectedRevisionId is refused as a conflict, so a group has at most one policy",
                 "verifiedAt": "2026-12-07"
               },
               {

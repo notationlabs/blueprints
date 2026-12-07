@@ -63,8 +63,11 @@ const conflict = {
   callMayHaveApplied: false,
 };
 
+// The error of a DeleteResourcePolicy call on a group that has no policy. AWS
+// sends the same code and message when the group doesn't exist, so the call's
+// entry for them has the kind `not found`. The groups here exist, so the test
+// checks the code and message, not the kind.
 const noPolicy = {
-  kind: "not found",
   code: "ResourceNotFoundException",
   status: 400,
   message: "No policy found for ResourceArn",
@@ -160,7 +163,7 @@ test("of 5 concurrent DeleteResourcePolicy calls with the current expectedRevisi
   );
   expect(settle(results, logs.deleteResourcePolicy)).toEqual({
     succeeded: [undefined],
-    errors: Array.from({ length: 4 }, () => noPolicy),
+    errors: Array.from({ length: 4 }, () => expect.objectContaining(noPolicy)),
   });
   expect(await revision(group)).toBeUndefined();
 });
