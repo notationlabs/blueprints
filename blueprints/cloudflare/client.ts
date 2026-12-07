@@ -2,7 +2,7 @@
 // service. A generated client extends CloudflareClient and makes each of its
 // methods with `method`.
 
-import type { BlueprintError } from "@notation/blueprints-core";
+import type { ErrorEntry } from "@notation/blueprints-core";
 import { clientMethod } from "@notation/blueprints-core/internal";
 import { call, type CallRequest } from "./transport.ts";
 
@@ -60,7 +60,7 @@ export class CloudflareClient {
  * the client's token function throws, it throws that function's error as it
  * is.
  */
-export const method = <Input, Output, Errors extends BlueprintError>(
+export const method = <Input, Output, Errors extends ErrorEntry>(
   client: CloudflareClient,
   name: string,
   errors: readonly Errors[],

@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { CloudflarePermissionError } from "../../../../blueprints/cloudflare/transport.ts";
-import { type BlueprintError, match } from "@notation/blueprints-core";
+import type { ErrorEntry } from "@notation/blueprints-core";
+import { findErrorEntry } from "@notation/blueprints-core/internal";
 import { expectError } from "../../../helpers.ts";
 import { R2 } from "../../../../blueprints/cloudflare/r2.ts";
 import {
@@ -341,7 +342,7 @@ test("without an R2 permission, every call is refused with 403 and code 10000, a
         method,
         target: t,
         class: error.constructor,
-        res: match([denied as BlueprintError], error),
+        res: findErrorEntry([denied as ErrorEntry], error),
       }).toEqual({
         method,
         target: t,

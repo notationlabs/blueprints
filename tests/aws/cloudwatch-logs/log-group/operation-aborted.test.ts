@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "vitest";
-import { match } from "@notation/blueprints-core";
+import { findErrorEntry } from "@notation/blueprints-core/internal";
 import {
   AwsPreconditionError,
   AwsUnavailableError,
@@ -54,7 +54,7 @@ test("concurrent PutRetentionPolicy calls on one log group are partly refused wi
     expect(error.constructor).toBe(AwsUnavailableError);
   }
   // Bursts also hit the request rate limit, which the SDK retries before giving up.
-  const entries = errors.map((error) => match([aborted, throttled], error));
+  const entries = errors.map((error) => findErrorEntry([aborted, throttled], error));
   expect(entries).toContain(aborted);
   for (const entry of entries) {
     expect([aborted, throttled]).toContain(entry);

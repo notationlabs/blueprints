@@ -3,7 +3,7 @@ import type { ErrorKind } from "@notation/blueprints-schema";
 export type { ErrorKind };
 
 /** An error that a blueprint lists for a call. */
-export interface BlueprintError {
+export interface ErrorEntry {
   readonly kind: ErrorKind;
   /** The provider's code. Absent when the blueprint shows no code. */
   readonly code?: string;
@@ -61,7 +61,7 @@ const literalLength = (template: string) =>
  * errors of the providers' clients, such as `CloudflareError` and `AwsError`,
  * do.
  */
-export function match<const E extends readonly BlueprintError[]>(
+export function findErrorEntry<const E extends readonly ErrorEntry[]>(
   entries: E,
   error: unknown,
 ): E[number] | undefined {

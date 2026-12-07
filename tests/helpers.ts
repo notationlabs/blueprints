@@ -1,5 +1,6 @@
 import { expect } from "vitest";
-import { type BlueprintError, match } from "@notation/blueprints-core";
+import type { ErrorEntry } from "@notation/blueprints-core";
+import { findErrorEntry } from "@notation/blueprints-core/internal";
 
 /**
  * Asserts that `error` is what a client throws for an answer that matched
@@ -11,7 +12,7 @@ export function expectError(
   error: unknown,
   Class: abstract new (...args: never[]) => Error,
   // The kind is a string, so that an entry written without `as const` fits.
-  entry: Omit<BlueprintError, "kind"> & { readonly kind?: string },
+  entry: Omit<ErrorEntry, "kind"> & { readonly kind?: string },
 ) {
   expect((error as object | null)?.constructor).toBe(Class);
   const { code, status, message } = error as {
@@ -24,6 +25,6 @@ export function expectError(
   if (entry.message !== undefined) {
     // A placeholder of the template, such as `{bucket_name}`, matches any
     // text.
-    expect(match([entry as BlueprintError], error), message).toBe(entry);
+    expect(findErrorEntry([entry as ErrorEntry], error), message).toBe(entry);
   }
 }

@@ -1,4 +1,4 @@
-import type { BlueprintError as ErrorEntry } from "../../../core/match.ts";
+import type { ErrorEntry } from "../../../core/match.ts";
 import { repeats } from "../../utils/array.ts";
 import { callEntries } from "../queries/errors.ts";
 import { type Check, errorKey } from "./subject.ts";
@@ -30,9 +30,9 @@ export const uniqueSteps: Check = ({ blueprint }) =>
 // message. The entries of a call describe each error once, including those
 // that a reference such as a field's `refuses` gives a message of its own:
 // two entries with the same code and message must both have a status, and
-// differ in it, because `match` takes an entry without `status` to match any
-// status. This holds for entries without a code too, including two that are
-// the same apart from `calls`.
+// differ in it, because `findErrorEntry` takes an entry without `status` to
+// match any status. This holds for entries without a code too, including two
+// that are the same apart from `calls`.
 export const uniqueErrors: Check = ({ blueprint }) => {
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);

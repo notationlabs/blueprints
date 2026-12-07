@@ -1,4 +1,4 @@
-export { type BlueprintError, type ErrorKind, match } from "./match.ts";
+export type { ErrorEntry, ErrorKind } from "./match.ts";
 export {
   type AwsCallMetadata,
   type ClientMethod,

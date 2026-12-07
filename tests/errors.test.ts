@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { match, type BlueprintError } from "@notation/blueprints-core";
+import type { ErrorEntry } from "@notation/blueprints-core";
+import { findErrorEntry } from "@notation/blueprints-core/internal";
 import { AwsError } from "../blueprints/aws/cloudwatch-logs/index.ts";
 import { CloudflareError } from "../blueprints/cloudflare/transport.ts";
 import type { Blueprint } from "../schema/index.d.ts";
@@ -8,7 +9,7 @@ import { readJson } from "../cli/utils/json.ts";
 
 // The errors that a blueprint's client matches for each call, by the call's
 // function name, or by its name when it has no function.
-function errorsOf(filePath: string): Record<string, BlueprintError[]> {
+function errorsOf(filePath: string): Record<string, ErrorEntry[]> {
   const blueprint: Blueprint = readJson(filePath);
   return Object.fromEntries(
     blueprint.calls.map((call) => [
@@ -52,89 +53,89 @@ test("the template with the most literal text wins", () => {
     10061,
     "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.",
   );
-  expect(match(bucket.putBucketLifecycle, tooMany)?.kind).toBe("quota");
+  expect(findErrorEntry(bucket.putBucketLifecycle, tooMany)?.kind).toBe("quota");
 
   const other = cloudflare(
     400,
     10061,
     "Invalid Lifecycle Configuration: rule ids must be unique",
   );
-  expect(match(bucket.putBucketLifecycle, other)?.kind).toBe("invalid input");
+  expect(findErrorEntry(bucket.putBucketLifecycle, other)?.kind).toBe("invalid input");
 });
 
 test("a call's own entry wins over the general entry for the same error", () => {
   const error = aws("OperationAbortedException", 400, CONFLICT);
-  expect(match(logGroup.PutResourcePolicy, error)?.kind).toBe("refused");
-  expect(match(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
+  expect(findErrorEntry(logGroup.PutResourcePolicy, error)?.kind).toBe("refused");
+  expect(findErrorEntry(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
 });
 
 test("an entry with a status matches only errors with that status", () => {
   const message =
     "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.";
   expect(
-    match(bucket.putBucketLifecycle, cloudflare(400, 10061, message)),
+    findErrorEntry(bucket.putBucketLifecycle, cloudflare(400, 10061, message)),
   ).toBeDefined();
   expect(
-    match(bucket.putBucketLifecycle, cloudflare(500, 10061, message)),
+    findErrorEntry(bucket.putBucketLifecycle, cloudflare(500, 10061, message)),
   ).toBeUndefined();
 });
 
 test("an entry without a status matches any status", () => {
   for (const status of [401, 403]) {
     const error = cloudflare(status, 10000, "Authentication error");
-    expect(match(bucket.putBucketLifecycle, error)?.kind).toBe("permission");
+    expect(findErrorEntry(bucket.putBucketLifecycle, error)?.kind).toBe("permission");
   }
 });
 
 test("an entry without a message matches its code when no template does", () => {
-  const entries: BlueprintError[] = [
+  const entries: ErrorEntry[] = [
     { kind: "retry", code: "Busy", message: "Try again in {seconds} seconds" },
     { kind: "refused", code: "Busy" },
   ];
-  expect(match(entries, aws("Busy", 400, "Try again in 5 seconds"))?.kind).toBe(
+  expect(findErrorEntry(entries, aws("Busy", 400, "Try again in 5 seconds"))?.kind).toBe(
     "retry",
   );
-  expect(match(entries, aws("Busy", 400, "Something else"))?.kind).toBe(
+  expect(findErrorEntry(entries, aws("Busy", 400, "Something else"))?.kind).toBe(
     "refused",
   );
 });
 
 test("an entry without a code matches errors without a code by message", () => {
-  const entries: BlueprintError[] = [
+  const entries: ErrorEntry[] = [
     { kind: "not found", message: "No bucket named {name}" },
   ];
   const error = text(404, "No bucket named b");
-  expect(match(entries, error)?.kind).toBe("not found");
+  expect(findErrorEntry(entries, error)?.kind).toBe("not found");
   expect(
-    match(entries, cloudflare(404, 1, "No bucket named b")),
+    findErrorEntry(entries, cloudflare(404, 1, "No bucket named b")),
   ).toBeUndefined();
 });
 
 test("an entry without a code matches only an error that has a status", () => {
-  const entries: BlueprintError[] = [
+  const entries: ErrorEntry[] = [
     { kind: "retry", message: "{reason}" },
     { kind: "not found", status: 404, message: "No bucket named {name}" },
   ];
-  expect(match(entries, new TypeError("fetch failed"))).toBeUndefined();
+  expect(findErrorEntry(entries, new TypeError("fetch failed"))).toBeUndefined();
   expect(
-    match(
+    findErrorEntry(
       entries,
       Object.assign(new Error("No bucket named b"), { code: undefined }),
     ),
   ).toBeUndefined();
-  expect(match(entries, text(404, "No bucket named b"))?.kind).toBe(
+  expect(findErrorEntry(entries, text(404, "No bucket named b"))?.kind).toBe(
     "not found",
   );
-  expect(match(entries, text(500, "No bucket named b"))?.kind).toBe("retry");
+  expect(findErrorEntry(entries, text(500, "No bucket named b"))?.kind).toBe("retry");
 });
 
 test("an AwsError matches by its code and status", () => {
   const error = aws("ServiceUnavailableException", 503, "Unavailable");
-  expect(match(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
+  expect(findErrorEntry(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
   // The SDK's error gives its code in `name` and its status in `$metadata`,
   // which match doesn't read.
   expect(
-    match(
+    findErrorEntry(
       logGroup.PutRetentionPolicy,
       Object.assign(new Error("Unavailable"), {
         name: "ServiceUnavailableException",
@@ -146,9 +147,9 @@ test("an AwsError matches by its code and status", () => {
 
 test("a value that isn't an error object matches nothing", () => {
   expect(
-    match(logGroup.PutRetentionPolicy, "ServiceUnavailableException"),
+    findErrorEntry(logGroup.PutRetentionPolicy, "ServiceUnavailableException"),
   ).toBeUndefined();
-  expect(match(logGroup.PutRetentionPolicy, null)).toBeUndefined();
+  expect(findErrorEntry(logGroup.PutRetentionPolicy, null)).toBeUndefined();
 });
 
 test("an error that a field's refusal describes matches the refusal's entry", () => {
@@ -157,7 +158,7 @@ test("an error that a field's refusal describes matches the refusal's entry", ()
     10061,
     "Invalid Lifecycle Configuration: Rule IDs must be unique.",
   );
-  expect(match(bucket.putBucketLifecycle, unique)).toEqual({
+  expect(findErrorEntry(bucket.putBucketLifecycle, unique)).toEqual({
     kind: "invalid input",
     code: "10061",
     status: 400,
@@ -169,13 +170,13 @@ test("an error that a field's refusal describes matches the refusal's entry", ()
     400,
     "Invalid retention value. Valid values are: [1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653]",
   );
-  expect(match(logGroup.PutRetentionPolicy, retention)).toMatchObject({
+  expect(findErrorEntry(logGroup.PutRetentionPolicy, retention)).toMatchObject({
     kind: "invalid input",
     message: retention.message,
   });
   // The entry in errors has no message, so it still matches the error on a
   // call that the refusal doesn't name.
-  expect(match(logGroup.CreateLogGroup, retention)).toEqual({
+  expect(findErrorEntry(logGroup.CreateLogGroup, retention)).toEqual({
     kind: "invalid input",
     code: "InvalidParameterException",
     status: 400,

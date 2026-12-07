@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { type BlueprintError, match } from "@notation/blueprints-core";
+import type { ErrorEntry } from "@notation/blueprints-core";
+import { findErrorEntry } from "@notation/blueprints-core/internal";
 import {
   call,
   CloudflareError,
@@ -101,8 +102,8 @@ async function answer(promise: Promise<unknown>) {
   const settled = await settle(promise);
   if (settled.ok) return settled.body;
   const { error } = settled;
-  const entry = match(
-    entries.map(([entry]) => entry as BlueprintError),
+  const entry = findErrorEntry(
+    entries.map(([entry]) => entry as ErrorEntry),
     error,
   );
   const Class = entries.find(([e]) => e === entry)?.[1];
@@ -169,7 +170,7 @@ const noSuchBucket = {
 };
 
 // The entries that the calls fail with, and the class of each one's kind.
-const entries: [Omit<BlueprintError, "kind">, typeof CloudflareError][] = [
+const entries: [Omit<ErrorEntry, "kind">, typeof CloudflareError][] = [
   [notWellFormed, CloudflareInvalidInputError],
   [badUpstream, CloudflareInvalidInputError],
   [badR2, CloudflareInvalidInputError],

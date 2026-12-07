@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from "vitest";
 import {
-  type BlueprintError,
+  type ErrorEntry,
   type ClientMethod,
   type ErrorMetadata,
   errorMetadata,
@@ -41,7 +41,7 @@ class ProviderError extends Error {
   constructor(
     message: string,
     readonly metadata?: ErrorMetadata,
-    readonly matched?: BlueprintError,
+    readonly matched?: ErrorEntry,
     call = DELETE,
   ) {
     super(message);
@@ -235,7 +235,7 @@ test("a client method or a value that isn't an object matches nothing", () => {
 
 test("matchError narrows to the errors of the calls it is given", () => {
   const error: unknown = new Error();
-  expectTypeOf(matchError(error)).toEqualTypeOf<BlueprintError | undefined>();
+  expectTypeOf(matchError(error)).toEqualTypeOf<ErrorEntry | undefined>();
   expectTypeOf(matchError(error, deleteBucket)).toEqualTypeOf<
     typeof notFound | typeof notEmpty | undefined
   >();
@@ -264,7 +264,7 @@ test("a client method carries its input, output and errors in its type", () => {
 test("matchError accepts and narrows the client method of another copy of the package", () => {
   // The ClientMethod declaration of another copy, such as one that a provider
   // package resolves to.
-  interface OtherClientMethod<Input, Output, Errors extends BlueprintError> {
+  interface OtherClientMethod<Input, Output, Errors extends ErrorEntry> {
     (input: Input): Promise<Output>;
     readonly "@notation/blueprints-core/call/v1": string;
     readonly "@notation/blueprints-core/errors"?: Errors;

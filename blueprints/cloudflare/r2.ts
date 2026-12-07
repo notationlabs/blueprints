@@ -1,6 +1,6 @@
 // Generated from the blueprints of cloudflare/r2 by `pok generate`. Do not edit.
 
-import type { BlueprintError } from "@notation/blueprints-core";
+import type { ErrorEntry } from "@notation/blueprints-core";
 import { CloudflareClient, method } from "./client.ts";
 import type * as bucket from "./r2/bucket.ts";
 import type * as customDomain from "./r2/custom-domain.ts";
@@ -870,7 +870,7 @@ const errors = {
       message: "The specified bucket does not exist.",
     },
   ],
-} as const satisfies Record<string, readonly BlueprintError[]>;
+} as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
 

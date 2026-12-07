@@ -28,7 +28,7 @@ import {
   DescribeResourcePoliciesCommand,
   DeleteResourcePolicyCommand,
 } from "@aws-sdk/client-cloudwatch-logs";
-import type { BlueprintError } from "@notation/blueprints-core";
+import type { ErrorEntry } from "@notation/blueprints-core";
 import { AwsClient, type ClientOptions, serviceMethod } from "./client.ts";
 import type * as logGroup from "./log-group.ts";
 
@@ -1272,7 +1272,7 @@ const errors = {
     { kind: "retry", code: "ThrottlingException", message: "Rate exceeded" },
     { kind: "retry", code: "ServiceUnavailableException" },
   ],
-} as const satisfies Record<string, readonly BlueprintError[]>;
+} as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
 

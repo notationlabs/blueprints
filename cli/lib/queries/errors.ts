@@ -1,11 +1,11 @@
 import type {
   Blueprint,
   Call,
-  Error as BlueprintError,
+  Error as SchemaError,
   ErrorRef,
   Field,
 } from "../../../schema/index.d.ts";
-import type { BlueprintError as ErrorEntry } from "../../../core/match.ts";
+import type { ErrorEntry } from "../../../core/match.ts";
 import { asArray } from "../../utils/array.ts";
 
 // A reference to an error in `errors`, from another part of the blueprint.
@@ -98,14 +98,14 @@ function placedRefs(blueprint: Blueprint): Placed[] {
   ];
 }
 
-const sameError = (ref: ErrorRef, error: BlueprintError) =>
+const sameError = (ref: ErrorRef, error: SchemaError) =>
   ref.code === error.code && ref.kind === error.kind;
 
 const appliesTo = (calls: string[] | undefined, call: Call) =>
   !calls || calls.includes(call.name);
 
 const entryOf = (
-  error: BlueprintError,
+  error: SchemaError,
   message = error.message,
 ): ErrorEntry => ({
   kind: error.kind,
@@ -116,8 +116,8 @@ const entryOf = (
 });
 
 /**
- * The entries of `errors` for one call, in the order in which `match` prefers
- * them when two match an error equally well:
+ * The entries of `errors` for one call, in the order in which
+ * `findErrorEntry` prefers them when two match an error equally well:
  *
  * 1. The errors that another part of the blueprint, such as a field's
  *    `refuses`, gives a message of its own. Such an entry has the kind and code

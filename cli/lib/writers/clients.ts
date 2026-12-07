@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Blueprint, Call } from "../../../schema/index.d.ts";
-import type { BlueprintError } from "../../../core/match.ts";
+import type { ErrorEntry } from "../../../core/match.ts";
 import { formatAs } from "../../utils/prettier.ts";
 import { type BlueprintFile, readBlueprints } from "../files/blueprints.ts";
 import { type AwsSdk, awsSdk } from "../files/packages.ts";
@@ -138,7 +138,7 @@ type Method = {
   /** The blueprint that lists the call. */
   owner: Blueprint;
   call: Call;
-  errors: BlueprintError[];
+  errors: ErrorEntry[];
 };
 
 // The methods of a service's client, in the order of the blueprints and of
@@ -305,12 +305,12 @@ async function serviceSource(
   );
   const imports = !sdk
     ? [
-        `import type { BlueprintError } from "@notation/blueprints-core";`,
+        `import type { ErrorEntry } from "@notation/blueprints-core";`,
         `import { CloudflareClient, method } from "${client}";`,
       ]
     : [
         `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,
-        `import type { BlueprintError } from "@notation/blueprints-core";`,
+        `import type { ErrorEntry } from "@notation/blueprints-core";`,
         `import { AwsClient, type ClientOptions, serviceMethod } from "${client}";`,
       ];
   const owners = new Set(methods.map((m) => m.owner));
@@ -341,7 +341,7 @@ async function serviceSource(
     [
       "// The errors that the blueprints list for each call. A method looks up",
       "// the error that its call throws in them.",
-      `const errors = { ${errorGroups.join("\n")} } as const satisfies Record<string, readonly BlueprintError[]>;`,
+      `const errors = { ${errorGroups.join("\n")} } as const satisfies Record<string, readonly ErrorEntry[]>;`,
     ].join("\n"),
     "type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];",
     written.flatMap((w) => w.types).join("\n\n"),

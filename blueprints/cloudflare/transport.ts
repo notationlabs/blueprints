@@ -1,10 +1,13 @@
 import {
-  type BlueprintError,
+  type ErrorEntry,
   type ErrorKind,
   type HttpCallMetadata,
-  match,
 } from "@notation/blueprints-core";
-import { brandError, markError } from "@notation/blueprints-core/internal";
+import {
+  brandError,
+  findErrorEntry,
+  markError,
+} from "@notation/blueprints-core/internal";
 
 const BASE_URL = "https://api.cloudflare.com/client/v4";
 
@@ -75,7 +78,7 @@ export interface CallOptions {
    * the entry that Cloudflare's answer matches, such as
    * {@link CloudflareNotFoundError}, with the entry as `matched`.
    */
-  errors?: readonly BlueprintError[];
+  errors?: readonly ErrorEntry[];
 }
 
 /** An entry of the `errors` or `messages` list of Cloudflare's answer. */
@@ -136,7 +139,7 @@ interface CloudflareErrorDetails {
   status?: number;
   code?: string;
   body?: unknown;
-  matched?: BlueprintError;
+  matched?: ErrorEntry;
 }
 
 /**
@@ -168,7 +171,7 @@ export class CloudflareError extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
   readonly body: unknown;
-  readonly matched: BlueprintError | undefined;
+  readonly matched: ErrorEntry | undefined;
   readonly metadata: HttpCallMetadata;
 
   constructor(details: CloudflareErrorDetails, options?: ErrorOptions) {
@@ -485,7 +488,7 @@ export async function call<Output = Envelope>(
     if (!response.ok || refused) {
       const { status } = response;
       const { code, message } = answerOf(status, body);
-      const matched = match(options.errors ?? [], { code, status, message });
+      const matched = findErrorEntry(options.errors ?? [], { code, status, message });
       const Class = kindClasses[matched?.kind ?? "unknown"];
       throw new Class({
         call: name,

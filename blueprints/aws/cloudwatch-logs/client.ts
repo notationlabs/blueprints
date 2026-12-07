@@ -12,13 +12,13 @@
 
 import {
   type AwsCallMetadata,
-  type BlueprintError,
+  type ErrorEntry,
   type ErrorKind,
-  match,
 } from "@notation/blueprints-core";
 import {
   brandError,
   clientMethod,
+  findErrorEntry,
   markError,
 } from "@notation/blueprints-core/internal";
 
@@ -101,7 +101,7 @@ interface AwsErrorDetails {
   message: string;
   status?: number;
   code?: string;
-  matched?: BlueprintError;
+  matched?: ErrorEntry;
 }
 
 /**
@@ -126,7 +126,7 @@ export class AwsError extends Error {
   readonly call: string;
   readonly status: number | undefined;
   readonly code: string | undefined;
-  readonly matched: BlueprintError | undefined;
+  readonly matched: ErrorEntry | undefined;
   readonly metadata: AwsCallMetadata;
 
   constructor(details: AwsErrorDetails, options?: ErrorOptions) {
@@ -231,7 +231,7 @@ const kindClasses: Record<ErrorKind, typeof AwsError> = {
 function failure(
   service: string,
   call: string,
-  errors: readonly BlueprintError[],
+  errors: readonly ErrorEntry[],
   error: unknown,
 ) {
   const e = (typeof error === "object" && error !== null ? error : {}) as {
@@ -252,7 +252,7 @@ function failure(
     );
   }
   const code = String(e.name);
-  const matched = match(errors, { code, status, message });
+  const matched = findErrorEntry(errors, { code, status, message });
   const Class = kindClasses[matched?.kind ?? "unknown"];
   return new Class(
     { service, call, message, status, code, matched },
@@ -270,7 +270,7 @@ function failure(
  */
 export const serviceMethod =
   (service: string) =>
-  <Input, Output, Errors extends BlueprintError>(
+  <Input, Output, Errors extends ErrorEntry>(
     client: AwsClient,
     name: string,
     errors: readonly Errors[],

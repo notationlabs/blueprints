@@ -1,4 +1,4 @@
-import type { BlueprintError } from "./match.ts";
+import type { ErrorEntry } from "./match.ts";
 
 // The keys are strings rather than unique symbols, so that the ClientMethod of
 // one copy of this package is the ClientMethod of another, and so that an
@@ -21,13 +21,13 @@ declare const ERRORS: "@notation/blueprints-core/errors";
  * and the union of the call's blueprint errors in its type, which
  * {@link matchError} narrows to.
  */
-export interface ClientMethod<Input, Output, Errors extends BlueprintError> {
+export interface ClientMethod<Input, Output, Errors extends ErrorEntry> {
   (input: Input): Promise<Output>;
   readonly [CALL]: string;
   readonly [ERRORS]?: Errors;
 }
 
-type AnyClientMethod = ClientMethod<never, unknown, BlueprintError>;
+type AnyClientMethod = ClientMethod<never, unknown, ErrorEntry>;
 
 type ErrorsOf<M> = M extends ClientMethod<never, unknown, infer E> ? E : never;
 
@@ -81,7 +81,7 @@ const isProviderError = (error: unknown): error is ProviderError =>
 // An error of a provider's client that `brandError` gave the identifier of
 // its call.
 type CallError = {
-  readonly matched?: BlueprintError;
+  readonly matched?: ErrorEntry;
   readonly [ERROR_CALL]: string;
 };
 
@@ -121,7 +121,7 @@ export function brandError(error: object, call: string) {
 export function clientMethod<
   Input,
   Output,
-  Errors extends BlueprintError,
+  Errors extends ErrorEntry,
   Options,
 >(
   call: string,
@@ -146,7 +146,7 @@ export function clientMethod<
  * blueprint errors, or when no client's method threw it. It doesn't look at
  * `error.cause`.
  */
-export function matchError(error: unknown): BlueprintError | undefined;
+export function matchError(error: unknown): ErrorEntry | undefined;
 /**
  * Reads the blueprint error that `error` matched, when `call` threw it.
  * Returns undefined when another call threw the error, or the error matched
@@ -168,7 +168,7 @@ export function matchError<const M extends readonly AnyClientMethod[]>(
 export function matchError(
   error: unknown,
   calls?: AnyClientMethod | readonly AnyClientMethod[],
-): BlueprintError | undefined {
+): ErrorEntry | undefined {
   if (!isCallError(error)) return undefined;
   if (calls === undefined) return error.matched;
   const list: readonly AnyClientMethod[] =
