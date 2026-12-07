@@ -38,8 +38,8 @@ function messages(issues: Issue[], value: unknown, base: Path): string[] {
     return [
       `${at}: matches none of its ${issue.errors.length} types`,
       ...issue.errors.flatMap((branch, index) =>
-        messages(branch, value, path).map(
-          (message) => `  type ${index + 1}: ${message}`,
+        messages(branch, value, path).map((message, line) =>
+          line ? `  ${message}` : `  type ${index + 1}: ${message}`,
         ),
       ),
     ];
