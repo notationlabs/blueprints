@@ -18,11 +18,6 @@ function jsonSchema(): JsonObject {
   return { $schema, version, title, description, ...rest };
 }
 
-/** The text of blueprint.schema.json. */
-export async function schemaJson(): Promise<string> {
-  return formatAs(SCHEMA, JSON.stringify(jsonSchema()));
-}
-
 // The types are printed from the JSON schema, which has only the keywords
 // below, rather than from zod's own types, so that the package's consumers
 // don't need zod. A schema's `allOf` holds rules between its properties, which
@@ -92,13 +87,21 @@ function declaration(name: string, schema: JsonObject) {
     : `${docs(schema)}export type ${name} = ${type(schema)};\n`;
 }
 
-// tsc fails when the printed types don't take the values that zod's take.
+// tsc fails when the printed types don't take the values that zod's take, or
+// when one has an optional property that the other doesn't. Taking the same
+// values leaves out optional properties, so `Same` also compares the types
+// with every property made required. tsc's strict equality would do both, but
+// it tells apart identical object types, such as an object literal and an
+// alias of the same object, when they're inside an array of a property.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-true satisfies Same<Blueprint, z.infer<typeof blueprint>>;
+type Filled<T> = T extends object ? { [K in keyof T]-?: Filled<T[K]> } : T;
+type Zod = z.infer<typeof blueprint>;
+true satisfies Same<Blueprint, Zod>;
+true satisfies Same<Filled<Blueprint>, Filled<Zod>>;
 
 /** The text of index.d.ts: a type for the blueprint and each definition. */
-export async function schemaTypes(): Promise<string> {
-  const { $defs = {}, ...root } = jsonSchema();
+function schemaTypes(schema: JsonObject): Promise<string> {
+  const { $defs = {}, ...root } = schema;
   const types = [
     "/* Generated from schema/blueprint.ts by `pok schema`. */\n",
     declaration(root.title, root),
@@ -107,4 +110,13 @@ export async function schemaTypes(): Promise<string> {
     ),
   ];
   return formatAs(TYPES, types.join("\n"));
+}
+
+/** The files that `pok schema` writes, with their text. */
+export async function schemaFiles() {
+  const schema = jsonSchema();
+  return [
+    { file: SCHEMA, text: await formatAs(SCHEMA, JSON.stringify(schema)) },
+    { file: TYPES, text: await schemaTypes(schema) },
+  ];
 }
