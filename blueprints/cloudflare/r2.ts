@@ -887,7 +887,7 @@ export type CreateBucketInput = {
 export type CreateBucketOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     name: string;
     creation_date: string;
@@ -909,7 +909,7 @@ export type PutBucketInput = {
 export type PutBucketOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     name: string;
     creation_date: string;
@@ -930,7 +930,7 @@ export type GetBucketInput = {
 export type GetBucketOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     name: string;
     creation_date: string;
@@ -952,7 +952,7 @@ export type UpdateBucketInput = {
 export type UpdateBucketOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     name: string;
     creation_date: string;
@@ -973,7 +973,7 @@ export type DeleteBucketInput = {
 export type DeleteBucketOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: Record<string, unknown>;
 };
 
@@ -991,7 +991,7 @@ export type ListBucketsInput = {
 export type ListBucketsOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: { buckets: Array<{ name: string; creation_date: string }> };
   result_info: { cursor?: string; per_page?: number; total_count: number };
 };
@@ -1017,7 +1017,7 @@ export type PutBucketCorsInput = {
 export type PutBucketCorsOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: Record<string, unknown>;
 };
 
@@ -1032,7 +1032,7 @@ export type GetBucketCorsInput = {
 export type GetBucketCorsOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     rules?: Array<{
       id?: string;
@@ -1058,7 +1058,7 @@ export type DeleteBucketCorsInput = {
 export type DeleteBucketCorsOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: Record<string, unknown>;
 };
 
@@ -1099,7 +1099,7 @@ export type PutBucketLifecycleInput = {
 export type PutBucketLifecycleOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: Record<string, unknown>;
 };
 
@@ -1114,7 +1114,7 @@ export type GetBucketLifecycleInput = {
 export type GetBucketLifecycleOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     rules: Array<{
       id: string;
@@ -1166,7 +1166,7 @@ export type PutBucketLockInput = {
 export type PutBucketLockOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: { rules: Array<Record<string, unknown>> };
 };
 
@@ -1181,7 +1181,7 @@ export type GetBucketLockInput = {
 export type GetBucketLockOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     rules: Array<{
       id: string;
@@ -1207,7 +1207,7 @@ export type DeleteBucketLockInput = {
 export type DeleteBucketLockOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: Record<string, unknown>;
 };
 
@@ -1223,7 +1223,7 @@ export type PutManagedDomainInput = {
 export type PutManagedDomainOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: { enabled: boolean; domain: string; bucketId: string };
 };
 
@@ -1238,7 +1238,7 @@ export type GetManagedDomainInput = {
 export type GetManagedDomainOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: { enabled: boolean; domain: string; bucketId: string };
 };
 
@@ -1254,7 +1254,7 @@ export type PutLocalUploadsInput = {
 export type PutLocalUploadsOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: Record<string, unknown>;
 };
 
@@ -1301,7 +1301,7 @@ export type PutSippyInput = {
 export type PutSippyOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     enabled: boolean;
     source?: {
@@ -1331,7 +1331,7 @@ export type GetSippyInput = {
 export type GetSippyOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     enabled: boolean;
     source?: {
@@ -1361,7 +1361,7 @@ export type DeleteSippyInput = {
 export type DeleteSippyOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: { enabled: boolean };
 };
 
@@ -1381,7 +1381,7 @@ export type CreateCustomDomainInput = {
 export type CreateCustomDomainOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     domain: string;
     enabled: boolean;
@@ -1403,7 +1403,7 @@ export type GetCustomDomainInput = {
 export type GetCustomDomainOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     domain: string;
     enabled: boolean;
@@ -1429,7 +1429,7 @@ export type ListCustomDomainsInput = {
 export type ListCustomDomainsOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     domains: Array<{
       domain: string;
@@ -1461,7 +1461,7 @@ export type UpdateCustomDomainInput = {
 export type UpdateCustomDomainOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: {
     domain: string;
     enabled: boolean;
@@ -1482,7 +1482,7 @@ export type DeleteCustomDomainInput = {
 export type DeleteCustomDomainOutput = {
   success: boolean;
   errors: Array<{ code: number; message: string }>;
-  messages: Array<Record<string, unknown>>;
+  messages: Array<{ code: number; message: string }>;
   result: { domain: string };
 };
 
