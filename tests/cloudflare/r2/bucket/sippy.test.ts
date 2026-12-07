@@ -10,7 +10,7 @@ import {
 } from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutSippyInput } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, r2, removeBucket, settle } from "./helpers";
+import { accountId, bucketName, ok, r2, removeBucket, settle } from "./helpers";
 import {
   addCleanup,
   cleanUp,
@@ -369,7 +369,8 @@ test("PUT refuses a request that leaves out a required property, and ignores unk
     bucket: source.bucket,
   });
   // The client sends only the source and the destination, so the test sends
-  // the unknown top-level property itself.
+  // the unknown top-level property itself. The transport returns the whole
+  // answer.
   expect(
     await call("PUT /accounts/{account_id}/r2/buckets/{bucket_name}/sippy", {
       path: { account_id: accountId, bucket_name: name },
@@ -379,7 +380,7 @@ test("PUT refuses a request that leaves out a required property, and ignores unk
         unknown: "x",
       },
     }),
-  ).toEqual(expected);
+  ).toEqual(ok(expected));
   expect(await del()).toEqual(off);
 });
 
