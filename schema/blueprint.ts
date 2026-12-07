@@ -259,7 +259,11 @@ const error = z
       { kind: otherErrorKind, ...errorFields },
       {
         error: (issue) =>
-          issue.code === "unrecognized_keys" && issue.keys.includes("reason")
+          // zod's own message names every unknown key, so it stays when
+          // there's another.
+          issue.code === "unrecognized_keys" &&
+          issue.keys.length === 1 &&
+          issue.keys[0] === "reason"
             ? "Only an error of kind `refused` has a `reason`."
             : undefined,
       },
