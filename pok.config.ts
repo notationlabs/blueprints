@@ -3,9 +3,10 @@ import { release } from "pok-plugins";
 import { providerPackageDirs, readPackage } from "./cli/lib/files/packages.ts";
 
 // The build of a package that depends on another package of the workspace
-// runs `pok deps-published`. It fails when the version that the package
-// depends on isn't on the registry, because pok doesn't order the groups.
-// Release the schema, then core, then the providers.
+// runs `pok deps-published`, which fails when the version that the package
+// depends on isn't on the registry. `pok publish` releases the groups in the
+// order they're listed here, so list the schema, then core, then the
+// providers.
 //
 // The group of the package in `dir`, keyed by the package's name without
 // `@notation/blueprints-`, such as `aws-cloudwatch-logs`.
