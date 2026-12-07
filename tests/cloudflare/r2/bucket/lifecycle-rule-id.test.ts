@@ -1,17 +1,20 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers";
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const name = bucketName("lc-rule-id");
 const bucket = { account_id: accountId, bucket_name: name };
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
@@ -31,41 +34,37 @@ function rule(
 }
 
 async function ids() {
-  return (await getBucketLifecycle(bucket)).result.rules.map((r) => r.id);
+  return (await r2.getBucketLifecycle(bucket)).rules.map((r) => r.id);
 }
 
 async function accepted(...sent: string[]) {
-  const put = await putBucketLifecycle({
+  const put = await r2.putBucketLifecycle({
     ...bucket,
     rules: sent.map((id, i) => rule(id, `p${i}/`)),
   });
-  expect(put).toMatchObject({ success: true });
+  expect(put).toEqual({});
 }
 
-function refusal(message: string) {
-  return {
-    status: 400,
-    body: expect.objectContaining({
-      success: false,
-      errors: [{ code: 10061, message }],
-    }),
-  };
-}
-
-const tooLong = refusal(
-  "Invalid Lifecycle Configuration: Rule IDs must be at most 255 characters.",
-);
+const tooLong = {
+  kind: "invalid input",
+  code: "10061",
+  status: 400,
+  message:
+    "Invalid Lifecycle Configuration: Rule IDs must be at most 255 characters.",
+};
 
 test("an empty id is refused with 10061 and the rules are left unchanged", async () => {
   await accepted("keep");
   const put = await failure(
-    putBucketLifecycle({ ...bucket, rules: [rule("")] }),
+    r2.putBucketLifecycle({ ...bucket, rules: [rule("")] }),
   );
-  expect(put).toMatchObject(
-    refusal(
+  expectError(put, CloudflareInvalidInputError, {
+    kind: "invalid input",
+    code: "10061",
+    status: 400,
+    message:
       "Invalid Bucket Lifecycle Rule Configuration: Rule IDs must not be empty.",
-    ),
-  );
+  });
   expect(await ids()).toEqual(["keep"]);
 });
 
@@ -102,9 +101,9 @@ test("an id of 255 characters is accepted and one of 256 is refused", async () =
 
   for (const n of [256, 1000, 1024, 1025]) {
     const put = await failure(
-      putBucketLifecycle({ ...bucket, rules: [rule("x".repeat(n))] }),
+      r2.putBucketLifecycle({ ...bucket, rules: [rule("x".repeat(n))] }),
     );
-    expect(put).toMatchObject(tooLong);
+    expectError(put, CloudflareInvalidInputError, tooLong);
   }
   expect(await ids()).toEqual([max]);
 });
@@ -122,9 +121,9 @@ test("the length limit counts UTF-16 code units, not bytes or code points", asyn
 
   for (const id of ["é".repeat(256), "😀".repeat(128)]) {
     const put = await failure(
-      putBucketLifecycle({ ...bucket, rules: [rule(id)] }),
+      r2.putBucketLifecycle({ ...bucket, rules: [rule(id)] }),
     );
-    expect(put).toMatchObject(tooLong);
+    expectError(put, CloudflareInvalidInputError, tooLong);
   }
   expect(await ids()).toEqual([surrogates]);
 });

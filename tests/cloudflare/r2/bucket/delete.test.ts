@@ -1,27 +1,19 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  createBucket,
-  deleteBucket,
-  getBucket,
-  getBucketCors,
-  getBucketLifecycle,
-  getBucketLock,
-  getManagedDomain,
-  getSippy,
-  putBucketCors,
-  putBucketLifecycle,
-  putBucketLock,
-  putManagedDomain,
-  putSippy,
-  type BucketLocation,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+  call,
+  CloudflareNotFoundError,
+  CloudflarePreconditionError,
+  CloudflareUnavailableError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import type { BucketLocation } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
   putObject,
+  r2,
   removeBucket,
   settle,
 } from "./helpers";
@@ -39,21 +31,25 @@ afterAll(async () => {
 
 async function create(name: string, locationHint?: BucketLocation) {
   created.add(name);
-  return settle(createBucket({ account_id: accountId, name, locationHint }));
+  return settle(r2.createBucket({ account_id: accountId, name, locationHint }));
 }
 
 const on = (name: string) => ({ account_id: accountId, bucket_name: name });
 
 const notFound = {
+  kind: "not found",
+  code: "10006",
   status: 404,
-  body: expect.objectContaining({
-    success: false,
-    errors: [{ code: 10006, message: "The specified bucket does not exist." }],
-  }),
+  message: "The specified bucket does not exist.",
 };
 
-const errorsOf = (body: unknown) =>
-  (body as { errors: { code: number; message: string }[] }).errors;
+const blocked = {
+  kind: "retry",
+  code: "10073",
+  status: 409,
+  message:
+    "Bucket was deleted at {deleted_at}; same-name recreation is blocked until {blocked_until}",
+};
 
 const blockedMessage =
   /^Bucket was deleted at (\S+); same-name recreation is blocked until (\S+)$/;
@@ -62,12 +58,11 @@ const blockedMessage =
 // waits until the time that the refusal names, then polls until create succeeds.
 async function recreateAfterBlock(name: string, locationHint?: BucketLocation) {
   const refused = await failure(
-    createBucket({ account_id: accountId, name, locationHint }),
+    r2.createBucket({ account_id: accountId, name, locationHint }),
   );
-  expect(refused.status).toBe(409);
-  expect(errorsOf(refused.body)).toHaveLength(1);
-  expect(errorsOf(refused.body)[0]!.code).toBe(10073);
-  const match = blockedMessage.exec(errorsOf(refused.body)[0]!.message);
+  expectError(refused, CloudflareUnavailableError, blocked);
+  expect((refused.body as { errors: unknown[] }).errors).toHaveLength(1);
+  const match = blockedMessage.exec(refused.message);
   expect(match).not.toBeNull();
   const deletedAt = Date.parse(match![1]!);
   const blockedUntil = Date.parse(match![2]!);
@@ -79,7 +74,7 @@ async function recreateAfterBlock(name: string, locationHint?: BucketLocation) {
     if (res.ok) {
       return { res: res.body, waitedMs: Date.now() - deletedAt };
     }
-    expect(errorsOf(res.body)[0]!.code).toBe(10073);
+    expectError(res.error, CloudflareUnavailableError, blocked);
     expect(attempt).toBeLessThan(15);
     await sleep(2000);
   }
@@ -89,10 +84,14 @@ test("deleting an empty bucket returns 200 with an empty result, and the bucket 
   const name = bucketName("del-empty");
   expect((await create(name)).ok).toBe(true);
 
-  const res = await deleteBucket(on(name));
-  expect(res).toMatchObject({ success: true, errors: [], result: {} });
+  const res = await r2.deleteBucket(on(name));
+  expect(res).toEqual({});
 
-  expect(await failure(getBucket(on(name)))).toEqual(notFound);
+  expectError(
+    await failure(r2.getBucket(on(name))),
+    CloudflareNotFoundError,
+    notFound,
+  );
 });
 
 test("deleting a bucket that holds an object is refused with 409 10008, and nothing is deleted", async () => {
@@ -100,16 +99,20 @@ test("deleting a bucket that holds an object is refused with 409 10008, and noth
   expect((await create(name)).ok).toBe(true);
   await putObject(name, "k.txt", "hello");
 
-  const res = await failure(deleteBucket(on(name)));
-  expect(res.status).toBe(409);
-  expect(errorsOf(res.body)).toEqual([
-    {
-      code: 10008,
-      message: `The bucket you tried to delete (${name}) is not empty (account ${accountId}).`,
-    },
-  ]);
+  const error = await failure(r2.deleteBucket(on(name)));
+  expectError(error, CloudflarePreconditionError, {
+    kind: "refused",
+    code: "10008",
+    status: 409,
+    message:
+      "The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).",
+    callMayHaveApplied: false,
+  });
+  expect(error.message).toBe(
+    `The bucket you tried to delete (${name}) is not empty (account ${accountId}).`,
+  );
 
-  await getBucket(on(name));
+  await r2.getBucket(on(name));
   const list = await call<{ result: { key: string }[] }>(
     "GET /accounts/{account_id}/r2/buckets/{bucket_name}/objects",
     { path: on(name) },
@@ -118,32 +121,38 @@ test("deleting a bucket that holds an object is refused with 409 10008, and noth
 });
 
 test("deleting a bucket that doesn't exist, or was just deleted, returns 404 10006", async () => {
-  expect(await failure(deleteBucket(on(bucketName("del-none"))))).toEqual(
+  expectError(
+    await failure(r2.deleteBucket(on(bucketName("del-none")))),
+    CloudflareNotFoundError,
     notFound,
   );
 
   const name = bucketName("del-twice");
   expect((await create(name)).ok).toBe(true);
-  await deleteBucket(on(name));
-  expect(await failure(deleteBucket(on(name)))).toEqual(notFound);
+  await r2.deleteBucket(on(name));
+  expectError(
+    await failure(r2.deleteBucket(on(name))),
+    CloudflareNotFoundError,
+    notFound,
+  );
 });
 
 // This is the only test that waits out the 60-second block on a deleted name.
 test("a deleted name can be created again only after 60 seconds; the new bucket keeps the old location, and has the default CORS, lifecycle, lock, r2.dev and Sippy settings", async () => {
   const name = bucketName("del-reuse");
   created.add(name);
-  const first = await createBucket({
+  const first = await r2.createBucket({
     account_id: accountId,
     name,
     locationHint: "APAC",
   });
-  expect(first.result.location).toBe("APAC");
+  expect(first.location).toBe("APAC");
 
-  await putBucketCors({
+  await r2.putBucketCors({
     ...on(name),
     rules: [{ allowed: { methods: ["GET"], origins: ["*"] } }],
   });
-  await putBucketLifecycle({
+  await r2.putBucketLifecycle({
     ...on(name),
     rules: [
       {
@@ -156,7 +165,7 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
       },
     ],
   });
-  await putBucketLock({
+  await r2.putBucketLock({
     ...on(name),
     rules: [
       {
@@ -167,14 +176,14 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
       },
     ],
   });
-  const managed = await putManagedDomain({ ...on(name), enabled: true });
-  expect(managed.result.enabled).toBe(true);
-  const firstDomain = managed.result.domain;
-  const firstBucketId = managed.result.bucketId;
+  const managed = await r2.putManagedDomain({ ...on(name), enabled: true });
+  expect(managed.enabled).toBe(true);
+  const firstDomain = managed.domain;
+  const firstBucketId = managed.bucketId;
 
   const source = await createS3Source();
-  const r2 = await createR2Credentials(name);
-  const sippy = await putSippy({
+  const credentials = await createR2Credentials(name);
+  const sippy = await r2.putSippy({
     ...on(name),
     source: {
       provider: "aws",
@@ -185,31 +194,32 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
     },
     destination: {
       provider: "r2",
-      accessKeyId: r2.accessKeyId,
-      secretAccessKey: r2.secretAccessKey,
+      accessKeyId: credentials.accessKeyId,
+      secretAccessKey: credentials.secretAccessKey,
     },
   });
-  expect(sippy.result.enabled).toBe(true);
+  expect(sippy.enabled).toBe(true);
 
-  const res = await deleteBucket(on(name));
-  expect(res).toMatchObject({ success: true, result: {} });
+  const res = await r2.deleteBucket(on(name));
+  expect(res).toEqual({});
 
   // The create during the block and the create after it send another hint.
   const { res: second, waitedMs } = await recreateAfterBlock(name, "WNAM");
-  expect(second.success).toBe(true);
   expect(waitedMs).toBeGreaterThanOrEqual(60_000);
   expect(waitedMs).toBeLessThan(90_000);
-  expect(second.result.location).toBe("APAC");
-  expect((await getBucket(on(name))).result.location).toBe("APAC");
+  expect(second.location).toBe("APAC");
+  expect((await r2.getBucket(on(name))).location).toBe("APAC");
 
-  const cors2 = await failure(getBucketCors(on(name)));
-  expect(cors2.status).toBe(404);
-  expect(errorsOf(cors2.body)).toEqual([
-    { code: 10059, message: "The CORS configuration does not exist." },
-  ]);
+  const cors2 = await failure(r2.getBucketCors(on(name)));
+  expectError(cors2, CloudflarePreconditionError, {
+    kind: "refused",
+    code: "10059",
+    status: 404,
+    message: "The CORS configuration does not exist.",
+  });
 
-  const lifecycle2 = await getBucketLifecycle(on(name));
-  expect(lifecycle2.result.rules).toEqual([
+  const lifecycle2 = await r2.getBucketLifecycle(on(name));
+  expect(lifecycle2.rules).toEqual([
     {
       id: "Default Multipart Abort Rule",
       enabled: true,
@@ -222,14 +232,14 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
 
   // The lock rules are deleted with the bucket. Until 2026-11-29 they were
   // kept, and the new bucket had them.
-  const lock2 = await getBucketLock(on(name));
-  expect(lock2.result.rules).toEqual([]);
+  const lock2 = await r2.getBucketLock(on(name));
+  expect(lock2.rules).toEqual([]);
 
-  const managed2 = await getManagedDomain(on(name));
-  expect(managed2.result.enabled).toBe(false);
-  expect(managed2.result.bucketId).not.toBe(firstBucketId);
-  expect(managed2.result.domain).not.toBe(firstDomain);
+  const managed2 = await r2.getManagedDomain(on(name));
+  expect(managed2.enabled).toBe(false);
+  expect(managed2.bucketId).not.toBe(firstBucketId);
+  expect(managed2.domain).not.toBe(firstDomain);
 
-  const sippy2 = await getSippy(on(name));
-  expect(sippy2.result).toEqual({ enabled: false });
+  const sippy2 = await r2.getSippy(on(name));
+  expect(sippy2).toEqual({ enabled: false });
 });

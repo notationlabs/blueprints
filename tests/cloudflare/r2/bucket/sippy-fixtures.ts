@@ -19,7 +19,8 @@ import {
   S3Client,
   type BucketLocationConstraint,
 } from "@aws-sdk/client-s3";
-import { accountId, type BucketJurisdiction } from "./helpers";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId } from "./helpers";
 
 const region = process.env.AWS_REGION!;
 const adminCredentials = {

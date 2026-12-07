@@ -1,18 +1,18 @@
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  createBucket,
-  getBucket,
-  putBucket,
-  updateBucket,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+  call,
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
   putObject,
+  r2,
   removeBucket,
-} from "./helpers.js";
+} from "./helpers";
 
 const created: string[] = [];
 
@@ -26,14 +26,16 @@ const on = (bucket_name: string) => ({ account_id: accountId, bucket_name });
 
 // Sends a storage class header that the types refuse, or none.
 function patchStorageClass(name: string, storageClass?: string) {
-  return call(`PATCH ${BUCKET}`, {
-    path: on(name),
-    header: { "cf-r2-storage-class": storageClass },
-  });
+  return r2.updateBucket({
+    ...on(name),
+    "cf-r2-storage-class": storageClass,
+  } as never);
 }
 
 const invalidStorageClass = {
-  code: 10062,
+  kind: "invalid input",
+  code: "10062",
+  status: 400,
   message: "The storage class specified is not valid.",
 };
 
@@ -41,21 +43,21 @@ test("a bucket created with InfrequentAccess reports it on create and GET", asyn
   const name = bucketName("sc-create");
   created.push(name);
 
-  const bucket = await createBucket({
+  const bucket = await r2.createBucket({
     account_id: accountId,
     name,
     storageClass: "InfrequentAccess",
   });
-  expect(bucket.result.storage_class).toBe("InfrequentAccess");
+  expect(bucket.storage_class).toBe("InfrequentAccess");
 
-  const read = await getBucket(on(name));
-  expect(read.result.storage_class).toBe("InfrequentAccess");
+  const read = await r2.getBucket(on(name));
+  expect(read.storage_class).toBe("InfrequentAccess");
 });
 
 test("PATCH changes the storage class, refuses bad headers, and sets the class of new objects", async () => {
   const name = bucketName("sc-patch");
   created.push(name);
-  const create = await createBucket({
+  const create = await r2.createBucket({
     account_id: accountId,
     name,
     storageClass: "InfrequentAccess",
@@ -64,32 +66,34 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
   const before = await putObject(name, "before.txt", "x");
   expect(before.result.storage_class).toBe("InfrequentAccess");
 
-  const patched = await updateBucket({
+  const patched = await r2.updateBucket({
     ...on(name),
     "cf-r2-storage-class": "Standard",
   });
-  expect(patched.result).toEqual({
+  expect(patched).toEqual({
     name,
-    creation_date: create.result.creation_date,
-    location: create.result.location,
+    creation_date: create.creation_date,
+    location: create.location,
     storage_class: "Standard",
     jurisdiction: "default",
   });
-  const afterPatch = await getBucket(on(name));
-  expect(afterPatch.result.storage_class).toBe("Standard");
+  const afterPatch = await r2.getBucket(on(name));
+  expect(afterPatch.storage_class).toBe("Standard");
 
   for (const value of [undefined, "Glacier", "standard"]) {
-    const refused = await failure(patchStorageClass(name, value));
-    expect(refused.status).toBe(400);
-    expect(refused.body).toMatchObject({ errors: [invalidStorageClass] });
+    expectError(
+      await failure(patchStorageClass(name, value)),
+      CloudflareInvalidInputError,
+      invalidStorageClass,
+    );
   }
-  const afterRefusals = await getBucket(on(name));
-  expect(afterRefusals.result.storage_class).toBe("Standard");
+  const afterRefusals = await r2.getBucket(on(name));
+  expect(afterRefusals.storage_class).toBe("Standard");
 
   const standard = await putObject(name, "standard.txt", "x");
   expect(standard.result.storage_class).toBe("Standard");
 
-  await updateBucket({
+  await r2.updateBucket({
     ...on(name),
     "cf-r2-storage-class": "InfrequentAccess",
   });
@@ -115,54 +119,55 @@ test("create refuses a storageClass outside Standard and InfrequentAccess", asyn
     const name = bucketName("sc-bad");
     created.push(name);
     const res = await failure(
-      call("POST /accounts/{account_id}/r2/buckets", {
-        path: { account_id: accountId },
-        body: { name, storageClass },
-      }),
+      r2.createBucket({ account_id: accountId, name, storageClass } as never),
     );
-    expect(res.status).toBe(400);
     // The body is valid JSON; the refusal names the JSON, not the storage class.
-    expect(res.body).toMatchObject({
-      errors: [
-        { code: 10040, message: "The JSON you provided was not well formed." },
-      ],
+    expectError(res, CloudflareInvalidInputError, {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
     });
-    expect((await failure(getBucket(on(name)))).status).toBe(404);
+    expect(await failure(r2.getBucket(on(name)))).toBeInstanceOf(
+      CloudflareNotFoundError,
+    );
   }
 });
 
 test("PUT by name with cf-r2-storage-class creates a bucket with that class", async () => {
   const name = bucketName("sc-put");
   created.push(name);
-  const res = await putBucket({
+  const res = await r2.putBucket({
     ...on(name),
     "cf-r2-storage-class": "InfrequentAccess",
   });
-  expect(res.result).toMatchObject({
+  expect(res).toMatchObject({
     name,
     storage_class: "InfrequentAccess",
     jurisdiction: "default",
   });
-  expect(Object.keys(res.result).sort()).toEqual([
+  expect(Object.keys(res).sort()).toEqual([
     "creation_date",
     "jurisdiction",
     "location",
     "name",
     "storage_class",
   ]);
-  const read = await getBucket(on(name));
-  expect(read.result.storage_class).toBe("InfrequentAccess");
+  const read = await r2.getBucket(on(name));
+  expect(read.storage_class).toBe("InfrequentAccess");
 });
 
 test("PATCH on a bucket that does not exist is refused with 404", async () => {
   const res = await failure(
-    updateBucket({
+    r2.updateBucket({
       ...on(bucketName("sc-none")),
       "cf-r2-storage-class": "Standard",
     }),
   );
-  expect(res.status).toBe(404);
-  expect(res.body).toMatchObject({
-    errors: [{ code: 10006, message: "The specified bucket does not exist." }],
+  expectError(res, CloudflareNotFoundError, {
+    kind: "not found",
+    code: "10006",
+    status: 404,
+    message: "The specified bucket does not exist.",
   });
 });

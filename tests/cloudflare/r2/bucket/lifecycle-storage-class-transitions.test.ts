@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, failure, removeBucket } from "./helpers";
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const name = bucketName("lc-sct");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -47,7 +50,7 @@ const deleteAfterOneDay: Partial<Rule> = {
 const baseline = rule([age(5184000)], deleteAfterOneDay);
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
@@ -55,34 +58,31 @@ afterAll(async () => {
 });
 
 function put(r: Rule) {
-  return putBucketLifecycle({ ...bucket, rules: [r] });
+  return r2.putBucketLifecycle({ ...bucket, rules: [r] });
 }
 
 async function rules() {
-  return (await getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).rules;
 }
 
-const accepted = { success: true, result: {} };
+const accepted = {};
 
 const malformed = {
+  kind: "invalid input",
+  code: "10040",
   status: 400,
-  body: expect.objectContaining({
-    success: false,
-    errors: [
-      { code: 10040, message: "The JSON you provided was not well formed." },
-    ],
-  }),
+  message: "The JSON you provided was not well formed.",
 };
 
 test("a rule with one storage class transition is accepted and stored as sent", async () => {
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
   expect(await rules()).toEqual([baseline]);
 
   const byDate = rule([date("2030-01-01T00:00:00Z")]);
-  expect(await put(byDate)).toMatchObject(accepted);
+  expect(await put(byDate)).toEqual(accepted);
   expect(await rules()).toEqual([rule([date("2030-01-01T00:00:00.000Z")])]);
 
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
 });
 
 test.each([
@@ -100,9 +100,11 @@ test.each([
 ])(
   "a rule with %s is refused as malformed and leaves the rules unchanged",
   async (_, transitions) => {
-    expect(
+    expectError(
       await failure(put(rule(transitions, deleteAfterOneDay))),
-    ).toMatchObject(malformed);
+      CloudflareInvalidInputError,
+      malformed,
+    );
     expect(await rules()).toEqual([baseline]);
   },
 );
@@ -113,25 +115,27 @@ test.each([10, 100, 1000])(
     const transitions = Array.from({ length: n }, (_, i) =>
       age(86400 * (i + 1)),
     );
-    expect(
+    expectError(
       await failure(put(rule(transitions, deleteAfterOneDay))),
-    ).toMatchObject(malformed);
+      CloudflareInvalidInputError,
+      malformed,
+    );
     expect(await rules()).toEqual([baseline]);
   },
 );
 
 test("an empty list next to a delete transition is accepted and GET returns the empty list", async () => {
   const sent = rule([], deleteAfterOneDay);
-  expect(await put(sent)).toMatchObject(accepted);
+  expect(await put(sent)).toEqual(accepted);
   expect(await rules()).toEqual([sent]);
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
 });
 
 // A rule with no transition key at all is refused with 10061, but an empty
 // storageClassTransitions list counts as a transition.
 test("an empty list as the only transition is accepted and stored", async () => {
   const sent = rule([]);
-  expect(await put(sent)).toMatchObject(accepted);
+  expect(await put(sent)).toEqual(accepted);
   expect(await rules()).toEqual([sent]);
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
 });

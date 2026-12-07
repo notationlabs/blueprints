@@ -1,20 +1,12 @@
 import { test, expect, afterAll } from "vitest";
 import { setTimeout as sleep } from "node:timers/promises";
-import {
-  createBucket,
-  getBucket,
-  getBucketCors,
-  getBucketLifecycle,
-  getBucketLock,
-  getLocalUploads,
-  getManagedDomain,
-  listBuckets,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   accountId,
   bucketName,
-  errorsOf,
+  expectError,
   failure,
+  r2,
   removeBucket,
   settle,
 } from "./helpers.js";
@@ -59,25 +51,26 @@ async function poll(
   }
 }
 
-const notMissing = (r: Settled) => {
-  if (r.ok) return true;
-  const errors = errorsOf(r.body);
-  return typeof errors === "string" || !errors.some((e) => e.code === 10006);
-};
+const notMissing = (r: Settled) => r.ok || r.error.code !== "10006";
+
+// The body of a read that succeeded. Throws the error of one that failed.
+function body(p: Poll) {
+  if (!p.response.ok) throw p.response.error;
+  return p.response.body;
+}
 
 const onName = { account_id: accountId, bucket_name: name };
 
 test("a bucket created with only a name can be read at once", async () => {
-  const before = await listBuckets({
+  const before = await r2.listBuckets({
     account_id: accountId,
     name_contains: name,
   });
   expect(before.result.buckets).toEqual([]);
 
-  const created = await createBucket({ account_id: accountId, name });
+  const created = await r2.createBucket({ account_id: accountId, name });
   const start = Date.now();
-  expect(created.success).toBe(true);
-  const bucket = created.result;
+  const bucket = created;
   expect(Object.keys(bucket).sort()).toEqual(BUCKET_FIELDS);
   expect(bucket.name).toBe(name);
   expect(bucket.creation_date).toMatch(ISO_MS);
@@ -90,14 +83,14 @@ test("a bucket created with only a name can be read at once", async () => {
 
   const [get, cors, lifecycle, lock, managed, localUploads, list] =
     await Promise.all([
-      poll(() => getBucket(onName), start, notMissing),
-      poll(() => getBucketCors(onName), start, notMissing),
-      poll(() => getBucketLifecycle(onName), start, notMissing),
-      poll(() => getBucketLock(onName), start, notMissing),
-      poll(() => getManagedDomain(onName), start, notMissing),
-      poll(() => getLocalUploads(onName), start, notMissing),
+      poll(() => r2.getBucket(onName), start, notMissing),
+      poll(() => r2.getBucketCors(onName), start, notMissing),
+      poll(() => r2.getBucketLifecycle(onName), start, notMissing),
+      poll(() => r2.getBucketLock(onName), start, notMissing),
+      poll(() => r2.getManagedDomain(onName), start, notMissing),
+      poll(() => r2.getLocalUploads(onName), start, notMissing),
       poll(
-        () => listBuckets({ account_id: accountId, name_contains: name }),
+        () => r2.listBuckets({ account_id: accountId, name_contains: name }),
         start,
         (r) =>
           r.ok &&
@@ -111,32 +104,29 @@ test("a bucket created with only a name can be read at once", async () => {
   }
 
   expect(get.response.ok).toBe(true);
-  expect(get.response.body.result).toEqual(bucket);
+  expect(body(get)).toEqual(bucket);
   for (const p of [lifecycle, lock, managed, localUploads, list]) {
     expect(p.response.ok).toBe(true);
   }
-  expect(list.response.body.result.buckets).toEqual([
+  expect(body(list).result.buckets).toEqual([
     { name, creation_date: bucket.creation_date },
   ]);
 });
 
 test("reads of a bucket that does not exist", async () => {
   const get = await failure(
-    getBucket({ account_id: accountId, bucket_name: missing }),
+    r2.getBucket({ account_id: accountId, bucket_name: missing }),
   );
-  expect(get.status).toBe(404);
-  expect(get.body).toEqual(
-    expect.objectContaining({
-      errors: [
-        { code: 10006, message: "The specified bucket does not exist." },
-      ],
-    }),
-  );
+  expectError(get, CloudflareNotFoundError, {
+    kind: "not found",
+    code: "10006",
+    status: 404,
+    message: "The specified bucket does not exist.",
+  });
 
-  const list = await listBuckets({
+  const list = await r2.listBuckets({
     account_id: accountId,
     name_contains: missing,
   });
-  expect(list.success).toBe(true);
   expect(list.result).toEqual({ buckets: [] });
 });

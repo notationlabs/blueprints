@@ -1,9 +1,14 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { getBucket } from "../blueprints/cloudflare/r2/bucket.ts";
+import { errorMetadata } from "@notation/blueprints-core";
+import { R2 } from "../blueprints/cloudflare/r2.ts";
 import {
   call,
+  CloudflareCancelledError,
   CloudflareError,
+  CloudflareInvalidInputError,
   CloudflareNetworkError,
+  CloudflareNotFoundError,
+  CloudflarePermissionError,
   CloudflareTimeoutError,
 } from "../blueprints/cloudflare/transport.ts";
 
@@ -81,12 +86,29 @@ test.each(["", ".", ".."])(
       { path: { account_id: "a", bucket_name: value } },
       { token: "t" },
     ).catch((e) => e);
+    expect(error).toBeInstanceOf(CloudflareInvalidInputError);
+    expect(error.path).toBe("/accounts/{account_id}/r2/buckets/{bucket_name}");
     expect(error.message).toBe(
       `${name} can't send ${JSON.stringify(value)} as bucket_name. A path value can't be empty, "." or "..".`,
     );
     expect(fetch).not.toHaveBeenCalled();
   },
 );
+
+test("a missing path value, or a name that isn't a REST call, throws a CloudflareInvalidInputError before the request", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const missing = await call("GET /zones/{zone_id}", {}, { token: "t" }).catch(
+    (e) => e,
+  );
+  expect(missing).toBeInstanceOf(CloudflareInvalidInputError);
+  expect(missing.message).toBe("GET /zones/{zone_id} needs zone_id");
+  expect(missing.path).toBe("/zones/{zone_id}");
+  const name = await call("zones", {}, { token: "t" }).catch((e) => e);
+  expect(name).toBeInstanceOf(CloudflareInvalidInputError);
+  expect(name.message).toBe("Not a REST call: zones");
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 test("a path value that has dots and other text is sent", async () => {
   const fetch = vi.fn(async () => new Response('{"success":true}'));
@@ -163,9 +185,10 @@ test("an error keeps the call's name and the path that the request was sent to",
   );
 
   vi.stubGlobal("fetch", hang);
-  const late = await call(name, request, { token: "t", timeoutMs: 10 }).catch(
-    (e) => e,
-  );
+  const late = await call(name, request, {
+    token: "t",
+    requestTimeout: 10,
+  }).catch((e) => e);
   expect(late).toBeInstanceOf(CloudflareTimeoutError);
   expect(late.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
   expect(late.message).toBe(
@@ -181,7 +204,8 @@ test("a request that fails on the network throws a CloudflareNetworkError with f
   const error = await call("POST /x", {}, { token: "t" }).catch((e) => e);
   expect(error).toBeInstanceOf(CloudflareNetworkError);
   expect(error).not.toBeInstanceOf(CloudflareTimeoutError);
-  expect(error).not.toBeInstanceOf(CloudflareError);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.status).toBeUndefined();
   expect(error.call).toBe("POST /x");
   expect(error.cause).toBe(cause);
   expect(error.message).toBe(
@@ -202,14 +226,16 @@ test("an answer whose body fails while it is read throws a CloudflareNetworkErro
   expect(error.cause).toBe(cause);
 });
 
-test("a request that takes longer than timeoutMs throws a CloudflareTimeoutError", async () => {
+test("a request that takes longer than requestTimeout throws a CloudflareTimeoutError", async () => {
   vi.stubGlobal("fetch", hang);
-  const error = await call("GET /", {}, { token: "t", timeoutMs: 10 }).catch(
-    (e) => e,
-  );
+  const error = await call(
+    "GET /",
+    {},
+    { token: "t", requestTimeout: 10 },
+  ).catch((e) => e);
   expect(error).toBeInstanceOf(CloudflareTimeoutError);
   expect(error).toBeInstanceOf(CloudflareNetworkError);
-  expect(error.timeoutMs).toBe(10);
+  expect(error.requestTimeout).toBe(10);
   expect(error.message).toBe("GET / had no answer after 10 ms");
 });
 
@@ -229,19 +255,40 @@ test("the timeout applies to each try, so a wait after a 429 isn't counted", asy
     init.signal!.throwIfAborted();
     return answers.shift();
   });
-  expect(await call("GET /", {}, { token: "t", timeoutMs: 30 })).toEqual({
+  expect(await call("GET /", {}, { token: "t", requestTimeout: 30 })).toEqual({
     success: true,
     result: 1,
   });
 });
 
-test("a signal that aborts during the request throws the signal's reason", async () => {
+// Awaits a call that its signal stops, and checks that it throws a
+// CloudflareCancelledError with the signal's reason as its cause.
+async function expectCancelled(promise: Promise<unknown>, reason: Error) {
+  const error = (await promise.catch((e) => e)) as CloudflareCancelledError;
+  expect(error).toBeInstanceOf(CloudflareCancelledError);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.cause).toBe(reason);
+  return error;
+}
+
+test("a signal that aborts during the request throws a CloudflareCancelledError with the signal's reason as its cause", async () => {
   vi.stubGlobal("fetch", hang);
   const controller = new AbortController();
   const reason = new Error("stopped");
-  const promise = call("GET /", {}, { token: "t", signal: controller.signal });
+  const promise = call(
+    "GET /",
+    {},
+    { token: "t", abortSignal: controller.signal },
+  );
   controller.abort(reason);
-  await expect(promise).rejects.toBe(reason);
+  const error = await expectCancelled(promise, reason);
+  expect(error.message).toBe("GET / was cancelled");
+  expect(error.metadata).toEqual({
+    provider: "Cloudflare",
+    call: "GET /",
+    method: "GET",
+    path: "/",
+  });
 });
 
 test("a signal that aborts during the wait after a 429 stops the wait", async () => {
@@ -252,20 +299,30 @@ test("a signal that aborts during the wait after a 429 stops the wait", async ()
   vi.stubGlobal("fetch", fetch);
   const controller = new AbortController();
   const reason = new Error("stopped");
-  const promise = call("GET /", {}, { token: "t", signal: controller.signal });
+  const promise = call(
+    "GET /",
+    {},
+    { token: "t", abortSignal: controller.signal },
+  );
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   controller.abort(reason);
-  await expect(promise).rejects.toBe(reason);
+  await expectCancelled(promise, reason);
   expect(fetch).toHaveBeenCalledTimes(1);
 });
 
-test("a signal that has already aborted throws before the request", async () => {
+test("a signal that has already aborted throws before the request, with the call's path template", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const reason = new Error("stopped");
-  await expect(
-    call("GET /", {}, { token: "t", signal: AbortSignal.abort(reason) }),
-  ).rejects.toBe(reason);
+  const error = await expectCancelled(
+    call(
+      "GET /buckets/{name}",
+      { path: { name: "b" } },
+      { token: "t", abortSignal: AbortSignal.abort(reason) },
+    ),
+    reason,
+  );
+  expect(error.path).toBe("/buckets/{name}");
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -295,19 +352,126 @@ test("the last 429 throws a CloudflareError with Cloudflare's answer", async () 
   expect(error.body).toEqual(envelope);
 });
 
-test("a generated function passes its options to the transport", async () => {
+test("a client method passes its token and abortSignal to the transport", async () => {
   vi.stubGlobal("fetch", hang);
   const controller = new AbortController();
   const reason = new Error("stopped");
-  const promise = getBucket(
+  const promise = new R2({ token: "t" }).getBucket(
     { account_id: "a", bucket_name: "b" },
-    { token: "t", signal: controller.signal },
+    { abortSignal: controller.signal },
   );
   controller.abort(reason);
-  await expect(promise).rejects.toBe(reason);
+  await expectCancelled(promise, reason);
   const [href, init] = hang.mock.lastCall!;
   expect(href).toBe(
     "https://api.cloudflare.com/client/v4/accounts/a/r2/buckets/b",
   );
   expect(new Headers(init.headers).get("authorization")).toBe("Bearer t");
+});
+
+test("an empty or unset token in the environment is a missing token", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+  try {
+    for (const token of ["", undefined]) {
+      vi.stubEnv("CLOUDFLARE_API_TOKEN", token);
+      const error = await call("GET /x").catch((e) => e);
+      expect(error).toBeInstanceOf(CloudflarePermissionError);
+      expect(error.message).toBe("No Cloudflare API token");
+      expect(error.path).toBe("/x");
+      expect(error.status).toBeUndefined();
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("an empty token from the options sends no Authorization header", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true,"result":[]}'));
+  vi.stubGlobal("fetch", fetch);
+  vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+  try {
+    await call("GET /", {}, { token: "" });
+    await new R2({ token: () => "" }).listBuckets({ account_id: "a" });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(fetch).toHaveBeenCalledTimes(2);
+  for (const [, init] of fetch.mock.calls as unknown as [
+    string,
+    RequestInit,
+  ][]) {
+    expect(new Headers(init.headers).has("authorization")).toBe(false);
+  }
+});
+
+const notFound = {
+  kind: "not found",
+  code: "10006",
+  status: 404,
+  message: "No bucket",
+} as const;
+
+test("an answer that matches an entry of the call's errors throws the class of its kind", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        '{"success":false,"errors":[{"code":10006,"message":"No bucket"}]}',
+        { status: 404 },
+      ),
+  );
+  const error = await call(
+    "GET /",
+    {},
+    { token: "t", errors: [notFound] },
+  ).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareNotFoundError);
+});
+
+test("an answer that matches an entry of kind unknown, or none, throws a CloudflareError itself", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response('{"success":false,"errors":[{"code":1,"message":"Odd"}]}', {
+        status: 500,
+      }),
+  );
+  const entry = { kind: "unknown", code: "1" } as const;
+  for (const errors of [[entry], [notFound], undefined]) {
+    const error = await call("GET /", {}, { token: "t", errors }).catch(
+      (e) => e,
+    );
+    expect(Object.getPrototypeOf(error)).toBe(CloudflareError.prototype);
+    expect(error.name).toBe("CloudflareError");
+  }
+});
+
+test("an error of a call has the call's metadata", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        '{"success":false,"errors":[{"code":10006,"message":"No bucket"}]}',
+        { status: 404 },
+      ),
+  );
+  const name = "GET /accounts/{account_id}/r2/buckets/{bucket_name}";
+  const error = await call(
+    name,
+    { path: { account_id: "a", bucket_name: "b" } },
+    { token: "t", errors: [notFound] },
+  ).catch((e) => e);
+  const metadata = {
+    provider: "Cloudflare",
+    call: name,
+    method: "GET",
+    path: "/accounts/a/r2/buckets/b",
+    status: 404,
+    code: "10006",
+  };
+  expect(error.metadata).toEqual(metadata);
+  expect(errorMetadata(error)).toEqual(metadata);
 });

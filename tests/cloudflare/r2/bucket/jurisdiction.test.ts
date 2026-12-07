@@ -1,21 +1,19 @@
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  createBucket,
-  deleteBucket,
-  getBucket,
-  getBucketCors,
-  listBuckets,
-  updateBucket,
-  type CreateBucketInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+  CloudflarePermissionError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import type { CreateBucketInput } from "../../../../blueprints/cloudflare/r2.ts";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
+  r2,
   removeBucket,
   settle,
-  type BucketJurisdiction,
 } from "./helpers.js";
 
 const created: { name: string; jurisdiction: BucketJurisdiction }[] = [];
@@ -25,8 +23,16 @@ afterAll(async () => {
 });
 
 const notFound = {
-  code: 10006,
+  kind: "not found",
+  code: "10006",
+  status: 404,
   message: "The specified bucket does not exist.",
+};
+
+const invalidJurisdiction = {
+  kind: "invalid input",
+  status: 400,
+  message: "BadRequest: invalid jurisdiction",
 };
 
 type Extra = Pick<CreateBucketInput, "locationHint">;
@@ -34,9 +40,15 @@ type Extra = Pick<CreateBucketInput, "locationHint">;
 async function record(name: string, send: Promise<any>) {
   const res = await settle(send);
   if (res.ok) {
-    created.push({ name, jurisdiction: res.body.result.jurisdiction });
+    created.push({ name, jurisdiction: res.body.jurisdiction });
   }
   return { name, res };
+}
+
+// The body of a call that succeeded. Throws the error of one that failed.
+function bodyOf(res: Awaited<ReturnType<typeof settle<any>>>) {
+  if (!res.ok) throw res.error;
+  return res.body;
 }
 
 async function create(
@@ -47,7 +59,7 @@ async function create(
   const name = bucketName(label);
   return record(
     name,
-    createBucket({
+    r2.createBucket({
       account_id: accountId,
       name,
       "cf-r2-jurisdiction": jurisdiction,
@@ -61,15 +73,13 @@ async function createWithHeader(label: string, jurisdiction: string) {
   const name = bucketName(label);
   return record(
     name,
-    call("POST /accounts/{account_id}/r2/buckets", {
-      path: { account_id: accountId },
-      header: { "cf-r2-jurisdiction": jurisdiction },
-      body: { name },
+    r2.createBucket({
+      account_id: accountId,
+      name,
+      "cf-r2-jurisdiction": jurisdiction as BucketJurisdiction,
     }),
   );
 }
-
-const errorsOf = (body: unknown) => (body as { errors: unknown[] }).errors;
 
 test(
   "an eu bucket is only reachable with the eu jurisdiction header",
@@ -77,7 +87,7 @@ test(
   async () => {
     const { name, res } = await create("jur-eu", "eu");
     expect(res.ok).toBe(true);
-    expect(res.body.result).toMatchObject({
+    expect(bodyOf(res)).toMatchObject({
       name,
       jurisdiction: "eu",
       location: expect.toBeOneOf(["EEUR", "WEUR"]),
@@ -85,36 +95,37 @@ test(
 
     const onName = { account_id: accountId, bucket_name: name };
     const eu = { ...onName, "cf-r2-jurisdiction": "eu" } as const;
-    const got = await getBucket(eu);
-    expect(got.result).toMatchObject({
+    const got = await r2.getBucket(eu);
+    expect(got).toMatchObject({
       jurisdiction: "eu",
       location: expect.toBeOneOf(["EEUR", "WEUR"]),
     });
 
     const misses = [
-      await failure(getBucket(onName)),
-      await failure(getBucket({ ...onName, "cf-r2-jurisdiction": "default" })),
+      await failure(r2.getBucket(onName)),
       await failure(
-        updateBucket({
+        r2.getBucket({ ...onName, "cf-r2-jurisdiction": "default" }),
+      ),
+      await failure(
+        r2.updateBucket({
           ...onName,
           "cf-r2-storage-class": "InfrequentAccess",
         }),
       ),
-      await failure(deleteBucket(onName)),
-      await failure(getBucketCors(onName)),
+      await failure(r2.deleteBucket(onName)),
+      await failure(r2.getBucketCors(onName)),
     ];
     for (const miss of misses) {
-      expect(miss.status).toBe(404);
-      expect(errorsOf(miss.body)).toEqual([notFound]);
+      expectError(miss, CloudflareNotFoundError, notFound);
     }
 
-    const listDefault = await listBuckets({
+    const listDefault = await r2.listBuckets({
       account_id: accountId,
       name_contains: name,
     });
     expect(listDefault.result.buckets).toEqual([]);
 
-    const listEu = await listBuckets({
+    const listEu = await r2.listBuckets({
       account_id: accountId,
       name_contains: name,
       "cf-r2-jurisdiction": "eu",
@@ -122,8 +133,8 @@ test(
     expect(listEu.result.buckets.map((b) => b.name)).toEqual([name]);
 
     // The refused PATCH and DELETE left the bucket as it was.
-    const after = await getBucket(eu);
-    expect(after.result.storage_class).toBe("Standard");
+    const after = await r2.getBucket(eu);
+    expect(after.storage_class).toBe("Standard");
   },
 );
 
@@ -131,55 +142,56 @@ test("create accepts us and refuses fedramp on a non-Enterprise account", async 
   const us = await create("jur-us", "us");
   expect(us.res.ok).toBe(true);
   // The location of a us bucket was ENAM on some runs and WNAM on others.
-  expect(us.res.body.result).toMatchObject({
+  expect(bodyOf(us.res)).toMatchObject({
     jurisdiction: "us",
     location: expect.toBeOneOf(["ENAM", "WNAM"]),
   });
 
   const fedramp = await create("jur-fr", "fedramp");
-  expect(fedramp.res).toMatchObject({ ok: false, status: 403 });
-  expect(errorsOf(fedramp.res.body)).toEqual([
-    { code: 10003, message: "Access Denied" },
-  ]);
+  expect(fedramp.res.ok).toBe(false);
+  expectError(!fedramp.res.ok && fedramp.res.error, CloudflarePermissionError, {
+    kind: "permission",
+    code: "10003",
+    status: 403,
+    message: "Access Denied",
+  });
 
   // fedramp-high is in the OpenAPI enum but is refused as an unknown value,
   // with a plain-text body rather than the JSON error envelope.
   const high = await createWithHeader("jur-frh", "fedramp-high");
-  expect(high.res).toEqual({
-    ok: false,
-    status: 400,
-    body: "BadRequest: invalid jurisdiction",
-  });
+  expect(high.res.ok).toBe(false);
+  const highError = !high.res.ok && high.res.error;
+  expectError(highError, CloudflareInvalidInputError, invalidJurisdiction);
+  expect(highError && highError.body).toBe("BadRequest: invalid jurisdiction");
 });
 
 test("create refuses unknown jurisdictions and treats an empty one as default", async () => {
   for (const value of ["EU", "xx"]) {
     const { res } = await createWithHeader("jur-bad", value);
-    expect(res).toEqual({
-      ok: false,
-      status: 400,
-      body: "BadRequest: invalid jurisdiction",
-    });
+    expect(res.ok).toBe(false);
+    const error = !res.ok && res.error;
+    expectError(error, CloudflareInvalidInputError, invalidJurisdiction);
+    expect(error && error.body).toBe("BadRequest: invalid jurisdiction");
   }
 
   const empty = await createWithHeader("jur-empty", "");
   expect(empty.res.ok).toBe(true);
-  expect(empty.res.body.result.jurisdiction).toBe("default");
+  expect(bodyOf(empty.res).jurisdiction).toBe("default");
 });
 
 test("an eu bucket ignores a location hint outside the eu", async () => {
   const { name, res } = await create("jur-euw", "eu", { locationHint: "WNAM" });
   expect(res.ok).toBe(true);
-  expect(res.body.result).toMatchObject({
+  expect(bodyOf(res)).toMatchObject({
     jurisdiction: "eu",
     location: expect.toBeOneOf(["EEUR", "WEUR"]),
   });
-  const got = await getBucket({
+  const got = await r2.getBucket({
     account_id: accountId,
     bucket_name: name,
     "cf-r2-jurisdiction": "eu",
   });
-  expect(got.result).toMatchObject({
+  expect(got).toMatchObject({
     jurisdiction: "eu",
     location: expect.toBeOneOf(["EEUR", "WEUR"]),
   });

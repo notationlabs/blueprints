@@ -1,11 +1,11 @@
 import type {
   Blueprint,
   Call,
-  Error as BlueprintError,
+  Error as SchemaError,
   ErrorRef,
   Field,
 } from "../../../schema/index.d.ts";
-import type { BlueprintError as ErrorEntry } from "../../../blueprints/errors.ts";
+import type { ErrorEntry } from "../../../core/match.ts";
 import { asArray } from "../../utils/array.ts";
 
 // A reference to an error in `errors`, from another part of the blueprint.
@@ -98,16 +98,13 @@ function placedRefs(blueprint: Blueprint): Placed[] {
   ];
 }
 
-const sameError = (ref: ErrorRef, error: BlueprintError) =>
+const sameError = (ref: ErrorRef, error: SchemaError) =>
   ref.code === error.code && ref.kind === error.kind;
 
 const appliesTo = (calls: string[] | undefined, call: Call) =>
   !calls || calls.includes(call.name);
 
-const entryOf = (
-  error: BlueprintError,
-  message = error.message,
-): ErrorEntry => ({
+const entryOf = (error: SchemaError, message = error.message): ErrorEntry => ({
   kind: error.kind,
   code: error.code,
   status: error.status,
@@ -116,8 +113,8 @@ const entryOf = (
 });
 
 /**
- * The entries of `errors` for one call, in the order in which `match` prefers
- * them when two match an error equally well:
+ * The entries of `errors` for one call, in the order in which
+ * `findErrorEntry` prefers them when two match an error equally well:
  *
  * 1. The errors that another part of the blueprint, such as a field's
  *    `refuses`, gives a message of its own. Such an entry has the kind and code
@@ -135,6 +132,17 @@ const entryOf = (
  * out.
  */
 export function callErrors(blueprint: Blueprint, call: Call): ErrorEntry[] {
+  return unique(callEntries(blueprint, call));
+}
+
+/**
+ * The entries of one call in the order of {@link callErrors}, before the
+ * entries that equal an earlier one are left out, so that a check can find
+ * two entries in `errors` that describe the same error. Entries that
+ * references give the same message are one entry, because they describe the
+ * same case of their entry in `errors`.
+ */
+export function callEntries(blueprint: Blueprint, call: Call): ErrorEntry[] {
   const specific = placedRefs(blueprint).flatMap(({ ref, calls }) => {
     const error = blueprint.errors.find((e) => sameError(ref, e));
     if (!error || ref.message === undefined) return [];
@@ -148,8 +156,12 @@ export function callErrors(blueprint: Blueprint, call: Call): ErrorEntry[] {
   const general = blueprint.errors
     .filter((e) => !e.calls)
     .map((e) => entryOf(e));
+  return [...unique(specific), ...named, ...general];
+}
+
+function unique(entries: ErrorEntry[]) {
   const seen = new Set<string>();
-  return [...specific, ...named, ...general].filter((entry) => {
+  return entries.filter((entry) => {
     const key = JSON.stringify(entry);
     if (seen.has(key)) return false;
     seen.add(key);

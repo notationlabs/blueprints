@@ -2,6 +2,7 @@ import { defineTask } from "@pokit/core";
 
 const FORMATTED_PATHS = [
   "schema",
+  "core",
   "blueprints",
   "services",
   "cli",

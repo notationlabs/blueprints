@@ -1,21 +1,20 @@
 import { test, expect } from "vitest";
+import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
-  createCustomDomain,
-  deleteCustomDomain,
-  getCustomDomain,
-  listCustomDomains,
-  updateCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
-import { accountId, bucketName, domainName, failure, zoneId } from "./helpers";
+  accountId,
+  bucketName,
+  domainName,
+  failure,
+  r2,
+  zoneId,
+} from "./helpers";
 
 const noSuchBucket = {
+  kind: "not found",
+  code: "10006",
   status: 404,
-  body: {
-    success: false,
-    errors: [{ code: 10006, message: "The specified bucket does not exist." }],
-    messages: [],
-    result: null,
-  },
+  message: "The specified bucket does not exist.",
 };
 
 test("every custom domain call on a bucket that doesn't exist is refused with 404 and code 10006", async () => {
@@ -25,19 +24,31 @@ test("every custom domain call on a bucket that doesn't exist is refused with 40
   };
   const domain = domainName("none");
 
-  expect(await failure(listCustomDomains(bucket))).toEqual(noSuchBucket);
-  expect(
-    await failure(
-      createCustomDomain({ ...bucket, domain, zoneId, enabled: true }),
-    ),
-  ).toEqual(noSuchBucket);
-  expect(await failure(getCustomDomain({ ...bucket, domain }))).toEqual(
+  expectError(
+    await failure(r2.listCustomDomains(bucket)),
+    CloudflareNotFoundError,
     noSuchBucket,
   );
-  expect(
-    await failure(updateCustomDomain({ ...bucket, domain, enabled: false })),
-  ).toEqual(noSuchBucket);
-  expect(await failure(deleteCustomDomain({ ...bucket, domain }))).toEqual(
+  expectError(
+    await failure(
+      r2.createCustomDomain({ ...bucket, domain, zoneId, enabled: true }),
+    ),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.getCustomDomain({ ...bucket, domain })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.updateCustomDomain({ ...bucket, domain, enabled: false })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.deleteCustomDomain({ ...bucket, domain })),
+    CloudflareNotFoundError,
     noSuchBucket,
   );
 });

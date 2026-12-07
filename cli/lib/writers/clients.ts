@@ -1,10 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Blueprint, Call } from "../../../schema/index.d.ts";
+import type { ErrorEntry } from "../../../core/match.ts";
 import { formatAs } from "../../utils/prettier.ts";
 import { type BlueprintFile, readBlueprints } from "../files/blueprints.ts";
+import { type AwsSdk, awsSdk } from "../files/packages.ts";
 import { serviceIdOf } from "../files/services.ts";
-import { hasGeneratedFunction, operationKey } from "../queries/calls.ts";
+import {
+  hasGeneratedFunction,
+  isRestCall,
+  operationKey,
+} from "../queries/calls.ts";
 import { callErrors } from "../queries/errors.ts";
 import {
   key,
@@ -12,15 +18,55 @@ import {
   requestOf,
   resourceType,
   responseOf,
+  sdkRequestOf,
   type ValueTypes,
   valueTypes,
 } from "./client-types.ts";
 
-/** The path of the client that is generated beside a blueprint file. */
-export const clientPath = (blueprintPath: string) =>
+/** The path of the module that is generated beside a blueprint file. */
+export const blueprintModulePath = (blueprintPath: string) =>
   blueprintPath.replace(/\.json$/, ".ts");
 
+/**
+ * The path of a service's client module. A Cloudflare service's is a module
+ * of the provider's package, such as `blueprints/cloudflare/r2.ts`. Each AWS
+ * service is a package, and its client is the package's root module, such as
+ * `blueprints/aws/cloudwatch-logs/index.ts`.
+ */
+export const serviceModulePath = (serviceId: string) =>
+  providerOf(serviceId) === "aws"
+    ? path.join("blueprints", serviceId, "index.ts")
+    : path.join("blueprints", `${serviceId}.ts`);
+
+// The module of the parts of the AWS clients that are the same in every
+// service, which each AWS service's package has a copy of.
+const AWS_CLIENT = "blueprints/aws/client.ts";
+
+// The error classes of AWS_CLIENT, which each AWS service's package exports.
+const awsErrors = () =>
+  [
+    ...fs
+      .readFileSync(AWS_CLIENT, "utf8")
+      .matchAll(/^export class (\w+Error) /gm),
+  ].map((m) => m[1]!);
+
+// The path of the copy of AWS_CLIENT in an AWS service's package.
+const awsClientPath = (serviceId: string) =>
+  path.join("blueprints", serviceId, "client.ts");
+
+function awsClientSource(serviceId: string) {
+  const target = awsClientPath(serviceId);
+  const source = fs.readFileSync(AWS_CLIENT, "utf8");
+  const banner = `// Generated from ${AWS_CLIENT} by \`pok generate\`. Do not edit.`;
+  return formatAs(target, `${banner}\n\n${source}`);
+}
+
+/** The first line of every generated module. */
+export const BANNER =
+  /^\/\/ Generated from .+ by `pok generate`\. Do not edit\.$/;
+
 const capitalise = (name: string) => name[0]!.toUpperCase() + name.slice(1);
+const uncapitalise = (name: string) => name[0]!.toLowerCase() + name.slice(1);
 
 // The relative import of `target` from the file at `from`.
 function importPath(from: string, target: string) {
@@ -31,198 +77,347 @@ function importPath(from: string, target: string) {
   return relative.startsWith(".") ? relative : `./${relative}`;
 }
 
-// Errors are keyed by the call's function name, when it has one, and else by
-// the call's name.
-const errorsKey = (call: Call) => call.function ?? call.name;
-
-function errorsSource(blueprint: Blueprint) {
-  const groups = blueprint.calls.map((call) => {
-    const entries = callErrors(blueprint, call).map((e) => JSON.stringify(e));
-    return `${key(errorsKey(call))}: [${entries.join(", ")}],`;
-  });
+function valuesSource(values: ValueTypes) {
+  const entries = [...values].map(
+    ([fieldPath, { literals }]) =>
+      `${key(fieldPath)}: [${literals.join(", ")}],`,
+  );
   return [
-    "/** The errors that the blueprint lists for each call. Look one up with `match`. */",
-    `export const errors = { ${groups.join("\n")} } as const satisfies Record<string, readonly BlueprintError[]>;`,
+    "/** The values that each field accepts, by the field's path. */",
+    `export const values = { ${entries.join("\n")} } as const;`,
   ].join("\n");
 }
 
-function valuesSource(values: ValueTypes) {
+function valueTypesSource(values: ValueTypes) {
   return [...values]
-    .map(
-      ([fieldPath, { name, source }]) =>
-        `/** The values of \`${fieldPath}\`. */\nexport type ${name} = ${source};`,
-    )
+    .map(([fieldPath, { name }]) => {
+      const type = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fieldPath)
+        ? `(typeof values.${fieldPath})[number]`
+        : `(typeof values)[${JSON.stringify(fieldPath)}][number]`;
+      return `/** The values of \`${fieldPath}\`. */\nexport type ${name} = ${type};`;
+    })
     .join("\n\n");
 }
 
-const PLACES = ["path", "query", "header", "body"] as const;
-
-// The expression of the body. A call without `needsBody` sends no body when
-// the input has none of the body's members, and else sends the members that
-// the input has. A call with `needsBody` always sends a body, which is `{}`
-// when the input has none of its members.
-function bodyOf(call: Call, names: string[], optional: Set<string>) {
-  const object = `{ ${names.map((n) => `${key(n)}: ${member("input", n)},`).join(" ")} }`;
-  if (call.needsBody || names.some((n) => !optional.has(n))) return object;
-  if (names.length === 0) return undefined;
-  const absent = names.map((n) => `${member("input", n)} === undefined`);
-  return `${absent.join(" && ")} ? undefined : ${object}`;
-}
-
-// The code of a REST call's function, with its input and output types.
-function functionOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
-  const name = call.function!;
-  const { places, optional, type } = requestOf(blueprint, call, values);
-  const parts = PLACES.flatMap((place) => {
-    const names = [...places]
-      .filter(([, inPlaces]) => inPlaces.includes(place))
-      .map(([n]) => n);
-    if (place === "body") {
-      const body = bodyOf(call, names, optional);
-      return body === undefined ? [] : [`body: ${body},`];
-    }
-    if (names.length === 0) return [];
-    const members = names.map((n) => `${key(n)}: ${member("input", n)},`);
-    return [`${place}: { ${members.join(" ")} },`];
-  });
-  return [
-    `export type ${capitalise(name)}Input = ${type};`,
-    "",
-    `export type ${capitalise(name)}Output = ${responseOf(blueprint, call, values)};`,
-    "",
-    `/** \`${call.name}\` */`,
-    `export function ${name}(input: ${capitalise(name)}Input, options?: CallOptions) {`,
-    `  return call<${capitalise(name)}Output>(${JSON.stringify(call.name)}, { ${parts.join("\n")} }, options);`,
-    "}",
-  ].join("\n");
-}
-
-// Each REST call of a service has its function in one file. That is the file
-// of the first blueprint, by path, that lists the call.
-function functionOwners(files: BlueprintFile[]) {
-  const owners = new Map<string, string>();
-  for (const { filePath, blueprint } of files) {
-    for (const call of blueprint.calls.filter(hasGeneratedFunction)) {
-      const owner = `${serviceIdOf(blueprint.id)} ${operationKey(call.name)}`;
-      if (!owners.has(owner)) owners.set(owner, filePath);
-    }
-  }
-  return (blueprint: Blueprint, call: Call) =>
-    owners.get(`${serviceIdOf(blueprint.id)} ${operationKey(call.name)}`)!;
-}
-
-function clientSource(
-  { filePath, blueprint }: BlueprintFile,
-  ownerOf: ReturnType<typeof functionOwners>,
-) {
-  const target = clientPath(filePath);
+function blueprintSource({ filePath, blueprint }: BlueprintFile) {
+  const target = blueprintModulePath(filePath);
   const values = valueTypes(blueprint);
-  const functions = blueprint.calls.filter(hasGeneratedFunction);
-  const own = functions.filter((c) => ownerOf(blueprint, c) === filePath);
-  const shared = functions.filter((c) => ownerOf(blueprint, c) !== filePath);
-
-  const imports = [
-    `import type { BlueprintError } from "${importPath(target, "blueprints/errors.ts")}";`,
-  ];
-  if (own.length > 0) {
-    const transport = path.join(
-      "blueprints",
-      blueprint.id.split("/")[0]!,
-      "transport.ts",
-    );
-    if (!fs.existsSync(transport)) {
-      throw new Error(
-        `${blueprint.id} has REST calls, and ${transport} doesn't exist`,
-      );
-    }
-    imports.push(
-      `import { call, type CallOptions } from "${importPath(target, transport)}";`,
-    );
-  }
-  const names = [
-    "BlueprintError",
-    ...(own.length > 0 ? ["call", "CallOptions"] : []),
-    ...[...values.values()].map((v) => v.name),
-    blueprint.name,
-    "errors",
-    ...functions.flatMap((c) => [
-      c.function!,
-      `${capitalise(c.function!)}Input`,
-      `${capitalise(c.function!)}Output`,
-    ]),
-  ];
-  const clashes = [
-    ...new Set(names.filter((name, i) => names.indexOf(name) !== i)),
-  ];
-  if (clashes.length > 0) {
-    throw new Error(
-      `the client would declare ${clashes.join(", ")} more than once`,
-    );
-  }
-  const reexports = shared.map((c) => {
-    const name = c.function!;
-    const from = importPath(target, clientPath(ownerOf(blueprint, c)));
-    return `export { ${name}, type ${capitalise(name)}Input, type ${capitalise(name)}Output } from "${from}";`;
-  });
-
   const sections = [
     `// Generated from ${path.basename(filePath)} by \`pok generate\`. Do not edit.`,
-    imports.join("\n"),
-    ...reexports,
     valuesSource(values),
+    valueTypesSource(values),
     `/** The ${blueprint.title}, with the fields of all of its calls. */\nexport type ${blueprint.name} = ${resourceType(blueprint, values)};`,
-    errorsSource(blueprint),
-    ...own.map((c) => functionOf(blueprint, c, values)),
   ].filter((s) => s !== "");
   return formatAs(target, sections.join("\n\n"));
 }
 
-// The blueprint files whose clients a blueprint's client re-exports functions
-// from.
-function reexportedFrom(
-  { filePath, blueprint }: BlueprintFile,
-  ownerOf: ReturnType<typeof functionOwners>,
+/** A provider whose services have generated clients. */
+type Provider = "cloudflare" | "aws";
+
+const providerOf = (serviceId: string): Provider => {
+  const provider = serviceId.split("/")[0]!;
+  if (provider === "cloudflare" || provider === "aws") return provider;
+  throw new Error(`no client is generated for the provider ${provider}`);
+};
+
+// Whether a service's client has a method for the call. A Cloudflare call
+// has one when the generator writes its function. Every AWS call has one.
+const hasMethod = (provider: Provider, call: Call) =>
+  provider === "cloudflare" ? hasGeneratedFunction(call) : !isRestCall(call);
+
+// A REST call's method is its `function`. An AWS call's method is its name
+// in camelCase, such as `createLogGroup` for `CreateLogGroup`.
+const methodName = (call: Call) => call.function ?? uncapitalise(call.name);
+
+// Whether a REST call's answer has `result_info`, the cursor of a list's
+// pages, besides `result`. Its method returns both, as the Cloudflare SDK's
+// paginated responses do, and any other REST method returns `result`.
+const isPaged = (call: Call) =>
+  call.returns.some((ret) => /^result_info\b/.test(ret.path));
+
+// The class of the AWS SDK's command that makes a call.
+const commandName = (call: Call) => `${call.name}Command`;
+
+/** A method of a service's client. */
+type Method = {
+  name: string;
+  /** The blueprint that lists the call. */
+  owner: Blueprint;
+  call: Call;
+  errors: ErrorEntry[];
+};
+
+// The methods of a service's client, in the order of the blueprints and of
+// their calls. Throws when two blueprints of the service list the same call,
+// so that each method has the types and errors of one blueprint.
+function methodsOf(provider: Provider, files: BlueprintFile[]) {
+  const methods = files.flatMap(({ blueprint }) =>
+    blueprint.calls
+      .filter((call) => hasMethod(provider, call))
+      .map((call): Method => ({
+        name: methodName(call),
+        owner: blueprint,
+        call,
+        errors: callErrors(blueprint, call),
+      })),
+  );
+  methods.forEach((method, i) => {
+    for (const other of methods.slice(0, i)) {
+      if (operationKey(other.call.name) === operationKey(method.call.name)) {
+        throw new Error(
+          `${other.owner.id} and ${method.owner.id} both list the call ${method.call.name}. A call can have only one blueprint in its service.`,
+        );
+      }
+      if (other.name === method.name) {
+        throw new Error(
+          `calls ${other.call.name} and ${method.call.name} have the same method name ${method.name}`,
+        );
+      }
+    }
+  });
+  return methods;
+}
+
+const PLACES = ["path", "query", "header", "body"] as const;
+
+// The request that a REST method sends, as an expression of `input`. A call
+// with body members always sends a body, `{}` when the input sets none of
+// them, and a call without body members sends none.
+function requestSource(places: Map<string, string[]>) {
+  const parts = PLACES.flatMap((place) => {
+    const names = [...places]
+      .filter(([, inPlaces]) => inPlaces.includes(place))
+      .map(([n]) => n);
+    if (names.length === 0) return [];
+    const members = names.map((n) => `${key(n)}: ${member("input", n)},`);
+    return [`${place}: { ${members.join(" ")} },`];
+  });
+  return `({ ${parts.join("\n")} })`;
+}
+
+// The namespace that a service's client imports a blueprint's module as,
+// such as `customDomain` for `CustomDomain`.
+const namespaceOf = (blueprint: Blueprint) => uncapitalise(blueprint.name);
+
+// The types and class member of a method. A value type is named in the
+// namespace of its blueprint's module.
+function methodSource(provider: Provider, method: Method) {
+  const { name, owner, call } = method;
+  const values: ValueTypes = new Map(
+    [...valueTypes(owner)].map(([fieldPath, value]) => [
+      fieldPath,
+      { ...value, name: `${namespaceOf(owner)}.${value.name}` },
+    ]),
+  );
+  const type = capitalise(name);
+  const inputDoc = `/** The input of the method \`${name}\`. */`;
+  const outputDoc = `/** What the method \`${name}\` returns. */`;
+  const paged = provider === "cloudflare" && isPaged(call);
+  const head = [
+    `/** \`${call.name}\` */`,
+    `readonly ${name} = ${paged ? "pagedMethod" : "method"}<${type}Input, ${type}Output, Errors<${JSON.stringify(name)}>>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
+  ].join("\n");
+  const keep =
+    provider === "aws"
+      ? undefined
+      : paged
+        ? ["result", "result_info"]
+        : ["result"];
+  const output = `${outputDoc}\nexport type ${type}Output = ${responseOf(owner, call, values, keep)};`;
+  if (provider === "cloudflare") {
+    const { places, type: input } = requestOf(owner, call, values);
+    return {
+      types: [`${inputDoc}\nexport type ${type}Input = ${input};`, output],
+      member: `${head}(input) => ${requestSource(places)});`,
+    };
+  }
+  return {
+    types: [
+      `${inputDoc}\nexport type ${type}Input = ${sdkRequestOf(owner, call, values)};`,
+      output,
+    ],
+    member: `${head}(input) => new ${commandName(call)}(input));`,
+  };
+}
+
+// The class name of a service's client: the blueprints' `service` without
+// spaces, such as `CloudWatchLogs` for `CloudWatch Logs`.
+function className(serviceId: string, files: BlueprintFile[]) {
+  const names = new Set(files.map((f) => f.blueprint.service));
+  if (names.size > 1) {
+    throw new Error(
+      `the blueprints of ${serviceId} give different services: ${[...names].join(", ")}`,
+    );
+  }
+  const name = [...names][0]!.replace(/\s+/g, "");
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) {
+    throw new Error(`the service ${name} isn't a class name`);
+  }
+  return name;
+}
+
+// The class of a service's client, with its document comment. An AWS service
+// has `sdk`, the SDK client that the class sends its calls with; a Cloudflare
+// service has none.
+function classSource(
+  name: string,
+  title: string,
+  members: string[],
+  sdk: AwsSdk | undefined,
 ) {
-  const owners = blueprint.calls
-    .filter(hasGeneratedFunction)
-    .map((c) => ownerOf(blueprint, c))
-    .filter((owner) => owner !== filePath);
-  return [...new Set(owners)];
+  if (!sdk) {
+    return `/**
+ * A client of ${title}. Each method makes one call, as \`call\` from the
+ * package's \`transport\` module does, and returns the \`result\` of
+ * Cloudflare's answer, or \`{ result, result_info }\` when the answer has
+ * the cursor of a list's pages. A failed call throws its own
+ * \`CloudflareError\`, of the class of the kind of the call's blueprint
+ * error that it matched, such as \`CloudflareNotFoundError\`, or a
+ * \`CloudflareNetworkError\` when no answer arrived. The error has the
+ * blueprint error, which \`matchError\` reads, and the details of the call,
+ * which \`errorMetadata\` reads. A call that its signal stops throws a
+ * \`CloudflareCancelledError\`, and one whose token function throws throws
+ * that function's error as it is.
+ */\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
+  }
+  const doc = `/**
+ * A client of ${title}, such as \`new ${name}({ region })\`. It sends each
+ * call with the AWS SDK v3's \`${sdk.client}\`. A method returns the SDK's
+ * response as it is, so it also has the SDK's \`$metadata\`, which its type
+ * leaves out. A failed call throws its own \`AwsError\`, of the class of
+ * the kind of the call's blueprint error that it matched, such as
+ * \`AwsNotFoundError\`, or an \`AwsNetworkError\` when no answer arrived.
+ * The error has the SDK's error as its \`cause\`, the blueprint error,
+ * which \`matchError\` reads, and the details of the call, which
+ * \`errorMetadata\` reads. A call that its signal stops throws an
+ * \`AwsCancelledError\`. A call without credentials throws the error of
+ * the client's credentials function, or the SDK's own when it finds none,
+ * as it is.
+ */`;
+  const constructor = `constructor(options: AwsClientOptions = {}) {\n super(new ${sdk.client}(sdkOptions(options)), options);\n }`;
+  return `${doc}\nexport class ${name} extends AwsClient {\n${[constructor, ...members].join("\n\n")}\n}`;
+}
+
+async function serviceSource(
+  serviceId: string,
+  files: BlueprintFile[],
+  sdkOf: (serviceId: string) => AwsSdk,
+) {
+  const provider = providerOf(serviceId);
+  const sdk = provider === "aws" ? sdkOf(serviceId) : undefined;
+  const service = serviceId.split("/")[1]!;
+  const target = serviceModulePath(serviceId);
+  const name = className(serviceId, files);
+  const methods = methodsOf(provider, files);
+  const written = methods.map((m) => methodSource(provider, m));
+
+  const client = importPath(
+    target,
+    provider === "aws"
+      ? awsClientPath(serviceId)
+      : path.join("blueprints", provider, "client.ts"),
+  );
+  const imports = !sdk
+    ? [
+        `import type { ErrorEntry } from "@notation/blueprints-core";`,
+        `import { ${["CloudflareClient", "method", ...(methods.some((m) => isPaged(m.call)) ? ["pagedMethod"] : [])].join(", ")} } from "${client}";`,
+      ]
+    : [
+        `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,
+        `import type { ErrorEntry } from "@notation/blueprints-core";`,
+        `import { AwsClient, type AwsClientOptions, sdkOptions, serviceMethod } from "${client}";`,
+      ];
+  const owners = new Set(methods.map((m) => m.owner));
+  for (const { filePath, blueprint } of files) {
+    if (!owners.has(blueprint) || valueTypes(blueprint).size === 0) continue;
+    const from = importPath(target, blueprintModulePath(filePath));
+    imports.push(`import type * as ${namespaceOf(blueprint)} from "${from}";`);
+  }
+  // The client is the root module of its service's package, which
+  // re-exports core, as the provider packages' root modules do.
+  const exports =
+    provider === "aws"
+      ? [
+          `export * from "@notation/blueprints-core";`,
+          `export { ${[...awsErrors(), "type AwsClientOptions", "type CallOptions", "type Credentials"].join(", ")} } from "${client}";`,
+        ].join("\n")
+      : "";
+
+  const errorGroups = methods.map(
+    (m) =>
+      `${key(m.name)}: [${m.errors.map((e) => JSON.stringify(e)).join(", ")}],`,
+  );
+  const title = `${files[0]!.blueprint.provider} ${files[0]!.blueprint.service}`;
+  const sections = [
+    `// Generated from the blueprints of ${serviceId} by \`pok generate\`. Do not edit.`,
+    imports.join("\n"),
+    exports,
+    [
+      "// The errors that the blueprints list for each call. A method looks up",
+      "// the error that its call throws in them.",
+      `const errors = { ${errorGroups.join("\n")} } as const satisfies Record<string, readonly ErrorEntry[]>;`,
+    ].join("\n"),
+    "type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];",
+    written.flatMap((w) => w.types).join("\n\n"),
+    sdk ? `const method = serviceMethod(${JSON.stringify(service)});` : "",
+    classSource(
+      name,
+      title,
+      written.map((w) => w.member),
+      sdk,
+    ),
+  ].filter((s) => s !== "");
+  return formatAs(target, sections.join("\n\n"));
 }
 
 /**
- * The generated client of each blueprint, by its path, and the error of each
- * blueprint whose client can't be generated. A client that re-exports a
- * function from a client that can't be generated can't be generated either.
+ * The generated modules by their paths: the module beside each blueprint, with
+ * its values and resource type, the client module of each service, and each
+ * AWS service's copy of `blueprints/aws/client.ts`. Also
+ * gives the error of each module that can't be generated, by its path. A
+ * service's client can't be generated when the module of one of its
+ * blueprints can't be. `sdkOf` gives the AWS SDK of an AWS service, which is
+ * read from the service's package by default.
  */
-export async function clients(files: BlueprintFile[] = readBlueprints()) {
-  const ownerOf = functionOwners(files);
-  const sources = new Map<BlueprintFile, string>();
+export async function clients(
+  files: BlueprintFile[] = readBlueprints(),
+  sdkOf: (serviceId: string) => AwsSdk = (serviceId) =>
+    awsSdk(path.join("blueprints", serviceId)),
+) {
+  const generated = new Map<string, string>();
   const failed = new Map<string, string>();
   for (const file of files) {
+    const target = blueprintModulePath(file.filePath);
     try {
-      sources.set(file, await clientSource(file, ownerOf));
+      generated.set(target, await blueprintSource(file));
     } catch (error) {
-      failed.set(file.filePath, (error as Error).message);
+      failed.set(target, (error as Error).message);
     }
   }
-  // A failure can make a client fail that another client re-exports from, so
-  // this repeats until no more clients fail.
-  for (let more = true; more;) {
-    more = false;
-    for (const file of sources.keys()) {
-      const broken = reexportedFrom(file, ownerOf).filter((o) => failed.has(o));
-      if (broken.length === 0) continue;
+  const byService = Map.groupBy(files, (f) => serviceIdOf(f.blueprint.id));
+  for (const [serviceId, serviceFiles] of byService) {
+    const target = serviceModulePath(serviceId);
+    const broken = serviceFiles
+      .map((f) => blueprintModulePath(f.filePath))
+      .filter((p) => failed.has(p));
+    if (broken.length > 0) {
       failed.set(
-        file.filePath,
-        `it re-exports functions from the clients of ${broken.join(", ")}, which can't be generated`,
+        target,
+        `it imports from ${broken.join(", ")}, which can't be generated`,
       );
-      sources.delete(file);
-      more = true;
+      continue;
+    }
+    try {
+      generated.set(
+        target,
+        await serviceSource(serviceId, serviceFiles, sdkOf),
+      );
+    } catch (error) {
+      failed.set(target, (error as Error).message);
+    }
+    if (providerOf(serviceId) === "aws") {
+      generated.set(awsClientPath(serviceId), await awsClientSource(serviceId));
     }
   }
-  const generated = new Map(
-    [...sources].map(([file, source]) => [clientPath(file.filePath), source]),
-  );
   return { generated, failed };
 }

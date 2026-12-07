@@ -1,16 +1,14 @@
 import { afterAll, expect, test } from "vitest";
-import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
+import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
+  r2,
   removeBucket,
-  type BucketJurisdiction,
 } from "./helpers";
 
 const created: [string, BucketJurisdiction][] = [];
@@ -29,7 +27,7 @@ afterAll(async () => {
 const eu = { "cf-r2-jurisdiction": "eu" } as const;
 
 async function create(name: string, jurisdiction: "default" | "eu") {
-  await createBucket({
+  await r2.createBucket({
     account_id: accountId,
     name,
     ...(jurisdiction === "eu" ? eu : {}),
@@ -47,11 +45,10 @@ function rule(id: string): PutBucketLifecycleInput["rules"][number] {
 }
 
 const noSuchBucket = {
+  kind: "not found",
+  code: "10006",
   status: 404,
-  body: expect.objectContaining({
-    success: false,
-    errors: [{ code: 10006, message: "The specified bucket does not exist." }],
-  }),
+  message: "The specified bucket does not exist.",
 };
 
 test("with the eu header, lifecycle PUT and GET act on the eu bucket and not on the default bucket of the same name", async () => {
@@ -60,23 +57,23 @@ test("with the eu header, lifecycle PUT and GET act on the eu bucket and not on 
   await create(name, "eu");
   const bucket = { account_id: accountId, bucket_name: name };
 
-  const putDefault = await putBucketLifecycle({
+  const putDefault = await r2.putBucketLifecycle({
     ...bucket,
     rules: [rule("default-only")],
   });
-  expect(putDefault).toMatchObject({ success: true });
-  const putEu = await putBucketLifecycle({
+  expect(putDefault).toEqual({});
+  const putEu = await r2.putBucketLifecycle({
     ...bucket,
     ...eu,
     rules: [rule("eu-only")],
   });
-  expect(putEu).toMatchObject({ success: true });
+  expect(putEu).toEqual({});
 
-  const getDefault = await getBucketLifecycle(bucket);
-  expect(getDefault.result.rules).toEqual([rule("default-only")]);
+  const getDefault = await r2.getBucketLifecycle(bucket);
+  expect(getDefault.rules).toEqual([rule("default-only")]);
 
-  const getEu = await getBucketLifecycle({ ...bucket, ...eu });
-  expect(getEu.result.rules).toEqual([rule("eu-only")]);
+  const getEu = await r2.getBucketLifecycle({ ...bucket, ...eu });
+  expect(getEu.rules).toEqual([rule("eu-only")]);
 });
 
 test("without the header, lifecycle GET and PUT on a name that exists only in eu are refused with 404 and leave the eu rules unchanged", async () => {
@@ -84,15 +81,21 @@ test("without the header, lifecycle GET and PUT on a name that exists only in eu
   await create(name, "eu");
   const bucket = { account_id: accountId, bucket_name: name };
 
-  const before = await getBucketLifecycle({ ...bucket, ...eu });
+  const before = await r2.getBucketLifecycle({ ...bucket, ...eu });
 
-  expect(await failure(getBucketLifecycle(bucket))).toMatchObject(noSuchBucket);
-  expect(
+  expectError(
+    await failure(r2.getBucketLifecycle(bucket)),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
     await failure(
-      putBucketLifecycle({ ...bucket, rules: [rule("no-header")] }),
+      r2.putBucketLifecycle({ ...bucket, rules: [rule("no-header")] }),
     ),
-  ).toMatchObject(noSuchBucket);
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
 
-  const after = await getBucketLifecycle({ ...bucket, ...eu });
-  expect(after.result.rules).toEqual(before.result.rules);
+  const after = await r2.getBucketLifecycle({ ...bucket, ...eu });
+  expect(after.rules).toEqual(before.rules);
 });

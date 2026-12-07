@@ -29,7 +29,13 @@ The steps of an operation have no order. When one call must complete before anot
 
 Use subagents, working in parallel, to provide proof of any unverified claims. You may batch tasks for similar classes of test. Each subagent should follow `skills/proving-a-behaviour/SKILL.md`. Once they have completed their proof, record their findings in the blueprint.
 
-Give each call of a REST API a `function`: a short name in camelCase, such as `getCustomDomain`. Use the same name in every blueprint that lists the call. Use a name that no other call of the service has.
+Give each call of a REST API a `function`: a short name in camelCase, such as `getCustomDomain`. Use a name that no other call of the service has.
+
+Record every name that a call refuses to leave out. When the name maps a field, add the call to the field's `required`. This covers every call that sends the field, not only the calls that create or change it: list each call that needs the resource's identifier, such as the call that deletes the resource. When the name maps no field, give it `"required": true` in the call's `sends`. The generated clients make these members required. An AWS client's constructor checks each SDK method against the method's input, which catches a missing entry for a call that has a required member. It can't catch one for a call whose members are all optional, because the SDK's overload that takes no input fits any input, so `tests/clients/aws.test.ts` also checks each input against the SDK command's input.
+
+Give the members of an unmapped `object` or `list<object>` in a call's `sends` or `returns` as more unmapped names, whose paths continue the object's path. `[]` steps into each entry of a list, in a request too: `{ "path": "logGroupTags", "type": "list<object>" }` with `{ "path": "logGroupTags[].key", "type": "string", "required": true }` makes each entry need a `key`, and `logGroupTags` stays optional. `required` on a member means the object needs the member, and `omittedWhen` means the answer can leave it out of the object. Take the members from the API model or the provider's API reference. A request lists the object's own name too, which says whether the request can leave the object out. Members map no field, and a name that maps a field has no members. `pok check` refuses a member of a name whose type has no members, a member path without a `[]` for each list, a member in a request whose object isn't listed, and a member that maps a field.
+
+List a call in only one blueprint of a service. `pok generate` and `pok check` refuse a call that two blueprints of a service list.
 
 ## 3. Version
 
@@ -46,7 +52,7 @@ Once you have recorded all the data, check that it conforms to the schema. Ensur
 
 ## 5. Validate the blueprint
 
-Run `pok generate` to write the blueprint's client, then `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
+Run `pok generate` to write the service's client and the blueprint's `values` module, then `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
 
 Run `pok coverage <provider>/<service>`. For each unaccounted operation:
 - it manages this resource: add it to the blueprint

@@ -1,5 +1,37 @@
 import { defineConfig } from "@pokit/core";
 import { release } from "pok-plugins";
+import { providerPackageDirs, readPackage } from "./cli/lib/files/packages.ts";
+
+// The build of a package that depends on another package of the workspace
+// runs `pok deps-published`. It fails when the version that the package
+// depends on isn't on the registry, because pok doesn't order the groups.
+// Release the schema, then core, then the providers.
+//
+// The group of the package in `dir`, keyed by the package's name without
+// `@notation/blueprints-`, such as `aws-cloudwatch-logs`.
+const group = (dir: string) => {
+  const { name } = readPackage(dir);
+  const tagName = name.replace(/^@notation\//, "");
+  return [
+    tagName.replace(/^blueprints-/, ""),
+    {
+      label: name,
+      tag: `${tagName}@%s`,
+      commit: `release: ${tagName}@%s`,
+      packages: [
+        // `pok check` fails when a client is out of date with its blueprint.
+        // The build compiles the package to `dist`. `pok check` builds core
+        // too, to check the providers' packages against it, but each release
+        // builds its package itself so that what it publishes doesn't depend
+        // on what `pok check` runs.
+        {
+          file: `${dir}/package.json`,
+          build: `pok check && pok deps-published --dir ${dir} && pnpm --filter ${name} build`,
+        },
+      ],
+    },
+  ] as const;
+};
 
 export default defineConfig({
   commandsDir: "./cli/commands",
@@ -19,23 +51,7 @@ export default defineConfig({
             { file: "schema/blueprint.schema.json", publish: false },
           ],
         },
-        blueprints: {
-          label: "@notation/blueprints",
-          tag: "blueprints@%s",
-          commit: "release: blueprints@%s",
-          packages: [
-            // `pok check` fails when a client is out of date with its
-            // blueprint. `pok schema-published` fails when the schema version
-            // that the package depends on isn't on the registry, because pok
-            // doesn't release the schema group first. The build compiles the
-            // clients to `dist`.
-            {
-              file: "blueprints/package.json",
-              build:
-                "pok check && pok schema-published && pnpm --filter @notation/blueprints build",
-            },
-          ],
-        },
+        ...Object.fromEntries(["core", ...providerPackageDirs()].map(group)),
       },
     }),
   ],

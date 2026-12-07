@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
+import { uniqueErrors } from "../../cli/lib/checks/duplicates.ts";
+import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { callErrors } from "../../cli/lib/queries/errors.ts";
-import { blueprint, call, field } from "./fixtures.ts";
+import { blueprint, call, field, file } from "./fixtures.ts";
 
 const CREATE = "POST /things";
 const UPDATE = "PATCH /things/{id}";
@@ -266,4 +268,107 @@ test("an entry has callMayHaveApplied when its error in errors gives it, and a r
   expect("callMayHaveApplied" in JSON.parse(JSON.stringify(entries[3]))).toBe(
     false,
   );
+});
+
+test("two entries with the same code, status and message are refused on a call that both apply to, also when their kinds differ", () => {
+  const conflict = { code: "2", status: 409, message: "Busy." } as const;
+  const errorsOn = (retryCalls?: [string, ...string[]]) =>
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE), call(UPDATE)],
+            errors: [
+              { ...conflict, kind: "retry", calls: retryCalls },
+              { ...conflict, kind: "refused", calls: [UPDATE] },
+            ],
+          }),
+        ),
+      ),
+      [],
+    );
+  const error = `error 2 with message "Busy." has more than one entry, of the kinds "refused" (status 409), "retry" (status 409), on the calls ${UPDATE}`;
+  expect(errorsOn()).toEqual([error]);
+  expect(errorsOn([CREATE, UPDATE])).toEqual([error]);
+  expect(errorsOn([CREATE])).toEqual([]);
+});
+
+test("an entry that a reference gives a message of its own is refused when another entry of its calls has the same code, status and message, once for all those calls", () => {
+  const b = fixture([
+    {
+      refuses: [
+        {
+          input: "x",
+          error: { code: "1", kind: "invalid input", message: "Invalid: x" },
+        },
+      ],
+    },
+  ]);
+  b.errors.push({
+    code: "1",
+    kind: "refused",
+    status: 400,
+    message: "Invalid: x",
+  });
+  expect(uniqueErrors(toSubject(file(b)), [])).toEqual([
+    `error 1 with message "Invalid: x" has more than one entry, of the kinds "invalid input" (status 400), "refused" (status 400), on the calls ${CREATE}, ${UPDATE}`,
+  ]);
+});
+
+test("an entry without a status is refused beside an entry with the same code and message, whatever its status", () => {
+  const errorsOn = (status: number | undefined) =>
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE)],
+            errors: [
+              { code: "2", kind: "retry", status: 409, message: "Busy." },
+              { code: "2", kind: "refused", status, message: "Busy." },
+            ],
+          }),
+        ),
+      ),
+      [],
+    );
+  expect(errorsOn(undefined)).toEqual([
+    `error 2 with message "Busy." has more than one entry, of the kinds "refused" (any status), "retry" (status 409), on the calls ${CREATE}`,
+  ]);
+  expect(errorsOn(429)).toEqual([]);
+});
+
+test("two entries without a code that are the same apart from their calls are refused", () => {
+  const busy = { kind: "retry", status: 409, message: "Busy." } as const;
+  expect(
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE), call(UPDATE)],
+            errors: [busy, { ...busy, calls: [UPDATE] }],
+          }),
+        ),
+      ),
+      [],
+    ),
+  ).toEqual([
+    `error without a code with message "Busy." has more than one entry, of the kinds "retry" (status 409), "retry" (status 409), on the calls ${UPDATE}`,
+  ]);
+});
+
+test("two entries with the same code and kind are reported once", () => {
+  const busy = { code: "2", kind: "retry", message: "Busy." } as const;
+  expect(
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE)],
+            errors: [busy, { ...busy, status: 409 }],
+          }),
+        ),
+      ),
+      [],
+    ),
+  ).toEqual(['error 2 has more than one entry of the kind "retry"']);
 });

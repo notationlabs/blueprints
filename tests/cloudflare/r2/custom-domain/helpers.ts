@@ -1,17 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createBucket } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import {
-  deleteCustomDomain,
-  listCustomDomains,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
-import {
-  accountId,
-  bucketName,
-  removeBucket,
-  type BucketJurisdiction,
-} from "../bucket/helpers.ts";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
+import { accountId, bucketName, r2, removeBucket } from "../bucket/helpers.ts";
 
 export {
   accountId,
@@ -19,9 +10,8 @@ export {
   client,
   failure,
   ok,
+  r2,
   settle,
-  type Failure,
-  type BucketJurisdiction,
 } from "../bucket/helpers.ts";
 
 function zoneSetting(name: string): string {
@@ -57,9 +47,9 @@ export async function deleteBucketAndDomains(
     bucket_name: name,
     "cf-r2-jurisdiction": jurisdiction,
   };
-  const list = await listCustomDomains(input).catch(() => undefined);
-  for (const { domain } of list?.result.domains ?? []) {
-    await deleteCustomDomain({ ...input, domain }).catch(() => {});
+  const list = await r2.listCustomDomains(input).catch(() => undefined);
+  for (const { domain } of list?.domains ?? []) {
+    await r2.deleteCustomDomain({ ...input, domain }).catch(() => {});
   }
   await removeBucket(name, jurisdiction);
 }
@@ -71,7 +61,7 @@ export async function makeBucket(
   jurisdiction: BucketJurisdiction = "default",
 ): Promise<string> {
   const name = bucketName(label);
-  await createBucket({
+  await r2.createBucket({
     account_id: accountId,
     name,
     "cf-r2-jurisdiction": jurisdiction,

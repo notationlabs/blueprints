@@ -1,13 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, beforeAll, afterAll } from "vitest";
-import {
-  createCustomDomain,
-  deleteCustomDomain,
-  getCustomDomain,
-  listCustomDomains,
-  updateCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+import { CloudflarePermissionError } from "../../../../blueprints/cloudflare/transport.ts";
+import type { ErrorEntry } from "@notation/blueprints-core";
+import { findErrorEntry } from "@notation/blueprints-core/internal";
+import { expectError } from "../../../helpers.ts";
+import { R2 } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   authoritativeResolver,
@@ -17,8 +15,8 @@ import {
   failure,
   lookup,
   makeBucket,
-  ok,
   pollUntil,
+  r2,
   settle,
   zoneId,
 } from "./helpers";
@@ -130,10 +128,10 @@ beforeAll(async () => {
   const listed = (token: string) => async () =>
     (
       await settle(
-        listCustomDomains(
-          { account_id: accountId, bucket_name: probe },
-          { token },
-        ),
+        new R2({ token }).listCustomDomains({
+          account_id: accountId,
+          bucket_name: probe,
+        }),
       )
     ).ok;
   await waitUntilValid(listed(writeToken));
@@ -159,29 +157,21 @@ const on = (bucket_name: string) => ({ account_id: accountId, bucket_name });
 
 // The certificate status of a new domain changes between two reads, so the
 // tests compare the GET item without it.
-function withoutStatus(body: { result: Record<string, unknown> }) {
-  const { status: _, ...result } = body.result;
-  return { ...body, result };
+function withoutStatus(item: Record<string, unknown>) {
+  const { status: _, ...rest } = item;
+  return rest;
 }
 
 const denied = {
+  kind: "permission",
+  code: "10000",
   status: 403,
-  body: {
-    success: false,
-    errors: [
-      {
-        code: 10000,
-        message: "Authentication error",
-        documentation_url: "https://developers.cloudflare.com/api/resources/r2",
-      },
-    ],
-    messages: [],
-    result: null,
-  },
+  message: "Authentication error",
+  callMayHaveApplied: false,
 };
 
 test("with only Workers R2 Storage Write, every call succeeds; the attach adds the DNS record, the certificate becomes active, and the DELETE removes the DNS record", async () => {
-  const options = { token: writeToken };
+  const client = new R2({ token: writeToken });
   const resolver = await authoritativeResolver();
   const bucket = await makeBucket("cd-perm");
   buckets.push(bucket);
@@ -189,20 +179,23 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
   expect((await lookup(resolver, domain)).state).toBe("NXDOMAIN");
 
   expect(
-    await createCustomDomain(
-      { ...on(bucket), domain, zoneId, enabled: true },
-      options,
-    ),
-  ).toEqual(ok({ domain, enabled: true, zoneId }));
+    await client.createCustomDomain({
+      ...on(bucket),
+      domain,
+      zoneId,
+      enabled: true,
+    }),
+  ).toEqual({ domain, enabled: true, zoneId });
 
-  const list = await listCustomDomains(on(bucket), options);
-  expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
+  const list = await client.listCustomDomains(on(bucket));
+  expect(list.domains.map((d) => d.domain)).toEqual([domain]);
 
-  const put = await updateCustomDomain(
-    { ...on(bucket), domain, minTLS: "1.2" },
-    options,
-  );
-  expect(put.result).toMatchObject({ domain, minTLS: "1.2" });
+  const put = await client.updateCustomDomain({
+    ...on(bucket),
+    domain,
+    minTLS: "1.2",
+  });
+  expect(put).toMatchObject({ domain, minTLS: "1.2" });
 
   const added = await pollUntil(
     resolver,
@@ -214,20 +207,19 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
 
   // The certificate is issued after the attach. The GET item shows its state.
   const start = Date.now();
-  let item = await getCustomDomain({ ...on(bucket), domain }, options);
+  let item = await client.getCustomDomain({ ...on(bucket), domain });
   while (
-    (item.result.status.ssl !== "active" ||
-      item.result.status.ownership !== "active") &&
+    (item.status.ssl !== "active" || item.status.ownership !== "active") &&
     Date.now() - start < 420_000
   ) {
     await sleep(5000);
-    item = await getCustomDomain({ ...on(bucket), domain }, options);
+    item = await client.getCustomDomain({ ...on(bucket), domain });
   }
   console.log(
     `GET item after ${(Date.now() - start) / 1000}s`,
-    JSON.stringify(item.result),
+    JSON.stringify(item),
   );
-  expect(item.result).toMatchObject({
+  expect(item).toMatchObject({
     domain,
     enabled: true,
     minTLS: "1.2",
@@ -235,9 +227,9 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
     status: { ssl: "active", ownership: "active" },
   });
 
-  expect(await deleteCustomDomain({ ...on(bucket), domain }, options)).toEqual(
-    ok({ domain }),
-  );
+  expect(await client.deleteCustomDomain({ ...on(bucket), domain })).toEqual({
+    domain,
+  });
   const removed = await pollUntil(
     resolver,
     domain,
@@ -245,51 +237,57 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
     180,
   );
   expect(removed.last.state).toBe("NXDOMAIN");
-  expect(await listCustomDomains(on(bucket), options)).toEqual(
-    ok({ domains: [] }),
-  );
+  expect(await client.listCustomDomains(on(bucket))).toEqual({ domains: [] });
 });
 
 // Attaches a domain with the full token, then checks that `token` can read it
 // and is refused on every write, and that the writes changed nothing.
 async function readsOnly(token: string, label: string) {
-  const options = { token };
+  const client = new R2({ token });
   const bucket = await makeBucket("cd-perm");
   buckets.push(bucket);
   const domain = domainName(label);
-  await createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true });
-  const before = await getCustomDomain({ ...on(bucket), domain });
+  await r2.createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true });
+  const before = await r2.getCustomDomain({ ...on(bucket), domain });
 
   expect(
-    withoutStatus(await getCustomDomain({ ...on(bucket), domain }, options)),
+    withoutStatus(await client.getCustomDomain({ ...on(bucket), domain })),
   ).toEqual(withoutStatus(before));
-  const list = await listCustomDomains(on(bucket), options);
-  expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
+  const list = await client.listCustomDomains(on(bucket));
+  expect(list.domains.map((d) => d.domain)).toEqual([domain]);
 
   const other = domainName(`${label}2`);
-  expect(
+  expectError(
     await failure(
-      createCustomDomain(
-        { ...on(bucket), domain: other, zoneId, enabled: true },
-        options,
-      ),
+      client.createCustomDomain({
+        ...on(bucket),
+        domain: other,
+        zoneId,
+        enabled: true,
+      }),
     ),
-  ).toEqual(denied);
-  expect(
+    CloudflarePermissionError,
+    denied,
+  );
+  expectError(
     await failure(
-      updateCustomDomain({ ...on(bucket), domain, enabled: false }, options),
+      client.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
     ),
-  ).toEqual(denied);
-  expect(
-    await failure(deleteCustomDomain({ ...on(bucket), domain }, options)),
-  ).toEqual(denied);
+    CloudflarePermissionError,
+    denied,
+  );
+  expectError(
+    await failure(client.deleteCustomDomain({ ...on(bucket), domain })),
+    CloudflarePermissionError,
+    denied,
+  );
 
-  const after = await listCustomDomains(on(bucket));
-  expect(after.result.domains.map((d) => d.domain)).toEqual([domain]);
-  expect(
-    (await getCustomDomain({ ...on(bucket), domain })).result.enabled,
-  ).toBe(true);
-  await deleteCustomDomain({ ...on(bucket), domain });
+  const after = await r2.listCustomDomains(on(bucket));
+  expect(after.domains.map((d) => d.domain)).toEqual([domain]);
+  expect((await r2.getCustomDomain({ ...on(bucket), domain })).enabled).toBe(
+    true,
+  );
+  await r2.deleteCustomDomain({ ...on(bucket), domain });
 }
 
 test("with only Workers R2 Storage Read, GET list and GET item succeed, and POST, PUT and DELETE are refused with 403 and code 10000 and change nothing", async () => {
@@ -301,11 +299,11 @@ test("with only Workers R2 Storage Metadata Read, GET list and GET item succeed,
 });
 
 test("without an R2 permission, every call is refused with 403 and code 10000, also on a domain or a bucket that doesn't exist", async () => {
-  const options = { token: noR2Token };
+  const client = new R2({ token: noR2Token });
   const bucket = await makeBucket("cd-perm");
   buckets.push(bucket);
   const domain = domainName("perm-n");
-  await createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true });
+  await r2.createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true });
 
   const missingDomain = domainName("perm-missing");
   const missingBucket = bucketName("cd-perm-missing");
@@ -320,25 +318,31 @@ test("without an R2 permission, every call is refused with 403 and code 10000, a
       [
         "POST",
         () =>
-          createCustomDomain(
-            {
-              ...on(t.bucket),
-              domain: domainName("perm-n2"),
-              zoneId,
-              enabled: true,
-            },
-            options,
-          ),
+          client.createCustomDomain({
+            ...on(t.bucket),
+            domain: domainName("perm-n2"),
+            zoneId,
+            enabled: true,
+          }),
       ],
-      ["GET list", () => listCustomDomains(on(t.bucket), options)],
-      ["GET item", () => getCustomDomain(item, options)],
-      ["PUT", () => updateCustomDomain({ ...item, enabled: false }, options)],
-      ["DELETE", () => deleteCustomDomain(item, options)],
+      ["GET list", () => client.listCustomDomains(on(t.bucket))],
+      ["GET item", () => client.getCustomDomain(item)],
+      ["PUT", () => client.updateCustomDomain({ ...item, enabled: false })],
+      ["DELETE", () => client.deleteCustomDomain(item)],
     ];
     for (const [method, send] of calls) {
-      expect({ method, target: t, res: await failure(send()) }).toEqual({
+      // The call and target are in the compared value, so that a failure
+      // names them.
+      const error = await failure(send());
+      expect({
         method,
         target: t,
+        class: error.constructor,
+        res: findErrorEntry([denied as ErrorEntry], error),
+      }).toEqual({
+        method,
+        target: t,
+        class: CloudflarePermissionError,
         res: denied,
       });
     }
@@ -346,21 +350,24 @@ test("without an R2 permission, every call is refused with 403 and code 10000, a
 
   // With the account's full token, the same reads tell the cases apart.
   expect(
-    (await failure(getCustomDomain({ ...on(bucket), domain: missingDomain })))
-      .status,
+    (
+      await failure(
+        r2.getCustomDomain({ ...on(bucket), domain: missingDomain }),
+      )
+    ).status,
   ).toBe(404);
   expect(
     (
       await failure(
-        getCustomDomain({ ...on(missingBucket), domain: missingDomain }),
+        r2.getCustomDomain({ ...on(missingBucket), domain: missingDomain }),
       )
     ).status,
   ).toBe(404);
 
-  const after = await listCustomDomains(on(bucket));
-  expect(after.result.domains.map((d) => d.domain)).toEqual([domain]);
-  expect(
-    (await getCustomDomain({ ...on(bucket), domain })).result.enabled,
-  ).toBe(true);
-  await deleteCustomDomain({ ...on(bucket), domain });
+  const after = await r2.listCustomDomains(on(bucket));
+  expect(after.domains.map((d) => d.domain)).toEqual([domain]);
+  expect((await r2.getCustomDomain({ ...on(bucket), domain })).enabled).toBe(
+    true,
+  );
+  await r2.deleteCustomDomain({ ...on(bucket), domain });
 });

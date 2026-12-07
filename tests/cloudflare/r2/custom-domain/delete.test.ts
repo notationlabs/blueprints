@@ -1,19 +1,16 @@
 import { test, expect, afterAll } from "vitest";
-import { deleteBucket } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
-  createCustomDomain,
-  deleteCustomDomain,
-  getCustomDomain,
-  listCustomDomains,
-  updateCustomDomain,
-} from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
+  CloudflareAlreadyExistsError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
   domainName,
   failure,
   makeBucket,
-  ok,
+  r2,
   zoneId,
 } from "./helpers";
 
@@ -26,14 +23,15 @@ afterAll(async () => {
 });
 
 const notFound = {
+  kind: "not found",
+  code: "10053",
   status: 404,
-  body: {
-    success: false,
-    errors: [{ code: 10053, message: "Domain not found." }],
-    messages: [],
-    result: null,
-  },
+  message: "Domain not found.",
 };
+
+// Asserts that a GET failed with the entry `notFound`.
+const expectNotFound = async (promise: Promise<unknown>) =>
+  expectError(await failure(promise), CloudflareNotFoundError, notFound);
 
 const on = (bucket_name: string) => ({ account_id: accountId, bucket_name });
 
@@ -43,16 +41,19 @@ test("DELETE of a custom domain returns its name and a later GET gives 404", asy
   const domain = domainName("del");
 
   expect(
-    await createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true }),
-  ).toEqual(ok({ domain, enabled: true, zoneId }));
+    await r2.createCustomDomain({
+      ...on(bucket),
+      domain,
+      zoneId,
+      enabled: true,
+    }),
+  ).toEqual({ domain, enabled: true, zoneId });
 
-  expect(await deleteCustomDomain({ ...on(bucket), domain })).toEqual(
-    ok({ domain }),
-  );
-  expect(await failure(getCustomDomain({ ...on(bucket), domain }))).toEqual(
-    notFound,
-  );
-  expect(await listCustomDomains(on(bucket))).toEqual(ok({ domains: [] }));
+  expect(await r2.deleteCustomDomain({ ...on(bucket), domain })).toEqual({
+    domain,
+  });
+  await expectNotFound(r2.getCustomDomain({ ...on(bucket), domain }));
+  expect(await r2.listCustomDomains(on(bucket))).toEqual({ domains: [] });
 });
 
 test("DELETE and PUT of a domain that isn't attached answer 200 as if it were; GET gives 404", async () => {
@@ -60,38 +61,42 @@ test("DELETE and PUT of a domain that isn't attached answer 200 as if it were; G
   buckets.push(bucket);
 
   const never = domainName("never");
+  await expectNotFound(r2.getCustomDomain({ ...on(bucket), domain: never }));
   expect(
-    await failure(getCustomDomain({ ...on(bucket), domain: never })),
-  ).toEqual(notFound);
-  expect(
-    await updateCustomDomain({ ...on(bucket), domain: never, enabled: true }),
-  ).toEqual(ok({ domain: never, enabled: true }));
-  expect(await deleteCustomDomain({ ...on(bucket), domain: never })).toEqual(
-    ok({ domain: never }),
+    await r2.updateCustomDomain({
+      ...on(bucket),
+      domain: never,
+      enabled: true,
+    }),
+  ).toEqual({ domain: never, enabled: true });
+  expect(await r2.deleteCustomDomain({ ...on(bucket), domain: never })).toEqual(
+    { domain: never },
   );
   // The PUT didn't create the domain.
-  expect(await listCustomDomains(on(bucket))).toEqual(ok({ domains: [] }));
+  expect(await r2.listCustomDomains(on(bucket))).toEqual({ domains: [] });
 
   const gone = domainName("gone");
-  await createCustomDomain({
+  await r2.createCustomDomain({
     ...on(bucket),
     domain: gone,
     zoneId,
     enabled: true,
   });
-  expect(await deleteCustomDomain({ ...on(bucket), domain: gone })).toEqual(
-    ok({ domain: gone }),
-  );
-  expect(await deleteCustomDomain({ ...on(bucket), domain: gone })).toEqual(
-    ok({ domain: gone }),
-  );
+  expect(await r2.deleteCustomDomain({ ...on(bucket), domain: gone })).toEqual({
+    domain: gone,
+  });
+  expect(await r2.deleteCustomDomain({ ...on(bucket), domain: gone })).toEqual({
+    domain: gone,
+  });
+  await expectNotFound(r2.getCustomDomain({ ...on(bucket), domain: gone }));
   expect(
-    await failure(getCustomDomain({ ...on(bucket), domain: gone })),
-  ).toEqual(notFound);
-  expect(
-    await updateCustomDomain({ ...on(bucket), domain: gone, enabled: false }),
-  ).toEqual(ok({ domain: gone, enabled: false }));
-  expect(await listCustomDomains(on(bucket))).toEqual(ok({ domains: [] }));
+    await r2.updateCustomDomain({
+      ...on(bucket),
+      domain: gone,
+      enabled: false,
+    }),
+  ).toEqual({ domain: gone, enabled: false });
+  expect(await r2.listCustomDomains(on(bucket))).toEqual({ domains: [] });
 });
 
 test("through bucket B, a PUT of a domain attached to bucket A answers 200 and a DELETE is refused with 409; A keeps it unchanged", async () => {
@@ -101,23 +106,25 @@ test("through bucket B, a PUT of a domain attached to bucket A answers 200 and a
   buckets.push(b);
   const domain = domainName("other");
 
-  await createCustomDomain({ ...on(a), domain, zoneId, enabled: true });
+  await r2.createCustomDomain({ ...on(a), domain, zoneId, enabled: true });
 
   expect(
-    await updateCustomDomain({ ...on(b), domain, enabled: false }),
-  ).toEqual(ok({ domain, enabled: false }));
-  expect(await failure(deleteCustomDomain({ ...on(b), domain }))).toEqual({
-    status: 409,
-    body: {
-      success: false,
-      errors: [{ code: 10052, message: "Domain already in use." }],
-      messages: [],
-      result: null,
+    await r2.updateCustomDomain({ ...on(b), domain, enabled: false }),
+  ).toEqual({ domain, enabled: false });
+  expectError(
+    await failure(r2.deleteCustomDomain({ ...on(b), domain })),
+    CloudflareAlreadyExistsError,
+    {
+      kind: "already exists",
+      code: "10052",
+      status: 409,
+      message: "Domain already in use.",
+      callMayHaveApplied: false,
     },
-  });
+  );
 
-  const onA = await getCustomDomain({ ...on(a), domain });
-  expect(onA.result.enabled).toBe(true);
+  const onA = await r2.getCustomDomain({ ...on(a), domain });
+  expect(onA.enabled).toBe(true);
 });
 
 test("a deleted domain can be attached again at once, to the same bucket and to another", async () => {
@@ -126,22 +133,22 @@ test("a deleted domain can be attached again at once, to the same bucket and to 
   const b = await makeBucket("cd-reuse");
   buckets.push(b);
   const domain = domainName("reuse");
-  const attached = ok({ domain, enabled: true, zoneId });
+  const attached = { domain, enabled: true, zoneId };
 
   expect(
-    await createCustomDomain({ ...on(a), domain, zoneId, enabled: true }),
+    await r2.createCustomDomain({ ...on(a), domain, zoneId, enabled: true }),
   ).toEqual(attached);
-  await deleteCustomDomain({ ...on(a), domain });
+  await r2.deleteCustomDomain({ ...on(a), domain });
   expect(
-    await createCustomDomain({ ...on(a), domain, zoneId, enabled: true }),
+    await r2.createCustomDomain({ ...on(a), domain, zoneId, enabled: true }),
   ).toEqual(attached);
 
-  await deleteCustomDomain({ ...on(a), domain });
+  await r2.deleteCustomDomain({ ...on(a), domain });
   expect(
-    await createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
+    await r2.createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
   ).toEqual(attached);
   // The GET throws unless the answer is a 2xx.
-  await getCustomDomain({ ...on(b), domain });
+  await r2.getCustomDomain({ ...on(b), domain });
 });
 
 test("a bucket with a custom domain can be deleted and the domain can then be attached to another bucket at once", async () => {
@@ -151,10 +158,10 @@ test("a bucket with a custom domain can be deleted and the domain can then be at
   buckets.push(b);
   const domain = domainName("bdel");
 
-  await createCustomDomain({ ...on(a), domain, zoneId, enabled: true });
-  expect(await deleteBucket(on(a))).toEqual(ok({}));
+  await r2.createCustomDomain({ ...on(a), domain, zoneId, enabled: true });
+  expect(await r2.deleteBucket(on(a))).toEqual({});
 
   expect(
-    await createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
-  ).toEqual(ok({ domain, enabled: true, zoneId }));
+    await r2.createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
+  ).toEqual({ domain, enabled: true, zoneId });
 });

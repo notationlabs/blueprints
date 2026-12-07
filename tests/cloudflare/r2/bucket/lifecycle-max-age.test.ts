@@ -1,11 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, removeBucket } from "./helpers";
+import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
+import { accountId, bucketName, r2, removeBucket } from "./helpers";
 
 const name = bucketName("lc-max-age");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -13,7 +8,7 @@ const bucket = { account_id: accountId, bucket_name: name };
 type Rule = PutBucketLifecycleInput["rules"][number];
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
@@ -21,7 +16,7 @@ afterAll(async () => {
 });
 
 async function rules() {
-  return (await getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).rules;
 }
 
 test.each([0, -1])(
@@ -33,8 +28,8 @@ test.each([0, -1])(
       conditions: { prefix: "c/" },
       abortMultipartUploadsTransition: { condition: { type: "Age", maxAge } },
     };
-    const put = await putBucketLifecycle({ ...bucket, rules: [sent] });
-    expect(put).toMatchObject({ success: true });
+    const put = await r2.putBucketLifecycle({ ...bucket, rules: [sent] });
+    expect(put).toEqual({});
     expect(await rules()).toEqual([sent]);
   },
 );
@@ -53,8 +48,8 @@ test.each([0, -1])(
         },
       ],
     };
-    const put = await putBucketLifecycle({ ...bucket, rules: [sent] });
-    expect(put).toMatchObject({ success: true });
+    const put = await r2.putBucketLifecycle({ ...bucket, rules: [sent] });
+    expect(put).toEqual({});
     expect(await rules()).toEqual([sent]);
   },
 );

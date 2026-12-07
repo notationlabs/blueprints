@@ -1,17 +1,16 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  createBucket,
-  deleteBucketCors,
-  getBucketCors,
-  putBucketCors,
-  type PutBucketCorsInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+  CloudflarePreconditionError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import type { PutBucketCorsInput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   bucketName,
-  errorsOf,
+  expectError,
   failure,
+  r2,
   removeBucket,
 } from "./helpers.js";
 
@@ -20,40 +19,37 @@ const bucket = { account_id: accountId, bucket_name: name };
 
 type Rule = PutBucketCorsInput["rules"][number];
 
-// Sends rules that the types refuse.
-function putRaw(body: unknown) {
-  return call("PUT /accounts/{account_id}/r2/buckets/{bucket_name}/cors", {
-    path: bucket,
-    body,
-  });
+// Sends rules that the types refuse. The client sends `rules` as it is given.
+function putRaw(body: object) {
+  return r2.putBucketCors({ ...bucket, ...body } as never);
 }
 
 const noPolicy = {
+  kind: "refused",
+  code: "10059",
   status: 404,
-  errors: [{ code: 10059, message: "The CORS configuration does not exist." }],
+  message: "The CORS configuration does not exist.",
 };
-const malformed = {
-  status: 400,
-  errors: [
-    { code: 10040, message: "The JSON you provided was not well formed." },
-  ],
-};
-
 const notValidated = {
+  kind: "invalid input",
+  code: "10001",
   status: 400,
-  errors: [
-    {
-      code: 10001,
-      message:
-        "The XML you provided was not well formed or did not validate against our published schema.",
-    },
-  ],
+  message:
+    "The XML you provided was not well formed or did not validate against our published schema.",
+};
+const missingBucket = {
+  kind: "not found",
+  code: "10006",
+  status: 404,
+  message: "The specified bucket does not exist.",
 };
 
-async function outcome(promise: Promise<unknown>) {
-  const { status, body } = await failure(promise);
-  return { status, errors: errorsOf(body) };
-}
+const malformed = {
+  kind: "invalid input",
+  code: "10040",
+  status: 400,
+  message: "The JSON you provided was not well formed.",
+};
 
 const full: Rule = {
   id: "z-full",
@@ -77,53 +73,60 @@ const valid: Rule = {
 };
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 afterAll(() => removeBucket(name));
 
 test("GET on a new bucket returns 10059", async () => {
-  expect(await outcome(getBucketCors(bucket))).toEqual(noPolicy);
+  expectError(
+    await failure(r2.getBucketCors(bucket)),
+    CloudflarePreconditionError,
+    noPolicy,
+  );
 });
 
 test("PUT stores rules as sent, in order, and omits unset properties", async () => {
-  const put = await putBucketCors({ ...bucket, rules: [full, minimal] });
-  expect(put.result).toEqual({});
+  const put = await r2.putBucketCors({ ...bucket, rules: [full, minimal] });
+  expect(put).toEqual({});
 
   // The first GET after the PUT already returns the new rules.
-  const get = await getBucketCors(bucket);
-  expect(JSON.stringify(get.result)).toBe(
-    JSON.stringify({ rules: [full, minimal] }),
-  );
-  expect(Object.keys(get.result!.rules![1]!)).toEqual(["allowed"]);
-  expect(Object.keys(get.result!.rules![1]!.allowed)).toEqual([
-    "origins",
-    "methods",
-  ]);
+  const get = await r2.getBucketCors(bucket);
+  expect(JSON.stringify(get)).toBe(JSON.stringify({ rules: [full, minimal] }));
+  expect(Object.keys(get!.rules![1]!)).toEqual(["allowed"]);
+  expect(Object.keys(get!.rules![1]!.allowed)).toEqual(["origins", "methods"]);
 });
 
 test("PUT replaces the whole set of rules", async () => {
-  await putBucketCors({ ...bucket, rules: [full, minimal] });
-  await putBucketCors({ ...bucket, rules: [single] });
-  expect((await getBucketCors(bucket)).result).toEqual({ rules: [single] });
+  await r2.putBucketCors({ ...bucket, rules: [full, minimal] });
+  await r2.putBucketCors({ ...bucket, rules: [single] });
+  expect(await r2.getBucketCors(bucket)).toEqual({ rules: [single] });
 });
 
 test("PUT with an empty or missing rules list is refused and changes nothing", async () => {
-  expect(await outcome(putBucketCors({ ...bucket, rules: [] }))).toEqual(
+  expectError(
+    await failure(r2.putBucketCors({ ...bucket, rules: [] })),
+    CloudflareInvalidInputError,
     notValidated,
   );
-  expect(await outcome(putRaw({}))).toEqual(malformed);
-  expect((await getBucketCors(bucket)).result).toEqual({ rules: [single] });
+  expectError(
+    await failure(putRaw({})),
+    CloudflareInvalidInputError,
+    malformed,
+  );
+  expect(await r2.getBucketCors(bucket)).toEqual({ rules: [single] });
 });
 
 test("DELETE removes the policy and succeeds again when there is none", async () => {
-  const first = await deleteBucketCors(bucket);
-  expect(first.success).toBe(true);
-  expect(first.result).toEqual({});
-  expect(await outcome(getBucketCors(bucket))).toEqual(noPolicy);
+  const first = await r2.deleteBucketCors(bucket);
+  expect(first).toEqual({});
+  expectError(
+    await failure(r2.getBucketCors(bucket)),
+    CloudflarePreconditionError,
+    noPolicy,
+  );
 
-  const again = await deleteBucketCors(bucket);
-  expect(again.success).toBe(true);
-  expect(again.result).toEqual({});
+  const again = await r2.deleteBucketCors(bucket);
+  expect(again).toEqual({});
 });
 
 test.each([
@@ -158,32 +161,29 @@ test.each([
     "origin with two wildcards",
     { allowed: { origins: ["https://*.*.example.com"], methods: ["GET"] } },
     {
+      kind: "invalid input",
+      code: "10034",
       status: 400,
-      errors: [
-        {
-          code: 10034,
-          message:
-            'AllowedOrigin "https://*.*.example.com" can not have more than one wildcard.',
-        },
-      ],
+      message: 'AllowedOrigin "{origin}" can not have more than one wildcard.',
     },
   ],
   [
     "unknown property",
     { ...valid, foo: 1 },
     {
+      kind: "invalid input",
+      code: "10029",
       status: 400,
-      errors: [
-        {
-          code: 10029,
-          message:
-            "CORS rules contain an unrecognized field. Each rule accepts id, allowed.origins, allowed.methods, allowed.headers, exposeHeaders and maxAgeSeconds.",
-        },
-      ],
+      message:
+        "CORS rules contain an unrecognized field. Each rule accepts id, allowed.origins, allowed.methods, allowed.headers, exposeHeaders and maxAgeSeconds.",
     },
   ],
 ])("PUT refuses a rule with %s", async (_, rule, expected) => {
-  expect(await outcome(putRaw({ rules: [rule] }))).toEqual(expected);
+  expectError(
+    await failure(putRaw({ rules: [rule] })),
+    CloudflareInvalidInputError,
+    expected,
+  );
 });
 
 test.each<[string, Rule]>([
@@ -196,8 +196,8 @@ test.each<[string, Rule]>([
 ])(
   "PUT accepts a rule with %s and GET returns it unchanged",
   async (_, rule) => {
-    await putBucketCors({ ...bucket, rules: [rule] });
-    expect((await getBucketCors(bucket)).result).toEqual({ rules: [rule] });
+    await r2.putBucketCors({ ...bucket, rules: [rule] });
+    expect(await r2.getBucketCors(bucket)).toEqual({ rules: [rule] });
   },
 );
 
@@ -206,13 +206,19 @@ test("GET, PUT and DELETE on a missing bucket return 10006", async () => {
     account_id: accountId,
     bucket_name: bucketName("cors-missing"),
   };
-  const expected = {
-    status: 404,
-    errors: [{ code: 10006, message: "The specified bucket does not exist." }],
-  };
-  expect(await outcome(getBucketCors(missing))).toEqual(expected);
-  expect(await outcome(putBucketCors({ ...missing, rules: [valid] }))).toEqual(
-    expected,
+  expectError(
+    await failure(r2.getBucketCors(missing)),
+    CloudflareNotFoundError,
+    missingBucket,
   );
-  expect(await outcome(deleteBucketCors(missing))).toEqual(expected);
+  expectError(
+    await failure(r2.putBucketCors({ ...missing, rules: [valid] })),
+    CloudflareNotFoundError,
+    missingBucket,
+  );
+  expectError(
+    await failure(r2.deleteBucketCors(missing)),
+    CloudflareNotFoundError,
+    missingBucket,
+  );
 });

@@ -10,9 +10,11 @@ import {
 } from "./fields.ts";
 import { idIsUnique, idMatchesPath, versionIsBumped } from "./file.ts";
 import {
-  functionsAgree,
+  callsHaveOneBlueprint,
   omittedWhenIsInReturns,
   pathParamsAreSent,
+  requiredIsInSends,
+  unmappedMembersFit,
 } from "./functions.ts";
 import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
@@ -43,9 +45,11 @@ const CHECKS: Check[] = [
   testsAreCited,
   idIsUnique,
   referencedFieldsExist,
-  functionsAgree,
+  callsHaveOneBlueprint,
   pathParamsAreSent,
   omittedWhenIsInReturns,
+  requiredIsInSends,
+  unmappedMembersFit,
 ];
 
 /**

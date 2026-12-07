@@ -1,24 +1,18 @@
 import { randomBytes } from "node:crypto";
 import Cloudflare from "cloudflare";
-import { match } from "../../../../blueprints/errors.ts";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
-  deleteBucket,
-  errors,
-  putBucketLock,
-  type BucketJurisdiction,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
+  call,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import { R2 } from "../../../../blueprints/cloudflare/r2.ts";
+import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import { accountId } from "../../helpers.ts";
 
-export {
-  accountId,
-  errorsOf,
-  failure,
-  ok,
-  settle,
-  type Failure,
-} from "../../helpers.ts";
-export type { BucketJurisdiction };
+export { accountId, errorsOf, failure, ok, settle } from "../../helpers.ts";
+export { expectError } from "../../../helpers.ts";
+
+// The R2 client with the token of the environment, CLOUDFLARE_API_TOKEN.
+export const r2 = new R2();
 
 // The Cloudflare SDK, for the object calls that no blueprint has.
 export const client = new Cloudflare({
@@ -62,7 +56,7 @@ export async function removeBucket(
     path: { account_id: accountId, bucket_name: name },
     header: { "cf-r2-jurisdiction": jurisdiction },
   };
-  await putBucketLock({ ...input, rules: [] }).catch(() => {});
+  await r2.putBucketLock({ ...input, rules: [] }).catch(() => {});
   for (let deleted = true; deleted;) {
     const list = await call(`GET ${OBJECTS}`, request).catch(() => undefined);
     const objects = Array.isArray(list?.result)
@@ -80,8 +74,8 @@ export async function removeBucket(
     }
   }
   try {
-    await deleteBucket(input);
+    await r2.deleteBucket(input);
   } catch (error) {
-    if (match(errors.deleteBucket, error)?.kind !== "not found") throw error;
+    if (!(error instanceof CloudflareNotFoundError)) throw error;
   }
 }

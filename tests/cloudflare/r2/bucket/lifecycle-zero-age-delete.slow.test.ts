@@ -1,13 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import {
-  createBucket,
-  getBucketLifecycle,
-  putBucketLifecycle,
-  type PutBucketLifecycleInput,
-} from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, putObject, removeBucket } from "./helpers";
+import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
+import { accountId, bucketName, putObject, r2, removeBucket } from "./helpers";
 
 const name = bucketName("lc-zero-age");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -29,7 +24,7 @@ const rules = [
 const keys = ["zero/a.txt", "neg/a.txt", "one/a.txt", "keep/a.txt"];
 
 beforeAll(async () => {
-  await createBucket({ account_id: accountId, name });
+  await r2.createBucket({ account_id: accountId, name });
 });
 
 afterAll(async () => {
@@ -52,11 +47,11 @@ test(
   "R2 deletes objects under delete rules with maxAge 0 and -1 by the time it deletes one under maxAge 1, and keeps the control outside the rules",
   { timeout: (pollMinutes + 5) * 60_000 },
   async () => {
-    const put = await putBucketLifecycle({ ...bucket, rules });
-    expect(put).toMatchObject({ success: true });
-    const got = await getBucketLifecycle(bucket);
-    expect(got.result.rules).toEqual(expect.arrayContaining(rules));
-    expect(got.result.rules).toHaveLength(rules.length);
+    const put = await r2.putBucketLifecycle({ ...bucket, rules });
+    expect(put).toEqual({});
+    const got = await r2.getBucketLifecycle(bucket);
+    expect(got.rules).toEqual(expect.arrayContaining(rules));
+    expect(got.rules).toHaveLength(rules.length);
 
     for (const key of keys) {
       await putObject(name, key, "x");

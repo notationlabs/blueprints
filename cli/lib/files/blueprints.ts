@@ -3,39 +3,46 @@ import path from "node:path";
 import type { Blueprint } from "../../../schema/index.d.ts";
 import { formatAs } from "../../utils/prettier.ts";
 import { readJson } from "../../utils/json.ts";
+import { isProviderPackageDir } from "./packages.ts";
 
 const BLUEPRINTS_DIR = "blueprints";
 
 export type BlueprintFile = { filePath: string; blueprint: Blueprint };
 
+// A provider's directory is its package, such as
+// `@notation/blueprints-cloudflare` in `blueprints/cloudflare`, or each of its
+// services' directories is, such as `@notation/blueprints-aws-cloudwatch-logs` in
+// `blueprints/aws/cloudwatch-logs`.
 const EXCLUDE = [
-  `${BLUEPRINTS_DIR}/dist/**`,
-  `${BLUEPRINTS_DIR}/node_modules/**`,
+  `${BLUEPRINTS_DIR}/**/dist/**`,
+  `${BLUEPRINTS_DIR}/**/node_modules/**`,
 ];
 
-// The JSON files of the package that aren't blueprints.
-const PACKAGE_FILES = new Set(
-  ["package.json", "tsconfig.json"].map((name) =>
-    path.join(BLUEPRINTS_DIR, name),
-  ),
-);
+// The JSON files at the root of a provider package that aren't blueprints. A
+// Cloudflare blueprint can have the name of one, such as
+// `blueprints/cloudflare/r2/package.json`, as its service's directory isn't
+// a package.
+const isPackageFile = (filePath: string) =>
+  ["package.json", "tsconfig.json"].includes(path.basename(filePath)) &&
+  isProviderPackageDir(path.dirname(filePath));
 
-// A blueprint is at `blueprints/<provider>/<service>/<resource>.json`.
-function listBlueprintFiles() {
+/** The blueprints' files, each at `blueprints/<provider>/<service>/<resource>.json`. */
+export function listBlueprintFiles() {
   return fs
     .globSync(`${BLUEPRINTS_DIR}/*/*/*.json`, { exclude: EXCLUDE })
+    .filter((filePath) => !isPackageFile(filePath))
     .sort();
 }
 
 /**
  * The JSON files in `blueprints` that aren't at the path of a blueprint, other
- * than the package's own files. The CLI reads no blueprint from them.
+ * than the packages' files. The CLI reads no blueprint from them.
  */
 export function misplacedBlueprintFiles() {
   const placed = new Set(listBlueprintFiles());
   return fs
     .globSync(`${BLUEPRINTS_DIR}/**/*.json`, { exclude: EXCLUDE })
-    .filter((filePath) => !placed.has(filePath) && !PACKAGE_FILES.has(filePath))
+    .filter((filePath) => !placed.has(filePath) && !isPackageFile(filePath))
     .sort();
 }
 
@@ -53,7 +60,7 @@ export async function writeBlueprint(filePath: string, blueprint: Blueprint) {
   );
 }
 
-/** The id that a blueprint file's path gives, such as `aws/logs/log-group`. */
+/** The id that a blueprint file's path gives, such as `aws/cloudwatch-logs/log-group`. */
 export function idFromPath(filePath: string) {
   return path
     .relative(BLUEPRINTS_DIR, filePath)

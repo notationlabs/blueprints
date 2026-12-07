@@ -2,32 +2,66 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { misplacedBlueprintFiles } from "../../cli/lib/files/blueprints.ts";
+import {
+  listBlueprintFiles,
+  misplacedBlueprintFiles,
+} from "../../cli/lib/files/blueprints.ts";
 
 const cwd = process.cwd();
 
 afterEach(() => process.chdir(cwd));
 
-test("a JSON file in blueprints at another depth than a blueprint's is misplaced, and the package's own files aren't", () => {
+// Writes `files` in a new directory, and makes it the working directory.
+function inTree(files: string[]) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-files-"));
-  const files = [
-    "blueprints/package.json",
-    "blueprints/tsconfig.json",
-    "blueprints/top.json",
-    "blueprints/cloudflare/service.json",
-    "blueprints/cloudflare/r2/bucket.json",
-    "blueprints/cloudflare/r2/old/bucket.json",
-    "blueprints/dist/cloudflare/r2/x.json",
-    "blueprints/node_modules/a/b/c.json",
-  ];
   for (const file of files) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), "{}");
   }
   process.chdir(root);
+}
+
+test("a JSON file in blueprints at another depth than a blueprint's is misplaced, and the packages' files aren't", () => {
+  inTree([
+    "blueprints/package.json",
+    "blueprints/top.json",
+    "blueprints/cloudflare/package.json",
+    "blueprints/cloudflare/tsconfig.json",
+    "blueprints/cloudflare/service.json",
+    "blueprints/cloudflare/r2/bucket.json",
+    "blueprints/cloudflare/r2/old/bucket.json",
+    "blueprints/cloudflare/dist/r2/x.json",
+    "blueprints/cloudflare/dist/x.json",
+    "blueprints/cloudflare/node_modules/a/b.json",
+    "blueprints/cloudflare/node_modules/a/b/c.json",
+    "blueprints/aws/cloudwatch-logs/package.json",
+    "blueprints/aws/cloudwatch-logs/tsconfig.json",
+    "blueprints/aws/cloudwatch-logs/log-group.json",
+    "blueprints/aws/cloudwatch-logs/dist/x.json",
+    "blueprints/aws/cloudwatch-logs/node_modules/a/b.json",
+  ]);
   expect(misplacedBlueprintFiles()).toEqual([
     "blueprints/cloudflare/r2/old/bucket.json",
     "blueprints/cloudflare/service.json",
+    "blueprints/package.json",
     "blueprints/top.json",
   ]);
+});
+
+test("a blueprint can have the name of a package's file when its directory isn't a package", () => {
+  inTree([
+    "blueprints/cloudflare/package.json",
+    "blueprints/cloudflare/tsconfig.json",
+    "blueprints/cloudflare/r2/package.json",
+    "blueprints/cloudflare/r2/tsconfig.json",
+    "blueprints/aws/package.json",
+    "blueprints/aws/cloudwatch-logs/package.json",
+    "blueprints/aws/cloudwatch-logs/log-group.json",
+  ]);
+  expect(listBlueprintFiles()).toEqual([
+    "blueprints/aws/cloudwatch-logs/log-group.json",
+    "blueprints/cloudflare/r2/package.json",
+    "blueprints/cloudflare/r2/tsconfig.json",
+  ]);
+  expect(misplacedBlueprintFiles()).toEqual(["blueprints/aws/package.json"]);
 });

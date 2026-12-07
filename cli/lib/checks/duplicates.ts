@@ -1,4 +1,6 @@
+import type { ErrorEntry } from "../../../core/match.ts";
 import { repeats } from "../../utils/array.ts";
+import { callEntries } from "../queries/errors.ts";
 import { type Check, errorKey } from "./subject.ts";
 
 export const uniqueNames: Check = ({ blueprint, fields }) => [
@@ -24,10 +26,36 @@ export const uniqueSteps: Check = ({ blueprint }) =>
     ),
   );
 
-// Entries that share a code differ in kind. At most one of them has no message.
+// Entries that share a code differ in kind, and at most one of them has no
+// message. The entries of a call describe each error once, including those
+// that a reference such as a field's `refuses` gives a message of its own:
+// two entries with the same code and message must both have a status, and
+// differ in it, because `findErrorEntry` takes an entry without `status` to
+// match any status. This holds for entries without a code too, including two
+// that are the same apart from `calls`.
 export const uniqueErrors: Check = ({ blueprint }) => {
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);
+  // The calls of each set of entries that describe the same error.
+  const duplicates = new Map<
+    string,
+    { entries: ErrorEntry[]; calls: string[] }
+  >();
+  for (const call of blueprint.calls) {
+    const groups = Map.groupBy(callEntries(blueprint, call), (e) =>
+      JSON.stringify([e.code, e.message]),
+    );
+    for (const group of groups.values()) {
+      const entries = group
+        .filter((a) => group.some((b) => a !== b && duplicate(a, b)))
+        .sort((a, b) => a.kind.localeCompare(b.kind));
+      if (entries.length === 0) continue;
+      const key = JSON.stringify(entries);
+      const found = duplicates.get(key) ?? { entries, calls: [] };
+      found.calls.push(call.name);
+      duplicates.set(key, found);
+    }
+  }
   return [
     ...repeats(coded, errorKey).map(
       (e) => `error ${e.code} has more than one entry of the kind "${e.kind}"`,
@@ -39,5 +67,30 @@ export const uniqueErrors: Check = ({ blueprint }) => {
         `error ${code} has ${withoutMessage} entries that have no message, and only one entry can have no message`,
       ];
     }),
+    ...[...duplicates.values()].map(({ entries, calls }) => {
+      const { code, message } = entries[0];
+      const error = [
+        "error",
+        code ?? "without a code",
+        message !== undefined && `with message ${JSON.stringify(message)}`,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const kinds = entries
+        .map((e) =>
+          e.status === undefined
+            ? `"${e.kind}" (any status)`
+            : `"${e.kind}" (status ${e.status})`,
+        )
+        .join(", ");
+      return `${error} has more than one entry, of the kinds ${kinds}, on the calls ${calls.join(", ")}`;
+    }),
   ];
 };
+
+// Whether two entries with the same code and message can match one error.
+// Entries with the same code and kind are left to the check of `repeats`, so
+// that they are reported once.
+const duplicate = (a: ErrorEntry, b: ErrorEntry) =>
+  (a.code === undefined || a.code !== b.code || a.kind !== b.kind) &&
+  (a.status === undefined || b.status === undefined || a.status === b.status);

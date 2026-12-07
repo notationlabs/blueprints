@@ -305,14 +305,14 @@ export interface Field {
    */
   role: "input" | "output";
   /**
-   * The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it.
+   * The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it. The calls include those that create or change the field, and those that send it for another purpose, such as a call that sends the identifier of the resource that it deletes.
    *
    * @minItems 1
    */
   required?: [
     {
       /**
-       * The call that refuses the request. It is one of the field's `createCall` or `changeCall`.
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
        */
       call: string;
       error?: ErrorRef;
@@ -320,7 +320,7 @@ export interface Field {
     },
     ...{
       /**
-       * The call that refuses the request. It is one of the field's `createCall` or `changeCall`.
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
        */
       call: string;
       error?: ErrorRef;
@@ -505,10 +505,6 @@ export interface Call {
    */
   omitted?: "kept" | "removed";
   /**
-   * The call refuses a request without a body, also when it sends no name in the body, and accepts the empty JSON object `{}` as the body. The call's `proof` proves it.
-   */
-  needsBody?: true;
-  /**
    * What the call returns when the resource doesn't exist.
    */
   notFound?: {
@@ -538,7 +534,7 @@ export interface Call {
  */
 export interface Mapping {
   /**
-   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. In a response, `[]` means every entry of a list. In a request, `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`.
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. In a response, `[]` means every entry of a list. In a request, `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`. A request never maps a field with `[]`, which is only for the members of an unmapped list.
    */
   path: string;
   field: FieldPath;
@@ -553,7 +549,7 @@ export interface Mapping {
  */
 export interface Unmapped {
   /**
-   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`.
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. In a request, `[]` is only for the members of an unmapped list, and a name that maps a field gives its position in a list with `[0]`. A request lists the unmapped name of each object that its members are in.
    */
   path: string;
   /**
@@ -565,9 +561,19 @@ export interface Unmapped {
    */
   text?: string;
   /**
-   * When a successful answer leaves out the path, such as `No more buckets remain.`. Only a path in a call's `returns` has `omittedWhen`. A path in `returns` without `omittedWhen` is in every successful answer. The call's `proof` proves it.
+   * The values the provider accepts, when the type is `enum`.
+   *
+   * @minItems 1
+   */
+  values?: [string, ...string[]];
+  /**
+   * The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.
    */
   omittedWhen?: string;
+  /**
+   * The call refuses a request that leaves out the name. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.
+   */
+  required?: true;
   in?: RequestPart;
 }
 export interface Operation {

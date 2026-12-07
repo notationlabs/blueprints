@@ -2,21 +2,25 @@ import { asArray } from "../../utils/array.ts";
 import { isWithin } from "../queries/fields.ts";
 import type { Check } from "./subject.ts";
 
-// A required call is one that sends the field.
-export const requiredCallsSend: Check = ({ fields }) =>
-  fields.flatMap(({ path, field }) => {
-    const sending = new Set([
-      ...asArray(field.createCall),
-      ...asArray(field.changeCall),
-    ]);
-    return asArray(field.required).flatMap((entry, i) =>
-      sending.has(entry.call)
-        ? []
-        : [
-            `field ${path}.required[${i}].call is not a createCall or changeCall of the field: ${entry.call}`,
-          ],
-    );
-  });
+// A call that requires a field sends it, so its sends map the field, a field
+// that the field is inside, or a field inside it. A nested field is sent in
+// the value of the field that it is inside, and an object field is sent as
+// the fields inside it.
+export const requiredCallsSend: Check = ({ blueprint, fields }) =>
+  fields.flatMap(({ path, field }) =>
+    asArray(field.required).flatMap((entry, i) => {
+      const call = blueprint.calls.find((c) => c.name === entry.call);
+      if (!call) return [];
+      const sent = call.sends.some(
+        (m) =>
+          "field" in m && (isWithin(path, m.field) || isWithin(m.field, path)),
+      );
+      if (sent) return [];
+      return [
+        `field ${path}.required[${i}].call names ${entry.call}, and its sends don't map the field`,
+      ];
+    }),
+  );
 
 // Each uniqueBy field is a field inside the list's entries.
 export const uniqueByFieldsExist: Check = ({ fields, fieldPaths }) =>

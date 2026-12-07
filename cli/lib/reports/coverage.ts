@@ -13,7 +13,7 @@ import {
 type BlueprintCalls = { id: string; operations: string[] };
 
 export type Coverage = {
-  /** The service id, such as `aws/logs`. */
+  /** The service id, such as `aws/cloudwatch-logs`. */
   id: string;
   operations: string[];
   blueprints: BlueprintCalls[];
