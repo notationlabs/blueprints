@@ -235,39 +235,37 @@ function className(serviceId: string, files: BlueprintFile[]) {
   return name;
 }
 
-// The class of a service's client, with its document comment.
+// The class of a service's client, with its document comment. An AWS service
+// has `sdk`, the SDK client that the class sends its calls with; a Cloudflare
+// service has none.
 function classSource(
-  provider: Provider,
   name: string,
   title: string,
   members: string[],
   sdk: AwsSdk | undefined,
 ) {
-  const doc =
-    provider === "cloudflare"
-      ? `/**
+  if (!sdk) {
+    return `/**
  * A client of ${title}. Each method makes one call, as \`call\` from the
  * package's \`transport\` module does, and throws what \`call\` throws. A
  * thrown error is tagged with the call's blueprint error, which
  * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
  * reads.
- */`
-      : `/**
+ */\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
+  }
+  const doc = `/**
  * A client of ${title}, such as \`new ${name}({ region })\`. It sends each
- * call with the AWS SDK v3's \`${sdk!.client}\`, and throws what the SDK
+ * call with the AWS SDK v3's \`${sdk.client}\`, and throws what the SDK
  * throws. A method returns the SDK's response as it is, so it also has the
  * SDK's \`$metadata\`, which its type leaves out. A
  * thrown error is tagged with the call's blueprint error, which
  * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
  * reads.
  */`;
-  if (provider === "cloudflare") {
-    return `${doc}\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
-  }
   // The SDK client is given only the options that ClientOptions names, so a
   // property that a caller's object has besides them, such as the SDK's
   // `maxAttempts`, doesn't configure it.
-  const constructor = `constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {\n super(new ${sdk!.client}({ region, profile, credentials, endpoint }));\n }`;
+  const constructor = `constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {\n super(new ${sdk.client}({ region, profile, credentials, endpoint }));\n }`;
   return `${doc}\nexport class ${name} extends AwsClient {\n${[constructor, ...members].join("\n\n")}\n}`;
 }
 
@@ -334,7 +332,6 @@ async function serviceSource(
     written.flatMap((w) => w.types).join("\n\n"),
     `const method = serviceMethod(${JSON.stringify(service)});`,
     classSource(
-      provider,
       name,
       title,
       written.map((w) => w.member),
