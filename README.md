@@ -1,10 +1,49 @@
 # Blueprints
 
-Blueprints are JSON documents that capture the ground truth of how infrastructure resources (such as a Cloudflare Worker or an AWS S3 bucket) are managed through their provider's API.
+Blueprints are JSON documents that capture the ground truth of how infrastructure resources (such as a Cloudflare Worker or an AWS S3 bucket) are managed. 
 
-They serve as a reference for building infrastructure-as-code components, and as a source for generating schemas, type definitions and SDKs.
+They are created by ingesting several documentation sources and testing assumed facts against the cloud provider's live APIs.
 
-Blueprints are written against a comprehensive [schema](./schema/blueprint.ts) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
+Blueprints can be used as a reference for infrastructure-as-code components, or as a source for generating schemas, type definitions and SDKs.
+
+## SDKs
+
+We also provide TypeScript SDKs, generated from each blueprint. The input/output/error types match the observed behaviour of the actual infrastructure, which in many cases is more accurate than the provider's own SDKs.
+
+```ts
+import { R2 } from "@notation/blueprints-cloudflare/r2";
+import { matchError } from "@notation/blueprints-cloudflare";
+
+const r2 = new R2();
+
+try {
+  await r2.createBucket({
+    account_id,
+    name: "my-bucket",
+    locationHint: "WEUR",
+  });
+  await r2.createCustomDomain({
+    account_id,
+    bucket_name: "my-bucket",
+    domain: "assets.example.com",
+    zoneId,
+    enabled: true,
+  });
+} catch (error) {
+  const matched = matchError(error, [r2.createBucket, r2.createCustomDomain]);
+  if (matched?.kind === "already exists") {
+    // matched.code: "10004" | "10052"
+    // matched.callMayHaveApplied: false
+  } else if (matched?.kind === "retry") {
+    // matched.code: "10073"
+    // matched.message: "Bucket was deleted at {deleted_at}; same-name recreation is blocked until {blocked_until}"
+  }
+}
+```
+
+## Blueprint Creation
+
+Blueprint documents are written against a comprehensive [schema](./schema/blueprint.ts) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
 
 The blueprint schema captures:
 - how a resource is identitied 
