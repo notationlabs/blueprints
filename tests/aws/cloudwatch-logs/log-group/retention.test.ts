@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "vitest";
 import { matchError } from "@notation/blueprints-core";
-import type { LogGroupRetentionInDays } from "../../../../blueprints/aws/logs/log-group.ts";
+import type { LogGroupRetentionInDays } from "../../../../blueprints/aws/cloudwatch-logs/log-group.ts";
 import {
   describe as read,
   destroy,

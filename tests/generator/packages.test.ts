@@ -50,7 +50,7 @@ test.each([
 });
 
 test("the SDK of the CloudWatch Logs package is read from its installed SDK package", () => {
-  expect(awsSdk("blueprints/aws/logs")).toEqual({
+  expect(awsSdk("blueprints/aws/cloudwatch-logs")).toEqual({
     package: "@aws-sdk/client-cloudwatch-logs",
     client: "CloudWatchLogsClient",
   });
@@ -106,7 +106,7 @@ const things = file(
 // when `sdk` is null.
 const errorsOf = (
   pkg: PackageJson | undefined,
-  sdk: Record<string, unknown> | null = fakeSdk("FixtureThings"),
+  sdk: Record<string, unknown> | null = fakeSdk("Fixture"),
 ) =>
   awsPackageErrors(
     [things],
@@ -117,10 +117,10 @@ const errorsOf = (
 const valid: PackageJson = {
   name: "@notation/blueprints-aws-fixture",
   version: "0.1.0",
-  dependencies: { "@aws-sdk/client-fixture-things": "^3.0.0" },
+  dependencies: { "@aws-sdk/client-fixture": "^3.0.0" },
 };
 
-test("an AWS service's package that is named for the service and depends on an SDK package has no errors", () => {
+test("an AWS service's package that is named for the service and depends on its SDK package has no errors", () => {
   expect(errorsOf(valid)).toEqual([]);
 });
 
@@ -136,12 +136,48 @@ test("an AWS service's package with another name is refused", () => {
   ]);
 });
 
+test("an AWS service whose directory isn't named for its SDK package is refused", () => {
+  const logs = file(
+    blueprint("aws/logs/log-group", {
+      provider: "AWS",
+      service: "CloudWatch Logs",
+    }),
+  );
+  const pkg: PackageJson = {
+    name: "@notation/blueprints-aws-logs",
+    version: "0.1.0",
+    dependencies: { "@aws-sdk/client-cloudwatch-logs": "^3.0.0" },
+  };
+  expect(
+    awsPackageErrors(
+      [logs],
+      (dir) => (dir === "blueprints/aws/logs" ? pkg : undefined),
+      () => () => fakeSdk("CloudWatchLogs"),
+    ),
+  ).toEqual([
+    "blueprints/aws/logs/package.json depends on @aws-sdk/client-cloudwatch-logs, not @aws-sdk/client-logs: an AWS service's directory has the name of its SDK package",
+  ]);
+});
+
+test("an AWS service's package that depends on another service's SDK package is refused", () => {
+  const { pkg, load } = sdkPackage("@aws-sdk/client-sfn", fakeSdk("SFN"));
+  expect(
+    awsPackageErrors(
+      [things],
+      () => pkg,
+      () => load,
+    ),
+  ).toEqual([
+    "blueprints/aws/fixture/package.json depends on @aws-sdk/client-sfn, not @aws-sdk/client-fixture: an AWS service's directory has the name of its SDK package",
+  ]);
+});
+
 test("an AWS service's package whose SDK can't be read is refused", () => {
   expect(errorsOf({ ...valid, dependencies: {} })).toEqual([
     "blueprints/aws/fixture/package.json depends on no @aws-sdk/client-* package, not one @aws-sdk/client-* package",
   ]);
   expect(errorsOf(valid, null)).toEqual([
-    "@notation/blueprints-aws-fixture depends on @aws-sdk/client-fixture-things, which isn't installed: run pnpm install",
+    "@notation/blueprints-aws-fixture depends on @aws-sdk/client-fixture, which isn't installed: run pnpm install",
   ]);
 });
 

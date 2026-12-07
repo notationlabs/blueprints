@@ -8,7 +8,7 @@ import { providerPackageDirs, readPackage } from "./cli/lib/files/packages.ts";
 // Release the schema, then core, then the providers.
 //
 // The group of the package in `dir`, keyed by the package's name without
-// `@notation/blueprints-`, such as `aws-logs`.
+// `@notation/blueprints-`, such as `aws-cloudwatch-logs`.
 const group = (dir: string) => {
   const { name } = readPackage(dir);
   const tagName = name.replace(/^@notation\//, "");

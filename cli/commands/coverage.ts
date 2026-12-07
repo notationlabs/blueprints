@@ -35,7 +35,8 @@ export const command = defineCommand({
     services: {
       from: "args",
       schema: z.array(z.string()).default([]),
-      description: "Services to report, such as aws/logs. All by default",
+      description:
+        "Services to report, such as aws/cloudwatch-logs. All by default",
     },
   },
   run: async (r, { context }) => {

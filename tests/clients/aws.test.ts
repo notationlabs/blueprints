@@ -31,7 +31,7 @@ import type {
 } from "@aws-sdk/client-cloudwatch-logs";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { errorMetadata, matchError } from "@notation/blueprints-core";
-import { CloudWatchLogs } from "../../blueprints/aws/logs/index.ts";
+import { CloudWatchLogs } from "../../blueprints/aws/cloudwatch-logs/index.ts";
 import type {
   CreateLogGroupInput,
   DescribeLogGroupsInput,
@@ -58,7 +58,7 @@ import type {
   PutResourcePolicyInput,
   DescribeResourcePoliciesInput,
   DeleteResourcePolicyInput,
-} from "../../blueprints/aws/logs/index.ts";
+} from "../../blueprints/aws/cloudwatch-logs/index.ts";
 
 // An error as the AWS SDK throws it: its code in `name`, and its status in
 // `$metadata`.
@@ -137,7 +137,7 @@ test("a client sends to the endpoint, with the credentials, that its options giv
   expect((error as NodeJS.ErrnoException).code).toBe("ECONNREFUSED");
   expect(errorMetadata(error)).toEqual({
     provider: "AWS",
-    service: "logs",
+    service: "cloudwatch-logs",
     call: "DeleteLogGroup",
     command: "DeleteLogGroupCommand",
   });
@@ -178,7 +178,7 @@ test("an error that a call's blueprint lists is tagged with its entry and the ca
   expect(matchError(error, logs.putResourcePolicy)).toBeUndefined();
   expect(errorMetadata(error)).toEqual({
     provider: "AWS",
-    service: "logs",
+    service: "cloudwatch-logs",
     call: "PutRetentionPolicy",
     command: "PutRetentionPolicyCommand",
     code: "OperationAbortedException",
@@ -208,7 +208,7 @@ test("an error that isn't the SDK's is tagged with the call's details and no cod
   expect(matchError(error, logs.deleteLogGroup)).toBeUndefined();
   expect(errorMetadata(error)).toEqual({
     provider: "AWS",
-    service: "logs",
+    service: "cloudwatch-logs",
     call: "DeleteLogGroup",
     command: "DeleteLogGroupCommand",
   });

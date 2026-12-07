@@ -11,8 +11,8 @@ export type BlueprintFile = { filePath: string; blueprint: Blueprint };
 
 // A provider's directory is its package, such as
 // `@notation/blueprints-cloudflare` in `blueprints/cloudflare`, or each of its
-// services' directories is, such as `@notation/blueprints-aws-logs` in
-// `blueprints/aws/logs`.
+// services' directories is, such as `@notation/blueprints-aws-cloudwatch-logs` in
+// `blueprints/aws/cloudwatch-logs`.
 const EXCLUDE = [
   `${BLUEPRINTS_DIR}/**/dist/**`,
   `${BLUEPRINTS_DIR}/**/node_modules/**`,
@@ -60,7 +60,7 @@ export async function writeBlueprint(filePath: string, blueprint: Blueprint) {
   );
 }
 
-/** The id that a blueprint file's path gives, such as `aws/logs/log-group`. */
+/** The id that a blueprint file's path gives, such as `aws/cloudwatch-logs/log-group`. */
 export function idFromPath(filePath: string) {
   return path
     .relative(BLUEPRINTS_DIR, filePath)

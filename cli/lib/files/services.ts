@@ -25,12 +25,12 @@ export function servicePath(id: string) {
   return path.join(SERVICES_DIR, `${id}.json`);
 }
 
-/** A blueprint's service is the first two parts of its id, such as `aws/logs`. */
+/** A blueprint's service is the first two parts of its id, such as `aws/cloudwatch-logs`. */
 export function serviceIdOf(blueprintId: string) {
   return blueprintId.split("/").slice(0, 2).join("/");
 }
 
-/** The ids of the service files, such as `aws/logs` for `services/aws/logs.json`. */
+/** The ids of the service files, such as `aws/cloudwatch-logs` for `services/aws/cloudwatch-logs.json`. */
 export function listServiceIds(): string[] {
   if (!fs.existsSync(SERVICES_DIR)) return [];
   return fs.readdirSync(SERVICES_DIR).flatMap((provider) => {

@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
 import { matchError } from "@notation/blueprints-core";
-import type { LogGroupClass } from "../../../../blueprints/aws/logs/log-group.ts";
+import type { LogGroupClass } from "../../../../blueprints/aws/cloudwatch-logs/log-group.ts";
 import {
   describe as read,
   destroy,

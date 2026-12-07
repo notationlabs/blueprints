@@ -31,7 +31,7 @@ export const blueprintModulePath = (blueprintPath: string) =>
  * The path of a service's client module. A Cloudflare service's is a module
  * of the provider's package, such as `blueprints/cloudflare/r2.ts`. Each AWS
  * service is a package, and its client is the package's root module, such as
- * `blueprints/aws/logs/index.ts`.
+ * `blueprints/aws/cloudwatch-logs/index.ts`.
  */
 export const serviceModulePath = (serviceId: string) =>
   providerOf(serviceId) === "aws"

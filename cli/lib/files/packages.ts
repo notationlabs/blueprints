@@ -32,7 +32,7 @@ export const isProviderPackageDir = (dir: string) =>
 
 /**
  * The directories of the provider packages, such as `blueprints/cloudflare`,
- * and of the AWS packages, one for each service, such as `blueprints/aws/logs`.
+ * and of the AWS packages, one for each service, such as `blueprints/aws/cloudwatch-logs`.
  */
 export function providerPackageDirs() {
   return fs
@@ -146,12 +146,15 @@ const loadFrom =
   };
 
 /**
- * The errors of the package of each AWS service, such as `blueprints/aws/logs`
- * for `aws/logs`: the package must exist, be named for the service, such as
- * `@notation/blueprints-aws-logs`, and depend on one installed AWS SDK
- * package that exports one client class, which `awsSdk` gives. `read` gives
- * the package in a directory, or undefined when it has none, and `load` the
- * exports of the SDK package that the package in a directory depends on.
+ * The errors of the package of each AWS service, such as
+ * `blueprints/aws/cloudwatch-logs` for `aws/cloudwatch-logs`. The service is
+ * named for its AWS SDK package, so the package must exist, be named for the
+ * service, such as `@notation/blueprints-aws-cloudwatch-logs`, and depend on
+ * the service's one SDK package, such as `@aws-sdk/client-cloudwatch-logs`,
+ * which must be installed and export one client class, as `awsSdk` gives.
+ * `read` gives the package in a directory, or undefined when it has none, and
+ * `load` the exports of the SDK package that the package in a directory
+ * depends on.
  */
 export function awsPackageErrors(
   files: BlueprintFile[],
@@ -172,8 +175,14 @@ export function awsPackageErrors(
     if (pkg.name !== name) {
       errors.push(`${dir}/package.json is named ${pkg.name}, not ${name}`);
     }
+    const sdk = `@aws-sdk/client-${path.basename(serviceId)}`;
     try {
-      awsSdk(dir, pkg, load(dir));
+      const { package: dependency } = awsSdk(dir, pkg, load(dir));
+      if (dependency !== sdk) {
+        errors.push(
+          `${dir}/package.json depends on ${dependency}, not ${sdk}: an AWS service's directory has the name of its SDK package`,
+        );
+      }
     } catch (error) {
       errors.push((error as Error).message);
     }

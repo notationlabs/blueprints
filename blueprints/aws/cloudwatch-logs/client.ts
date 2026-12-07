@@ -5,8 +5,8 @@
 // service that it builds from its options, and makes each of its methods with
 // the `method` of `serviceMethod`.
 //
-// Each AWS service is its own package, such as `@notation/blueprints-aws-logs`
-// in `blueprints/aws/logs`, and `pok generate` copies this module into each
+// Each AWS service is its own package, such as `@notation/blueprints-aws-cloudwatch-logs`
+// in `blueprints/aws/cloudwatch-logs`, and `pok generate` copies this module into each
 // one as `client.ts`. Nothing here names the SDK's types, so that the
 // packages' declarations don't depend on the SDK's.
 
@@ -83,7 +83,7 @@ export class AwsClient {
 
 /**
  * The function that makes the methods of the client of `service`, such as
- * `logs`. A method sends the command that `command` makes from its input with
+ * `cloudwatch-logs`. A method sends the command that `command` makes from its input with
  * the client's SDK client, and throws what the SDK throws, tagged with the
  * call's blueprint error and details.
  */

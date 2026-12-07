@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { destroy, groupName, logs, type LogGroup } from "./helpers.ts";
-import type { ListLogGroupsOutput } from "../../../../blueprints/aws/logs/index.ts";
+import type { ListLogGroupsOutput } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
 
 type LogGroupSummary = ListLogGroupsOutput["logGroups"][number];
 

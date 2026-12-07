@@ -5,7 +5,7 @@ import { matchError } from "@notation/blueprints-core";
 import {
   CloudWatchLogs,
   type DescribeLogGroupsOutput,
-} from "../../../../blueprints/aws/logs/index.ts";
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
 
 export const region = process.env.AWS_REGION!;
 // The AWS SDK client, for the commands that the blueprint doesn't describe,

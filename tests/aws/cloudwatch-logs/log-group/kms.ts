@@ -54,7 +54,7 @@ export async function createKey(
   }
   const { KeyMetadata } = await kms.send(
     new CreateKeyCommand({
-      Description: "blueprints aws/logs/log-group test",
+      Description: "blueprints aws/cloudwatch-logs/log-group test",
       Policy: JSON.stringify({ Version: "2012-10-17", Statement: statements }),
       ...(options.keySpec
         ? { KeySpec: options.keySpec, KeyUsage: "ENCRYPT_DECRYPT" }

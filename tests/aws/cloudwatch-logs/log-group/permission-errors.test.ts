@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { matchError } from "@notation/blueprints-core";
-import { CloudWatchLogs } from "../../../../blueprints/aws/logs/index.ts";
+import { CloudWatchLogs } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
 import {
   CreateRoleCommand,
   DeleteRoleCommand,

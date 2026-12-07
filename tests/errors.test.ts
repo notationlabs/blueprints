@@ -18,7 +18,7 @@ function errorsOf(filePath: string): Record<string, BlueprintError[]> {
 }
 
 const bucket = errorsOf("blueprints/cloudflare/r2/bucket.json");
-const logGroup = errorsOf("blueprints/aws/logs/log-group.json");
+const logGroup = errorsOf("blueprints/aws/cloudwatch-logs/log-group.json");
 
 const cloudflare = (status: number, code: number, message: string) =>
   new CloudflareError("PUT /", "/", status, {

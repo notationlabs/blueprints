@@ -52,7 +52,7 @@ const createBucket = clientMethod(
   async (input: Bucket) => input,
 );
 const createLogGroup = clientMethod(
-  "aws/logs CreateLogGroup",
+  "aws/cloudwatch-logs CreateLogGroup",
   logErrors,
   noDetails,
   async (_input: { logGroupName: string }): Promise<{}> => ({}),
@@ -239,7 +239,7 @@ test("matchError accepts and narrows the client method of another copy of the pa
 test("errorMetadata reads the metadata of an AWS command, with the code and status of the SDK's error", async () => {
   const details: CallDetails = {
     provider: "AWS",
-    service: "logs",
+    service: "cloudwatch-logs",
     call: "CreateLogGroup",
     command: "CreateLogGroupCommand",
   };
@@ -247,7 +247,7 @@ test("errorMetadata reads the metadata of an AWS command, with the code and stat
     name: "OperationAbortedException",
     $metadata: { httpStatusCode: 400 },
   });
-  await tag(error, "aws/logs CreateLogGroup", logErrors, details);
+  await tag(error, "aws/cloudwatch-logs CreateLogGroup", logErrors, details);
   expect(errorMetadata(error)).toEqual({
     ...details,
     code: "OperationAbortedException",

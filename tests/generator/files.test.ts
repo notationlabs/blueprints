@@ -34,11 +34,11 @@ test("a JSON file in blueprints at another depth than a blueprint's is misplaced
     "blueprints/cloudflare/dist/x.json",
     "blueprints/cloudflare/node_modules/a/b.json",
     "blueprints/cloudflare/node_modules/a/b/c.json",
-    "blueprints/aws/logs/package.json",
-    "blueprints/aws/logs/tsconfig.json",
-    "blueprints/aws/logs/log-group.json",
-    "blueprints/aws/logs/dist/x.json",
-    "blueprints/aws/logs/node_modules/a/b.json",
+    "blueprints/aws/cloudwatch-logs/package.json",
+    "blueprints/aws/cloudwatch-logs/tsconfig.json",
+    "blueprints/aws/cloudwatch-logs/log-group.json",
+    "blueprints/aws/cloudwatch-logs/dist/x.json",
+    "blueprints/aws/cloudwatch-logs/node_modules/a/b.json",
   ]);
   expect(misplacedBlueprintFiles()).toEqual([
     "blueprints/cloudflare/r2/old/bucket.json",
@@ -55,11 +55,11 @@ test("a blueprint can have the name of a package's file when its directory isn't
     "blueprints/cloudflare/r2/package.json",
     "blueprints/cloudflare/r2/tsconfig.json",
     "blueprints/aws/package.json",
-    "blueprints/aws/logs/package.json",
-    "blueprints/aws/logs/log-group.json",
+    "blueprints/aws/cloudwatch-logs/package.json",
+    "blueprints/aws/cloudwatch-logs/log-group.json",
   ]);
   expect(listBlueprintFiles()).toEqual([
-    "blueprints/aws/logs/log-group.json",
+    "blueprints/aws/cloudwatch-logs/log-group.json",
     "blueprints/cloudflare/r2/package.json",
     "blueprints/cloudflare/r2/tsconfig.json",
   ]);

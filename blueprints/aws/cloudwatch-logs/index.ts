@@ -1,4 +1,4 @@
-// Generated from the blueprints of aws/logs by `pok generate`. Do not edit.
+// Generated from the blueprints of aws/cloudwatch-logs by `pok generate`. Do not edit.
 
 import {
   CloudWatchLogsClient,
@@ -1735,7 +1735,7 @@ export type DeleteResourcePolicyInput = {
 /** What the method `deleteResourcePolicy` returns. */
 export type DeleteResourcePolicyOutput = {};
 
-const method = serviceMethod("logs");
+const method = serviceMethod("cloudwatch-logs");
 
 /**
  * A client of AWS CloudWatch Logs, such as `new CloudWatchLogs({ region })`. It sends each

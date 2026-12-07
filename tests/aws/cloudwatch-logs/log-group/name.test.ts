@@ -8,7 +8,7 @@ import {
   groupName,
   logs,
 } from "./helpers.ts";
-import type { CreateLogGroupInput } from "../../../../blueprints/aws/logs/index.ts";
+import type { CreateLogGroupInput } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
 
 // Only names that the service could accept go here. `destroy` throws on a name
 // that fails validation.
