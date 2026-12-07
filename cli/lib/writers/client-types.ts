@@ -532,11 +532,16 @@ export function sdkRequestOf(
  * The type of a call's response, from its `returns`. A member that maps a
  * field is optional when the read can leave it out, as `readMayOmit` says. A
  * member that maps no field is optional when it has `omittedWhen`.
+ *
+ * With `keep`, the type has only those top-level members of the response, or
+ * is the type of the member itself when `keep` names one. A member that the
+ * returns don't describe is `unknown`.
  */
 export function responseOf(
   blueprint: Blueprint,
   call: Call,
   values: ValueTypes,
+  keep?: readonly string[],
 ) {
   throwOnMemberProblems(call, "returns");
   const mode: Mode = { kind: "response", call: call.name };
@@ -553,5 +558,19 @@ export function responseOf(
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
     insert(root, ret.path, nodeOf(ret, call.returns, type, optional), outer);
   }
-  return render(root, mode);
+  if (!keep) return render(root, mode);
+  const kept = keep.map((name): [string, Node] => [
+    name,
+    root.members.get(name) ?? {
+      kind: "leaf",
+      type: "unknown",
+      optional: false,
+    },
+  ]);
+  if (kept.length === 1) {
+    const [, node] = kept[0]!;
+    const type = render(node, mode);
+    return isOptionalNode(node, mode) ? `${type} | undefined` : type;
+  }
+  return render({ kind: "object", members: new Map(kept) }, mode);
 }

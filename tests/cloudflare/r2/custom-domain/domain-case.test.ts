@@ -10,7 +10,6 @@ import {
   domainName,
   failure,
   makeBucket,
-  ok,
   r2,
   zoneId,
   zoneName,
@@ -73,7 +72,7 @@ test("a domain with uppercase letters is refused with a zone id error", async ()
     invalidZone,
   );
 
-  expect((await r2.listCustomDomains(on)).result).toEqual({ domains: [] });
+  expect(await r2.listCustomDomains(on)).toEqual({ domains: [] });
 });
 
 test("an attached domain can't be read in another case, but PUT and DELETE in another case answer 200 without touching it", async () => {
@@ -95,13 +94,13 @@ test("an attached domain can't be read in another case, but PUT and DELETE in an
   // domain stays enabled.
   expect(
     await r2.updateCustomDomain({ ...on, domain: upper, enabled: false }),
-  ).toEqual(ok({ domain: upper, enabled: false }));
+  ).toEqual({ domain: upper, enabled: false });
   const afterPut = await r2.getCustomDomain({ ...on, domain });
-  expect(afterPut.result.enabled).toBe(true);
+  expect(afterPut.enabled).toBe(true);
 
-  expect(await r2.deleteCustomDomain({ ...on, domain: upper })).toEqual(
-    ok({ domain: upper }),
-  );
+  expect(await r2.deleteCustomDomain({ ...on, domain: upper })).toEqual({
+    domain: upper,
+  });
   const afterDelete = await r2.getCustomDomain({ ...on, domain });
-  expect(afterDelete.result.domain).toBe(domain);
+  expect(afterDelete.domain).toBe(domain);
 });

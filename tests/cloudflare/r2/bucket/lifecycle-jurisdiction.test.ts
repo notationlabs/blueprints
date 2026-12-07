@@ -61,19 +61,19 @@ test("with the eu header, lifecycle PUT and GET act on the eu bucket and not on 
     ...bucket,
     rules: [rule("default-only")],
   });
-  expect(putDefault).toMatchObject({ success: true });
+  expect(putDefault).toEqual({});
   const putEu = await r2.putBucketLifecycle({
     ...bucket,
     ...eu,
     rules: [rule("eu-only")],
   });
-  expect(putEu).toMatchObject({ success: true });
+  expect(putEu).toEqual({});
 
   const getDefault = await r2.getBucketLifecycle(bucket);
-  expect(getDefault.result.rules).toEqual([rule("default-only")]);
+  expect(getDefault.rules).toEqual([rule("default-only")]);
 
   const getEu = await r2.getBucketLifecycle({ ...bucket, ...eu });
-  expect(getEu.result.rules).toEqual([rule("eu-only")]);
+  expect(getEu.rules).toEqual([rule("eu-only")]);
 });
 
 test("without the header, lifecycle GET and PUT on a name that exists only in eu are refused with 404 and leave the eu rules unchanged", async () => {
@@ -97,5 +97,5 @@ test("without the header, lifecycle GET and PUT on a name that exists only in eu
   );
 
   const after = await r2.getBucketLifecycle({ ...bucket, ...eu });
-  expect(after.result.rules).toEqual(before.result.rules);
+  expect(after.rules).toEqual(before.rules);
 });

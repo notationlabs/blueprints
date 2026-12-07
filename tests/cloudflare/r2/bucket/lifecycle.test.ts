@@ -56,7 +56,7 @@ function without(rule: Record<string, unknown>, key: string) {
 }
 
 async function rules() {
-  return (await r2.getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).rules;
 }
 
 const malformed = {
@@ -111,7 +111,7 @@ test("PUT replaces all rules, the next GET shows them, and dates are normalised 
     },
   ];
   const put = await r2.putBucketLifecycle({ ...bucket, rules: sent });
-  expect(put).toMatchObject({ success: true, result: {} });
+  expect(put).toEqual({});
 
   // GET is read straight after PUT, without waiting.
   const got = await rules();
@@ -164,7 +164,7 @@ test("GET returns rules sorted by id, not in the order sent", async () => {
 
 test("PUT with an empty list removes every rule, and the default rule does not come back", async () => {
   const put = await r2.putBucketLifecycle({ ...bucket, rules: [] });
-  expect(put).toMatchObject({ success: true });
+  expect(put).toEqual({});
   expect(await rules()).toEqual([]);
 });
 
@@ -323,7 +323,7 @@ test("a rule without a transition is refused with 10061", async () => {
 test("a rule whose conditions have no prefix is accepted and stored without one", async () => {
   const sent = rule("c", { conditions: {} });
   const put = await r2.putBucketLifecycle({ ...bucket, rules: [sent] });
-  expect(put).toMatchObject({ success: true });
+  expect(put).toEqual({});
   expect(await rules()).toEqual([sent]);
   await r2.putBucketLifecycle({ ...bucket, rules: [rule("x")] });
 });
@@ -351,7 +351,7 @@ test.each([0, -1])(
       deleteObjectsTransition: { condition: { type: "Age", maxAge } },
     });
     const put = await r2.putBucketLifecycle({ ...bucket, rules: [sent] });
-    expect(put).toMatchObject({ success: true });
+    expect(put).toEqual({});
     expect(await rules()).toEqual([sent]);
   },
 );
@@ -360,7 +360,7 @@ test("1000 rules are accepted and 1001 are refused", async () => {
   const many = (n: number) =>
     Array.from({ length: n }, (_, i) => rule(`r${i}`));
   const ok = await r2.putBucketLifecycle({ ...bucket, rules: many(1000) });
-  expect(ok).toMatchObject({ success: true });
+  expect(ok).toEqual({});
   expect(await rules()).toHaveLength(1000);
 
   const over = await failure(

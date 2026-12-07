@@ -274,7 +274,7 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
   });
   const activeAfter = await waitFor(async () => {
     for (const domain of [unsetDomain, lowDomain]) {
-      const { ssl, ownership } = (await r2.getCustomDomain(item(domain))).result
+      const { ssl, ownership } = (await r2.getCustomDomain(item(domain)))
         .status;
       if (ssl !== "active" || ownership !== "active") return false;
     }
@@ -374,7 +374,7 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
       }
       if (laterActiveAt === undefined) {
         const { ssl, ownership } = (await r2.getCustomDomain(item(laterDomain)))
-          .result.status;
+          .status;
         if (ssl === "active" && ownership === "active") laterActiveAt = at;
       }
       samples.push({ at, results, certs });
@@ -421,9 +421,9 @@ test("with the zone's min_tls_version at 1.2, a domain without minTLS still acce
 
     // 8. GET item while the zone is at 1.2.
     const got = {
-      unset: (await r2.getCustomDomain(item(unsetDomain))).result,
-      low: (await r2.getCustomDomain(item(lowDomain))).result,
-      later: (await r2.getCustomDomain(item(laterDomain))).result,
+      unset: await r2.getCustomDomain(item(unsetDomain)),
+      low: await r2.getCustomDomain(item(lowDomain)),
+      later: await r2.getCustomDomain(item(laterDomain)),
     };
     console.log("GET item", JSON.stringify(got));
 

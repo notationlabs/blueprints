@@ -8,7 +8,6 @@ import {
   domainName,
   failure,
   makeBucket,
-  ok,
   r2,
   zoneId,
   zoneName,
@@ -34,7 +33,7 @@ type Item = { account_id: string; bucket_name: string; domain: string };
 
 // The GET result without `status`, which changes while the certificate is issued.
 async function stored(item: Item) {
-  const { status, ...rest } = (await r2.getCustomDomain(item)).result;
+  const { status, ...rest } = await r2.getCustomDomain(item);
   return rest;
 }
 
@@ -57,9 +56,11 @@ test("a PUT accepts and stores each minTLS from 1.0 to 1.3", async () => {
   const { domain } = item;
 
   for (const minTLS of ["1.0", "1.1", "1.2", "1.3"] as CustomDomainMinTLS[]) {
-    expect(await r2.updateCustomDomain({ ...item, minTLS })).toEqual(
-      ok({ domain, minTLS, enabled: true }),
-    );
+    expect(await r2.updateCustomDomain({ ...item, minTLS })).toEqual({
+      domain,
+      minTLS,
+      enabled: true,
+    });
     expect(await stored(item)).toEqual({
       domain,
       zoneId,
@@ -105,7 +106,7 @@ test("a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 
       enabled: true,
       minTLS: "1.3",
     }),
-  ).toEqual(ok({ domain, minTLS: "1.3", enabled: true, zoneId }));
+  ).toEqual({ domain, minTLS: "1.3", enabled: true, zoneId });
   expect(await stored({ ...input, domain })).toEqual({
     domain,
     zoneId,

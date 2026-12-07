@@ -70,8 +70,7 @@ test("a bucket created with only a name can be read at once", async () => {
 
   const created = await r2.createBucket({ account_id: accountId, name });
   const start = Date.now();
-  expect(created.success).toBe(true);
-  const bucket = created.result;
+  const bucket = created;
   expect(Object.keys(bucket).sort()).toEqual(BUCKET_FIELDS);
   expect(bucket.name).toBe(name);
   expect(bucket.creation_date).toMatch(ISO_MS);
@@ -105,7 +104,7 @@ test("a bucket created with only a name can be read at once", async () => {
   }
 
   expect(get.response.ok).toBe(true);
-  expect(body(get).result).toEqual(bucket);
+  expect(body(get)).toEqual(bucket);
   for (const p of [lifecycle, lock, managed, localUploads, list]) {
     expect(p.response.ok).toBe(true);
   }
@@ -129,6 +128,5 @@ test("reads of a bucket that does not exist", async () => {
     account_id: accountId,
     name_contains: missing,
   });
-  expect(list.success).toBe(true);
   expect(list.result).toEqual({ buckets: [] });
 });

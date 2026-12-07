@@ -1,7 +1,7 @@
 // Generated from the blueprints of cloudflare/r2 by `pok generate`. Do not edit.
 
 import type { ErrorEntry } from "@notation/blueprints-core";
-import { CloudflareClient, method } from "./client.ts";
+import { CloudflareClient, method, pagedMethod } from "./client.ts";
 import type * as bucket from "./r2/bucket.ts";
 import type * as customDomain from "./r2/custom-domain.ts";
 
@@ -885,16 +885,11 @@ export type CreateBucketInput = {
 
 /** What the method `createBucket` returns. */
 export type CreateBucketOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    name: string;
-    creation_date: string;
-    location: bucket.BucketLocation;
-    storage_class: bucket.BucketStorageClass;
-    jurisdiction: bucket.BucketJurisdiction;
-  };
+  name: string;
+  creation_date: string;
+  location: bucket.BucketLocation;
+  storage_class: bucket.BucketStorageClass;
+  jurisdiction: bucket.BucketJurisdiction;
 };
 
 /** The input of the method `putBucket`. */
@@ -907,16 +902,11 @@ export type PutBucketInput = {
 
 /** What the method `putBucket` returns. */
 export type PutBucketOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    name: string;
-    creation_date: string;
-    location: bucket.BucketLocation;
-    storage_class: bucket.BucketStorageClass;
-    jurisdiction: bucket.BucketJurisdiction;
-  };
+  name: string;
+  creation_date: string;
+  location: bucket.BucketLocation;
+  storage_class: bucket.BucketStorageClass;
+  jurisdiction: bucket.BucketJurisdiction;
 };
 
 /** The input of the method `getBucket`. */
@@ -928,16 +918,11 @@ export type GetBucketInput = {
 
 /** What the method `getBucket` returns. */
 export type GetBucketOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    name: string;
-    creation_date: string;
-    location: bucket.BucketLocation;
-    storage_class: bucket.BucketStorageClass;
-    jurisdiction: bucket.BucketJurisdiction;
-  };
+  name: string;
+  creation_date: string;
+  location: bucket.BucketLocation;
+  storage_class: bucket.BucketStorageClass;
+  jurisdiction: bucket.BucketJurisdiction;
 };
 
 /** The input of the method `updateBucket`. */
@@ -950,16 +935,11 @@ export type UpdateBucketInput = {
 
 /** What the method `updateBucket` returns. */
 export type UpdateBucketOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    name: string;
-    creation_date: string;
-    location: bucket.BucketLocation;
-    storage_class: bucket.BucketStorageClass;
-    jurisdiction: bucket.BucketJurisdiction;
-  };
+  name: string;
+  creation_date: string;
+  location: bucket.BucketLocation;
+  storage_class: bucket.BucketStorageClass;
+  jurisdiction: bucket.BucketJurisdiction;
 };
 
 /** The input of the method `deleteBucket`. */
@@ -970,12 +950,7 @@ export type DeleteBucketInput = {
 };
 
 /** What the method `deleteBucket` returns. */
-export type DeleteBucketOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: Record<string, unknown>;
-};
+export type DeleteBucketOutput = Record<string, unknown>;
 
 /** The input of the method `listBuckets`. */
 export type ListBucketsInput = {
@@ -989,9 +964,6 @@ export type ListBucketsInput = {
 
 /** What the method `listBuckets` returns. */
 export type ListBucketsOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
   result: { buckets: Array<{ name: string; creation_date: string }> };
   result_info: { cursor?: string; per_page?: number; total_count: number };
 };
@@ -1014,12 +986,7 @@ export type PutBucketCorsInput = {
 };
 
 /** What the method `putBucketCors` returns. */
-export type PutBucketCorsOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: Record<string, unknown>;
-};
+export type PutBucketCorsOutput = Record<string, unknown>;
 
 /** The input of the method `getBucketCors`. */
 export type GetBucketCorsInput = {
@@ -1030,21 +997,16 @@ export type GetBucketCorsInput = {
 
 /** What the method `getBucketCors` returns. */
 export type GetBucketCorsOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    rules?: Array<{
-      id?: string;
-      allowed: {
-        origins: Array<string>;
-        methods: Array<bucket.BucketCorsRulesAllowedMethods>;
-        headers?: Array<string>;
-      };
-      exposeHeaders?: Array<string>;
-      maxAgeSeconds?: number;
-    }>;
-  };
+  rules?: Array<{
+    id?: string;
+    allowed: {
+      origins: Array<string>;
+      methods: Array<bucket.BucketCorsRulesAllowedMethods>;
+      headers?: Array<string>;
+    };
+    exposeHeaders?: Array<string>;
+    maxAgeSeconds?: number;
+  }>;
 };
 
 /** The input of the method `deleteBucketCors`. */
@@ -1055,12 +1017,7 @@ export type DeleteBucketCorsInput = {
 };
 
 /** What the method `deleteBucketCors` returns. */
-export type DeleteBucketCorsOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: Record<string, unknown>;
-};
+export type DeleteBucketCorsOutput = Record<string, unknown>;
 
 /** The input of the method `putBucketLifecycle`. */
 export type PutBucketLifecycleInput = {
@@ -1096,12 +1053,7 @@ export type PutBucketLifecycleInput = {
 };
 
 /** What the method `putBucketLifecycle` returns. */
-export type PutBucketLifecycleOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: Record<string, unknown>;
-};
+export type PutBucketLifecycleOutput = Record<string, unknown>;
 
 /** The input of the method `getBucketLifecycle`. */
 export type GetBucketLifecycleInput = {
@@ -1112,37 +1064,32 @@ export type GetBucketLifecycleInput = {
 
 /** What the method `getBucketLifecycle` returns. */
 export type GetBucketLifecycleOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    rules: Array<{
-      id: string;
-      enabled: boolean;
-      conditions: { prefix?: string };
-      deleteObjectsTransition?: {
-        condition: {
-          type: bucket.BucketLifecycleRulesDeleteObjectsTransitionConditionType;
-          maxAge?: number;
-          date?: string;
-        };
+  rules: Array<{
+    id: string;
+    enabled: boolean;
+    conditions: { prefix?: string };
+    deleteObjectsTransition?: {
+      condition: {
+        type: bucket.BucketLifecycleRulesDeleteObjectsTransitionConditionType;
+        maxAge?: number;
+        date?: string;
       };
-      abortMultipartUploadsTransition?: {
-        condition: {
-          type: bucket.BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
-          maxAge: number;
-        };
+    };
+    abortMultipartUploadsTransition?: {
+      condition: {
+        type: bucket.BucketLifecycleRulesAbortMultipartUploadsTransitionConditionType;
+        maxAge: number;
       };
-      storageClassTransitions?: Array<{
-        condition: {
-          type: bucket.BucketLifecycleRulesStorageClassTransitionsConditionType;
-          maxAge?: number;
-          date?: string;
-        };
-        storageClass: bucket.BucketLifecycleRulesStorageClassTransitionsStorageClass;
-      }>;
+    };
+    storageClassTransitions?: Array<{
+      condition: {
+        type: bucket.BucketLifecycleRulesStorageClassTransitionsConditionType;
+        maxAge?: number;
+        date?: string;
+      };
+      storageClass: bucket.BucketLifecycleRulesStorageClassTransitionsStorageClass;
     }>;
-  };
+  }>;
 };
 
 /** The input of the method `putBucketLock`. */
@@ -1163,12 +1110,7 @@ export type PutBucketLockInput = {
 };
 
 /** What the method `putBucketLock` returns. */
-export type PutBucketLockOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: { rules: Array<Record<string, unknown>> };
-};
+export type PutBucketLockOutput = { rules: Array<Record<string, unknown>> };
 
 /** The input of the method `getBucketLock`. */
 export type GetBucketLockInput = {
@@ -1179,21 +1121,16 @@ export type GetBucketLockInput = {
 
 /** What the method `getBucketLock` returns. */
 export type GetBucketLockOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    rules: Array<{
-      id: string;
-      enabled: boolean;
-      prefix?: string;
-      condition: {
-        type: bucket.BucketLockRulesConditionType;
-        maxAgeSeconds?: number;
-        date?: string;
-      };
-    }>;
-  };
+  rules: Array<{
+    id: string;
+    enabled: boolean;
+    prefix?: string;
+    condition: {
+      type: bucket.BucketLockRulesConditionType;
+      maxAgeSeconds?: number;
+      date?: string;
+    };
+  }>;
 };
 
 /** The input of the method `deleteBucketLock`. */
@@ -1204,12 +1141,7 @@ export type DeleteBucketLockInput = {
 };
 
 /** What the method `deleteBucketLock` returns. */
-export type DeleteBucketLockOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: Record<string, unknown>;
-};
+export type DeleteBucketLockOutput = Record<string, unknown>;
 
 /** The input of the method `putManagedDomain`. */
 export type PutManagedDomainInput = {
@@ -1221,10 +1153,9 @@ export type PutManagedDomainInput = {
 
 /** What the method `putManagedDomain` returns. */
 export type PutManagedDomainOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: { enabled: boolean; domain: string; bucketId: string };
+  enabled: boolean;
+  domain: string;
+  bucketId: string;
 };
 
 /** The input of the method `getManagedDomain`. */
@@ -1236,10 +1167,9 @@ export type GetManagedDomainInput = {
 
 /** What the method `getManagedDomain` returns. */
 export type GetManagedDomainOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: { enabled: boolean; domain: string; bucketId: string };
+  enabled: boolean;
+  domain: string;
+  bucketId: string;
 };
 
 /** The input of the method `putLocalUploads`. */
@@ -1251,12 +1181,7 @@ export type PutLocalUploadsInput = {
 };
 
 /** What the method `putLocalUploads` returns. */
-export type PutLocalUploadsOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: Record<string, unknown>;
-};
+export type PutLocalUploadsOutput = Record<string, unknown>;
 
 /** The input of the method `getLocalUploads`. */
 export type GetLocalUploadsInput = {
@@ -1266,10 +1191,7 @@ export type GetLocalUploadsInput = {
 };
 
 /** What the method `getLocalUploads` returns. */
-export type GetLocalUploadsOutput = {
-  success: boolean;
-  result: { enabled: boolean };
-};
+export type GetLocalUploadsOutput = { enabled: boolean };
 
 /** The input of the method `putSippy`. */
 export type PutSippyInput = {
@@ -1299,24 +1221,19 @@ export type PutSippyInput = {
 
 /** What the method `putSippy` returns. */
 export type PutSippyOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    enabled: boolean;
-    source?: {
-      provider: bucket.BucketSippySourceProvider;
-      bucket?: string;
-      region?: string;
-      bucketUrl?: string;
-      container?: string;
-    };
-    destination?: {
-      provider: bucket.BucketSippyDestinationProvider;
-      account: string;
-      bucket: string;
-      accessKeyId: string;
-    };
+  enabled: boolean;
+  source?: {
+    provider: bucket.BucketSippySourceProvider;
+    bucket?: string;
+    region?: string;
+    bucketUrl?: string;
+    container?: string;
+  };
+  destination?: {
+    provider: bucket.BucketSippyDestinationProvider;
+    account: string;
+    bucket: string;
+    accessKeyId: string;
   };
 };
 
@@ -1329,24 +1246,19 @@ export type GetSippyInput = {
 
 /** What the method `getSippy` returns. */
 export type GetSippyOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    enabled: boolean;
-    source?: {
-      provider: bucket.BucketSippySourceProvider;
-      bucket?: string;
-      region?: string;
-      bucketUrl?: string;
-      container?: string;
-    };
-    destination?: {
-      provider: bucket.BucketSippyDestinationProvider;
-      account: string;
-      bucket: string;
-      accessKeyId: string;
-    };
+  enabled: boolean;
+  source?: {
+    provider: bucket.BucketSippySourceProvider;
+    bucket?: string;
+    region?: string;
+    bucketUrl?: string;
+    container?: string;
+  };
+  destination?: {
+    provider: bucket.BucketSippyDestinationProvider;
+    account: string;
+    bucket: string;
+    accessKeyId: string;
   };
 };
 
@@ -1358,12 +1270,7 @@ export type DeleteSippyInput = {
 };
 
 /** What the method `deleteSippy` returns. */
-export type DeleteSippyOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: { enabled: boolean };
-};
+export type DeleteSippyOutput = { enabled: boolean };
 
 /** The input of the method `createCustomDomain`. */
 export type CreateCustomDomainInput = {
@@ -1379,16 +1286,11 @@ export type CreateCustomDomainInput = {
 
 /** What the method `createCustomDomain` returns. */
 export type CreateCustomDomainOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    domain: string;
-    enabled: boolean;
-    zoneId: string;
-    minTLS?: customDomain.CustomDomainMinTLS;
-    ciphers?: Array<string>;
-  };
+  domain: string;
+  enabled: boolean;
+  zoneId: string;
+  minTLS?: customDomain.CustomDomainMinTLS;
+  ciphers?: Array<string>;
 };
 
 /** The input of the method `getCustomDomain`. */
@@ -1401,20 +1303,15 @@ export type GetCustomDomainInput = {
 
 /** What the method `getCustomDomain` returns. */
 export type GetCustomDomainOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    domain: string;
-    enabled: boolean;
-    zoneId: string;
-    zoneName: string;
-    minTLS?: customDomain.CustomDomainMinTLS;
-    ciphers?: Array<string>;
-    status: {
-      ssl: customDomain.CustomDomainStatusSsl;
-      ownership: customDomain.CustomDomainStatusOwnership;
-    };
+  domain: string;
+  enabled: boolean;
+  zoneId: string;
+  zoneName: string;
+  minTLS?: customDomain.CustomDomainMinTLS;
+  ciphers?: Array<string>;
+  status: {
+    ssl: customDomain.CustomDomainStatusSsl;
+    ownership: customDomain.CustomDomainStatusOwnership;
   };
 };
 
@@ -1427,23 +1324,18 @@ export type ListCustomDomainsInput = {
 
 /** What the method `listCustomDomains` returns. */
 export type ListCustomDomainsOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    domains: Array<{
-      domain: string;
-      enabled: boolean;
-      zoneId: string;
-      zoneName: string;
-      minTLS?: customDomain.CustomDomainMinTLS;
-      ciphers?: Array<string>;
-      status: {
-        ssl: customDomain.CustomDomainStatusSsl;
-        ownership: customDomain.CustomDomainStatusOwnership;
-      };
-    }>;
-  };
+  domains: Array<{
+    domain: string;
+    enabled: boolean;
+    zoneId: string;
+    zoneName: string;
+    minTLS?: customDomain.CustomDomainMinTLS;
+    ciphers?: Array<string>;
+    status: {
+      ssl: customDomain.CustomDomainStatusSsl;
+      ownership: customDomain.CustomDomainStatusOwnership;
+    };
+  }>;
 };
 
 /** The input of the method `updateCustomDomain`. */
@@ -1459,15 +1351,10 @@ export type UpdateCustomDomainInput = {
 
 /** What the method `updateCustomDomain` returns. */
 export type UpdateCustomDomainOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: {
-    domain: string;
-    enabled: boolean;
-    minTLS?: customDomain.CustomDomainMinTLS;
-    ciphers?: Array<string>;
-  };
+  domain: string;
+  enabled: boolean;
+  minTLS?: customDomain.CustomDomainMinTLS;
+  ciphers?: Array<string>;
 };
 
 /** The input of the method `deleteCustomDomain`. */
@@ -1479,16 +1366,13 @@ export type DeleteCustomDomainInput = {
 };
 
 /** What the method `deleteCustomDomain` returns. */
-export type DeleteCustomDomainOutput = {
-  success: boolean;
-  errors: Array<{ code: number; message: string }>;
-  messages: Array<{ code: number; message: string }>;
-  result: { domain: string };
-};
+export type DeleteCustomDomainOutput = { domain: string };
 
 /**
  * A client of Cloudflare R2. Each method makes one call, as `call` from the
- * package's `transport` module does. A failed call throws its own
+ * package's `transport` module does, and returns the `result` of
+ * Cloudflare's answer, or `{ result, result_info }` when the answer has
+ * the cursor of a list's pages. A failed call throws its own
  * `CloudflareError`, of the class of the kind of the call's blueprint
  * error that it matched, such as `CloudflareNotFoundError`, or a
  * `CloudflareNetworkError` when no answer arrived. The error has the
@@ -1585,7 +1469,7 @@ export class R2 extends CloudflareClient {
   );
 
   /** `GET /accounts/{account_id}/r2/buckets` */
-  readonly listBuckets = method<
+  readonly listBuckets = pagedMethod<
     ListBucketsInput,
     ListBucketsOutput,
     Errors<"listBuckets">

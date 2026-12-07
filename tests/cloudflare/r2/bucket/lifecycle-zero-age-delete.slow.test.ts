@@ -48,10 +48,10 @@ test(
   { timeout: (pollMinutes + 5) * 60_000 },
   async () => {
     const put = await r2.putBucketLifecycle({ ...bucket, rules });
-    expect(put).toMatchObject({ success: true });
+    expect(put).toEqual({});
     const got = await r2.getBucketLifecycle(bucket);
-    expect(got.result.rules).toEqual(expect.arrayContaining(rules));
-    expect(got.result.rules).toHaveLength(rules.length);
+    expect(got.rules).toEqual(expect.arrayContaining(rules));
+    expect(got.rules).toHaveLength(rules.length);
 
     for (const key of keys) {
       await putObject(name, key, "x");

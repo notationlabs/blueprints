@@ -57,7 +57,7 @@ function rawPut(item: Item, body?: unknown) {
 
 // The GET result without `status`, which changes while the certificate is issued.
 async function stored(item: Item) {
-  const { status, ...rest } = (await r2.getCustomDomain(item)).result;
+  const { status, ...rest } = await r2.getCustomDomain(item);
   return rest;
 }
 
@@ -66,11 +66,12 @@ test("a PUT that leaves out `enabled` turns a disabled domain back on", async ()
   const { domain } = item;
 
   for (const body of [{}, { minTLS: "1.2" as const }, { ciphers: [C1] }]) {
-    expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual(
-      ok({ domain, enabled: false }),
-    );
+    expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual({
+      domain,
+      enabled: false,
+    });
     const res = await r2.updateCustomDomain({ ...item, ...body });
-    expect(res.result.enabled).toBe(true);
+    expect(res.enabled).toBe(true);
     expect((await stored(item)).enabled).toBe(true);
   }
 });
@@ -82,12 +83,13 @@ test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS
 
   expect(
     await r2.updateCustomDomain({ ...item, minTLS: "1.1", ciphers: [C1, C2] }),
-  ).toEqual(ok({ domain, minTLS: "1.1", ciphers: [C1, C2], enabled: true }));
+  ).toEqual({ domain, minTLS: "1.1", ciphers: [C1, C2], enabled: true });
 
   // The result shows only the fields that were sent, plus `enabled`.
-  expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual(
-    ok({ domain, enabled: false }),
-  );
+  expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual({
+    domain,
+    enabled: false,
+  });
   expect(await stored(item)).toEqual({
     ...base,
     minTLS: "1.1",
@@ -95,9 +97,7 @@ test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS
     enabled: false,
   });
 
-  expect(await r2.updateCustomDomain(item)).toEqual(
-    ok({ domain, enabled: true }),
-  );
+  expect(await r2.updateCustomDomain(item)).toEqual({ domain, enabled: true });
   expect(await stored(item)).toEqual({
     ...base,
     minTLS: "1.1",
@@ -105,9 +105,11 @@ test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS
     enabled: true,
   });
 
-  expect(await r2.updateCustomDomain({ ...item, ciphers: [C2] })).toEqual(
-    ok({ domain, ciphers: [C2], enabled: true }),
-  );
+  expect(await r2.updateCustomDomain({ ...item, ciphers: [C2] })).toEqual({
+    domain,
+    ciphers: [C2],
+    enabled: true,
+  });
   expect(await stored(item)).toEqual({
     ...base,
     minTLS: "1.1",
@@ -116,9 +118,11 @@ test("a PUT keeps a left-out minTLS, and keeps left-out ciphers only when minTLS
   });
 
   // A minTLS without ciphers removes the ciphers, even when minTLS is unchanged.
-  expect(await r2.updateCustomDomain({ ...item, minTLS: "1.1" })).toEqual(
-    ok({ domain, minTLS: "1.1", enabled: true }),
-  );
+  expect(await r2.updateCustomDomain({ ...item, minTLS: "1.1" })).toEqual({
+    domain,
+    minTLS: "1.1",
+    enabled: true,
+  });
   expect(await stored(item)).toEqual({ ...base, minTLS: "1.1", enabled: true });
 });
 
@@ -150,14 +154,16 @@ test("`enabled` is set to false and back to true, and a non-boolean `enabled` is
   const { domain } = item;
   const base = { domain, zoneId, zoneName };
 
-  expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual(
-    ok({ domain, enabled: false }),
-  );
+  expect(await r2.updateCustomDomain({ ...item, enabled: false })).toEqual({
+    domain,
+    enabled: false,
+  });
   expect(await stored(item)).toEqual({ ...base, enabled: false });
 
-  expect(await r2.updateCustomDomain({ ...item, enabled: true })).toEqual(
-    ok({ domain, enabled: true }),
-  );
+  expect(await r2.updateCustomDomain({ ...item, enabled: true })).toEqual({
+    domain,
+    enabled: true,
+  });
   expect(await stored(item)).toEqual({ ...base, enabled: true });
 
   await r2.updateCustomDomain({ ...item, enabled: false });
@@ -179,12 +185,12 @@ test("a PUT repeated with the same body gives the same result, and the next GET 
     minTLS: "1.2" as const,
     ciphers: [C1, C2],
   };
-  const expected = ok({
+  const expected = {
     domain,
     minTLS: "1.2",
     ciphers: [C1, C2],
     enabled: false,
-  });
+  };
 
   expect(await r2.updateCustomDomain({ ...item, ...body })).toEqual(expected);
   expect(await stored(item)).toEqual({
@@ -226,5 +232,5 @@ test("a PUT ignores unknown properties and a `domain` or `zoneId` in the body", 
     enabled: true,
   });
   const list = await r2.listCustomDomains(item);
-  expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
+  expect(list.domains.map((d) => d.domain)).toEqual([domain]);
 });

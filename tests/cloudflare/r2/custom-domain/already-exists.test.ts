@@ -7,7 +7,6 @@ import {
   domainName,
   failure,
   makeBucket,
-  ok,
   r2,
   zoneId,
   zoneName,
@@ -56,7 +55,7 @@ test("a second POST of an attached domain to the same bucket is refused with 409
   );
 
   const stored = await r2.getCustomDomain({ ...on(bucket), domain });
-  expect(stored.result).toEqual({
+  expect(stored).toEqual({
     domain,
     status: expect.any(Object),
     zoneId,
@@ -64,7 +63,7 @@ test("a second POST of an attached domain to the same bucket is refused with 409
     enabled: true,
   });
   const list = await r2.listCustomDomains(on(bucket));
-  expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
+  expect(list.domains.map((d) => d.domain)).toEqual([domain]);
 });
 
 test("a POST of a domain attached to bucket A onto bucket B is refused with 409, and A keeps it", async () => {
@@ -81,6 +80,6 @@ test("a POST of a domain attached to bucket A onto bucket B is refused with 409,
   );
 
   const onA = await r2.getCustomDomain({ ...on(a), domain });
-  expect(onA.result.enabled).toBe(true);
-  expect(await r2.listCustomDomains(on(b))).toEqual(ok({ domains: [] }));
+  expect(onA.enabled).toBe(true);
+  expect(await r2.listCustomDomains(on(b))).toEqual({ domains: [] });
 });

@@ -43,7 +43,7 @@ function putBody(name: string, body: object) {
 }
 
 async function getRules(name: string): Promise<unknown[]> {
-  return (await r2.getBucketLock(on(name))).result.rules;
+  return (await r2.getBucketLock(on(name))).rules;
 }
 
 const OBJECT =
@@ -58,7 +58,7 @@ const malformed = {
 
 test("a new bucket has no lock rules", async () => {
   const res = await r2.getBucketLock(on(bucket));
-  expect(res.result).toEqual({ rules: [] });
+  expect(res).toEqual({ rules: [] });
 });
 
 test("GET returns the rules sorted by id, with omitted prefix absent and dates in UTC ISO form", async () => {
@@ -82,7 +82,7 @@ test("GET returns the rules sorted by id, with omitted prefix absent and dates i
     },
   ]);
   // The PUT response lists only id and enabled, in the order sent.
-  expect(put.result).toEqual({
+  expect(put).toEqual({
     rules: [
       { id: "c", enabled: true },
       { id: "a", enabled: false },
@@ -131,21 +131,19 @@ test("PUT replaces all rules, PUT [] clears them, and DELETE /lock removes them"
   const one = await putRules(bucket, [
     { id: "z", enabled: true, prefix: "z/", condition: { type: "Indefinite" } },
   ]);
-  expect(one.success).toBe(true);
   expect(await getRules(bucket)).toEqual([
     { id: "z", enabled: true, prefix: "z/", condition: { type: "Indefinite" } },
   ]);
 
   const cleared = await putRules(bucket, []);
-  expect(cleared.result).toEqual({ rules: [] });
+  expect(cleared).toEqual({ rules: [] });
   expect(await getRules(bucket)).toEqual([]);
 
   await putRules(bucket, [
     { id: "z", enabled: true, prefix: "z/", condition: { type: "Indefinite" } },
   ]);
   const deleted = await r2.deleteBucketLock(on(bucket));
-  expect(deleted.success).toBe(true);
-  expect(deleted.result).toEqual({});
+  expect(deleted).toEqual({});
   expect(await getRules(bucket)).toEqual([]);
 });
 
@@ -188,7 +186,7 @@ test("PUT accepts two rules with the same id, and the last one sent is kept", as
     },
   ]);
   // The PUT response lists both rules, but GET returns only one.
-  expect(res.result).toEqual({
+  expect(res).toEqual({
     rules: [
       { id: "x", enabled: true },
       { id: "x", enabled: false },
@@ -225,7 +223,7 @@ test("PUT accepts 1000 rules and refuses 1001", async () => {
     },
   );
 
-  expect((await putRules(bucket, many(1000))).success).toBe(true);
+  await putRules(bucket, many(1000));
   const rules = (await getRules(bucket)) as { id: string }[];
   expect(rules).toHaveLength(1000);
   // The sort is by string, so r10 comes before r2.
@@ -250,7 +248,6 @@ test("a lock rule blocks deleting a matching object, and so deleting the bucket"
       condition: { type: "Age", maxAgeSeconds: 20 },
     },
   ]);
-  expect(lock.success).toBe(true);
   expect(await getRules(name)).toEqual([
     {
       id: "age",
@@ -283,7 +280,7 @@ test("a lock rule blocks deleting a matching object, and so deleting the bucket"
     },
   );
 
-  expect((await putRules(name, [])).success).toBe(true);
+  await putRules(name, []);
   const retry = await call(OBJECT, object);
   expect(retry.success).toBe(true);
   expect(retry.result).toEqual({ key: "k.txt" });

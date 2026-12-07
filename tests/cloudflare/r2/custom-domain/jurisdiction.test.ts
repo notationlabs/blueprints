@@ -12,7 +12,6 @@ import {
   domainName,
   failure,
   makeBucket,
-  ok,
   r2,
   zoneId,
   zoneName,
@@ -50,9 +49,11 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
     CloudflareNotFoundError,
     noSuchBucket,
   );
-  expect(await r2.createCustomDomain({ ...onEu(bucket), ...body })).toEqual(
-    ok({ domain, enabled: true, zoneId }),
-  );
+  expect(await r2.createCustomDomain({ ...onEu(bucket), ...body })).toEqual({
+    domain,
+    enabled: true,
+    zoneId,
+  });
 
   const listed = {
     domain,
@@ -69,17 +70,15 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
     CloudflareNotFoundError,
     noSuchBucket,
   );
-  expect(await r2.listCustomDomains(onEu(bucket))).toEqual(
-    ok({ domains: [listed] }),
-  );
+  expect(await r2.listCustomDomains(onEu(bucket))).toEqual({
+    domains: [listed],
+  });
   expectError(
     await failure(r2.getCustomDomain({ ...on(bucket), domain })),
     CloudflareNotFoundError,
     noSuchBucket,
   );
-  expect(await r2.getCustomDomain({ ...onEu(bucket), domain })).toEqual(
-    ok(listed),
-  );
+  expect(await r2.getCustomDomain({ ...onEu(bucket), domain })).toEqual(listed);
 
   expectError(
     await failure(
@@ -90,17 +89,17 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
   );
   expect(
     await r2.updateCustomDomain({ ...onEu(bucket), domain, enabled: false }),
-  ).toEqual(ok({ domain, enabled: false }));
+  ).toEqual({ domain, enabled: false });
 
   expectError(
     await failure(r2.deleteCustomDomain({ ...on(bucket), domain })),
     CloudflareNotFoundError,
     noSuchBucket,
   );
-  expect(await r2.deleteCustomDomain({ ...onEu(bucket), domain })).toEqual(
-    ok({ domain }),
-  );
-  expect(await r2.listCustomDomains(onEu(bucket))).toEqual(ok({ domains: [] }));
+  expect(await r2.deleteCustomDomain({ ...onEu(bucket), domain })).toEqual({
+    domain,
+  });
+  expect(await r2.listCustomDomains(onEu(bucket))).toEqual({ domains: [] });
 });
 
 test("a default bucket and an eu bucket of the same name list only their own custom domains", async () => {
@@ -117,9 +116,9 @@ test("a default bucket and an eu bucket of the same name list only their own cus
       zoneId,
       enabled: true,
     }),
-  ).toEqual(ok({ domain: defaultDomain, enabled: true, zoneId }));
+  ).toEqual({ domain: defaultDomain, enabled: true, zoneId });
 
-  expect(await r2.listCustomDomains(onEu(bucket))).toEqual(ok({ domains: [] }));
+  expect(await r2.listCustomDomains(onEu(bucket))).toEqual({ domains: [] });
   expectError(
     await failure(
       r2.getCustomDomain({ ...onEu(bucket), domain: defaultDomain }),
@@ -133,9 +132,7 @@ test("a default bucket and an eu bucket of the same name list only their own cus
     },
   );
   const defaultList = await r2.listCustomDomains(on(bucket));
-  expect(defaultList.result.domains.map((d) => d.domain)).toEqual([
-    defaultDomain,
-  ]);
+  expect(defaultList.domains.map((d) => d.domain)).toEqual([defaultDomain]);
 });
 
 // The check that a domain is attached once covers one jurisdiction only.
@@ -153,7 +150,7 @@ test("a domain attached to an eu bucket can also be attached to a default bucket
       zoneId,
       enabled: true,
     }),
-  ).toEqual(ok({ domain, enabled: true, zoneId }));
+  ).toEqual({ domain, enabled: true, zoneId });
   expect(
     await r2.createCustomDomain({
       ...on(defaultBucket),
@@ -161,14 +158,14 @@ test("a domain attached to an eu bucket can also be attached to a default bucket
       zoneId,
       enabled: true,
     }),
-  ).toEqual(ok({ domain, enabled: true, zoneId }));
+  ).toEqual({ domain, enabled: true, zoneId });
 
   let euStatus: unknown;
   const start = Date.now();
   while (Date.now() - start < 300_000) {
     const res = await r2.getCustomDomain({ ...onEu(euBucket), domain });
-    euStatus = res.result.status;
-    if (res.result.status.ssl === "unknown") break;
+    euStatus = res.status;
+    if (res.status.ssl === "unknown") break;
     await sleep(5000);
   }
   expect(euStatus).toEqual({ ssl: "unknown", ownership: "unknown" });
@@ -177,7 +174,7 @@ test("a domain attached to an eu bucket can also be attached to a default bucket
     ...on(defaultBucket),
     domain,
   });
-  expect(defaultItem.result.status.ssl).not.toBe("unknown");
+  expect(defaultItem.status.ssl).not.toBe("unknown");
 
   // The eu attachment is still listed, so the domain can't be attached to it again.
   expectError(

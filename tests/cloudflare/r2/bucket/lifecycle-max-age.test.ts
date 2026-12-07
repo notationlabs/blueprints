@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 async function rules() {
-  return (await r2.getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).rules;
 }
 
 test.each([0, -1])(
@@ -29,7 +29,7 @@ test.each([0, -1])(
       abortMultipartUploadsTransition: { condition: { type: "Age", maxAge } },
     };
     const put = await r2.putBucketLifecycle({ ...bucket, rules: [sent] });
-    expect(put).toMatchObject({ success: true });
+    expect(put).toEqual({});
     expect(await rules()).toEqual([sent]);
   },
 );
@@ -49,7 +49,7 @@ test.each([0, -1])(
       ],
     };
     const put = await r2.putBucketLifecycle({ ...bucket, rules: [sent] });
-    expect(put).toMatchObject({ success: true });
+    expect(put).toEqual({});
     expect(await rules()).toEqual([sent]);
   },
 );

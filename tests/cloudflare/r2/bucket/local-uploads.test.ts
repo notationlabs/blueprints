@@ -1,5 +1,6 @@
 import { test, expect, afterAll } from "vitest";
 import {
+  call,
   CloudflareInvalidInputError,
   CloudflareNotFoundError,
   CloudflarePreconditionError,
@@ -41,14 +42,10 @@ const notInJurisdiction = {
   message: "Local uploads is not available for this jurisdiction.",
 };
 
-// A successful GET has no `errors` or `messages`, unlike other R2 responses.
-const getResult = (enabled: boolean) => ({
-  success: true,
-  result: { enabled },
-});
+const getResult = (enabled: boolean) => ({ enabled });
 
 // A successful PUT returns an empty result, not the new setting.
-const putResult = { success: true, errors: [], messages: [], result: {} };
+const putResult = {};
 
 test("local uploads are off by default and a PUT turns them on and off", async () => {
   const name = bucketName("lup");
@@ -57,6 +54,13 @@ test("local uploads are off by default and a PUT turns them on and off", async (
   const bucket = { account_id: accountId, bucket_name: name };
 
   expect(await r2.getLocalUploads(bucket)).toEqual(getResult(false));
+  // A successful GET has no `errors` or `messages`, unlike other R2 responses.
+  expect(
+    await call(
+      "GET /accounts/{account_id}/r2/buckets/{bucket_name}/local-uploads",
+      { path: bucket },
+    ),
+  ).toEqual({ success: true, result: { enabled: false } });
 
   expect(await r2.putLocalUploads({ ...bucket, enabled: true })).toEqual(
     putResult,

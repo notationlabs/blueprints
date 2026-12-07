@@ -33,25 +33,37 @@ function expectEntries(messages: unknown) {
 // shown by the token check, which answers with the same envelope and puts a
 // message in it.
 test("the messages of Cloudflare's envelope are objects with an integer code and a message, in R2's bucket and custom domain calls and in the token check", async () => {
+  // The methods return only `result`, so the calls are made with the
+  // transport, which returns the whole envelope.
+  const path = { path: bucket };
+  const BUCKET = "/accounts/{account_id}/r2/buckets/{bucket_name}";
   const answers = [
-    await r2.createBucket({ account_id: accountId, name }),
-    await r2.getBucket(bucket),
-    await r2.listBuckets({ account_id: accountId }),
-    await r2.updateBucket({
-      ...bucket,
-      "cf-r2-storage-class": "InfrequentAccess",
+    await call("POST /accounts/{account_id}/r2/buckets", {
+      path: { account_id: accountId },
+      body: { name },
     }),
-    await r2.putBucketCors({
-      ...bucket,
-      rules: [{ allowed: { methods: ["GET"], origins: ["*"] } }],
+    await call(`GET ${BUCKET}`, path),
+    await call("GET /accounts/{account_id}/r2/buckets", {
+      path: { account_id: accountId },
     }),
-    await r2.getBucketCors(bucket),
-    await r2.deleteBucketCors(bucket),
-    await r2.getBucketLifecycle(bucket),
-    await r2.getBucketLock(bucket),
-    await r2.putManagedDomain({ ...bucket, enabled: false }),
-    await r2.getSippy(bucket),
-    await r2.listCustomDomains(bucket),
+    await call(`PATCH ${BUCKET}`, {
+      ...path,
+      header: { "cf-r2-storage-class": "InfrequentAccess" },
+    }),
+    await call(`PUT ${BUCKET}/cors`, {
+      ...path,
+      body: { rules: [{ allowed: { methods: ["GET"], origins: ["*"] } }] },
+    }),
+    await call(`GET ${BUCKET}/cors`, path),
+    await call(`DELETE ${BUCKET}/cors`, path),
+    await call(`GET ${BUCKET}/lifecycle`, path),
+    await call(`GET ${BUCKET}/lock`, path),
+    await call(`PUT ${BUCKET}/domains/managed`, {
+      ...path,
+      body: { enabled: false },
+    }),
+    await call(`GET ${BUCKET}/sippy`, path),
+    await call(`GET ${BUCKET}/domains/custom`, path),
   ];
   for (const answer of answers) expectEntries(answer.messages);
 

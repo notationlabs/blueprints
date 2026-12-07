@@ -40,6 +40,43 @@ function answer(status: number, code: number, message: string) {
   return fetch;
 }
 
+// Stubs fetch to answer every request with `body`, a successful envelope.
+function succeed(body: object) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })),
+  );
+}
+
+test("a method returns the result of Cloudflare's answer, without its success, errors or messages", async () => {
+  const bucketResult = {
+    name: "b",
+    creation_date: "2026-01-01T00:00:00.000Z",
+    location: "WEUR",
+    storage_class: "Standard",
+    jurisdiction: "default",
+  } as const;
+  succeed({ success: true, errors: [], messages: [], result: bucketResult });
+  const r2 = new R2({ token: "t" });
+  const got = await r2.getBucket(bucket);
+  expect(got).toEqual(bucketResult);
+  expectTypeOf(got).not.toHaveProperty("result");
+  expectTypeOf(got).toHaveProperty("storage_class");
+});
+
+test("a list whose answer has result_info returns { result, result_info }", async () => {
+  const result = { buckets: [{ name: "b", creation_date: "d" }] };
+  const result_info = { cursor: "c", per_page: 1, total_count: 2 };
+  succeed({ success: true, errors: [], messages: [], result, result_info });
+  const r2 = new R2({ token: "t" });
+  const page = await r2.listBuckets({ account_id: "a" });
+  expect(page).toEqual({ result, result_info });
+  expectTypeOf(page).toEqualTypeOf<{
+    result: { buckets: Array<{ name: string; creation_date: string }> };
+    result_info: { cursor?: string; per_page?: number; total_count: number };
+  }>();
+});
+
 test("an error that a call's blueprint lists is thrown with its kind's class, its entry and the call's details", async () => {
   answer(404, 10006, "The specified bucket does not exist.");
   const r2 = new R2({ token: "t" });

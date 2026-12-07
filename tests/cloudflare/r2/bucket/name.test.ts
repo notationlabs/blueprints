@@ -28,13 +28,12 @@ type Settled = Awaited<ReturnType<typeof settle<any>>>;
 
 async function create(name: string): Promise<Settled> {
   const res = await settle(r2.createBucket({ account_id: accountId, name }));
-  if (res.ok) created.push(res.body.result.name);
+  if (res.ok) created.push(res.body.name);
   return res;
 }
 
 function expectAccepted(res: Settled, name: string): void {
-  expect(res).toMatchObject({ ok: true, body: { success: true } });
-  expect(res.ok && res.body.result.name).toBe(name);
+  expect(res).toMatchObject({ ok: true, body: { name } });
 }
 
 // Checks that the create, or the PUT, was refused with `entry`, an entry of
@@ -99,7 +98,7 @@ test("PUT /{bucket_name} applies the same name check", async () => {
     r2.putBucket({ account_id: accountId, bucket_name: valid }),
   );
   if (ok.ok) created.push(valid);
-  expect(ok).toMatchObject({ ok: true, body: { success: true } });
+  expect(ok).toMatchObject({ ok: true, body: { name: valid } });
 
   const upper = `bp-Put-${hex(8)}`;
   const res = await settle(

@@ -4,7 +4,6 @@ import {
   deleteBucketAndDomains,
   domainName,
   makeBucket,
-  ok,
   r2,
   zoneId,
   zoneName,
@@ -30,7 +29,7 @@ test("an attached custom domain is returned by the POST and read at once by GET 
     zoneId,
     enabled: true,
   });
-  expect(created).toEqual(ok({ domain, enabled: true, zoneId }));
+  expect(created).toEqual({ domain, enabled: true, zoneId });
 
   // The reads run straight after the POST. They already show the domain.
   const list = await r2.listCustomDomains(on);
@@ -42,10 +41,10 @@ test("an attached custom domain is returned by the POST and read at once by GET 
     ownership: "pending",
   };
   const read = { domain, status, zoneId, zoneName, enabled: true };
-  expect(list).toEqual(ok({ domains: [read] }));
-  expect(item).toEqual(ok(read));
-  expect(item.result).not.toHaveProperty("minTLS");
-  expect(item.result).not.toHaveProperty("ciphers");
+  expect(list).toEqual({ domains: [read] });
+  expect(item).toEqual(read);
+  expect(item).not.toHaveProperty("minTLS");
+  expect(item).not.toHaveProperty("ciphers");
 });
 
 test("a POST with enabled false attaches the domain disabled", async () => {
@@ -60,8 +59,8 @@ test("a POST with enabled false attaches the domain disabled", async () => {
     zoneId,
     enabled: false,
   });
-  expect(created).toEqual(ok({ domain, enabled: false, zoneId }));
+  expect(created).toEqual({ domain, enabled: false, zoneId });
 
   const item = await r2.getCustomDomain({ ...on, domain });
-  expect(item.result.enabled).toBe(false);
+  expect(item.enabled).toBe(false);
 });

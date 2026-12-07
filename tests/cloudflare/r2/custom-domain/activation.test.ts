@@ -83,7 +83,7 @@ test("a custom domain becomes active within 8 minutes, with ownership active no 
   let status: { ssl: string; ownership: string } = { ssl: "", ownership: "" };
   while (seconds(start) < 480) {
     const item = await r2.getCustomDomain(at);
-    status = item.result.status;
+    status = item.status;
     const last = seen.at(-1);
     if (last?.ssl !== status.ssl || last?.ownership !== status.ownership) {
       seen.push({ ...status, seconds: seconds(start) });

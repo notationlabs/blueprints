@@ -126,12 +126,12 @@ test("an active domain without minTLS accepts TLS 1.0 to 1.3, and within 60 s of
   // 1. Wait up to 8 minutes for the certificate and the ownership check.
   let status: { ssl: string; ownership: string } = { ssl: "", ownership: "" };
   const activeAfter = await waitFor(async () => {
-    status = (await r2.getCustomDomain(item)).result.status;
+    status = (await r2.getCustomDomain(item)).status;
     return status.ssl === "active" && status.ownership === "active";
   }, 480);
   console.log(`active after ${activeAfter}s`);
   expect(status).toEqual({ ssl: "active", ownership: "active" });
-  const { status: _, ...stored } = (await r2.getCustomDomain(item)).result;
+  const { status: _, ...stored } = await r2.getCustomDomain(item);
   expect(stored).toEqual({ domain, zoneId, zoneName, enabled: true });
 
   // 2. Wait until the edge completes a TLS 1.2 handshake with the domain's

@@ -50,15 +50,15 @@ test("each region is accepted as a hint in uppercase and in lowercase, and is st
       name: upper,
       locationHint: region,
     });
-    expect(bucket.result.location).toBe(region);
-    expect((await read(upper)).result.location).toBe(region);
+    expect(bucket.location).toBe(region);
+    expect((await read(upper)).location).toBe(region);
 
     // The types refuse a lowercase hint.
     const lower = bucketName(`loc-${region.toLowerCase()}`);
     created.push(lower);
     const fromLower = await createWithHint(lower, region.toLowerCase());
-    expect(fromLower.result.location).toBe(region);
-    expect((await read(lower)).result.location).toBe(region);
+    expect(fromLower.location).toBe(region);
+    expect((await read(lower)).location).toBe(region);
   }
 });
 
@@ -77,7 +77,7 @@ test("without a hint, a location is still assigned", async () => {
   await r2.createBucket({ account_id: accountId, name });
   // The value depends on where the caller is. From the test machine it was WEUR.
   const got = await read(name);
-  expect(regions).toContain(got.result.location);
+  expect(regions).toContain(got.location);
 });
 
 test("create accepts auto in lowercase only, and R2 chooses one of the regions", async () => {
@@ -88,9 +88,9 @@ test("create accepts auto in lowercase only, and R2 chooses one of the regions",
     name,
     locationHint: "auto",
   });
-  expect(regions).toContain(res.result.location);
+  expect(regions).toContain(res.location);
   const got = await read(name);
-  expect(got.result.location).toBe(res.result.location);
+  expect(got.location).toBe(res.location);
 
   // Unlike the regions, `auto` isn't accepted in uppercase.
   const upper = bucketName("loc-auto-up");
@@ -107,14 +107,14 @@ test("PATCH does not change the location", async () => {
     name,
     locationHint: "APAC",
   });
-  expect(res.result.location).toBe("APAC");
+  expect(res.location).toBe("APAC");
 
   const plain = await r2.updateBucket({
     account_id: accountId,
     bucket_name: name,
     "cf-r2-storage-class": "Standard",
   });
-  expect(plain.result.location).toBe("APAC");
+  expect(plain.location).toBe("APAC");
 
   // The body field is ignored, not refused. The PATCH has no body in the
   // blueprint, so the test sends it through the transport.
@@ -129,5 +129,5 @@ test("PATCH does not change the location", async () => {
   expect(withHint.result.location).toBe("APAC");
 
   const got = await read(name);
-  expect(got.result.location).toBe("APAC");
+  expect(got.location).toBe("APAC");
 });

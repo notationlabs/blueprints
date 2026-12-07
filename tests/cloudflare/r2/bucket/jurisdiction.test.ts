@@ -40,7 +40,7 @@ type Extra = Pick<CreateBucketInput, "locationHint">;
 async function record(name: string, send: Promise<any>) {
   const res = await settle(send);
   if (res.ok) {
-    created.push({ name, jurisdiction: res.body.result.jurisdiction });
+    created.push({ name, jurisdiction: res.body.jurisdiction });
   }
   return { name, res };
 }
@@ -87,7 +87,7 @@ test(
   async () => {
     const { name, res } = await create("jur-eu", "eu");
     expect(res.ok).toBe(true);
-    expect(bodyOf(res).result).toMatchObject({
+    expect(bodyOf(res)).toMatchObject({
       name,
       jurisdiction: "eu",
       location: expect.toBeOneOf(["EEUR", "WEUR"]),
@@ -96,7 +96,7 @@ test(
     const onName = { account_id: accountId, bucket_name: name };
     const eu = { ...onName, "cf-r2-jurisdiction": "eu" } as const;
     const got = await r2.getBucket(eu);
-    expect(got.result).toMatchObject({
+    expect(got).toMatchObject({
       jurisdiction: "eu",
       location: expect.toBeOneOf(["EEUR", "WEUR"]),
     });
@@ -134,7 +134,7 @@ test(
 
     // The refused PATCH and DELETE left the bucket as it was.
     const after = await r2.getBucket(eu);
-    expect(after.result.storage_class).toBe("Standard");
+    expect(after.storage_class).toBe("Standard");
   },
 );
 
@@ -142,7 +142,7 @@ test("create accepts us and refuses fedramp on a non-Enterprise account", async 
   const us = await create("jur-us", "us");
   expect(us.res.ok).toBe(true);
   // The location of a us bucket was ENAM on some runs and WNAM on others.
-  expect(bodyOf(us.res).result).toMatchObject({
+  expect(bodyOf(us.res)).toMatchObject({
     jurisdiction: "us",
     location: expect.toBeOneOf(["ENAM", "WNAM"]),
   });
@@ -176,13 +176,13 @@ test("create refuses unknown jurisdictions and treats an empty one as default", 
 
   const empty = await createWithHeader("jur-empty", "");
   expect(empty.res.ok).toBe(true);
-  expect(bodyOf(empty.res).result.jurisdiction).toBe("default");
+  expect(bodyOf(empty.res).jurisdiction).toBe("default");
 });
 
 test("an eu bucket ignores a location hint outside the eu", async () => {
   const { name, res } = await create("jur-euw", "eu", { locationHint: "WNAM" });
   expect(res.ok).toBe(true);
-  expect(bodyOf(res).result).toMatchObject({
+  expect(bodyOf(res)).toMatchObject({
     jurisdiction: "eu",
     location: expect.toBeOneOf(["EEUR", "WEUR"]),
   });
@@ -191,7 +191,7 @@ test("an eu bucket ignores a location hint outside the eu", async () => {
     bucket_name: name,
     "cf-r2-jurisdiction": "eu",
   });
-  expect(got.result).toMatchObject({
+  expect(got).toMatchObject({
     jurisdiction: "eu",
     location: expect.toBeOneOf(["EEUR", "WEUR"]),
   });

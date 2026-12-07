@@ -34,7 +34,7 @@ function rule(
 }
 
 async function ids() {
-  return (await r2.getBucketLifecycle(bucket)).result.rules.map((r) => r.id);
+  return (await r2.getBucketLifecycle(bucket)).rules.map((r) => r.id);
 }
 
 async function accepted(...sent: string[]) {
@@ -42,7 +42,7 @@ async function accepted(...sent: string[]) {
     ...bucket,
     rules: sent.map((id, i) => rule(id, `p${i}/`)),
   });
-  expect(put).toMatchObject({ success: true });
+  expect(put).toEqual({});
 }
 
 const tooLong = {

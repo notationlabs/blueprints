@@ -54,7 +54,7 @@ const baseline: Rule = {
 };
 
 async function rules() {
-  return (await r2.getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).rules;
 }
 
 test("storage class transition dates are normalised to milliseconds UTC", async () => {
@@ -65,7 +65,7 @@ test("storage class transition dates are normalised to milliseconds UTC", async 
       storageRule("e", "2031-06-15T10:30:00+02:00"),
     ],
   });
-  expect(put).toMatchObject({ success: true });
+  expect(put).toEqual({});
   expect(await rules()).toEqual([
     storageRule("d", "2031-06-15T00:00:00.000Z"),
     storageRule("e", "2031-06-15T08:30:00.000Z"),

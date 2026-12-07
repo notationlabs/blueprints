@@ -85,7 +85,7 @@ test("deleting an empty bucket returns 200 with an empty result, and the bucket 
   expect((await create(name)).ok).toBe(true);
 
   const res = await r2.deleteBucket(on(name));
-  expect(res).toMatchObject({ success: true, errors: [], result: {} });
+  expect(res).toEqual({});
 
   expectError(
     await failure(r2.getBucket(on(name))),
@@ -146,7 +146,7 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
     name,
     locationHint: "APAC",
   });
-  expect(first.result.location).toBe("APAC");
+  expect(first.location).toBe("APAC");
 
   await r2.putBucketCors({
     ...on(name),
@@ -177,9 +177,9 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
     ],
   });
   const managed = await r2.putManagedDomain({ ...on(name), enabled: true });
-  expect(managed.result.enabled).toBe(true);
-  const firstDomain = managed.result.domain;
-  const firstBucketId = managed.result.bucketId;
+  expect(managed.enabled).toBe(true);
+  const firstDomain = managed.domain;
+  const firstBucketId = managed.bucketId;
 
   const source = await createS3Source();
   const credentials = await createR2Credentials(name);
@@ -198,18 +198,17 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
       secretAccessKey: credentials.secretAccessKey,
     },
   });
-  expect(sippy.result.enabled).toBe(true);
+  expect(sippy.enabled).toBe(true);
 
   const res = await r2.deleteBucket(on(name));
-  expect(res).toMatchObject({ success: true, result: {} });
+  expect(res).toEqual({});
 
   // The create during the block and the create after it send another hint.
   const { res: second, waitedMs } = await recreateAfterBlock(name, "WNAM");
-  expect(second.success).toBe(true);
   expect(waitedMs).toBeGreaterThanOrEqual(60_000);
   expect(waitedMs).toBeLessThan(90_000);
-  expect(second.result.location).toBe("APAC");
-  expect((await r2.getBucket(on(name))).result.location).toBe("APAC");
+  expect(second.location).toBe("APAC");
+  expect((await r2.getBucket(on(name))).location).toBe("APAC");
 
   const cors2 = await failure(r2.getBucketCors(on(name)));
   expectError(cors2, CloudflarePreconditionError, {
@@ -220,7 +219,7 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
   });
 
   const lifecycle2 = await r2.getBucketLifecycle(on(name));
-  expect(lifecycle2.result.rules).toEqual([
+  expect(lifecycle2.rules).toEqual([
     {
       id: "Default Multipart Abort Rule",
       enabled: true,
@@ -234,13 +233,13 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
   // The lock rules are deleted with the bucket. Until 2026-11-29 they were
   // kept, and the new bucket had them.
   const lock2 = await r2.getBucketLock(on(name));
-  expect(lock2.result.rules).toEqual([]);
+  expect(lock2.rules).toEqual([]);
 
   const managed2 = await r2.getManagedDomain(on(name));
-  expect(managed2.result.enabled).toBe(false);
-  expect(managed2.result.bucketId).not.toBe(firstBucketId);
-  expect(managed2.result.domain).not.toBe(firstDomain);
+  expect(managed2.enabled).toBe(false);
+  expect(managed2.bucketId).not.toBe(firstBucketId);
+  expect(managed2.domain).not.toBe(firstDomain);
 
   const sippy2 = await r2.getSippy(on(name));
-  expect(sippy2.result).toEqual({ enabled: false });
+  expect(sippy2).toEqual({ enabled: false });
 });

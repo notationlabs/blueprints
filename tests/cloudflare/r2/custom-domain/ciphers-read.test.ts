@@ -25,9 +25,9 @@ async function readCiphers(bucket: string, domain: string) {
   const at = { account_id: accountId, bucket_name: bucket };
   const item = await r2.getCustomDomain({ ...at, domain });
   const list = await r2.listCustomDomains(at);
-  const entry = list.result.domains.find((d) => d.domain === domain)!;
+  const entry = list.domains.find((d) => d.domain === domain)!;
   return {
-    item: "ciphers" in item.result ? item.result.ciphers : "absent",
+    item: "ciphers" in item ? item.ciphers : "absent",
     list: "ciphers" in entry ? entry.ciphers : "absent",
   };
 }
@@ -56,6 +56,6 @@ test("GET leaves out the ciphers member when no ciphers are set, after a PUT of 
   await r2.updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1] });
   await r2.updateCustomDomain({ ...item, minTLS: "1.3", ciphers: [] });
   expect(await readCiphers(bucket, domain)).toEqual(absent);
-  const { status, ...stored } = (await r2.getCustomDomain(item)).result;
+  const { status, ...stored } = await r2.getCustomDomain(item);
   expect(stored.minTLS).toBe("1.3");
 });

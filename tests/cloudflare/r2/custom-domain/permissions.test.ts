@@ -15,7 +15,6 @@ import {
   failure,
   lookup,
   makeBucket,
-  ok,
   pollUntil,
   r2,
   settle,
@@ -158,9 +157,9 @@ const on = (bucket_name: string) => ({ account_id: accountId, bucket_name });
 
 // The certificate status of a new domain changes between two reads, so the
 // tests compare the GET item without it.
-function withoutStatus(body: { result: Record<string, unknown> }) {
-  const { status: _, ...result } = body.result;
-  return { ...body, result };
+function withoutStatus(item: Record<string, unknown>) {
+  const { status: _, ...rest } = item;
+  return rest;
 }
 
 const denied = {
@@ -186,17 +185,17 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
       zoneId,
       enabled: true,
     }),
-  ).toEqual(ok({ domain, enabled: true, zoneId }));
+  ).toEqual({ domain, enabled: true, zoneId });
 
   const list = await client.listCustomDomains(on(bucket));
-  expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
+  expect(list.domains.map((d) => d.domain)).toEqual([domain]);
 
   const put = await client.updateCustomDomain({
     ...on(bucket),
     domain,
     minTLS: "1.2",
   });
-  expect(put.result).toMatchObject({ domain, minTLS: "1.2" });
+  expect(put).toMatchObject({ domain, minTLS: "1.2" });
 
   const added = await pollUntil(
     resolver,
@@ -210,8 +209,7 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
   const start = Date.now();
   let item = await client.getCustomDomain({ ...on(bucket), domain });
   while (
-    (item.result.status.ssl !== "active" ||
-      item.result.status.ownership !== "active") &&
+    (item.status.ssl !== "active" || item.status.ownership !== "active") &&
     Date.now() - start < 420_000
   ) {
     await sleep(5000);
@@ -219,9 +217,9 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
   }
   console.log(
     `GET item after ${(Date.now() - start) / 1000}s`,
-    JSON.stringify(item.result),
+    JSON.stringify(item),
   );
-  expect(item.result).toMatchObject({
+  expect(item).toMatchObject({
     domain,
     enabled: true,
     minTLS: "1.2",
@@ -229,9 +227,9 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
     status: { ssl: "active", ownership: "active" },
   });
 
-  expect(await client.deleteCustomDomain({ ...on(bucket), domain })).toEqual(
-    ok({ domain }),
-  );
+  expect(await client.deleteCustomDomain({ ...on(bucket), domain })).toEqual({
+    domain,
+  });
   const removed = await pollUntil(
     resolver,
     domain,
@@ -239,9 +237,7 @@ test("with only Workers R2 Storage Write, every call succeeds; the attach adds t
     180,
   );
   expect(removed.last.state).toBe("NXDOMAIN");
-  expect(await client.listCustomDomains(on(bucket))).toEqual(
-    ok({ domains: [] }),
-  );
+  expect(await client.listCustomDomains(on(bucket))).toEqual({ domains: [] });
 });
 
 // Attaches a domain with the full token, then checks that `token` can read it
@@ -258,7 +254,7 @@ async function readsOnly(token: string, label: string) {
     withoutStatus(await client.getCustomDomain({ ...on(bucket), domain })),
   ).toEqual(withoutStatus(before));
   const list = await client.listCustomDomains(on(bucket));
-  expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
+  expect(list.domains.map((d) => d.domain)).toEqual([domain]);
 
   const other = domainName(`${label}2`);
   expectError(
@@ -287,10 +283,10 @@ async function readsOnly(token: string, label: string) {
   );
 
   const after = await r2.listCustomDomains(on(bucket));
-  expect(after.result.domains.map((d) => d.domain)).toEqual([domain]);
-  expect(
-    (await r2.getCustomDomain({ ...on(bucket), domain })).result.enabled,
-  ).toBe(true);
+  expect(after.domains.map((d) => d.domain)).toEqual([domain]);
+  expect((await r2.getCustomDomain({ ...on(bucket), domain })).enabled).toBe(
+    true,
+  );
   await r2.deleteCustomDomain({ ...on(bucket), domain });
 }
 
@@ -369,9 +365,9 @@ test("without an R2 permission, every call is refused with 403 and code 10000, a
   ).toBe(404);
 
   const after = await r2.listCustomDomains(on(bucket));
-  expect(after.result.domains.map((d) => d.domain)).toEqual([domain]);
-  expect(
-    (await r2.getCustomDomain({ ...on(bucket), domain })).result.enabled,
-  ).toBe(true);
+  expect(after.domains.map((d) => d.domain)).toEqual([domain]);
+  expect((await r2.getCustomDomain({ ...on(bucket), domain })).enabled).toBe(
+    true,
+  );
   await r2.deleteCustomDomain({ ...on(bucket), domain });
 });

@@ -10,7 +10,6 @@ import {
   domainName,
   failure,
   makeBucket,
-  ok,
   r2,
   zoneId,
   zoneName,
@@ -64,7 +63,7 @@ const postRaw = (bucket: string, body: object) =>
 
 // The GET result without `status`, which changes while the certificate is issued.
 async function stored(item: Item) {
-  const { status, ...rest } = (await r2.getCustomDomain(item)).result;
+  const { status, ...rest } = await r2.getCustomDomain(item);
   return rest;
 }
 
@@ -83,18 +82,20 @@ test("a PUT stores ciphers in the order given, and the GET drops duplicates and 
 
   expect(
     await r2.updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1, C2] }),
-  ).toEqual(ok({ domain, minTLS: "1.2", ciphers: [C1, C2], enabled: true }));
+  ).toEqual({ domain, minTLS: "1.2", ciphers: [C1, C2], enabled: true });
   expect(await stored(item)).toEqual({ ...base, ciphers: [C1, C2] });
 
   expect(
     await r2.updateCustomDomain({ ...item, ciphers: [C2, C1, C1] }),
-  ).toEqual(ok({ domain, ciphers: [C2, C1, C1], enabled: true }));
+  ).toEqual({ domain, ciphers: [C2, C1, C1], enabled: true });
   expect(await stored(item)).toEqual({ ...base, ciphers: [C2, C1] });
 
   const lower = C1.toLowerCase();
-  expect(await r2.updateCustomDomain({ ...item, ciphers: [lower] })).toEqual(
-    ok({ domain, ciphers: [lower], enabled: true }),
-  );
+  expect(await r2.updateCustomDomain({ ...item, ciphers: [lower] })).toEqual({
+    domain,
+    ciphers: [lower],
+    enabled: true,
+  });
   expect(await stored(item)).toEqual({ ...base, ciphers: [C1] });
 });
 
@@ -111,9 +112,11 @@ test("a PUT with an empty ciphers list removes the list, and a null or non-array
   }
   expect((await stored(item)).ciphers).toEqual([C1]);
 
-  expect(await r2.updateCustomDomain({ ...item, ciphers: [] })).toEqual(
-    ok({ domain, ciphers: [], enabled: true }),
-  );
+  expect(await r2.updateCustomDomain({ ...item, ciphers: [] })).toEqual({
+    domain,
+    ciphers: [],
+    enabled: true,
+  });
   expect(await stored(item)).toEqual({
     domain,
     zoneId,
@@ -197,9 +200,7 @@ test("a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400", asyn
       minTLS: "1.2",
       ciphers: [C1],
     }),
-  ).toEqual(
-    ok({ domain, minTLS: "1.2", ciphers: [C1], enabled: true, zoneId }),
-  );
+  ).toEqual({ domain, minTLS: "1.2", ciphers: [C1], enabled: true, zoneId });
   expect(await stored({ ...on, domain })).toEqual({
     domain,
     zoneId,
@@ -260,7 +261,7 @@ test("a POST with an unknown or TLS 1.3 cipher name fails with 500 on every atte
       );
     }
   }
-  expect((await r2.listCustomDomains(on)).result.domains).toEqual([]);
+  expect((await r2.listCustomDomains(on)).domains).toEqual([]);
 });
 
 test("a POST with a null or non-array ciphers is refused with 400 and attaches nothing", async () => {
@@ -285,7 +286,7 @@ test("a POST with a null or non-array ciphers is refused with 400 and attaches n
   }
   expect(
     (await r2.listCustomDomains({ account_id: accountId, bucket_name: bucket }))
-      .result.domains,
+      .domains,
   ).toEqual([]);
 });
 
@@ -305,10 +306,12 @@ test("an empty ciphers list is accepted with minTLS 1.3 by POST and PUT", async 
 
   expect(
     await r2.updateCustomDomain({ ...item, minTLS: "1.3", ciphers: [] }),
-  ).toEqual(ok({ domain, minTLS: "1.3", ciphers: [], enabled: true }));
-  expect(await r2.updateCustomDomain({ ...item, ciphers: [] })).toEqual(
-    ok({ domain, ciphers: [], enabled: true }),
-  );
+  ).toEqual({ domain, minTLS: "1.3", ciphers: [], enabled: true });
+  expect(await r2.updateCustomDomain({ ...item, ciphers: [] })).toEqual({
+    domain,
+    ciphers: [],
+    enabled: true,
+  });
   expect(await stored(item)).toEqual({
     domain,
     zoneId,

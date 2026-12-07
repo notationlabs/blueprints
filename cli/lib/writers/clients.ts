@@ -129,6 +129,12 @@ const hasMethod = (provider: Provider, call: Call) =>
 // in camelCase, such as `createLogGroup` for `CreateLogGroup`.
 const methodName = (call: Call) => call.function ?? uncapitalise(call.name);
 
+// Whether a REST call's answer has `result_info`, the cursor of a list's
+// pages, besides `result`. Its method returns both, as the Cloudflare SDK's
+// paginated responses do, and any other REST method returns `result`.
+const isPaged = (call: Call) =>
+  call.returns.some((ret) => /^result_info\b/.test(ret.path));
+
 // The class of the AWS SDK's command that makes a call.
 const commandName = (call: Call) => `${call.name}Command`;
 
@@ -206,11 +212,18 @@ function methodSource(provider: Provider, method: Method) {
   const type = capitalise(name);
   const inputDoc = `/** The input of the method \`${name}\`. */`;
   const outputDoc = `/** What the method \`${name}\` returns. */`;
+  const paged = provider === "cloudflare" && isPaged(call);
   const head = [
     `/** \`${call.name}\` */`,
-    `readonly ${name} = method<${type}Input, ${type}Output, Errors<${JSON.stringify(name)}>>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
+    `readonly ${name} = ${paged ? "pagedMethod" : "method"}<${type}Input, ${type}Output, Errors<${JSON.stringify(name)}>>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
   ].join("\n");
-  const output = `${outputDoc}\nexport type ${type}Output = ${responseOf(owner, call, values)};`;
+  const keep =
+    provider === "aws"
+      ? undefined
+      : paged
+        ? ["result", "result_info"]
+        : ["result"];
+  const output = `${outputDoc}\nexport type ${type}Output = ${responseOf(owner, call, values, keep)};`;
   if (provider === "cloudflare") {
     const { places, type: input } = requestOf(owner, call, values);
     return {
@@ -255,7 +268,9 @@ function classSource(
   if (!sdk) {
     return `/**
  * A client of ${title}. Each method makes one call, as \`call\` from the
- * package's \`transport\` module does. A failed call throws its own
+ * package's \`transport\` module does, and returns the \`result\` of
+ * Cloudflare's answer, or \`{ result, result_info }\` when the answer has
+ * the cursor of a list's pages. A failed call throws its own
  * \`CloudflareError\`, of the class of the kind of the call's blueprint
  * error that it matched, such as \`CloudflareNotFoundError\`, or a
  * \`CloudflareNetworkError\` when no answer arrived. The error has the
@@ -305,7 +320,7 @@ async function serviceSource(
   const imports = !sdk
     ? [
         `import type { ErrorEntry } from "@notation/blueprints-core";`,
-        `import { CloudflareClient, method } from "${client}";`,
+        `import { ${["CloudflareClient", "method", ...(methods.some((m) => isPaged(m.call)) ? ["pagedMethod"] : [])].join(", ")} } from "${client}";`,
       ]
     : [
         `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,

@@ -10,7 +10,7 @@ import {
 } from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutSippyInput } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, ok, r2, removeBucket, settle } from "./helpers";
+import { accountId, bucketName, r2, removeBucket, settle } from "./helpers";
 import {
   addCleanup,
   cleanUp,
@@ -95,7 +95,7 @@ const r2Destination = (c: R2Credentials = r2Main) => ({
   secretAccessKey: c.secretAccessKey,
 });
 
-// The envelope of a success, or the entry below that the call's error matched,
+// The result of a success, or the entry below that the call's error matched,
 // so that one expected value can describe either. An error that matched none
 // of them, or isn't of its entry's class, is returned as it is.
 async function answer(promise: Promise<unknown>) {
@@ -140,7 +140,7 @@ const listObjects = async (bucket: string) =>
     })
   ).result as { key: string }[];
 
-const off = ok({ enabled: false });
+const off = { enabled: false };
 
 const notWellFormed = {
   kind: "invalid input",
@@ -181,17 +181,16 @@ const enabledWith = (
   src: Record<string, string>,
   bucket = name,
   credentials: R2Credentials = r2Main,
-) =>
-  ok({
-    enabled: true,
-    source: src,
-    destination: {
-      provider: "r2",
-      account: accountId,
-      bucket,
-      accessKeyId: credentials.accessKeyId,
-    },
-  });
+) => ({
+  enabled: true,
+  source: src,
+  destination: {
+    provider: "r2",
+    account: accountId,
+    bucket,
+    accessKeyId: credentials.accessKeyId,
+  },
+});
 
 function without<T extends Record<string, unknown>>(value: T, key: string) {
   const copy: Record<string, unknown> = { ...value };
@@ -245,7 +244,7 @@ test("PUT with an AWS source turns Sippy on, and a GET of an object that R2 lack
 test("PUT replaces the source, and DELETE turns Sippy off so that R2 no longer fetches missing objects", async () => {
   expect(
     await enable({ source: awsSource(), destination: r2Destination() }),
-  ).toEqual(expect.objectContaining({ success: true }));
+  ).toEqual(expect.objectContaining({ enabled: true }));
 
   const replaced = enabledWith({
     provider: "aws",

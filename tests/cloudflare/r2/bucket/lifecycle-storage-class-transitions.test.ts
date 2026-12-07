@@ -62,10 +62,10 @@ function put(r: Rule) {
 }
 
 async function rules() {
-  return (await r2.getBucketLifecycle(bucket)).result.rules;
+  return (await r2.getBucketLifecycle(bucket)).rules;
 }
 
-const accepted = { success: true, result: {} };
+const accepted = {};
 
 const malformed = {
   kind: "invalid input",
@@ -75,14 +75,14 @@ const malformed = {
 };
 
 test("a rule with one storage class transition is accepted and stored as sent", async () => {
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
   expect(await rules()).toEqual([baseline]);
 
   const byDate = rule([date("2030-01-01T00:00:00Z")]);
-  expect(await put(byDate)).toMatchObject(accepted);
+  expect(await put(byDate)).toEqual(accepted);
   expect(await rules()).toEqual([rule([date("2030-01-01T00:00:00.000Z")])]);
 
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
 });
 
 test.each([
@@ -126,16 +126,16 @@ test.each([10, 100, 1000])(
 
 test("an empty list next to a delete transition is accepted and GET returns the empty list", async () => {
   const sent = rule([], deleteAfterOneDay);
-  expect(await put(sent)).toMatchObject(accepted);
+  expect(await put(sent)).toEqual(accepted);
   expect(await rules()).toEqual([sent]);
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
 });
 
 // A rule with no transition key at all is refused with 10061, but an empty
 // storageClassTransitions list counts as a transition.
 test("an empty list as the only transition is accepted and stored", async () => {
   const sent = rule([]);
-  expect(await put(sent)).toMatchObject(accepted);
+  expect(await put(sent)).toEqual(accepted);
   expect(await rules()).toEqual([sent]);
-  expect(await put(baseline)).toMatchObject(accepted);
+  expect(await put(baseline)).toEqual(accepted);
 });

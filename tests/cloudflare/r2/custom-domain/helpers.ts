@@ -48,7 +48,7 @@ export async function deleteBucketAndDomains(
     "cf-r2-jurisdiction": jurisdiction,
   };
   const list = await r2.listCustomDomains(input).catch(() => undefined);
-  for (const { domain } of list?.result.domains ?? []) {
+  for (const { domain } of list?.domains ?? []) {
     await r2.deleteCustomDomain({ ...input, domain }).catch(() => {});
   }
   await removeBucket(name, jurisdiction);

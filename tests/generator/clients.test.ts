@@ -196,8 +196,9 @@ test("a field with values inside a list of lists of objects has its value type",
   );
   const client = generated.get(SERVICE)!;
   expect(client).toContain('import type * as thing from "./fixture/a.ts";');
-  expect(client).toContain(
-    "type GetThingOutput = {\n  result: { grid: Array<Array<{ colour: thing.ThingGridColour }>> };\n};",
+  // A method returns the `result` of Cloudflare's answer.
+  expect(client.replace(/\s+/g, " ")).toContain(
+    "type GetThingOutput = { grid: Array<Array<{ colour: thing.ThingGridColour }>>; };",
   );
 });
 
@@ -410,7 +411,9 @@ test("an AWS service's client sends its calls with the client class of the SDK p
     'import { SFNClient, DescribeThingsCommand } from "@aws-sdk/client-sfn";',
   );
   expect(source).toContain("export class StepFunctions extends AwsClient {");
-  expect(source).toContain("super(new SFNClient(sdkOptions(options)), options)");
+  expect(source).toContain(
+    "super(new SFNClient(sdkOptions(options)), options)",
+  );
 });
 
 test("an AWS service's client fails to generate when its SDK can't be read", async () => {
@@ -604,9 +607,9 @@ test("a REST call's unmapped object in the body or a response has the members th
       getThing({
         returns: [
           { path: "result.size", field: "size" },
-          { path: "errors", type: "list<object>" },
-          { path: "errors[].code", type: "integer" },
-          { path: "errors[].pointer", type: "string", omittedWhen: "x" },
+          { path: "result.notes", type: "list<object>" },
+          { path: "result.notes[].code", type: "integer" },
+          { path: "result.notes[].pointer", type: "string", omittedWhen: "x" },
           { path: "result_info", type: "object", omittedWhen: "x" },
           { path: "result_info.count", type: "integer" },
         ],
@@ -615,8 +618,9 @@ test("a REST call's unmapped object in the body or a response has the members th
   });
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
+  // An answer with `result_info` gives the method `{ result, result_info }`.
   expect(generated.get(SERVICE)!.replace(/\s+/g, " ")).toContain(
-    "errors: Array<{ code: number; pointer?: string }>; result_info?: { count: number };",
+    "notes: Array<{ code: number; pointer?: string }> }; result_info?: { count: number };",
   );
 });
 

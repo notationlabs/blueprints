@@ -7,7 +7,6 @@ import {
   deleteBucketAndDomains,
   domainName,
   makeBucket,
-  ok,
   otherZoneId,
   r2,
   settle,
@@ -53,7 +52,7 @@ async function attachRefused(
   const input = { account_id: accountId, bucket_name: bucket };
   const res = await settle(r2.createCustomDomain({ ...input, ...body }));
   if (res.ok) {
-    await r2.deleteCustomDomain({ ...input, domain: res.body.result.domain });
+    await r2.deleteCustomDomain({ ...input, domain: res.body.domain });
     throw new Error(`${body.domain} was accepted: ${JSON.stringify(res)}`);
   }
   return res.error;
@@ -62,7 +61,7 @@ async function attachRefused(
 async function expectNoDomains(bucket: string): Promise<void> {
   expect(
     await r2.listCustomDomains({ account_id: accountId, bucket_name: bucket }),
-  ).toEqual(ok({ domains: [] }));
+  ).toEqual({ domains: [] });
 }
 
 test("a zone id that doesn't exist is refused with 400 and code 10057", async () => {
@@ -145,13 +144,13 @@ test("a domain three labels below the zone is accepted", async () => {
   try {
     expect(res).toEqual({
       ok: true,
-      body: ok({ domain, enabled: true, zoneId }),
+      body: { domain, enabled: true, zoneId },
     });
   } finally {
     if (res.ok) {
-      expect(await r2.deleteCustomDomain({ ...input, domain })).toEqual(
-        ok({ domain }),
-      );
+      expect(await r2.deleteCustomDomain({ ...input, domain })).toEqual({
+        domain,
+      });
     }
   }
 });

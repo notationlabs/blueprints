@@ -87,24 +87,19 @@ test("GET on a new bucket returns 10059", async () => {
 
 test("PUT stores rules as sent, in order, and omits unset properties", async () => {
   const put = await r2.putBucketCors({ ...bucket, rules: [full, minimal] });
-  expect(put.result).toEqual({});
+  expect(put).toEqual({});
 
   // The first GET after the PUT already returns the new rules.
   const get = await r2.getBucketCors(bucket);
-  expect(JSON.stringify(get.result)).toBe(
-    JSON.stringify({ rules: [full, minimal] }),
-  );
-  expect(Object.keys(get.result!.rules![1]!)).toEqual(["allowed"]);
-  expect(Object.keys(get.result!.rules![1]!.allowed)).toEqual([
-    "origins",
-    "methods",
-  ]);
+  expect(JSON.stringify(get)).toBe(JSON.stringify({ rules: [full, minimal] }));
+  expect(Object.keys(get!.rules![1]!)).toEqual(["allowed"]);
+  expect(Object.keys(get!.rules![1]!.allowed)).toEqual(["origins", "methods"]);
 });
 
 test("PUT replaces the whole set of rules", async () => {
   await r2.putBucketCors({ ...bucket, rules: [full, minimal] });
   await r2.putBucketCors({ ...bucket, rules: [single] });
-  expect((await r2.getBucketCors(bucket)).result).toEqual({ rules: [single] });
+  expect(await r2.getBucketCors(bucket)).toEqual({ rules: [single] });
 });
 
 test("PUT with an empty or missing rules list is refused and changes nothing", async () => {
@@ -118,13 +113,12 @@ test("PUT with an empty or missing rules list is refused and changes nothing", a
     CloudflareInvalidInputError,
     malformed,
   );
-  expect((await r2.getBucketCors(bucket)).result).toEqual({ rules: [single] });
+  expect(await r2.getBucketCors(bucket)).toEqual({ rules: [single] });
 });
 
 test("DELETE removes the policy and succeeds again when there is none", async () => {
   const first = await r2.deleteBucketCors(bucket);
-  expect(first.success).toBe(true);
-  expect(first.result).toEqual({});
+  expect(first).toEqual({});
   expectError(
     await failure(r2.getBucketCors(bucket)),
     CloudflarePreconditionError,
@@ -132,8 +126,7 @@ test("DELETE removes the policy and succeeds again when there is none", async ()
   );
 
   const again = await r2.deleteBucketCors(bucket);
-  expect(again.success).toBe(true);
-  expect(again.result).toEqual({});
+  expect(again).toEqual({});
 });
 
 test.each([
@@ -204,7 +197,7 @@ test.each<[string, Rule]>([
   "PUT accepts a rule with %s and GET returns it unchanged",
   async (_, rule) => {
     await r2.putBucketCors({ ...bucket, rules: [rule] });
-    expect((await r2.getBucketCors(bucket)).result).toEqual({ rules: [rule] });
+    expect(await r2.getBucketCors(bucket)).toEqual({ rules: [rule] });
   },
 );
 

@@ -41,7 +41,7 @@ let original: { creation_date: string };
 
 beforeAll(async () => {
   const created = await r2.createBucket(input);
-  original = created.result;
+  original = created;
 });
 
 afterAll(async () => {
@@ -60,7 +60,7 @@ test("a second create with different input is refused and leaves the bucket unch
   await expectOwned(r2.createBucket({ ...input, locationHint: "WEUR" }));
 
   const after = await r2.getBucket(onName);
-  expect(after.result).toMatchObject({
+  expect(after).toMatchObject({
     storage_class: "Standard",
     location: "ENAM",
     jurisdiction: "default",
@@ -74,16 +74,16 @@ test("PUT /{bucket_name} for an existing name is refused with 10004", async () =
 
 test("a name is unique per jurisdiction", async () => {
   const created = await r2.createBucket({ account_id: accountId, name, ...eu });
-  expect(created.result).toMatchObject({ name, jurisdiction: "eu" });
+  expect(created).toMatchObject({ name, jurisdiction: "eu" });
 
   const fromDefault = await r2.getBucket(onName);
-  expect(fromDefault.result).toMatchObject({
+  expect(fromDefault).toMatchObject({
     jurisdiction: "default",
     location: "ENAM",
     creation_date: original.creation_date,
   });
 
   const fromEu = await r2.getBucket({ ...onName, ...eu });
-  expect(fromEu.result).toMatchObject({ jurisdiction: "eu" });
-  expect(fromEu.result.creation_date).not.toBe(original.creation_date);
+  expect(fromEu).toMatchObject({ jurisdiction: "eu" });
+  expect(fromEu.creation_date).not.toBe(original.creation_date);
 });

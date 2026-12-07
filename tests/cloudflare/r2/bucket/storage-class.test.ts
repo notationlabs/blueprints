@@ -48,10 +48,10 @@ test("a bucket created with InfrequentAccess reports it on create and GET", asyn
     name,
     storageClass: "InfrequentAccess",
   });
-  expect(bucket.result.storage_class).toBe("InfrequentAccess");
+  expect(bucket.storage_class).toBe("InfrequentAccess");
 
   const read = await r2.getBucket(on(name));
-  expect(read.result.storage_class).toBe("InfrequentAccess");
+  expect(read.storage_class).toBe("InfrequentAccess");
 });
 
 test("PATCH changes the storage class, refuses bad headers, and sets the class of new objects", async () => {
@@ -70,15 +70,15 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
     ...on(name),
     "cf-r2-storage-class": "Standard",
   });
-  expect(patched.result).toEqual({
+  expect(patched).toEqual({
     name,
-    creation_date: create.result.creation_date,
-    location: create.result.location,
+    creation_date: create.creation_date,
+    location: create.location,
     storage_class: "Standard",
     jurisdiction: "default",
   });
   const afterPatch = await r2.getBucket(on(name));
-  expect(afterPatch.result.storage_class).toBe("Standard");
+  expect(afterPatch.storage_class).toBe("Standard");
 
   for (const value of [undefined, "Glacier", "standard"]) {
     expectError(
@@ -88,7 +88,7 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
     );
   }
   const afterRefusals = await r2.getBucket(on(name));
-  expect(afterRefusals.result.storage_class).toBe("Standard");
+  expect(afterRefusals.storage_class).toBe("Standard");
 
   const standard = await putObject(name, "standard.txt", "x");
   expect(standard.result.storage_class).toBe("Standard");
@@ -141,12 +141,12 @@ test("PUT by name with cf-r2-storage-class creates a bucket with that class", as
     ...on(name),
     "cf-r2-storage-class": "InfrequentAccess",
   });
-  expect(res.result).toMatchObject({
+  expect(res).toMatchObject({
     name,
     storage_class: "InfrequentAccess",
     jurisdiction: "default",
   });
-  expect(Object.keys(res.result).sort()).toEqual([
+  expect(Object.keys(res).sort()).toEqual([
     "creation_date",
     "jurisdiction",
     "location",
@@ -154,7 +154,7 @@ test("PUT by name with cf-r2-storage-class creates a bucket with that class", as
     "storage_class",
   ]);
   const read = await r2.getBucket(on(name));
-  expect(read.result.storage_class).toBe("InfrequentAccess");
+  expect(read.storage_class).toBe("InfrequentAccess");
 });
 
 test("PATCH on a bucket that does not exist is refused with 404", async () => {
