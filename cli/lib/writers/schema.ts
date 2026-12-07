@@ -1,19 +1,18 @@
 import { z } from "zod";
 import { blueprint } from "../../../schema/blueprint.ts";
+import { writeRules } from "../../../schema/rules.ts";
 import { formatAs } from "../../utils/prettier.ts";
-import { readJson } from "../../utils/json.ts";
+import { readJson, type JsonObject } from "../../utils/json.ts";
 import { PACKAGE, SCHEMA, TYPES } from "../files/schema.ts";
 import type { Blueprint } from "../../../schema/index.d.ts";
-
-type JsonSchema = Record<string, any>;
 
 /**
  * The blueprint schema as JSON schema, with the package's version, which the
  * release bumps in both files.
  */
-function jsonSchema(): JsonSchema {
+function jsonSchema(): JsonObject {
   const { $schema, title, description, ...rest } = z.toJSONSchema(blueprint, {
-    target: "draft-2020-12",
+    override: writeRules,
   });
   const { version } = readJson(PACKAGE);
   return { $schema, version, title, description, ...rest };
@@ -29,9 +28,11 @@ export async function schemaJson(): Promise<string> {
 // don't need zod. A schema's `allOf` holds rules between its properties, which
 // the types leave out.
 
-const docs = (schema: JsonSchema, indent = "") =>
+const docs = (schema: JsonObject, indent = "") =>
   schema.description
     ? `${indent}/**\n${schema.description
+        // A `*/` in the description would end the comment.
+        .replaceAll("*/", "*\\/")
         .split("\n")
         .map((line: string) => `${indent} * ${line}`)
         .join("\n")}\n${indent} */\n`
@@ -42,7 +43,7 @@ const typeName = (ref: string) => {
   return id[0]!.toUpperCase() + id.slice(1);
 };
 
-function objectType(schema: JsonSchema, indent: string): string {
+function objectType(schema: JsonObject, indent: string): string {
   if (schema.additionalProperties !== false) {
     throw new Error(
       `An object type has to be closed: ${JSON.stringify(schema)}`,
@@ -50,19 +51,19 @@ function objectType(schema: JsonSchema, indent: string): string {
   }
   const required = new Set<string>(schema.required ?? []);
   const inner = `${indent}  `;
-  const properties = Object.entries<JsonSchema>(schema.properties ?? {}).map(
+  const properties = Object.entries<JsonObject>(schema.properties ?? {}).map(
     ([key, property]) =>
       `${docs(property, inner)}${inner}${key}${required.has(key) ? "" : "?"}: ${type(property, inner)};\n`,
   );
   return `{\n${properties.join("")}${indent}}`;
 }
 
-function type(schema: JsonSchema, indent = ""): string {
+function type(schema: JsonObject, indent = ""): string {
   if (schema.$ref) return typeName(schema.$ref);
   if ("const" in schema) return JSON.stringify(schema.const);
   if (schema.anyOf) {
     return schema.anyOf
-      .map((branch: JsonSchema) => type(branch, indent))
+      .map((branch: JsonObject) => type(branch, indent))
       .join(" | ");
   }
   switch (schema.type) {
@@ -83,7 +84,7 @@ function type(schema: JsonSchema, indent = ""): string {
   throw new Error(`No type for the schema ${JSON.stringify(schema)}`);
 }
 
-function declaration(name: string, schema: JsonSchema) {
+function declaration(name: string, schema: JsonObject) {
   return schema.type === "object"
     ? `${docs(schema)}export interface ${name} ${type(schema)}\n`
     : `${docs(schema)}export type ${name} = ${type(schema)};\n`;
@@ -99,7 +100,7 @@ export async function schemaTypes(): Promise<string> {
   const types = [
     "/* Generated from schema/blueprint.ts by `pok schema`. */\n",
     declaration(root.title, root),
-    ...Object.entries<JsonSchema>($defs).map(([id, schema]) =>
+    ...Object.entries<JsonObject>($defs).map(([id, schema]) =>
       declaration(typeName(id), schema),
     ),
   ];

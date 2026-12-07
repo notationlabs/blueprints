@@ -21,12 +21,10 @@ const oneOfKeys = (description: string, keys: string[]) => ({
   oneOf: keys.map((key) => ({ required: [key] })),
 });
 
-const strings = () => z.array(z.string());
-const someStrings = () => z.array(z.string()).nonempty();
+const strings = z.array(z.string());
+const someStrings = z.array(z.string()).nonempty();
 
-const resourceId = z
-  .string()
-  .regex(new RegExp("^[a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+$"));
+const resourceId = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+$/);
 
 const fieldPath = z.string().meta({
   id: "fieldPath",
@@ -34,16 +32,19 @@ const fieldPath = z.string().meta({
     "The path to a field. The path of a field inside another field is the outer field's path, a dot and the field's name. A list or map field's path is followed by `[]` before the names of the fields in its entries, such as `cors.rules[].allowed.origins`.",
 });
 
-const source = z.string().regex(new RegExp("^https://")).meta({
-  id: "source",
-  description: "The URL of the provider's docs, API model or source code.",
-});
+const source = z
+  .string()
+  .regex(/^https:\/\//)
+  .meta({
+    id: "source",
+    description: "The URL of the provider's docs, API model or source code.",
+  });
 
 const test = z
   .strictObject({
     path: z
       .string()
-      .regex(new RegExp("^tests/"))
+      .regex(/^tests\//)
       .describe("The path in this repository of the test file."),
     name: z
       .string()
@@ -87,7 +88,7 @@ const proof = withRules(
   ],
 );
 
-const calls = z.union([z.string(), someStrings()]).meta({
+const calls = z.union([z.string(), someStrings]).meta({
   id: "calls",
   description: "The API calls capable of performing an operation.",
 });
@@ -206,7 +207,7 @@ const error = withRules(
       .optional(),
     message: errorMessage.optional(),
     status: z.int().describe("The HTTP status.").optional(),
-    calls: someStrings()
+    calls: someStrings
       .describe(
         "The names of the calls that return the error. Omit `calls` when every call can return the error.",
       )
@@ -250,12 +251,12 @@ const error = withRules(
 const condition = withRules(
   z.strictObject({
     field: fieldPath.describe("The other field."),
-    is: strings()
+    is: strings
       .describe(
         "The condition is true when the other field has one of these values.",
       )
       .optional(),
-    not: strings()
+    not: strings
       .describe(
         "The condition is true when the other field has none of these values.",
       )
@@ -292,7 +293,7 @@ const refusal = withRules(
         "The condition on another field under which the provider refuses the values.",
       )
       .optional(),
-    calls: someStrings()
+    calls: someStrings
       .describe(
         "The calls in which the provider refuses the values. Omit `calls` when the provider refuses the values in every call that sets the field.",
       )
@@ -339,9 +340,7 @@ const field = withRules(
         )
         .optional();
     },
-    values: someStrings()
-      .describe("The values the provider accepts.")
-      .optional(),
+    values: someStrings.describe("The values the provider accepts.").optional(),
     constraint: z
       .string()
       .describe(
@@ -360,7 +359,7 @@ const field = withRules(
               refused: "The call fails.",
               accepted: "The call succeeds.",
             }),
-            calls: someStrings()
+            calls: someStrings
               .describe(
                 "The calls that fail or succeed. Omit `calls` when the result is the same for every call that sets the field.",
               )
@@ -412,7 +411,7 @@ const field = withRules(
     uniqueBy: z
       .array(
         z.strictObject({
-          fields: someStrings().describe(
+          fields: someStrings.describe(
             "The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.",
           ),
           error: errorRef
@@ -454,7 +453,7 @@ const field = withRules(
       .optional(),
     precondition: z
       .strictObject({
-        calls: strings().describe("The calls that accept the value."),
+        calls: strings.describe("The calls that accept the value."),
         error: errorRef
           .describe("The error that a refused call returns.")
           .optional(),
@@ -537,8 +536,8 @@ const field = withRules(
       .optional(),
     blocks: z
       .strictObject({
-        values: strings(),
-        calls: strings(),
+        values: strings,
+        calls: strings,
         proof: proof.optional(),
       })
       .describe(
@@ -599,7 +598,7 @@ const step = z
     after: z
       .strictObject({
         calls: withRules(
-          someStrings(),
+          someStrings,
           { description: "The names of the calls." },
           [{ description: "The calls are unique.", uniqueItems: true }],
         ),
@@ -617,10 +616,10 @@ const step = z
         field: fieldPath.describe(
           "The field whose value the caller checks in each response.",
         ),
-        until: strings().describe(
+        until: strings.describe(
           "The values that end the wait and mean that the step's call has taken effect.",
         ),
-        fails: strings()
+        fails: strings
           .describe(
             "The values that end the wait and mean that the operation failed.",
           )
@@ -764,7 +763,7 @@ const unmapped = z
       ),
     type: z.string().describe("The type of the value."),
     text: pathText.optional(),
-    values: someStrings()
+    values: someStrings
       .describe("The values the provider accepts, when the type is `enum`.")
       .optional(),
     omittedWhen: z

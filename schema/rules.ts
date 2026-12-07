@@ -63,16 +63,23 @@ export function holds(rule: Rule, value: unknown): boolean {
   return checks.every(Boolean);
 }
 
+// The rules are kept out of the schema's metadata because `.describe()` and
+// `.meta()` copy the metadata to the clone they return. A use of a definition
+// such as `condition.describe(...)` would then repeat the rules beside its
+// `$ref`.
+const rulesOf = new WeakMap<z.ZodType, Rule[]>();
+
 /**
  * The schema with `rules` added to its validation and, as `allOf`, to its
- * JSON schema, and with the metadata `meta`.
+ * JSON schema when `z.toJSONSchema` is given `writeRules`, and with the
+ * metadata `meta`.
  */
 export function withRules<T extends z.ZodType>(
   schema: T,
   meta: z.GlobalMeta,
   rules: (Rule & { description: string })[],
 ): T {
-  return schema
+  const ruled = schema
     .superRefine((value, ctx) => {
       for (const rule of rules) {
         if (!holds(rule, value)) {
@@ -80,5 +87,19 @@ export function withRules<T extends z.ZodType>(
         }
       }
     })
-    .meta({ ...meta, allOf: rules });
+    .meta(meta);
+  rulesOf.set(ruled, rules);
+  return ruled;
+}
+
+/** The `override` of `z.toJSONSchema` that writes the rules of `withRules`. */
+export function writeRules({
+  zodSchema,
+  jsonSchema,
+}: {
+  zodSchema: unknown;
+  jsonSchema: Record<string, unknown>;
+}) {
+  const rules = rulesOf.get(zodSchema as z.ZodType);
+  if (rules) jsonSchema.allOf = rules;
 }

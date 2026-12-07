@@ -4,15 +4,23 @@ import { listBlueprintFiles } from "../lib/files/blueprints.ts";
 import { schemaErrors } from "../lib/checks/schema.ts";
 import { readJson } from "../utils/json.ts";
 
+// A file that isn't JSON fails with the parser's message, as its one error.
+function fileErrors(filePath: string): string[] {
+  let value: unknown;
+  try {
+    value = readJson(filePath);
+  } catch (error) {
+    return [`not valid JSON: ${(error as Error).message}`];
+  }
+  return schemaErrors(value);
+}
+
 export const validateBlueprintsTask = defineTask({
   label: "Validate the blueprints against the schema",
   run: async (_r, { reporter }) => {
     const files = listBlueprintFiles();
     const failed = files
-      .map((filePath) => ({
-        filePath,
-        errors: schemaErrors(readJson(filePath)),
-      }))
+      .map((filePath) => ({ filePath, errors: fileErrors(filePath) }))
       .filter(({ errors }) => errors.length > 0);
     for (const { filePath, errors } of failed) {
       reporter.error(
