@@ -4,7 +4,7 @@
 
 import type { BlueprintError } from "@notation/blueprints-core";
 import {
-  type CallDetails,
+  type CallFailure,
   clientMethod,
 } from "@notation/blueprints-core/internal";
 import {
@@ -34,7 +34,10 @@ export interface ClientOptions {
 
 /** The options of one call. */
 export interface CallOptions {
-  /** Stops the call, as it stops fetch. The call throws the signal's reason. */
+  /**
+   * Stops the call, as it stops fetch. The call throws the signal's reason as
+   * it is, without the details of the call.
+   */
   signal?: AbortSignal;
 }
 
@@ -56,27 +59,49 @@ export class CloudflareClient {
   }
 }
 
-// The details of a failed call. An error that came before the request was
-// sent, such as a missing token, gets the call's path template, such as
-// `/accounts/{account_id}`, since no values were put in it.
-function details(service: string, name: string, error: unknown): CallDetails {
-  const sent =
-    error instanceof CloudflareError || error instanceof CloudflareNetworkError;
-  const [method, template] = name.split(" ");
+// The error that a call throws for `error`: a CloudflareError or
+// CloudflareNetworkError as the transport threw it, since the transport makes
+// a new one for each call. Any other error came before the request was sent,
+// such as a missing token, and is wrapped with the call's path template, such
+// as `/accounts/{account_id}`, since no values were put in it. Undefined for
+// the reason of the call's abort signal, so that the method throws the reason
+// as it is, as fetch does. Every call on the signal throws the same reason, so
+// it can't carry the details of one call.
+function failure(
+  service: string,
+  name: string,
+  error: unknown,
+  signal: AbortSignal | undefined,
+): CallFailure | undefined {
+  if (signal?.aborted && error === signal.reason) return undefined;
+  const [method, template] = name.split(" ") as [string, string];
+  const thrown =
+    error instanceof CloudflareError || error instanceof CloudflareNetworkError
+      ? error
+      : new CloudflareNetworkError(
+          name,
+          template,
+          `${name} wasn't sent: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error },
+        );
   return {
-    provider: "Cloudflare",
-    service,
-    call: name,
-    method,
-    path: sent ? error.path : template,
+    error: thrown,
+    details: {
+      provider: "Cloudflare",
+      service,
+      call: name,
+      method,
+      path: thrown.path,
+    },
   };
 }
 
 /**
  * The function that makes the methods of the client of `service`, such as
- * `r2`. A method makes one call, as the transport's `call` does, and throws
- * what `call` throws, tagged with the call's blueprint error and details. The
- * signal's reason, when the signal stops the call, isn't tagged.
+ * `r2`. A method makes one call, as the transport's `call` does, and throws a
+ * new {@link CloudflareError} or {@link CloudflareNetworkError} for each
+ * failed call, with the call's blueprint error and details. When the signal
+ * stops the call, it throws the signal's reason as it is.
  */
 export const serviceMethod =
   (service: string) =>
@@ -89,7 +114,6 @@ export const serviceMethod =
     clientMethod(
       `cloudflare/${service} ${name}`,
       errors,
-      (error) => details(service, name, error),
       (input: Input, options?: CallOptions) => {
         const { token, baseUrl, timeoutMs } = optionsOf(client);
         return call<Output>(name, request(input), {
@@ -99,8 +123,5 @@ export const serviceMethod =
           signal: options?.signal,
         });
       },
-      // The abort reason is the same error for every call on the signal, so
-      // a tag would say only which of them stopped last.
-      (error, options) =>
-        options?.signal?.aborted === true && error === options.signal.reason,
+      (error, options) => failure(service, name, error, options?.signal),
     );

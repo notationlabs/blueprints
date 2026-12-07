@@ -31,16 +31,18 @@ function answer(status: number, code: number, message: string) {
   return fetch;
 }
 
-test("an error that a call's blueprint lists is tagged with its entry and the call's details, and thrown as it is", async () => {
+test("an error that a call's blueprint lists is thrown with its entry and the call's details", async () => {
   answer(404, 10006, "The specified bucket does not exist.");
   const r2 = new R2({ token: "t" });
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
 
   expect(error).toBeInstanceOf(CloudflareError);
   expect((error as Error).message).toBe("The specified bucket does not exist.");
-  expect(Object.keys(error as object)).toEqual(
-    Object.keys(new CloudflareError(DELETE, "/", 404, null)),
-  );
+  expect(Object.keys(error as object)).toEqual([
+    ...Object.keys(new CloudflareError(DELETE, "/", 404, null)),
+    "matched",
+    "metadata",
+  ]);
   const entry = {
     kind: "not found",
     code: "10006",
@@ -53,7 +55,7 @@ test("an error that a call's blueprint lists is tagged with its entry and the ca
   expect(matchError(error, r2.getBucket)).toBeUndefined();
   // Another client's method has the same call.
   expect(matchError(error, new R2().deleteBucket)).toEqual(entry);
-  expect(errorMetadata(error)).toEqual({
+  const metadata = {
     provider: "Cloudflare",
     service: "r2",
     call: DELETE,
@@ -61,7 +63,10 @@ test("an error that a call's blueprint lists is tagged with its entry and the ca
     path: "/accounts/a/r2/buckets/b",
     status: 404,
     code: "10006",
-  });
+  };
+  expect(errorMetadata(error)).toEqual(metadata);
+  expect((error as CloudflareError).matched).toEqual(entry);
+  expect((error as CloudflareError).metadata).toEqual(metadata);
 });
 
 test("matchError narrows to the errors of the client's method", () => {
@@ -72,7 +77,7 @@ test("matchError narrows to the errors of the client's method", () => {
   >();
 });
 
-test("an error that no entry describes is tagged with the call's details and no entry", async () => {
+test("an error that no entry describes has the call's details and no entry", async () => {
   answer(500, 99999, "Something broke");
   const r2 = new R2({ token: "t" });
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
@@ -80,7 +85,7 @@ test("an error that no entry describes is tagged with the call's details and no 
   expect(errorMetadata(error)).toMatchObject({ status: 500, code: "99999" });
 });
 
-test("a failed request is tagged with the path it was sent to and no status or code", async () => {
+test("a failed request has the path it was sent to and no status or code", async () => {
   vi.stubGlobal("fetch", async () => {
     throw new TypeError("fetch failed");
   });
@@ -97,7 +102,7 @@ test("a failed request is tagged with the path it was sent to and no status or c
   });
 });
 
-test("a token function is called before each call, and an error that it throws is tagged with the call's path", async () => {
+test("a token function is called before each call, and an error that it throws is wrapped in a CloudflareNetworkError with the call's path", async () => {
   const fetch = answer(404, 10006, "The specified bucket does not exist.");
   const tokens = ["first", "second"];
   const r2 = new R2({
@@ -115,7 +120,9 @@ test("a token function is called before each call, and an error that it throws i
     );
   }
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
-  expect((error as Error).message).toBe("No token");
+  expect(error).toBeInstanceOf(CloudflareNetworkError);
+  expect((error as Error).message).toBe(`${DELETE} wasn't sent: No token`);
+  expect(((error as Error).cause as Error).message).toBe("No token");
   expect(errorMetadata(error)).toEqual({
     provider: "Cloudflare",
     service: "r2",
@@ -144,7 +151,31 @@ test("the token comes from CLOUDFLARE_API_TOKEN by default, and baseUrl replaces
   expect(init.body).toBeUndefined();
 });
 
-test("the reason of the signal that stops a call isn't tagged", async () => {
+test("calls that throw the same error each throw their own, with their own call", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const shared = new Error("No token");
+  const r2 = new R2({
+    token: () => {
+      throw shared;
+    },
+  });
+  const [got, deleted] = await Promise.all([
+    r2.getBucket(bucket).catch((e: unknown) => e),
+    r2.deleteBucket(bucket).catch((e: unknown) => e),
+  ]);
+  expect(got).not.toBe(deleted);
+  expect((got as Error).cause).toBe(shared);
+  expect((deleted as Error).cause).toBe(shared);
+  expect(errorMetadata(got)?.call).toBe(
+    "GET /accounts/{account_id}/r2/buckets/{bucket_name}",
+  );
+  expect(errorMetadata(deleted)?.call).toBe(DELETE);
+  expect(errorMetadata(shared)).toBeUndefined();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("the reason of the signal that stops a call is thrown as it is", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const reason = new Error("stopped");

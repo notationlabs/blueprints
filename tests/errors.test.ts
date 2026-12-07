@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { match, type BlueprintError } from "@notation/blueprints-core";
+import { AwsError } from "../blueprints/aws/cloudwatch-logs/index.ts";
 import { CloudflareError } from "../blueprints/cloudflare/transport.ts";
 import type { Blueprint } from "../schema/index.d.ts";
 import { callErrors } from "../cli/lib/queries/errors.ts";
@@ -28,11 +29,8 @@ const cloudflare = (status: number, code: number, message: string) =>
     result: null,
   });
 
-const aws = (name: string, status: number, message: string) =>
-  Object.assign(new Error(message), {
-    name,
-    $metadata: { httpStatusCode: status },
-  });
+const aws = (code: string, status: number, message: string) =>
+  new AwsError("PutRetentionPolicy", status, code, message);
 
 const CONFLICT =
   "A conflicting operation is currently in progress against this resource. Please try again.";
@@ -123,11 +121,19 @@ test("an entry without a code matches only an error that has a status", () => {
   ).toBe("retry");
 });
 
-test("an AWS SDK error matches by its name and $metadata status", () => {
+test("an AwsError matches by its code and status", () => {
   const error = aws("ServiceUnavailableException", 503, "Unavailable");
   expect(match(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
+  // The SDK's error gives its code in `name` and its status in `$metadata`,
+  // which match doesn't read.
   expect(
-    match(logGroup.PutRetentionPolicy, { name: "ServiceUnavailableException" }),
+    match(
+      logGroup.PutRetentionPolicy,
+      Object.assign(new Error("Unavailable"), {
+        name: "ServiceUnavailableException",
+        $metadata: { httpStatusCode: 503 },
+      }),
+    ),
   ).toBeUndefined();
 });
 

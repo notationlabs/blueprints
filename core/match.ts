@@ -18,19 +18,14 @@ export interface BlueprintError {
   readonly callMayHaveApplied?: boolean;
 }
 
-// The code, status and message of an error that a provider's client threw. An
-// AWS SDK error carries its code in `name` and its status in `$metadata`. Any
-// other error carries them in `code` and `status`.
+// The code, status and message of an error that a provider's client threw.
 export function describe(error: unknown) {
   if (!error || typeof error !== "object") return undefined;
-  const e = error as Record<string, any>;
-  const aws = "$metadata" in e;
-  const code = aws ? e.name : e.code;
+  const { code, status, message } = error as Record<string, unknown>;
   return {
     code: code == null ? undefined : String(code),
-    status: (aws ? e.$metadata?.httpStatusCode : e.status) as
-      number | undefined,
-    message: typeof e.message === "string" ? e.message : undefined,
+    status: typeof status === "number" ? status : undefined,
+    message: typeof message === "string" ? message : undefined,
   };
 }
 
@@ -62,9 +57,9 @@ const literalLength = (template: string) =>
  * with the most literal text wins, so `Cannot have more than {n} rules` wins
  * over `{reason}`.
  *
- * An AWS SDK error gives its code in `name` and its status in
- * `$metadata.httpStatusCode`. Any other error gives them in `code` and
- * `status`.
+ * The error gives its code in `code` and its status in `status`, as the
+ * errors of the providers' clients, such as `CloudflareError` and `AwsError`,
+ * do.
  */
 export function match<const E extends readonly BlueprintError[]>(
   entries: E,

@@ -10,8 +10,15 @@
 // one as `client.ts`. Nothing here names the SDK's types, so that the
 // packages' declarations don't depend on the SDK's.
 
-import type { BlueprintError } from "@notation/blueprints-core";
-import { clientMethod } from "@notation/blueprints-core/internal";
+import type {
+  AwsCallMetadata,
+  BlueprintError,
+  CallErrorProperties,
+} from "@notation/blueprints-core";
+import {
+  type CallFailure,
+  clientMethod,
+} from "@notation/blueprints-core/internal";
 
 /** The credentials of an AWS identity. */
 export interface Credentials {
@@ -53,6 +60,10 @@ export interface ClientOptions {
 
 /** The options of one call, as the AWS SDK takes them. */
 export interface CallOptions {
+  /**
+   * Stops the call. The call throws the SDK's `AbortError` as it is, without
+   * the details of the call.
+   */
   abortSignal?: AbortSignal;
   /** How long the request may take, in milliseconds. */
   requestTimeout?: number;
@@ -82,10 +93,106 @@ export class AwsClient {
 }
 
 /**
+ * AWS's answer to a call that failed. `call` is the call's name, such as
+ * `CreateLogGroup`, `code` is the error's name in AWS's answer, such as
+ * `ResourceNotFoundException`, and `status` is the answer's HTTP status.
+ * `cause` is the error that the SDK threw, so a check of the SDK's class reads
+ * `error.cause instanceof ResourceNotFoundException`, and the request's ID is
+ * `error.cause.$metadata.requestId`.
+ *
+ * `matched` and `metadata` are the call's blueprint error that the error
+ * matched and the details of the call, which `matchError` and
+ * `errorMetadata` read. Each call throws its own error.
+ */
+export class AwsError
+  extends Error
+  implements CallErrorProperties<AwsCallMetadata>
+{
+  override name = "AwsError";
+  declare readonly matched?: BlueprintError;
+  declare readonly metadata?: AwsCallMetadata;
+
+  constructor(
+    readonly call: string,
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+  }
+}
+
+/**
+ * A call that failed without an answer from AWS, such as when the connection
+ * failed, the SDK found no credentials, or the request took longer than its
+ * `requestTimeout`. The request may or may not have reached AWS, so a call
+ * that changes something may have changed it. `call`, `matched` and
+ * `metadata` are as in {@link AwsError}. `cause` is the error that the SDK
+ * threw.
+ */
+export class AwsNetworkError
+  extends Error
+  implements CallErrorProperties<AwsCallMetadata>
+{
+  override name = "AwsNetworkError";
+  declare readonly matched?: BlueprintError;
+  declare readonly metadata?: AwsCallMetadata;
+
+  constructor(
+    readonly call: string,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+  }
+}
+
+// The error that a call throws for what the SDK threw. An error with the
+// status of AWS's answer is an AwsError, and any other is an AwsNetworkError.
+// Undefined for the AbortError that the SDK throws when the call's signal
+// stops it, so that the method throws the AbortError as it is and a check of
+// its name still works. The SDK makes a new one for each call, with the
+// signal's reason as its cause.
+function failure(
+  service: string,
+  name: string,
+  error: unknown,
+  signal: AbortSignal | undefined,
+): CallFailure | undefined {
+  const e = (typeof error === "object" && error !== null ? error : {}) as {
+    name?: unknown;
+    message?: unknown;
+    $metadata?: { httpStatusCode?: unknown };
+  };
+  if (signal?.aborted && e.name === "AbortError") return undefined;
+  const status = e.$metadata?.httpStatusCode;
+  const message = typeof e.message === "string" ? e.message : String(error);
+  const thrown =
+    typeof status === "number"
+      ? new AwsError(name, status, String(e.name), message, { cause: error })
+      : new AwsNetworkError(
+          name,
+          `${name} failed before AWS answered: ${message}`,
+          { cause: error },
+        );
+  return {
+    error: thrown,
+    details: {
+      provider: "AWS",
+      service,
+      call: name,
+      command: `${name}Command`,
+    },
+  };
+}
+
+/**
  * The function that makes the methods of the client of `service`, such as
- * `cloudwatch-logs`. A method sends the command that `command` makes from its input with
- * the client's SDK client, and throws what the SDK throws, tagged with the
- * call's blueprint error and details.
+ * `cloudwatch-logs`. A method sends the command that `command` makes from its
+ * input with the client's SDK client, and throws a new {@link AwsError} or
+ * {@link AwsNetworkError} for each failed call, with the call's blueprint
+ * error and details.
  */
 export const serviceMethod =
   (service: string) =>
@@ -98,12 +205,7 @@ export const serviceMethod =
     clientMethod(
       `aws/${service} ${name}`,
       errors,
-      () => ({
-        provider: "AWS",
-        service,
-        call: name,
-        command: `${name}Command`,
-      }),
       (input: Input, options?: CallOptions) =>
         sdkOf(client).send(command(input) as never, options) as Promise<Output>,
+      (error, options) => failure(service, name, error, options?.abortSignal),
     );

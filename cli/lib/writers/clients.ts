@@ -247,20 +247,22 @@ function classSource(
   if (!sdk) {
     return `/**
  * A client of ${title}. Each method makes one call, as \`call\` from the
- * package's \`transport\` module does, and throws what \`call\` throws. A
- * thrown error is tagged with the call's blueprint error, which
- * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
- * reads.
+ * package's \`transport\` module does. A failed call throws its own
+ * \`CloudflareError\` or \`CloudflareNetworkError\`, with the call's
+ * blueprint error, which \`matchError\` reads, and the details of the call,
+ * which \`errorMetadata\` reads. A call that its signal stops throws the
+ * signal's reason as it is.
  */\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
   }
   const doc = `/**
  * A client of ${title}, such as \`new ${name}({ region })\`. It sends each
- * call with the AWS SDK v3's \`${sdk.client}\`, and throws what the SDK
- * throws. A method returns the SDK's response as it is, so it also has the
- * SDK's \`$metadata\`, which its type leaves out. A
- * thrown error is tagged with the call's blueprint error, which
- * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
- * reads.
+ * call with the AWS SDK v3's \`${sdk.client}\`. A method returns the SDK's
+ * response as it is, so it also has the SDK's \`$metadata\`, which its type
+ * leaves out. A failed call throws its own \`AwsError\` or
+ * \`AwsNetworkError\`, with the SDK's error as its \`cause\`, the call's
+ * blueprint error, which \`matchError\` reads, and the details of the call,
+ * which \`errorMetadata\` reads. A call that its signal stops throws the
+ * SDK's \`AbortError\` as it is.
  */`;
   // The SDK client is given only the options that ClientOptions names, so a
   // property that a caller's object has besides them, such as the SDK's
@@ -310,7 +312,7 @@ async function serviceSource(
     provider === "aws"
       ? [
           `export * from "@notation/blueprints-core";`,
-          `export type { CallOptions, ClientOptions, Credentials } from "${client}";`,
+          `export { AwsError, AwsNetworkError, type CallOptions, type ClientOptions, type Credentials } from "${client}";`,
         ].join("\n")
       : "";
 

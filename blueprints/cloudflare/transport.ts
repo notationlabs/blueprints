@@ -1,3 +1,9 @@
+import type {
+  BlueprintError,
+  CallErrorProperties,
+  HttpCallMetadata,
+} from "@notation/blueprints-core";
+
 const BASE_URL = "https://api.cloudflare.com/client/v4";
 
 const MAX_TRIES = 5;
@@ -109,10 +115,19 @@ const methodOf = (call: string) => call.slice(0, call.indexOf(" "));
  * the first entry of the envelope's `errors`. When the answer isn't JSON,
  * `message` is the text when it is at most 200 characters and isn't HTML, and
  * else `HTTP` and the status. Any other answer gives `HTTP` and the status.
+ *
+ * When a client's method throws the error, `matched` and `metadata` are the
+ * call's blueprint error that it matched and the details of the call, which
+ * `matchError` and `errorMetadata` read. Each call throws its own error.
  */
-export class CloudflareError extends Error {
+export class CloudflareError
+  extends Error
+  implements CallErrorProperties<HttpCallMetadata>
+{
   override name = "CloudflareError";
   readonly code: string | undefined;
+  declare readonly matched?: BlueprintError;
+  declare readonly metadata?: HttpCallMetadata;
 
   constructor(
     readonly call: string,
@@ -138,9 +153,19 @@ export class CloudflareError extends Error {
  * Cloudflare, so a call that changes something may have changed it. `call`
  * and `path` are as in {@link CloudflareError}. `cause` is the error that
  * fetch threw.
+ *
+ * A client's method also throws it for an error from before the request was
+ * sent, such as when the token function throws, with the call's path
+ * template as `path` and the error as `cause`. Such a request didn't reach
+ * Cloudflare. `matched` and `metadata` are as in {@link CloudflareError}.
  */
-export class CloudflareNetworkError extends Error {
+export class CloudflareNetworkError
+  extends Error
+  implements CallErrorProperties<HttpCallMetadata>
+{
   override name = "CloudflareNetworkError";
+  declare readonly matched?: BlueprintError;
+  declare readonly metadata?: HttpCallMetadata;
 
   constructor(
     readonly call: string,
