@@ -5,7 +5,7 @@ description: Write or update a blueprint, the JSON file that describes how a res
 
 Your task is to write `blueprints/<id>.json`. 
 
-The blueprint must conform to `schema/blueprint.schema.json`.
+The blueprint must conform to the schema in `schema/blueprint.ts`. Its descriptions say what belongs in each property; `schema/blueprint.schema.json`, which `pok schema` generates from it, gives them to your editor.
 
 The data must be accurate, well-researched and tested.
 
