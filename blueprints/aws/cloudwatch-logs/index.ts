@@ -31,7 +31,7 @@ import {
 import type { ErrorEntry } from "@notation/blueprints-core";
 import {
   AwsClient,
-  type ClientOptions,
+  type AwsClientOptions,
   sdkOptions,
   serviceMethod,
 } from "./client.ts";
@@ -49,8 +49,8 @@ export {
   AwsPermissionError,
   AwsNetworkError,
   AwsCancelledError,
+  type AwsClientOptions,
   type CallOptions,
-  type ClientOptions,
   type Credentials,
 } from "./client.ts";
 
@@ -1771,8 +1771,8 @@ const method = serviceMethod("cloudwatch-logs");
  * as it is.
  */
 export class CloudWatchLogs extends AwsClient {
-  constructor(options: ClientOptions = {}) {
-    super(new CloudWatchLogsClient(sdkOptions(options)));
+  constructor(options: AwsClientOptions = {}) {
+    super(new CloudWatchLogsClient(sdkOptions(options)), options);
   }
 
   /** `CreateLogGroup` */

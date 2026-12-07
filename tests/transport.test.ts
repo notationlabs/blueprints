@@ -185,9 +185,10 @@ test("an error keeps the call's name and the path that the request was sent to",
   );
 
   vi.stubGlobal("fetch", hang);
-  const late = await call(name, request, { token: "t", timeoutMs: 10 }).catch(
-    (e) => e,
-  );
+  const late = await call(name, request, {
+    token: "t",
+    requestTimeout: 10,
+  }).catch((e) => e);
   expect(late).toBeInstanceOf(CloudflareTimeoutError);
   expect(late.path).toBe("/accounts/a1/r2/buckets/my%20bucket");
   expect(late.message).toBe(
@@ -225,14 +226,16 @@ test("an answer whose body fails while it is read throws a CloudflareNetworkErro
   expect(error.cause).toBe(cause);
 });
 
-test("a request that takes longer than timeoutMs throws a CloudflareTimeoutError", async () => {
+test("a request that takes longer than requestTimeout throws a CloudflareTimeoutError", async () => {
   vi.stubGlobal("fetch", hang);
-  const error = await call("GET /", {}, { token: "t", timeoutMs: 10 }).catch(
-    (e) => e,
-  );
+  const error = await call(
+    "GET /",
+    {},
+    { token: "t", requestTimeout: 10 },
+  ).catch((e) => e);
   expect(error).toBeInstanceOf(CloudflareTimeoutError);
   expect(error).toBeInstanceOf(CloudflareNetworkError);
-  expect(error.timeoutMs).toBe(10);
+  expect(error.requestTimeout).toBe(10);
   expect(error.message).toBe("GET / had no answer after 10 ms");
 });
 
@@ -252,7 +255,7 @@ test("the timeout applies to each try, so a wait after a 429 isn't counted", asy
     init.signal!.throwIfAborted();
     return answers.shift();
   });
-  expect(await call("GET /", {}, { token: "t", timeoutMs: 30 })).toEqual({
+  expect(await call("GET /", {}, { token: "t", requestTimeout: 30 })).toEqual({
     success: true,
     result: 1,
   });
@@ -272,7 +275,11 @@ test("a signal that aborts during the request throws a CloudflareCancelledError 
   vi.stubGlobal("fetch", hang);
   const controller = new AbortController();
   const reason = new Error("stopped");
-  const promise = call("GET /", {}, { token: "t", signal: controller.signal });
+  const promise = call(
+    "GET /",
+    {},
+    { token: "t", abortSignal: controller.signal },
+  );
   controller.abort(reason);
   const error = await expectCancelled(promise, reason);
   expect(error.message).toBe("GET / was cancelled");
@@ -292,7 +299,11 @@ test("a signal that aborts during the wait after a 429 stops the wait", async ()
   vi.stubGlobal("fetch", fetch);
   const controller = new AbortController();
   const reason = new Error("stopped");
-  const promise = call("GET /", {}, { token: "t", signal: controller.signal });
+  const promise = call(
+    "GET /",
+    {},
+    { token: "t", abortSignal: controller.signal },
+  );
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   controller.abort(reason);
   await expectCancelled(promise, reason);
@@ -307,7 +318,7 @@ test("a signal that has already aborted throws before the request, with the call
     call(
       "GET /buckets/{name}",
       { path: { name: "b" } },
-      { token: "t", signal: AbortSignal.abort(reason) },
+      { token: "t", abortSignal: AbortSignal.abort(reason) },
     ),
     reason,
   );
@@ -341,13 +352,13 @@ test("the last 429 throws a CloudflareError with Cloudflare's answer", async () 
   expect(error.body).toEqual(envelope);
 });
 
-test("a client method passes its token and signal to the transport", async () => {
+test("a client method passes its token and abortSignal to the transport", async () => {
   vi.stubGlobal("fetch", hang);
   const controller = new AbortController();
   const reason = new Error("stopped");
   const promise = new R2({ token: "t" }).getBucket(
     { account_id: "a", bucket_name: "b" },
-    { signal: controller.signal },
+    { abortSignal: controller.signal },
   );
   controller.abort(reason);
   await expectCancelled(promise, reason);

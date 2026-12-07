@@ -12,6 +12,7 @@
 
 import {
   type AwsCallMetadata,
+  type ClientOptions,
   type ErrorEntry,
   type ErrorKind,
 } from "@notation/blueprints-core";
@@ -37,7 +38,7 @@ export interface Credentials {
  * config files. Workers and browsers have neither, so a client there must be
  * given `region` and `credentials`.
  */
-export interface ClientOptions {
+export interface AwsClientOptions extends ClientOptions {
   /**
    * The region, such as `us-east-1`. On Node, `AWS_REGION` from the
    * environment, or the profile's region in the shared config files, by
@@ -59,6 +60,12 @@ export interface ClientOptions {
   credentials?: Credentials | (() => Promise<Credentials>);
   /** The service's URL. The region's endpoint by default. */
   endpoint?: string;
+  /**
+   * How long a request may take, in milliseconds, for a call that doesn't set
+   * its own `requestTimeout`. The SDK's default by default. A request that
+   * takes longer throws an `AwsNetworkError`.
+   */
+  requestTimeout?: number;
 }
 
 /** The options of one call, as the AWS SDK takes them. */
@@ -68,7 +75,10 @@ export interface CallOptions {
    * `AbortError` as its `cause`.
    */
   abortSignal?: AbortSignal;
-  /** How long the request may take, in milliseconds. */
+  /**
+   * How long the request may take, in milliseconds. The client's
+   * `requestTimeout` by default.
+   */
   requestTimeout?: number;
 }
 
@@ -78,15 +88,16 @@ const credentialErrors = new WeakSet<object>();
 
 /**
  * The options that a service's client gives its SDK client: only those that
- * {@link ClientOptions} names, so that a property that a caller's object has
- * besides them, such as the SDK's `maxAttempts`, doesn't configure it.
+ * {@link AwsClientOptions} names for it, so that a property that a caller's
+ * object has besides them, such as the SDK's `maxAttempts`, doesn't configure
+ * it. `requestTimeout` isn't one of them: a call passes it to `send`.
  */
 export function sdkOptions({
   region,
   profile,
   credentials,
   endpoint,
-}: ClientOptions) {
+}: AwsClientOptions) {
   return {
     region,
     profile,
@@ -121,21 +132,28 @@ export interface SdkClient {
   send(command: never, options?: CallOptions): Promise<unknown>;
 }
 
-// Reads a client's SDK client. Set by AwsClient's static block, so that the
-// SDK client stays private and the generated client has no member that isn't
-// a method.
+// Reads a client's SDK client and default request timeout. Set by
+// AwsClient's static block, so that they stay private and the generated client
+// has no member that isn't a method.
 let sdkOf: (client: AwsClient) => SdkClient;
+let requestTimeoutOf: (client: AwsClient) => number | undefined;
 
-/** A client of an AWS service, which the service's client extends. */
+/**
+ * A client of an AWS service, which the service's client extends. `options`
+ * gives the `requestTimeout` of the calls that don't set their own.
+ */
 export class AwsClient {
   readonly #sdk: SdkClient;
+  readonly #requestTimeout: number | undefined;
 
-  constructor(sdk: SdkClient) {
+  constructor(sdk: SdkClient, options: AwsClientOptions = {}) {
     this.#sdk = sdk;
+    this.#requestTimeout = options.requestTimeout;
   }
 
   static {
     sdkOf = (client) => client.#sdk;
+    requestTimeoutOf = (client) => client.#requestTimeout;
   }
 }
 
@@ -326,10 +344,15 @@ export const serviceMethod =
     clientMethod<Input, Output, Errors, CallOptions>(
       `aws/${service} ${name}`,
       async (input, options) => {
+        const requestTimeout = requestTimeoutOf(client);
+        const sent =
+          requestTimeout === undefined || options?.requestTimeout !== undefined
+            ? options
+            : { ...options, requestTimeout };
         try {
           return (await sdkOf(client).send(
             command(input) as never,
-            options,
+            sent,
           )) as Output;
         } catch (error) {
           if (isCredentialsError(error)) throw error;

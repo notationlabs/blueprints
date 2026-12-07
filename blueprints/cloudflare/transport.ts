@@ -13,7 +13,7 @@ const BASE_URL = "https://api.cloudflare.com/client/v4";
 
 const MAX_TRIES = 5;
 
-const TIMEOUT_MS = 120_000;
+const REQUEST_TIMEOUT = 120_000;
 
 // Waits `ms`, or rejects with `cancelled()` when the signal aborts first.
 function sleep(
@@ -65,14 +65,14 @@ export interface CallOptions {
    * throws a {@link CloudflareCancelledError}, with the signal's reason as its
    * `cause`.
    */
-  signal?: AbortSignal;
+  abortSignal?: AbortSignal;
   /**
    * How long one request may take, from sending it to reading the whole
    * answer, in milliseconds. 120000 by default. A wait after a 429 isn't
    * counted. A request that takes longer throws a
    * {@link CloudflareTimeoutError}.
    */
-  timeoutMs?: number;
+  requestTimeout?: number;
   /**
    * The call's blueprint errors. A failed call throws the class of the kind of
    * the entry that Cloudflare's answer matches, such as
@@ -258,26 +258,26 @@ export class CloudflareNetworkError extends CloudflareError {
 }
 
 /**
- * A request that took longer than the call's `timeoutMs`. As with any
+ * A request that took longer than the call's `requestTimeout`. As with any
  * {@link CloudflareNetworkError}, the request may or may not have reached
  * Cloudflare.
  */
 export class CloudflareTimeoutError extends CloudflareNetworkError {
   override name = "CloudflareTimeoutError";
-  readonly timeoutMs: number;
+  readonly requestTimeout: number;
 
   constructor(
-    details: CloudflareErrorDetails & { timeoutMs: number },
+    details: CloudflareErrorDetails & { requestTimeout: number },
     options?: ErrorOptions,
   ) {
     super(details, options);
-    this.timeoutMs = details.timeoutMs;
+    this.requestTimeout = details.requestTimeout;
   }
 }
 
 /**
- * A call that its `signal` stopped, before or while it waited for an answer.
- * A call that changes something may have changed it. `cause` is the signal's
+ * A call that its `abortSignal` stopped, before or while it waited for an
+ * answer. A call that changes something may have changed it. `cause` is the signal's
  * reason.
  */
 export class CloudflareCancelledError extends CloudflareError {
@@ -390,8 +390,8 @@ function token(name: string, template: string, options: CallOptions) {
 
 // Sends one request and reads the whole answer. A failure before the whole
 // answer has arrived throws a CloudflareNetworkError, or a
-// CloudflareTimeoutError after `timeoutMs`. When the caller's signal aborts,
-// it throws a CloudflareCancelledError.
+// CloudflareTimeoutError after `requestTimeout`. When the caller's signal
+// aborts, it throws a CloudflareCancelledError.
 async function send(
   name: string,
   path: string,
@@ -399,21 +399,23 @@ async function send(
   init: RequestInit,
   options: CallOptions,
 ) {
-  const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
-  const timeout = AbortSignal.timeout(timeoutMs);
-  const signal = options.signal
-    ? AbortSignal.any([options.signal, timeout])
+  const requestTimeout = options.requestTimeout ?? REQUEST_TIMEOUT;
+  const timeout = AbortSignal.timeout(requestTimeout);
+  const signal = options.abortSignal
+    ? AbortSignal.any([options.abortSignal, timeout])
     : timeout;
   try {
     const response = await fetch(href, { ...init, signal });
     return { response, text: await response.text() };
   } catch (error) {
-    if (options.signal?.aborted) throw cancelled(name, path, options.signal);
+    if (options.abortSignal?.aborted) {
+      throw cancelled(name, path, options.abortSignal);
+    }
     const request = `${methodOf(name)} ${path}`;
     if (timeout.aborted) {
-      const message = `${request} had no answer after ${timeoutMs} ms`;
+      const message = `${request} had no answer after ${requestTimeout} ms`;
       throw new CloudflareTimeoutError(
-        { call: name, path, message, timeoutMs },
+        { call: name, path, message, requestTimeout },
         { cause: error },
       );
     }
@@ -439,12 +441,12 @@ async function send(
  * matches none. It throws a
  * {@link CloudflareNetworkError} when a request fails before the answer
  * arrives, and a {@link CloudflareTimeoutError} when a request takes longer
- * than `timeoutMs`. In both cases the request may have reached Cloudflare.
- * Throws a {@link CloudflareInvalidInputError} before the request when a path
- * value is missing, empty, `.` or `..`, and a
- * {@link CloudflarePermissionError} when there is no token. When `signal`
- * aborts, it throws a {@link CloudflareCancelledError}, with the signal's
- * reason as its `cause`.
+ * than `requestTimeout`. In both cases the request may have reached
+ * Cloudflare. Throws a {@link CloudflareInvalidInputError} before the request
+ * when a path value is missing, empty, `.` or `..`, and a
+ * {@link CloudflarePermissionError} when there is no token. When
+ * `abortSignal` aborts, it throws a {@link CloudflareCancelledError}, with the
+ * signal's reason as its `cause`.
  *
  * After a 429 it waits for `retry-after`, or 5 seconds when that isn't a
  * number of seconds, and calls again. It waits 60 seconds at most, and throws
@@ -456,8 +458,8 @@ export async function call<Output = Envelope>(
   options: CallOptions = {},
 ): Promise<Output> {
   const { method, template, path, href } = url(name, request, options);
-  if (options.signal?.aborted) {
-    throw cancelled(name, template, options.signal);
+  if (options.abortSignal?.aborted) {
+    throw cancelled(name, template, options.abortSignal);
   }
   const init: RequestInit = {
     method,
@@ -470,8 +472,8 @@ export async function call<Output = Envelope>(
     const { response, text } = await send(name, path, href, init, options);
     if (response.status === 429 && tries < MAX_TRIES) {
       const seconds = retryAfter(response.headers.get("retry-after"));
-      await sleep(Math.min(seconds, 60) * 1000, options.signal, () =>
-        cancelled(name, path, options.signal!),
+      await sleep(Math.min(seconds, 60) * 1000, options.abortSignal, () =>
+        cancelled(name, path, options.abortSignal!),
       );
       continue;
     }
@@ -488,7 +490,11 @@ export async function call<Output = Envelope>(
     if (!response.ok || refused) {
       const { status } = response;
       const { code, message } = answerOf(status, body);
-      const matched = findErrorEntry(options.errors ?? [], { code, status, message });
+      const matched = findErrorEntry(options.errors ?? [], {
+        code,
+        status,
+        message,
+      });
       const Class = kindClasses[matched?.kind ?? "unknown"];
       throw new Class({
         call: name,

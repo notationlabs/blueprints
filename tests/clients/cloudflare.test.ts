@@ -264,7 +264,7 @@ test("a path value that can't be sent throws a CloudflareInvalidInputError with 
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("a request that takes longer than the client's timeoutMs throws a CloudflareTimeoutError with the call's details", async () => {
+test("a request that takes longer than the client's requestTimeout throws a CloudflareTimeoutError with the call's details", async () => {
   vi.stubGlobal(
     "fetch",
     (_: string, init: RequestInit) =>
@@ -274,10 +274,29 @@ test("a request that takes longer than the client's timeoutMs throws a Cloudflar
         );
       }),
   );
-  const r2 = new R2({ token: "t", timeoutMs: 10 });
+  const r2 = new R2({ token: "t", requestTimeout: 10 });
   const error = await r2.deleteBucket(bucket).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(CloudflareTimeoutError);
+  expect((error as CloudflareTimeoutError).requestTimeout).toBe(10);
   expect(errorMetadata(error)?.call).toBe(DELETE);
+});
+
+test("a call's requestTimeout overrides the client's", async () => {
+  vi.stubGlobal(
+    "fetch",
+    (_: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init.signal!.addEventListener("abort", () =>
+          reject(init.signal!.reason),
+        );
+      }),
+  );
+  const r2 = new R2({ token: "t", requestTimeout: 60_000 });
+  const error = await r2
+    .deleteBucket(bucket, { requestTimeout: 10 })
+    .catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(CloudflareTimeoutError);
+  expect((error as CloudflareTimeoutError).requestTimeout).toBe(10);
 });
 
 test("the token comes from CLOUDFLARE_API_TOKEN by default, and baseUrl replaces Cloudflare's API", async () => {
@@ -334,15 +353,15 @@ test("calls that get the same answer each throw their own error, which matchErro
   expect(matchError(deleted, r2.getBucket)).toBeUndefined();
 });
 
-test("a call that its signal stops throws its own CloudflareCancelledError, with the signal's reason as its cause", async () => {
+test("a call that its abortSignal stops throws its own CloudflareCancelledError, with the signal's reason as its cause", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const reason = new Error("stopped");
-  const signal = AbortSignal.abort(reason);
+  const abortSignal = AbortSignal.abort(reason);
   const r2 = new R2({ token: "t" });
   const [deleted, got] = await Promise.all([
-    r2.deleteBucket(bucket, { signal }).catch((e: unknown) => e),
-    r2.getBucket(bucket, { signal }).catch((e: unknown) => e),
+    r2.deleteBucket(bucket, { abortSignal }).catch((e: unknown) => e),
+    r2.getBucket(bucket, { abortSignal }).catch((e: unknown) => e),
   ]);
   for (const error of [deleted, got]) {
     expect(error).toBeInstanceOf(CloudflareCancelledError);

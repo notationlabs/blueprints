@@ -2,12 +2,12 @@
 // service. A generated client extends CloudflareClient and makes each of its
 // methods with `method`.
 
-import type { ErrorEntry } from "@notation/blueprints-core";
+import type { ClientOptions, ErrorEntry } from "@notation/blueprints-core";
 import { clientMethod } from "@notation/blueprints-core/internal";
 import { call, type CallRequest } from "./transport.ts";
 
 /** The options of a Cloudflare client. */
-export interface ClientOptions {
+export interface CloudflareClientOptions extends ClientOptions {
   /**
    * The API token, or a function that gives it before each call.
    * `CLOUDFLARE_API_TOKEN` from the environment by default. An empty token
@@ -19,9 +19,10 @@ export interface ClientOptions {
   /**
    * How long one request may take, from sending it to reading the whole
    * answer, in milliseconds. 120000 by default. A request that takes longer
-   * throws a `CloudflareTimeoutError`.
+   * throws a `CloudflareTimeoutError`. A call's own `requestTimeout`
+   * overrides it.
    */
-  timeoutMs?: number;
+  requestTimeout?: number;
 }
 
 /** The options of one call. */
@@ -30,19 +31,24 @@ export interface CallOptions {
    * Stops the call. The call throws a `CloudflareCancelledError`, with the
    * signal's reason as its `cause`.
    */
-  signal?: AbortSignal;
+  abortSignal?: AbortSignal;
+  /**
+   * How long one request of the call may take, in milliseconds. The client's
+   * `requestTimeout` by default.
+   */
+  requestTimeout?: number;
 }
 
 // Reads a client's options. Set by CloudflareClient's static block, so that
 // the options stay private and the generated client has no member that isn't
 // a method.
-let optionsOf: (client: CloudflareClient) => ClientOptions;
+let optionsOf: (client: CloudflareClient) => CloudflareClientOptions;
 
 /** A client of a Cloudflare service, which the service's client extends. */
 export class CloudflareClient {
-  readonly #options: ClientOptions;
+  readonly #options: CloudflareClientOptions;
 
-  constructor(options: ClientOptions = {}) {
+  constructor(options: CloudflareClientOptions = {}) {
     this.#options = { ...options };
   }
 
@@ -70,12 +76,12 @@ export const method = <Input, Output, Errors extends ErrorEntry>(
   clientMethod<Input, Output, Errors, CallOptions>(
     `cloudflare ${name}`,
     (input, options) => {
-      const { token, baseUrl, timeoutMs } = optionsOf(client);
+      const { token, baseUrl, requestTimeout } = optionsOf(client);
       return call<Output>(name, request(input), {
         token: typeof token === "function" ? token() : token,
         baseUrl,
-        timeoutMs,
-        signal: options?.signal,
+        requestTimeout: options?.requestTimeout ?? requestTimeout,
+        abortSignal: options?.abortSignal,
         errors,
       });
     },

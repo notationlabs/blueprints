@@ -118,12 +118,7 @@ export function brandError(error: object, call: string) {
  *
  * `call` must tell the call apart from every other call of every client.
  */
-export function clientMethod<
-  Input,
-  Output,
-  Errors extends ErrorEntry,
-  Options,
->(
+export function clientMethod<Input, Output, Errors extends ErrorEntry, Options>(
   call: string,
   run: (input: Input, options?: Options) => Promise<Output>,
 ): ClientMethod<Input, Output, Errors> &

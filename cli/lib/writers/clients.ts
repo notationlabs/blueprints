@@ -279,7 +279,7 @@ function classSource(
  * the client's credentials function, or the SDK's own when it finds none,
  * as it is.
  */`;
-  const constructor = `constructor(options: ClientOptions = {}) {\n super(new ${sdk.client}(sdkOptions(options)));\n }`;
+  const constructor = `constructor(options: AwsClientOptions = {}) {\n super(new ${sdk.client}(sdkOptions(options)), options);\n }`;
   return `${doc}\nexport class ${name} extends AwsClient {\n${[constructor, ...members].join("\n\n")}\n}`;
 }
 
@@ -310,7 +310,7 @@ async function serviceSource(
     : [
         `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,
         `import type { ErrorEntry } from "@notation/blueprints-core";`,
-        `import { AwsClient, type ClientOptions, sdkOptions, serviceMethod } from "${client}";`,
+        `import { AwsClient, type AwsClientOptions, sdkOptions, serviceMethod } from "${client}";`,
       ];
   const owners = new Set(methods.map((m) => m.owner));
   for (const { filePath, blueprint } of files) {
@@ -324,7 +324,7 @@ async function serviceSource(
     provider === "aws"
       ? [
           `export * from "@notation/blueprints-core";`,
-          `export { ${[...awsErrors(), "type CallOptions", "type ClientOptions", "type Credentials"].join(", ")} } from "${client}";`,
+          `export { ${[...awsErrors(), "type AwsClientOptions", "type CallOptions", "type Credentials"].join(", ")} } from "${client}";`,
         ].join("\n")
       : "";
 

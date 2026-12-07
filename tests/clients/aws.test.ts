@@ -141,6 +141,20 @@ test("each method sends its input as the SDK's command of the same name, with it
   expect(options).toEqual({ abortSignal });
 });
 
+test("a client's requestTimeout is passed to each call that doesn't set its own", async () => {
+  send.mockImplementation((async () => ({ $metadata: {} })) as never);
+  const logs = new CloudWatchLogs({ region: "us-east-1", requestTimeout: 500 });
+  const abortSignal = new AbortController().signal;
+  await logs.deleteLogGroup({ logGroupName: "g" });
+  await logs.deleteLogGroup({ logGroupName: "g" }, { abortSignal });
+  await logs.deleteLogGroup({ logGroupName: "g" }, { requestTimeout: 10 });
+  expect(send.mock.calls.map(([, options]) => options)).toEqual([
+    { requestTimeout: 500 },
+    { abortSignal, requestTimeout: 500 },
+    { requestTimeout: 10 },
+  ]);
+});
+
 test("a client sends to the endpoint, with the credentials, that its options give", async () => {
   const logs = new CloudWatchLogs({
     region: "eu-west-2",
