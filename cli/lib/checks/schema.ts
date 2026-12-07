@@ -1,18 +1,12 @@
 import type { z } from "zod";
 import { blueprint } from "../../../schema/blueprint.ts";
+import { childPointer } from "../../utils/json.ts";
 
 type Issue = z.core.$ZodIssue;
 type Path = PropertyKey[];
 
-/** A path such as `fields[0].required[1]`, as `walkObjects` gives it. */
-const pointer = (path: Path) =>
-  path
-    .map((key, index) =>
-      typeof key === "number"
-        ? `[${key}]`
-        : `${index ? "." : ""}${String(key)}`,
-    )
-    .join("") || "(root)";
+/** A path's pointer, as `walkObjects` gives it, or `(root)` for an empty path. */
+const pointer = (path: Path) => path.reduce(childPointer, "") || "(root)";
 
 const valueAt = (value: unknown, path: Path) =>
   path.reduce<any>((parent, key) => parent?.[key], value);
