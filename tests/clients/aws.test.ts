@@ -143,6 +143,20 @@ test("a client sends to the endpoint, with the credentials, that its options giv
   });
 });
 
+test("a client gives the SDK client only the options that ClientOptions names", async () => {
+  send.mockImplementation(async function (this: CloudWatchLogsClient) {
+    return this.config;
+  } as never);
+  const options = { region: "eu-west-2", maxAttempts: 7, client: "x" };
+  const logs = new CloudWatchLogs(options);
+  const config = (await logs.deleteLogGroup({
+    logGroupName: "g",
+  })) as unknown as CloudWatchLogsClient["config"] & { client?: unknown };
+  expect(await config.region()).toBe("eu-west-2");
+  expect(await config.maxAttempts()).not.toBe(7);
+  expect(config.client).toBeUndefined();
+});
+
 test("an error that a call's blueprint lists is tagged with its entry and the call's details, and thrown as it is", async () => {
   const thrown = sdkError("OperationAbortedException", 400, BUSY);
   const logs = stubbed(async () => {

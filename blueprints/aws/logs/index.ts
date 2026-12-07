@@ -1699,8 +1699,8 @@ const method = serviceMethod("logs");
  * reads.
  */
 export class CloudWatchLogs extends AwsClient {
-  constructor(options: ClientOptions = {}) {
-    super(new CloudWatchLogsClient(options));
+  constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {
+    super(new CloudWatchLogsClient({ region, profile, credentials, endpoint }));
   }
 
   /** `CreateLogGroup` */

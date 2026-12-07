@@ -268,7 +268,10 @@ function classSource(
   if (provider === "cloudflare") {
     return `${doc}\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
   }
-  const constructor = `constructor(options: ClientOptions = {}) {\n super(new ${name}Client(options));\n }`;
+  // The SDK client is given only the options that ClientOptions names, so a
+  // property that a caller's object has besides them, such as the SDK's
+  // `maxAttempts`, doesn't configure it.
+  const constructor = `constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {\n super(new ${name}Client({ region, profile, credentials, endpoint }));\n }`;
   return `${doc}\nexport class ${name} extends AwsClient {\n${[constructor, ...members].join("\n\n")}\n}`;
 }
 
