@@ -96,8 +96,10 @@ const isCallError = (error: unknown): error is CallError =>
  * constructor.
  */
 export function markError(error: object) {
-  // Not enumerable, so that it stays out of logs and JSON.
-  Object.defineProperty(error, ERROR, { value: true });
+  // Enumerable, so that a runtime that records only an error's own enumerable
+  // properties, such as @notation/durable, keeps the mark with `metadata`, and
+  // errorMetadata reads the recorded error.
+  Object.defineProperty(error, ERROR, { value: true, enumerable: true });
 }
 
 /**
@@ -107,7 +109,9 @@ export function markError(error: object) {
  * constructor, with the identifier that {@link clientMethod} gave the method.
  */
 export function brandError(error: object, call: string) {
-  // Not enumerable, so that it stays out of logs and JSON.
+  // Not enumerable, unlike the mark of markError, so that a recorded copy of
+  // the error doesn't keep it and matchError matches only the live error. It
+  // also stays out of logs and JSON.
   Object.defineProperty(error, ERROR_CALL, { value: call });
 }
 
