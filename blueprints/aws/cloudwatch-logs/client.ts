@@ -10,15 +10,13 @@
 // one as `client.ts`. Nothing here names the SDK's types, so that the
 // packages' declarations don't depend on the SDK's.
 
-import type {
-  AwsCallMetadata,
-  BlueprintError,
-  CallErrorProperties,
-} from "@notation/blueprints-core";
 import {
-  type CallFailure,
-  clientMethod,
-} from "@notation/blueprints-core/internal";
+  type AwsCallMetadata,
+  type BlueprintError,
+  type ErrorKind,
+  match,
+} from "@notation/blueprints-core";
+import { brandError, clientMethod } from "@notation/blueprints-core/internal";
 
 /** The credentials of an AWS identity. */
 export interface Credentials {
@@ -92,107 +90,169 @@ export class AwsClient {
   }
 }
 
+interface AwsErrorDetails {
+  /** The service of the client, such as `cloudwatch-logs`. */
+  service: string;
+  call: string;
+  message: string;
+  status?: number;
+  code?: string;
+  matched?: BlueprintError;
+}
+
 /**
- * AWS's answer to a call that failed. `call` is the call's name, such as
- * `CreateLogGroup`, `code` is the error's name in AWS's answer, such as
- * `ResourceNotFoundException`, and `status` is the answer's HTTP status.
- * `cause` is the error that the SDK threw, so a check of the SDK's class reads
+ * A call to AWS that failed. Its subclasses say why: the kind of the call's
+ * blueprint error that AWS's answer matched, such as {@link AwsNotFoundError},
+ * or {@link AwsNetworkError} when no answer arrived. An `AwsError` itself is
+ * an answer that matched no entry, or an entry of kind `unknown`.
+ *
+ * `call` is the call's name, such as `CreateLogGroup`, `code` is the error's
+ * name in AWS's answer, such as `ResourceNotFoundException`, and `status` is
+ * the answer's HTTP status. Both are absent when no answer arrived. `cause` is
+ * the error that the SDK threw, so a check of the SDK's class reads
  * `error.cause instanceof ResourceNotFoundException`, and the request's ID is
  * `error.cause.$metadata.requestId`.
  *
- * `matched` and `metadata` are the call's blueprint error that the error
- * matched and the details of the call, which `matchError` and
- * `errorMetadata` read. Each call throws its own error.
+ * `matched` is the call's blueprint error that the answer matched, and
+ * `metadata` the details of the call, which `matchError` and `errorMetadata`
+ * read. Each call throws its own error.
  */
-export class AwsError
-  extends Error
-  implements CallErrorProperties<AwsCallMetadata>
-{
+export class AwsError extends Error {
   override name = "AwsError";
-  declare readonly matched?: BlueprintError;
-  declare readonly metadata?: AwsCallMetadata;
+  readonly call: string;
+  readonly status: number | undefined;
+  readonly code: string | undefined;
+  readonly matched: BlueprintError | undefined;
+  readonly metadata: AwsCallMetadata;
 
-  constructor(
-    readonly call: string,
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
+  constructor(details: AwsErrorDetails, options?: ErrorOptions) {
+    const { service, call, message, status, code, matched } = details;
     super(message, options);
+    this.call = call;
+    this.status = status;
+    this.code = code;
+    this.matched = matched;
+    this.metadata = {
+      provider: "AWS",
+      service,
+      call,
+      command: `${call}Command`,
+      ...(status !== undefined && {
+        status,
+        ...(code !== undefined && { code }),
+      }),
+    };
+    // The same identifier as the client's method, which serviceMethod gives
+    // it.
+    brandError(this, `aws/${service} ${call}`);
   }
+}
+
+/** An answer that matched a blueprint error of kind `not found`. */
+export class AwsNotFoundError extends AwsError {
+  override name = "AwsNotFoundError";
+}
+
+/** An answer that matched a blueprint error of kind `already exists`. */
+export class AwsAlreadyExistsError extends AwsError {
+  override name = "AwsAlreadyExistsError";
+}
+
+/**
+ * An answer that matched a blueprint error of kind `refused`: the resource
+ * isn't in a state that allows the call.
+ */
+export class AwsPreconditionError extends AwsError {
+  override name = "AwsPreconditionError";
+}
+
+/**
+ * An answer that matched a blueprint error of kind `retry`: the same call can
+ * succeed later.
+ */
+export class AwsUnavailableError extends AwsError {
+  override name = "AwsUnavailableError";
+}
+
+/** An answer that matched a blueprint error of kind `quota`. */
+export class AwsQuotaExceededError extends AwsError {
+  override name = "AwsQuotaExceededError";
+}
+
+/** An answer that matched a blueprint error of kind `invalid input`. */
+export class AwsInvalidInputError extends AwsError {
+  override name = "AwsInvalidInputError";
+}
+
+/** An answer that matched a blueprint error of kind `permission`. */
+export class AwsPermissionError extends AwsError {
+  override name = "AwsPermissionError";
 }
 
 /**
  * A call that failed without an answer from AWS, such as when the connection
  * failed, the SDK found no credentials, or the request took longer than its
  * `requestTimeout`. The request may or may not have reached AWS, so a call
- * that changes something may have changed it. `call`, `matched` and
- * `metadata` are as in {@link AwsError}. `cause` is the error that the SDK
- * threw.
+ * that changes something may have changed it.
  */
-export class AwsNetworkError
-  extends Error
-  implements CallErrorProperties<AwsCallMetadata>
-{
+export class AwsNetworkError extends AwsError {
   override name = "AwsNetworkError";
-  declare readonly matched?: BlueprintError;
-  declare readonly metadata?: AwsCallMetadata;
-
-  constructor(
-    readonly call: string,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-  }
 }
 
+// The class of an answer that matched an entry of each kind.
+const kindClasses: Record<ErrorKind, typeof AwsError> = {
+  "not found": AwsNotFoundError,
+  "already exists": AwsAlreadyExistsError,
+  refused: AwsPreconditionError,
+  retry: AwsUnavailableError,
+  quota: AwsQuotaExceededError,
+  "invalid input": AwsInvalidInputError,
+  permission: AwsPermissionError,
+  unknown: AwsError,
+};
+
 // The error that a call throws for what the SDK threw. An error with the
-// status of AWS's answer is an AwsError, and any other is an AwsNetworkError.
-// Undefined for the AbortError that the SDK throws when the call's signal
-// stops it, so that the method throws the AbortError as it is and a check of
-// its name still works. The SDK makes a new one for each call, with the
-// signal's reason as its cause.
+// status of AWS's answer is of the class of the kind of the entry of `errors`
+// that it matches, and any other is an AwsNetworkError.
 function failure(
   service: string,
-  name: string,
+  call: string,
+  errors: readonly BlueprintError[],
   error: unknown,
-  signal: AbortSignal | undefined,
-): CallFailure | undefined {
+) {
   const e = (typeof error === "object" && error !== null ? error : {}) as {
     name?: unknown;
     message?: unknown;
     $metadata?: { httpStatusCode?: unknown };
   };
-  if (signal?.aborted && e.name === "AbortError") return undefined;
   const status = e.$metadata?.httpStatusCode;
   const message = typeof e.message === "string" ? e.message : String(error);
-  const thrown =
-    typeof status === "number"
-      ? new AwsError(name, status, String(e.name), message, { cause: error })
-      : new AwsNetworkError(
-          name,
-          `${name} failed before AWS answered: ${message}`,
-          { cause: error },
-        );
-  return {
-    error: thrown,
-    details: {
-      provider: "AWS",
-      service,
-      call: name,
-      command: `${name}Command`,
-    },
-  };
+  if (typeof status !== "number") {
+    return new AwsNetworkError(
+      {
+        service,
+        call,
+        message: `${call} failed before AWS answered: ${message}`,
+      },
+      { cause: error },
+    );
+  }
+  const code = String(e.name);
+  const matched = match(errors, { code, status, message });
+  const Class = kindClasses[matched?.kind ?? "unknown"];
+  return new Class(
+    { service, call, message, status, code, matched },
+    { cause: error },
+  );
 }
 
 /**
  * The function that makes the methods of the client of `service`, such as
  * `cloudwatch-logs`. A method sends the command that `command` makes from its
- * input with the client's SDK client, and throws a new {@link AwsError} or
- * {@link AwsNetworkError} for each failed call, with the call's blueprint
- * error and details.
+ * input with the client's SDK client. A failed call throws a new error of the
+ * class of the kind of its blueprint error, such as {@link AwsNotFoundError},
+ * with the entry, the details of the call and the SDK's error as its `cause`.
+ * When the call's signal stops it, it throws the SDK's `AbortError` as it is.
  */
 export const serviceMethod =
   (service: string) =>
@@ -202,10 +262,25 @@ export const serviceMethod =
     errors: readonly Errors[],
     command: (input: Input) => unknown,
   ) =>
-    clientMethod(
+    clientMethod<Input, Output, Errors, CallOptions>(
       `aws/${service} ${name}`,
-      errors,
-      (input: Input, options?: CallOptions) =>
-        sdkOf(client).send(command(input) as never, options) as Promise<Output>,
-      (error, options) => failure(service, name, error, options?.abortSignal),
+      async (input, options) => {
+        try {
+          return (await sdkOf(client).send(
+            command(input) as never,
+            options,
+          )) as Output;
+        } catch (error) {
+          // The SDK makes a new AbortError for each call, with the signal's
+          // reason as its cause. It is thrown as it is, so that a check of
+          // its name still works.
+          if (
+            options?.abortSignal?.aborted &&
+            (error as { name?: unknown } | null)?.name === "AbortError"
+          ) {
+            throw error;
+          }
+          throw failure(service, name, errors, error);
+        }
+      },
     );

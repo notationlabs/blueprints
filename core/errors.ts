@@ -1,10 +1,12 @@
-import { type BlueprintError, describe, match } from "./match.ts";
+import type { BlueprintError } from "./match.ts";
 
 // The keys are strings rather than unique symbols, so that the ClientMethod of
 // one copy of this package is the ClientMethod of another, such as when a
-// provider package and its consumer resolve to different versions. The
-// version in CALL changes when the identifier of a call does.
+// provider package and its consumer resolve to different versions, and so
+// that an error that one copy's provider threw is read by another. The
+// version in a key changes when the identifier of a call does.
 const CALL = "@notation/blueprints-core/call/v1";
+const ERROR = "@notation/blueprints-core/error/v1";
 
 // Carries a method's errors in its type only. No method has the property.
 declare const ERRORS: "@notation/blueprints-core/errors";
@@ -59,30 +61,13 @@ export interface AwsCallMetadata extends CallMetadata {
 
 export type ErrorMetadata = HttpCallMetadata | AwsCallMetadata;
 
-/**
- * The properties that a Blueprints client's method gives the error that it
- * throws, which {@link matchError} and {@link errorMetadata} read. A provider's
- * error classes, such as `CloudflareError`, declare them.
- */
-export interface CallErrorProperties<
-  Metadata extends ErrorMetadata = ErrorMetadata,
-> {
-  /**
-   * The entry of the call's blueprint errors that the error matched, or
-   * undefined when it matched none. Absent when no client's method threw the
-   * error.
-   */
+// An error of a provider's client. Its constructor gave it the identifier of
+// the call that threw it with `brandError`.
+type CallError = {
   readonly matched?: BlueprintError;
-  /**
-   * The details of the call that threw the error. Absent when no client's
-   * method threw it.
-   */
-  readonly metadata?: Metadata;
-}
-
-// An error that a client's method threw. It has the identifier of the call
-// under the key of the ClientMethod brand, so that matchError compares the two.
-type CallError = CallErrorProperties & { readonly [CALL]: string };
+  readonly metadata?: ErrorMetadata;
+  readonly [ERROR]: string;
+};
 
 const isObject = (value: unknown): value is object =>
   (typeof value === "object" && value !== null) || typeof value === "function";
@@ -90,34 +75,24 @@ const isObject = (value: unknown): value is object =>
 const isCallError = (error: unknown): error is CallError =>
   isObject(error) &&
   typeof error !== "function" &&
-  typeof (error as Partial<CallError>)[CALL] === "string";
+  typeof (error as Partial<CallError>)[ERROR] === "string";
 
 /**
- * The details of a failed call that its client gives, without those of the
- * answer.
+ * Gives `error` the identifier of the call that throws it, which
+ * {@link matchError} compares with a method's, and which marks the error as
+ * one whose `matched` and `metadata` {@link matchError} and
+ * {@link errorMetadata} read. A provider's error class calls it in its
+ * constructor, with the identifier that {@link clientMethod} gave the method.
  */
-export type CallDetails =
-  | Omit<HttpCallMetadata, "code" | "status">
-  | Omit<AwsCallMetadata, "code" | "status">;
-
-/** What a client throws for an error of one of its calls. */
-export interface CallFailure {
-  /**
-   * A new error of the client's provider, which no other call threw. The
-   * method gives it the {@link CallErrorProperties}.
-   */
-  readonly error: object;
-  readonly details: CallDetails;
+export function brandError(error: object, call: string) {
+  // Not enumerable, so that it stays out of logs and JSON.
+  Object.defineProperty(error, ERROR, { value: call });
 }
 
 /**
- * Makes `run` the {@link ClientMethod} of the call `call`. When `run` throws,
- * the method passes the error to `fail`, which gives the error to throw in its
- * place and the call's details. The method gives that error the entry of
- * `errors` that matches it and its metadata, which is the details with the
- * error's code and status when it has a status, and throws it. When `fail`
- * returns undefined, such as for the reason of an abort signal that every call
- * on the signal throws, the method throws the error as it is.
+ * Makes `run` the {@link ClientMethod} of the call `call`, whose blueprint
+ * errors are `Errors`. `run` throws the provider's error for a failed call,
+ * which has `call` as its identifier.
  *
  * `call` must tell the call apart from every other call of every client.
  */
@@ -128,39 +103,12 @@ export function clientMethod<
   Options,
 >(
   call: string,
-  errors: readonly Errors[],
   run: (input: Input, options?: Options) => Promise<Output>,
-  fail: (error: unknown, options?: Options) => CallFailure | undefined,
 ): ClientMethod<Input, Output, Errors> &
   ((input: Input, options?: Options) => Promise<Output>) {
-  const method = async (input: Input, options?: Options) => {
-    try {
-      return await run(input, options);
-    } catch (thrown) {
-      const failure = fail(thrown, options);
-      if (!failure) throw thrown;
-      const { error, details } = failure;
-      const { code, status } = describe(error) ?? {};
-      // The identifier isn't enumerable, so that it stays out of logs and
-      // JSON. Defining the properties throws when another call has already
-      // defined them, which `fail` must not let happen.
-      Object.defineProperties(error, {
-        matched: { value: match(errors, error), enumerable: true },
-        metadata: {
-          value: {
-            ...details,
-            ...(status !== undefined && {
-              status,
-              ...(code !== undefined && { code }),
-            }),
-          },
-          enumerable: true,
-        },
-        [CALL]: { value: call },
-      });
-      throw error;
-    }
-  };
+  // Async, so that an error that `run` throws before it returns, such as one
+  // from the caller's token function, rejects the promise.
+  const method = async (input: Input, options?: Options) => run(input, options);
   // The brand isn't enumerable, so that it stays out of `Object.keys` and
   // spreads of the method.
   return Object.defineProperty(method, CALL, {
@@ -203,7 +151,7 @@ export function matchError(
   if (calls === undefined) return error.matched;
   const list: readonly AnyClientMethod[] =
     typeof calls === "function" ? [calls] : calls;
-  return list.some((method) => method[CALL] === error[CALL])
+  return list.some((method) => method[CALL] === error[ERROR])
     ? error.matched
     : undefined;
 }

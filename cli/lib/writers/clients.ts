@@ -42,6 +42,14 @@ export const serviceModulePath = (serviceId: string) =>
 // service, which each AWS service's package has a copy of.
 const AWS_CLIENT = "blueprints/aws/client.ts";
 
+// The error classes of AWS_CLIENT, which each AWS service's package exports.
+const awsErrors = () =>
+  [
+    ...fs
+      .readFileSync(AWS_CLIENT, "utf8")
+      .matchAll(/^export class (\w+Error) /gm),
+  ].map((m) => m[1]!);
+
 // The path of the copy of AWS_CLIENT in an AWS service's package.
 const awsClientPath = (serviceId: string) =>
   path.join("blueprints", serviceId, "client.ts");
@@ -248,21 +256,26 @@ function classSource(
     return `/**
  * A client of ${title}. Each method makes one call, as \`call\` from the
  * package's \`transport\` module does. A failed call throws its own
- * \`CloudflareError\` or \`CloudflareNetworkError\`, with the call's
+ * \`CloudflareError\`, of the class of the kind of the call's blueprint
+ * error that it matched, such as \`CloudflareNotFoundError\`, or a
+ * \`CloudflareNetworkError\` when no answer arrived. The error has the
  * blueprint error, which \`matchError\` reads, and the details of the call,
  * which \`errorMetadata\` reads. A call that its signal stops throws the
- * signal's reason as it is.
+ * signal's reason as it is, and one whose token function throws throws that
+ * function's error as it is.
  */\nexport class ${name} extends CloudflareClient {\n${members.join("\n\n")}\n}`;
   }
   const doc = `/**
  * A client of ${title}, such as \`new ${name}({ region })\`. It sends each
  * call with the AWS SDK v3's \`${sdk.client}\`. A method returns the SDK's
  * response as it is, so it also has the SDK's \`$metadata\`, which its type
- * leaves out. A failed call throws its own \`AwsError\` or
- * \`AwsNetworkError\`, with the SDK's error as its \`cause\`, the call's
- * blueprint error, which \`matchError\` reads, and the details of the call,
- * which \`errorMetadata\` reads. A call that its signal stops throws the
- * SDK's \`AbortError\` as it is.
+ * leaves out. A failed call throws its own \`AwsError\`, of the class of
+ * the kind of the call's blueprint error that it matched, such as
+ * \`AwsNotFoundError\`, or an \`AwsNetworkError\` when no answer arrived.
+ * The error has the SDK's error as its \`cause\`, the blueprint error,
+ * which \`matchError\` reads, and the details of the call, which
+ * \`errorMetadata\` reads. A call that its signal stops throws the SDK's
+ * \`AbortError\` as it is.
  */`;
   // The SDK client is given only the options that ClientOptions names, so a
   // property that a caller's object has besides them, such as the SDK's
@@ -312,7 +325,7 @@ async function serviceSource(
     provider === "aws"
       ? [
           `export * from "@notation/blueprints-core";`,
-          `export { AwsError, AwsNetworkError, type CallOptions, type ClientOptions, type Credentials } from "${client}";`,
+          `export { ${[...awsErrors(), "type CallOptions", "type ClientOptions", "type Credentials"].join(", ")} } from "${client}";`,
         ].join("\n")
       : "";
 

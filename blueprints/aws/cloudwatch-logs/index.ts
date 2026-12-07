@@ -35,6 +35,13 @@ import type * as logGroup from "./log-group.ts";
 export * from "@notation/blueprints-core";
 export {
   AwsError,
+  AwsNotFoundError,
+  AwsAlreadyExistsError,
+  AwsPreconditionError,
+  AwsUnavailableError,
+  AwsQuotaExceededError,
+  AwsInvalidInputError,
+  AwsPermissionError,
   AwsNetworkError,
   type CallOptions,
   type ClientOptions,
@@ -1747,11 +1754,13 @@ const method = serviceMethod("cloudwatch-logs");
  * A client of AWS CloudWatch Logs, such as `new CloudWatchLogs({ region })`. It sends each
  * call with the AWS SDK v3's `CloudWatchLogsClient`. A method returns the SDK's
  * response as it is, so it also has the SDK's `$metadata`, which its type
- * leaves out. A failed call throws its own `AwsError` or
- * `AwsNetworkError`, with the SDK's error as its `cause`, the call's
- * blueprint error, which `matchError` reads, and the details of the call,
- * which `errorMetadata` reads. A call that its signal stops throws the
- * SDK's `AbortError` as it is.
+ * leaves out. A failed call throws its own `AwsError`, of the class of
+ * the kind of the call's blueprint error that it matched, such as
+ * `AwsNotFoundError`, or an `AwsNetworkError` when no answer arrived.
+ * The error has the SDK's error as its `cause`, the blueprint error,
+ * which `matchError` reads, and the details of the call, which
+ * `errorMetadata` reads. A call that its signal stops throws the SDK's
+ * `AbortError` as it is.
  */
 export class CloudWatchLogs extends AwsClient {
   constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {

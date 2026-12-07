@@ -22,15 +22,26 @@ const bucket = errorsOf("blueprints/cloudflare/r2/bucket.json");
 const logGroup = errorsOf("blueprints/aws/cloudwatch-logs/log-group.json");
 
 const cloudflare = (status: number, code: number, message: string) =>
-  new CloudflareError("PUT /", "/", status, {
-    success: false,
-    errors: [{ code, message }],
-    messages: [],
-    result: null,
+  new CloudflareError({
+    call: "PUT /",
+    path: "/",
+    status,
+    code: String(code),
+    message,
   });
 
+// An answer that isn't JSON, which has no code.
+const text = (status: number, message: string) =>
+  new CloudflareError({ call: "GET /", path: "/", status, message });
+
 const aws = (code: string, status: number, message: string) =>
-  new AwsError("PutRetentionPolicy", status, code, message);
+  new AwsError({
+    service: "cloudwatch-logs",
+    call: "PutRetentionPolicy",
+    status,
+    code,
+    message,
+  });
 
 const CONFLICT =
   "A conflicting operation is currently in progress against this resource. Please try again.";
@@ -92,7 +103,7 @@ test("an entry without a code matches errors without a code by message", () => {
   const entries: BlueprintError[] = [
     { kind: "not found", message: "No bucket named {name}" },
   ];
-  const error = new CloudflareError("GET /", "/", 404, "No bucket named b");
+  const error = text(404, "No bucket named b");
   expect(match(entries, error)?.kind).toBe("not found");
   expect(
     match(entries, cloudflare(404, 1, "No bucket named b")),
@@ -111,14 +122,10 @@ test("an entry without a code matches only an error that has a status", () => {
       Object.assign(new Error("No bucket named b"), { code: undefined }),
     ),
   ).toBeUndefined();
-  expect(
-    match(entries, new CloudflareError("GET /", "/", 404, "No bucket named b"))
-      ?.kind,
-  ).toBe("not found");
-  expect(
-    match(entries, new CloudflareError("GET /", "/", 500, "No bucket named b"))
-      ?.kind,
-  ).toBe("retry");
+  expect(match(entries, text(404, "No bucket named b"))?.kind).toBe(
+    "not found",
+  );
+  expect(match(entries, text(500, "No bucket named b"))?.kind).toBe("retry");
 });
 
 test("an AwsError matches by its code and status", () => {

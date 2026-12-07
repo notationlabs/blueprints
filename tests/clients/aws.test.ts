@@ -33,10 +33,21 @@ import type {
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { errorMetadata, matchError } from "@notation/blueprints-core";
 import {
+  AwsAlreadyExistsError,
   AwsError,
+  AwsInvalidInputError,
   AwsNetworkError,
+  AwsNotFoundError,
+  AwsPermissionError,
+  AwsPreconditionError,
+  AwsQuotaExceededError,
+  AwsUnavailableError,
   CloudWatchLogs,
 } from "../../blueprints/aws/cloudwatch-logs/index.ts";
+import {
+  AwsClient,
+  serviceMethod,
+} from "../../blueprints/aws/cloudwatch-logs/client.ts";
 import type {
   CreateLogGroupInput,
   DescribeLogGroupsInput,
@@ -174,9 +185,10 @@ test("an error that AWS answers with is thrown as an AwsError, with the call's b
     .putRetentionPolicy({ logGroupName: "g", retentionInDays: 7 })
     .catch((e: unknown) => e);
 
+  expect(error).toBeInstanceOf(AwsUnavailableError);
   expect(error).toBeInstanceOf(AwsError);
   const aws = error as AwsError;
-  expect(aws.name).toBe("AwsError");
+  expect(aws.name).toBe("AwsUnavailableError");
   expect(aws.message).toBe(BUSY);
   expect(aws.code).toBe("OperationAbortedException");
   expect(aws.status).toBe(400);
@@ -205,7 +217,7 @@ test("an error that AWS answers with is thrown as an AwsError, with the call's b
   expect(Object.keys(thrown)).toEqual(["name", "$fault", "$metadata"]);
 });
 
-test("the same answer matches each call's own entry", async () => {
+test("the same answer matches each call's own entry, and throws the class of its kind", async () => {
   const logs = stubbed(async () => {
     throw sdkError("OperationAbortedException", 400, BUSY);
   });
@@ -213,6 +225,126 @@ test("the same answer matches each call's own entry", async () => {
     .putResourcePolicy({ resourceArn: "arn" })
     .catch((e: unknown) => e);
   expect(matchError(error, logs.putResourcePolicy)?.kind).toBe("refused");
+  expect(error).toBeInstanceOf(AwsPreconditionError);
+});
+
+// An answer that matches an entry of each kind, and the method whose call
+// lists the entry.
+const kinds = [
+  {
+    kind: "not found",
+    Class: AwsNotFoundError,
+    method: "deleteLogGroup",
+    code: "ResourceNotFoundException",
+    message: "The specified log group does not exist.",
+  },
+  {
+    kind: "already exists",
+    Class: AwsAlreadyExistsError,
+    method: "createLogGroup",
+    code: "ResourceAlreadyExistsException",
+    message: "The specified log group already exists",
+  },
+  {
+    kind: "refused",
+    Class: AwsPreconditionError,
+    method: "deleteLogGroup",
+    code: "InvalidParameterException",
+    message:
+      "LogGroup has delete protection enabled. Disable delete protection before attempting to delete the resource.",
+  },
+  {
+    kind: "retry",
+    Class: AwsUnavailableError,
+    method: "deleteLogGroup",
+    code: "ServiceUnavailableException",
+    message: "Unavailable",
+  },
+  {
+    kind: "quota",
+    Class: AwsQuotaExceededError,
+    method: "createLogGroup",
+    code: "LimitExceededException",
+    message: "Resource limit exceeded.",
+  },
+  {
+    kind: "invalid input",
+    Class: AwsInvalidInputError,
+    method: "deleteLogGroup",
+    code: "InvalidParameterException",
+    message: "Something else",
+  },
+  {
+    kind: "permission",
+    Class: AwsPermissionError,
+    method: "deleteLogGroup",
+    code: "UnrecognizedClientException",
+    message: "The security token included in the request is invalid.",
+  },
+] as const;
+
+test.for(kinds)(
+  "an answer that matches an entry of kind $kind throws its class",
+  async ({ kind, Class, method, code, message }) => {
+    const logs = stubbed(async () => {
+      throw sdkError(code, 400, message);
+    });
+    const error = await logs[method]({ logGroupName: "g" }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(Class);
+    expect((error as Error).name).toBe(Class.name);
+    expect(matchError(error, logs[method])?.kind).toBe(kind);
+    for (const other of kinds) {
+      if (other.Class !== Class) expect(error).not.toBeInstanceOf(other.Class);
+    }
+    expect(error).not.toBeInstanceOf(AwsNetworkError);
+  },
+);
+
+// A client of a service whose SDK client rejects every command with `error`.
+class Fake extends AwsClient {
+  readonly call = serviceMethod("fake")(
+    this,
+    "Call",
+    [{ kind: "unknown", code: "Odd" }],
+    (input: {}) => input,
+  );
+
+  constructor(error: unknown) {
+    super({
+      send: async () => {
+        throw error;
+      },
+    });
+  }
+}
+
+test("an answer that matches an entry of kind unknown, or none, throws an AwsError itself", async () => {
+  for (const code of ["Odd", "Other"]) {
+    const fake = new Fake(sdkError(code, 500, "x"));
+    const error = await fake.call({}).catch((e: unknown) => e);
+    expect(Object.getPrototypeOf(error)).toBe(AwsError.prototype);
+    expect((error as AwsError).name).toBe("AwsError");
+    expect(errorMetadata(error)).toEqual({
+      provider: "AWS",
+      service: "fake",
+      call: "Call",
+      command: "CallCommand",
+      code,
+      status: 500,
+    });
+  }
+  const fake = new Fake(sdkError("Odd", 500, "x"));
+  const error = await fake.call({}).catch((e: unknown) => e);
+  expect(matchError(error, fake.call)).toEqual({
+    kind: "unknown",
+    code: "Odd",
+  });
+  const other = await new Fake(sdkError("Other", 500, "x"))
+    .call({})
+    .catch((e: unknown) => e);
+  expect(matchError(other, fake.call)).toBeUndefined();
 });
 
 test("the SDK's class of an error is its cause's", async () => {
@@ -225,7 +357,7 @@ test("the SDK's class of an error is its cause's", async () => {
   const error = await logs
     .deleteLogGroup({ logGroupName: "g" })
     .catch((e: unknown) => e);
-  expect(error).toBeInstanceOf(AwsError);
+  expect(error).toBeInstanceOf(AwsNotFoundError);
   expect((error as AwsError).cause).toBeInstanceOf(ResourceNotFoundException);
   expect((error as AwsError).code).toBe("ResourceNotFoundException");
   expect(matchError(error, logs.deleteLogGroup)?.kind).toBe("not found");
@@ -244,6 +376,9 @@ test("an error without an answer from AWS is thrown as an AwsNetworkError, with 
     "DeleteLogGroup failed before AWS answered: Could not load credentials",
   );
   expect((error as AwsNetworkError).cause).toBe(thrown);
+  expect((error as AwsNetworkError).status).toBeUndefined();
+  expect((error as AwsNetworkError).code).toBeUndefined();
+  expect(error).toBeInstanceOf(AwsError);
   expect(matchError(error, logs.deleteLogGroup)).toBeUndefined();
   expect(errorMetadata(error)).toEqual({
     provider: "AWS",

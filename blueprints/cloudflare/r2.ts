@@ -1491,10 +1491,13 @@ const method = serviceMethod("r2");
 /**
  * A client of Cloudflare R2. Each method makes one call, as `call` from the
  * package's `transport` module does. A failed call throws its own
- * `CloudflareError` or `CloudflareNetworkError`, with the call's
+ * `CloudflareError`, of the class of the kind of the call's blueprint
+ * error that it matched, such as `CloudflareNotFoundError`, or a
+ * `CloudflareNetworkError` when no answer arrived. The error has the
  * blueprint error, which `matchError` reads, and the details of the call,
  * which `errorMetadata` reads. A call that its signal stops throws the
- * signal's reason as it is.
+ * signal's reason as it is, and one whose token function throws throws that
+ * function's error as it is.
  */
 export class R2 extends CloudflareClient {
   /** `POST /accounts/{account_id}/r2/buckets` */

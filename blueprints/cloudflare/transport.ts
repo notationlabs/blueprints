@@ -1,8 +1,10 @@
-import type {
-  BlueprintError,
-  CallErrorProperties,
-  HttpCallMetadata,
+import {
+  type BlueprintError,
+  type ErrorKind,
+  type HttpCallMetadata,
+  match,
 } from "@notation/blueprints-core";
+import { brandError } from "@notation/blueprints-core/internal";
 
 const BASE_URL = "https://api.cloudflare.com/client/v4";
 
@@ -63,6 +65,18 @@ export interface CallOptions {
    * {@link CloudflareTimeoutError}.
    */
   timeoutMs?: number;
+  /**
+   * The call's blueprint errors. A failed call throws the class of the kind of
+   * the entry that Cloudflare's answer matches, such as
+   * {@link CloudflareNotFoundError}, with the entry as `matched`.
+   */
+  errors?: readonly BlueprintError[];
+  /**
+   * The service of the client whose method makes the call, such as `r2`. An
+   * error of a call that has it has `metadata`, which `errorMetadata` reads,
+   * and `matchError` reads its `matched`.
+   */
+  service?: string;
 }
 
 /** An entry of the `errors` or `messages` list of Cloudflare's answer. */
@@ -91,90 +105,161 @@ function textMessage(status: number, text: string) {
   return short ? trimmed : `HTTP ${status}`;
 }
 
-// The first entry of the answer's `errors`. The answer can be any JSON, so
-// each part of it is checked.
-function firstError(body: unknown) {
-  if (typeof body !== "object" || body === null) return undefined;
-  const errors = (body as { errors?: unknown }).errors;
-  if (!Array.isArray(errors)) return undefined;
-  const first: unknown = errors[0];
-  if (typeof first !== "object" || first === null) return undefined;
-  const { code, message } = first as Record<string, unknown>;
-  return typeof message === "string" ? { code, message } : undefined;
+// The code and message of an answer that failed. The answer can be any JSON,
+// so each part of the first entry of its `errors` is checked.
+function answerOf(status: number, body: unknown) {
+  const errors =
+    typeof body === "object" && body !== null
+      ? (body as { errors?: unknown }).errors
+      : undefined;
+  const first: unknown = Array.isArray(errors) ? errors[0] : undefined;
+  const { code, message } =
+    typeof first === "object" && first !== null
+      ? (first as Record<string, unknown>)
+      : {};
+  if (typeof message === "string") {
+    return { code: code == null ? undefined : String(code), message };
+  }
+  return {
+    code: undefined,
+    message:
+      typeof body === "string" ? textMessage(status, body) : `HTTP ${status}`,
+  };
 }
 
 // The method of a call's name, such as `GET` in `GET /accounts/{account_id}`.
 const methodOf = (call: string) => call.slice(0, call.indexOf(" "));
 
-/**
- * The answer to a call that failed. `call` is the call's name as a blueprint
- * writes it, and `path` is the path that the request was sent to, with the
- * values in place of the names and without the query. `body` is the answer as
- * Cloudflare sent it: the parsed JSON, which is usually an {@link Envelope},
- * or the whole text when the answer isn't JSON. `code` and `message` come from
- * the first entry of the envelope's `errors`. When the answer isn't JSON,
- * `message` is the text when it is at most 200 characters and isn't HTML, and
- * else `HTTP` and the status. Any other answer gives `HTTP` and the status.
- *
- * When a client's method throws the error, `matched` and `metadata` are the
- * call's blueprint error that it matched and the details of the call, which
- * `matchError` and `errorMetadata` read. Each call throws its own error.
- */
-export class CloudflareError
-  extends Error
-  implements CallErrorProperties<HttpCallMetadata>
-{
-  override name = "CloudflareError";
-  readonly code: string | undefined;
-  declare readonly matched?: BlueprintError;
-  declare readonly metadata?: HttpCallMetadata;
+interface CloudflareErrorDetails {
+  call: string;
+  path: string;
+  message: string;
+  status?: number;
+  code?: string;
+  body?: unknown;
+  matched?: BlueprintError;
+  /** The service of the client whose method made the call, such as `r2`. */
+  service?: string;
+}
 
-  constructor(
-    readonly call: string,
-    readonly path: string,
-    readonly status: number,
-    readonly body: unknown,
-  ) {
-    const first = firstError(body);
-    const message =
-      first?.message ??
-      (typeof body === "string" ? textMessage(status, body) : `HTTP ${status}`);
-    super(message);
-    this.code =
-      first === undefined || first.code == null
+/**
+ * A call to Cloudflare's API that failed. Its subclasses say why: the kind of
+ * the call's blueprint error that the answer matched, such as
+ * {@link CloudflareNotFoundError}, or {@link CloudflareNetworkError} when no
+ * answer arrived. A `CloudflareError` itself is an answer that matched no
+ * entry, or an entry of kind `unknown`.
+ *
+ * `call` is the call's name as a blueprint writes it, and `path` is the path
+ * that the request was sent to, with the values in place of the names and
+ * without the query, or the call's path template when the call failed before
+ * the request was sent. `status`, `code` and `body` are absent when no answer
+ * arrived. `body` is the answer as Cloudflare sent it: the parsed JSON, which
+ * is usually an {@link Envelope}, or the whole text when the answer isn't
+ * JSON. `code` and `message` come from the first entry of the envelope's
+ * `errors`. When the answer isn't JSON, `message` is the text when it is at
+ * most 200 characters and isn't HTML, and else `HTTP` and the status. Any
+ * other answer gives `HTTP` and the status.
+ *
+ * `matched` is the call's blueprint error that the answer matched, and
+ * `metadata` the details of the call, which `matchError` and `errorMetadata`
+ * read. A call that a client's method made has `metadata`. Each call throws
+ * its own error.
+ */
+export class CloudflareError extends Error {
+  override name = "CloudflareError";
+  readonly call: string;
+  readonly path: string;
+  readonly status: number | undefined;
+  readonly code: string | undefined;
+  readonly body: unknown;
+  readonly matched: BlueprintError | undefined;
+  readonly metadata: HttpCallMetadata | undefined;
+
+  constructor(details: CloudflareErrorDetails, options?: ErrorOptions) {
+    const { call, path, message, status, code, body, matched, service } =
+      details;
+    super(message, options);
+    this.call = call;
+    this.path = path;
+    this.status = status;
+    this.code = code;
+    this.body = body;
+    this.matched = matched;
+    this.metadata =
+      service === undefined
         ? undefined
-        : String(first.code);
+        : {
+            provider: "Cloudflare",
+            service,
+            call,
+            method: methodOf(call),
+            path,
+            ...(status !== undefined && {
+              status,
+              ...(code !== undefined && { code }),
+            }),
+          };
+    // The same identifier as the client's method, which client.ts gives it.
+    if (service !== undefined)
+      brandError(this, `cloudflare/${service} ${call}`);
   }
+}
+
+/** An answer that matched a blueprint error of kind `not found`. */
+export class CloudflareNotFoundError extends CloudflareError {
+  override name = "CloudflareNotFoundError";
+}
+
+/** An answer that matched a blueprint error of kind `already exists`. */
+export class CloudflareAlreadyExistsError extends CloudflareError {
+  override name = "CloudflareAlreadyExistsError";
+}
+
+/**
+ * An answer that matched a blueprint error of kind `refused`: the resource
+ * isn't in a state that allows the call.
+ */
+export class CloudflarePreconditionError extends CloudflareError {
+  override name = "CloudflarePreconditionError";
+}
+
+/**
+ * An answer that matched a blueprint error of kind `retry`: the same call can
+ * succeed later.
+ */
+export class CloudflareUnavailableError extends CloudflareError {
+  override name = "CloudflareUnavailableError";
+}
+
+/** An answer that matched a blueprint error of kind `quota`. */
+export class CloudflareQuotaExceededError extends CloudflareError {
+  override name = "CloudflareQuotaExceededError";
+}
+
+/**
+ * An answer that matched a blueprint error of kind `invalid input`, or a call
+ * whose path values can't be sent, which throws before the request.
+ */
+export class CloudflareInvalidInputError extends CloudflareError {
+  override name = "CloudflareInvalidInputError";
+}
+
+/**
+ * An answer that matched a blueprint error of kind `permission`, or a call
+ * without a token, which throws before the request.
+ */
+export class CloudflarePermissionError extends CloudflareError {
+  override name = "CloudflarePermissionError";
 }
 
 /**
  * A request that failed before Cloudflare's answer arrived, such as when the
  * connection failed or was cut. The request may or may not have reached
- * Cloudflare, so a call that changes something may have changed it. `call`
- * and `path` are as in {@link CloudflareError}. `cause` is the error that
- * fetch threw.
- *
- * A client's method also throws it for an error from before the request was
- * sent, such as when the token function throws, with the call's path
- * template as `path` and the error as `cause`. Such a request didn't reach
- * Cloudflare. `matched` and `metadata` are as in {@link CloudflareError}.
+ * Cloudflare, so a call that changes something may have changed it. `cause`
+ * is the error that fetch threw.
  */
-export class CloudflareNetworkError
-  extends Error
-  implements CallErrorProperties<HttpCallMetadata>
-{
+export class CloudflareNetworkError extends CloudflareError {
   override name = "CloudflareNetworkError";
-  declare readonly matched?: BlueprintError;
-  declare readonly metadata?: HttpCallMetadata;
-
-  constructor(
-    readonly call: string,
-    readonly path: string,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-  }
 }
 
 /**
@@ -184,39 +269,75 @@ export class CloudflareNetworkError
  */
 export class CloudflareTimeoutError extends CloudflareNetworkError {
   override name = "CloudflareTimeoutError";
+  readonly timeoutMs: number;
 
   constructor(
-    call: string,
-    path: string,
-    readonly timeoutMs: number,
-    options?: { cause?: unknown },
+    details: CloudflareErrorDetails & { timeoutMs: number },
+    options?: ErrorOptions,
   ) {
-    const request = `${methodOf(call)} ${path}`;
-    super(
-      call,
-      path,
-      `${request} had no answer after ${timeoutMs} ms`,
-      options,
-    );
+    super(details, options);
+    this.timeoutMs = details.timeoutMs;
   }
 }
+
+// The class of an answer that matched an entry of each kind.
+const kindClasses: Record<ErrorKind, typeof CloudflareError> = {
+  "not found": CloudflareNotFoundError,
+  "already exists": CloudflareAlreadyExistsError,
+  refused: CloudflarePreconditionError,
+  retry: CloudflareUnavailableError,
+  quota: CloudflareQuotaExceededError,
+  "invalid input": CloudflareInvalidInputError,
+  permission: CloudflarePermissionError,
+  unknown: CloudflareError,
+};
 
 function env(name: string): string | undefined {
   return (globalThis as any).process?.env?.[name];
 }
 
-function url(name: string, request: CallRequest, baseUrl: string) {
-  const match = /^([A-Z]+) (\/\S*)$/.exec(name);
-  if (!match) throw new Error(`Not a REST call: ${name}`);
-  const path = match[2]!.replace(/\{([^}]+)\}/g, (_, param: string) => {
+// The error of a call that failed before its request was sent. `path` is the
+// call's path template, since no values were put in it.
+function unsent(
+  Class: typeof CloudflareError,
+  name: string,
+  path: string,
+  message: string,
+  options: CallOptions,
+) {
+  return new Class({ call: name, path, message, service: options.service });
+}
+
+function url(name: string, request: CallRequest, options: CallOptions) {
+  const parts = /^([A-Z]+) (\/\S*)$/.exec(name);
+  if (!parts) {
+    const message = `Not a REST call: ${name}`;
+    throw unsent(CloudflareInvalidInputError, name, name, message, options);
+  }
+  const template = parts[2]!;
+  const path = template.replace(/\{([^}]+)\}/g, (_, param: string) => {
     const value = request.path?.[param];
-    if (value === undefined) throw new Error(`${name} needs ${param}`);
+    if (value === undefined) {
+      const message = `${name} needs ${param}`;
+      throw unsent(
+        CloudflareInvalidInputError,
+        name,
+        template,
+        message,
+        options,
+      );
+    }
     const text = String(value);
     // An empty segment makes another path, such as the list call in place of
     // a get. The URL resolves `.` and `..` away.
     if (text === "" || text === "." || text === "..") {
-      throw new Error(
-        `${name} can't send ${JSON.stringify(text)} as ${param}. A path value can't be empty, "." or "..".`,
+      const message = `${name} can't send ${JSON.stringify(text)} as ${param}. A path value can't be empty, "." or "..".`;
+      throw unsent(
+        CloudflareInvalidInputError,
+        name,
+        template,
+        message,
+        options,
       );
     }
     return encodeURIComponent(text);
@@ -229,7 +350,8 @@ function url(name: string, request: CallRequest, baseUrl: string) {
     }
   }
   const search = query.size > 0 ? `?${query}` : "";
-  return { method: match[1]!, path, href: `${baseUrl}${path}${search}` };
+  const href = `${options.baseUrl ?? BASE_URL}${path}${search}`;
+  return { method: parts[1]!, template, path, href };
 }
 
 // The caller's headers replace the defaults. Header names ignore case, so a
@@ -254,11 +376,15 @@ function retryAfter(header: string | null) {
 
 // A token from the options is used as it is, so an empty one sends no
 // Authorization header. Only an empty or unset environment variable is a
-// missing token.
-function token(options: CallOptions) {
+// missing token. The blueprints model Cloudflare's answer to a bad token as
+// `permission`, so a missing one is a permission error too.
+function token(name: string, template: string, options: CallOptions) {
   if (options.token !== undefined) return options.token;
   const token = env("CLOUDFLARE_API_TOKEN");
-  if (!token) throw new Error("No Cloudflare API token");
+  if (!token) {
+    const message = "No Cloudflare API token";
+    throw unsent(CloudflarePermissionError, name, template, message, options);
+  }
   return token;
 }
 
@@ -283,14 +409,19 @@ async function send(
     return { response, text: await response.text() };
   } catch (error) {
     if (options.signal?.aborted) throw options.signal.reason;
+    const request = `${methodOf(name)} ${path}`;
+    const { service } = options;
     if (timeout.aborted) {
-      throw new CloudflareTimeoutError(name, path, timeoutMs, { cause: error });
+      const message = `${request} had no answer after ${timeoutMs} ms`;
+      throw new CloudflareTimeoutError(
+        { call: name, path, message, service, timeoutMs },
+        { cause: error },
+      );
     }
     const reason = error instanceof Error ? error.message : String(error);
+    const message = `${request} failed before Cloudflare answered: ${reason}`;
     throw new CloudflareNetworkError(
-      name,
-      path,
-      `${methodOf(name)} ${path} failed before Cloudflare answered: ${reason}`,
+      { call: name, path, message, service },
       { cause: error },
     );
   }
@@ -302,11 +433,18 @@ async function send(
  * answer, the text when the answer isn't JSON, or undefined when the answer is
  * empty.
  *
- * Throws a {@link CloudflareError} when the status isn't 2xx or the answer's
- * `success` is false. Throws a {@link CloudflareNetworkError} when a request
- * fails before the answer arrives, and a {@link CloudflareTimeoutError} when a
- * request takes longer than `timeoutMs`. In both cases the request may have
- * reached Cloudflare. When `signal` aborts, it throws the signal's reason.
+ * A failed call throws a {@link CloudflareError}. When the status isn't 2xx
+ * or the answer's `success` is false, the error's class is that of the kind
+ * of the entry of `errors` that the answer matches, such as
+ * {@link CloudflareNotFoundError}, or `CloudflareError` itself when it
+ * matches none. It throws a
+ * {@link CloudflareNetworkError} when a request fails before the answer
+ * arrives, and a {@link CloudflareTimeoutError} when a request takes longer
+ * than `timeoutMs`. In both cases the request may have reached Cloudflare.
+ * Throws a {@link CloudflareInvalidInputError} before the request when a path
+ * value is missing, empty, `.` or `..`, and a
+ * {@link CloudflarePermissionError} when there is no token. When `signal`
+ * aborts, it throws the signal's reason.
  *
  * After a 429 it waits for `retry-after`, or 5 seconds when that isn't a
  * number of seconds, and calls again. It waits 60 seconds at most, and throws
@@ -318,14 +456,10 @@ export async function call<Output = Envelope>(
   options: CallOptions = {},
 ): Promise<Output> {
   options.signal?.throwIfAborted();
-  const { method, path, href } = url(
-    name,
-    request,
-    options.baseUrl ?? BASE_URL,
-  );
+  const { method, template, path, href } = url(name, request, options);
   const init: RequestInit = {
     method,
-    headers: headers(request, token(options)),
+    headers: headers(request, token(name, template, options)),
     body:
       request.raw ??
       (request.body === undefined ? undefined : JSON.stringify(request.body)),
@@ -348,7 +482,20 @@ export async function call<Output = Envelope>(
       body !== null &&
       (body as { success?: unknown }).success === false;
     if (!response.ok || refused) {
-      throw new CloudflareError(name, path, response.status, body);
+      const { status } = response;
+      const { code, message } = answerOf(status, body);
+      const matched = match(options.errors ?? [], { code, status, message });
+      const Class = kindClasses[matched?.kind ?? "unknown"];
+      throw new Class({
+        call: name,
+        path,
+        status,
+        code,
+        body,
+        message,
+        matched,
+        service: options.service,
+      });
     }
     return (text === "" ? undefined : body) as Output;
   }

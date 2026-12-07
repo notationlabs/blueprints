@@ -1,9 +1,13 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { errorMetadata, matchError } from "@notation/blueprints-core";
 import { R2 } from "../blueprints/cloudflare/r2.ts";
 import {
   call,
   CloudflareError,
+  CloudflareInvalidInputError,
   CloudflareNetworkError,
+  CloudflareNotFoundError,
+  CloudflarePermissionError,
   CloudflareTimeoutError,
 } from "../blueprints/cloudflare/transport.ts";
 
@@ -81,12 +85,29 @@ test.each(["", ".", ".."])(
       { path: { account_id: "a", bucket_name: value } },
       { token: "t" },
     ).catch((e) => e);
+    expect(error).toBeInstanceOf(CloudflareInvalidInputError);
+    expect(error.path).toBe("/accounts/{account_id}/r2/buckets/{bucket_name}");
     expect(error.message).toBe(
       `${name} can't send ${JSON.stringify(value)} as bucket_name. A path value can't be empty, "." or "..".`,
     );
     expect(fetch).not.toHaveBeenCalled();
   },
 );
+
+test("a missing path value, or a name that isn't a REST call, throws a CloudflareInvalidInputError before the request", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const missing = await call("GET /zones/{zone_id}", {}, { token: "t" }).catch(
+    (e) => e,
+  );
+  expect(missing).toBeInstanceOf(CloudflareInvalidInputError);
+  expect(missing.message).toBe("GET /zones/{zone_id} needs zone_id");
+  expect(missing.path).toBe("/zones/{zone_id}");
+  const name = await call("zones", {}, { token: "t" }).catch((e) => e);
+  expect(name).toBeInstanceOf(CloudflareInvalidInputError);
+  expect(name.message).toBe("Not a REST call: zones");
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 test("a path value that has dots and other text is sent", async () => {
   const fetch = vi.fn(async () => new Response('{"success":true}'));
@@ -181,7 +202,9 @@ test("a request that fails on the network throws a CloudflareNetworkError with f
   const error = await call("POST /x", {}, { token: "t" }).catch((e) => e);
   expect(error).toBeInstanceOf(CloudflareNetworkError);
   expect(error).not.toBeInstanceOf(CloudflareTimeoutError);
-  expect(error).not.toBeInstanceOf(CloudflareError);
+  expect(error).toBeInstanceOf(CloudflareError);
+  expect(error.status).toBeUndefined();
+  expect(error.matched).toBeUndefined();
   expect(error.call).toBe("POST /x");
   expect(error.cause).toBe(cause);
   expect(error.message).toBe(
@@ -317,9 +340,14 @@ test("an empty or unset token in the environment is a missing token", async () =
   vi.stubGlobal("fetch", fetch);
   vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
   try {
-    await expect(call("GET /")).rejects.toThrow("No Cloudflare API token");
-    vi.stubEnv("CLOUDFLARE_API_TOKEN", undefined);
-    await expect(call("GET /")).rejects.toThrow("No Cloudflare API token");
+    for (const token of ["", undefined]) {
+      vi.stubEnv("CLOUDFLARE_API_TOKEN", token);
+      const error = await call("GET /x").catch((e) => e);
+      expect(error).toBeInstanceOf(CloudflarePermissionError);
+      expect(error.message).toBe("No Cloudflare API token");
+      expect(error.path).toBe("/x");
+      expect(error.status).toBeUndefined();
+    }
   } finally {
     vi.unstubAllEnvs();
   }
@@ -343,4 +371,82 @@ test("an empty token from the options sends no Authorization header", async () =
   ][]) {
     expect(new Headers(init.headers).has("authorization")).toBe(false);
   }
+});
+
+const notFound = {
+  kind: "not found",
+  code: "10006",
+  status: 404,
+  message: "No bucket",
+} as const;
+
+test("an answer that matches an entry of the call's errors throws the class of its kind, with the entry", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        '{"success":false,"errors":[{"code":10006,"message":"No bucket"}]}',
+        { status: 404 },
+      ),
+  );
+  const error = await call(
+    "GET /",
+    {},
+    { token: "t", errors: [notFound] },
+  ).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareNotFoundError);
+  expect(error.matched).toEqual(notFound);
+  // Without a service, no client's method made the call.
+  expect(error.metadata).toBeUndefined();
+  expect(matchError(error)).toBeUndefined();
+  expect(errorMetadata(error)).toBeUndefined();
+});
+
+test("an answer that matches an entry of kind unknown, or none, throws a CloudflareError itself", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response('{"success":false,"errors":[{"code":1,"message":"Odd"}]}', {
+        status: 500,
+      }),
+  );
+  const entry = { kind: "unknown", code: "1" } as const;
+  for (const errors of [[entry], [notFound], undefined]) {
+    const error = await call("GET /", {}, { token: "t", errors }).catch(
+      (e) => e,
+    );
+    expect(Object.getPrototypeOf(error)).toBe(CloudflareError.prototype);
+    expect(error.name).toBe("CloudflareError");
+    expect(error.matched).toEqual(errors?.[0] === entry ? entry : undefined);
+  }
+});
+
+test("a call with a service gives its error the metadata and identifier of the client's method", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        '{"success":false,"errors":[{"code":10006,"message":"No bucket"}]}',
+        { status: 404 },
+      ),
+  );
+  const name = "GET /accounts/{account_id}/r2/buckets/{bucket_name}";
+  const error = await call(
+    name,
+    { path: { account_id: "a", bucket_name: "b" } },
+    { token: "t", errors: [notFound], service: "r2" },
+  ).catch((e) => e);
+  const metadata = {
+    provider: "Cloudflare",
+    service: "r2",
+    call: name,
+    method: "GET",
+    path: "/accounts/a/r2/buckets/b",
+    status: 404,
+    code: "10006",
+  };
+  expect(error.metadata).toEqual(metadata);
+  expect(errorMetadata(error)).toEqual(metadata);
+  expect(matchError(error, new R2().getBucket)).toEqual(notFound);
+  expect(matchError(error, new R2().deleteBucket)).toBeUndefined();
 });

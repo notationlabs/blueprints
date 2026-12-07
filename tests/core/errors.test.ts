@@ -2,14 +2,11 @@ import { expect, expectTypeOf, test } from "vitest";
 import {
   type BlueprintError,
   type ClientMethod,
+  type ErrorMetadata,
   errorMetadata,
   matchError,
 } from "@notation/blueprints-core";
-import {
-  type CallDetails,
-  type CallFailure,
-  clientMethod,
-} from "@notation/blueprints-core/internal";
+import { brandError, clientMethod } from "@notation/blueprints-core/internal";
 
 const notFound = {
   kind: "not found",
@@ -32,58 +29,23 @@ const logErrors = [busy] as const;
 
 type Bucket = { name: string };
 
-const noDetails = (): CallDetails => ({
-  provider: "AWS",
-  service: "test",
-  call: "x",
-  command: "xCommand",
-});
+const DELETE = "cloudflare/r2 DELETE /buckets/{name}";
 
-// A provider's error, which carries its code and status as the providers'
-// errors do.
+// A provider's error, which gives itself the identifier of its call in its
+// constructor, as the providers' errors do.
 class ProviderError extends Error {
   constructor(
+    call: string,
     message: string,
-    readonly status?: number,
-    readonly code?: string,
+    readonly matched?: BlueprintError,
+    readonly metadata?: ErrorMetadata,
   ) {
     super(message);
+    brandError(this, call);
   }
 }
 
-// Gives what a call threw in place of itself, as a provider's client gives a
-// new error for each call.
-const wrap =
-  (details: () => CallDetails) =>
-  (error: unknown): CallFailure => ({
-    error: new ProviderError(
-      error instanceof Error ? error.message : String(error),
-      (error as { status?: number }).status,
-      (error as { code?: string }).code,
-    ),
-    details: details(),
-  });
-
-const deleteBucket = clientMethod(
-  "cloudflare/r2 DELETE /buckets/{name}",
-  deleteErrors,
-  async (_input: Bucket) => {},
-  wrap(noDetails),
-);
-const createBucket = clientMethod(
-  "cloudflare/r2 POST /buckets",
-  createErrors,
-  async (input: Bucket) => input,
-  wrap(noDetails),
-);
-const createLogGroup = clientMethod(
-  "aws/cloudwatch-logs CreateLogGroup",
-  logErrors,
-  async (_input: { logGroupName: string }): Promise<{}> => ({}),
-  wrap(noDetails),
-);
-
-const http = (call: string): CallDetails => ({
+const http = (call: string): ErrorMetadata => ({
   provider: "Cloudflare",
   service: "r2",
   call,
@@ -91,121 +53,73 @@ const http = (call: string): CallDetails => ({
   path: "/buckets/b",
 });
 
-// Throws `error` from a client method of `call` whose `fail` gives it as the
-// error to throw, with `details`, and returns what the method threw.
-async function fail(
-  error: object,
-  call: string,
-  entries: readonly BlueprintError[],
-  details: CallDetails,
-) {
-  const method = clientMethod(
-    call,
-    entries,
-    async () => {
-      throw error;
-    },
-    () => ({ error, details }),
-  );
-  return method(undefined).catch((e: unknown) => e);
-}
+const deleteBucket = clientMethod<
+  Bucket,
+  void,
+  (typeof deleteErrors)[number],
+  unknown
+>(DELETE, async () => {});
+const createBucket = clientMethod<
+  Bucket,
+  Bucket,
+  (typeof createErrors)[number],
+  unknown
+>("cloudflare/r2 POST /buckets", async (input) => input);
+const createLogGroup = clientMethod<
+  { logGroupName: string },
+  {},
+  (typeof logErrors)[number],
+  unknown
+>("aws/cloudwatch-logs CreateLogGroup", async () => ({}));
 
-test("a method throws the error that fail gives, with its blueprint error and metadata, and keeps its class, message and properties", async () => {
-  const thrown = new Error("thrown");
-  const given = new ProviderError(
-    "The bucket you tried to delete (b) is not empty.",
-    409,
-    "10008",
-  );
-  const method = clientMethod(
-    "cloudflare/r2 DELETE /buckets/{name}",
-    deleteErrors,
-    async () => {
-      throw thrown;
-    },
-    (error) => {
-      expect(error).toBe(thrown);
-      return { error: given, details: http("DELETE /buckets/{name}") };
-    },
-  );
-  const error = await method(undefined).catch((e: unknown) => e);
-  expect(error).toBe(given);
-  expect(error).toBeInstanceOf(ProviderError);
-  expect(given.message).toBe(
-    "The bucket you tried to delete (b) is not empty.",
-  );
-  expect(Object.keys(given)).toEqual(["status", "code", "matched", "metadata"]);
-  expect(Object.getOwnPropertySymbols(given)).toEqual([]);
-  expect(matchError(given)).toEqual(notEmpty);
-  expect(matchError(given, method)).toEqual(notEmpty);
-  expect(errorMetadata(given)).toEqual({
-    ...http("DELETE /buckets/{name}"),
-    status: 409,
-    code: "10008",
-  });
-  // The thrown error is left as it was.
-  expect(Object.keys(thrown)).toEqual([]);
-  expect(matchError(thrown)).toBeUndefined();
-});
-
-test("a method throws the error as it is when fail gives nothing", async () => {
+test("a method throws what its run throws, as it is", async () => {
   const reason = Object.freeze(new Error("stopped"));
-  const method = clientMethod(
-    "x",
-    deleteErrors,
-    async () => {
-      throw reason;
-    },
-    () => undefined,
-  );
+  const method = clientMethod(DELETE, async () => {
+    throw reason;
+  });
   await expect(method(undefined)).rejects.toBe(reason);
   expect(matchError(reason)).toBeUndefined();
   expect(errorMetadata(reason)).toBeUndefined();
 });
 
-test("calls that reject with the same error each throw their own, with their own call", async () => {
-  // A memoized credentials provider, say, rejects every call with one error.
-  const shared = new Error("Could not load credentials");
-  const run = async () => {
-    throw shared;
-  };
-  const details = (call: string) => () => http(call);
-  const getBucket = clientMethod(
-    "cloudflare/r2 GET /buckets/{name}",
-    deleteErrors,
-    run,
-    wrap(details("GET /buckets/{name}")),
-  );
-  const removeBucket = clientMethod(
-    "cloudflare/r2 DELETE /buckets/{name}",
-    deleteErrors,
-    run,
-    wrap(details("DELETE /buckets/{name}")),
-  );
-  const [got, removed] = await Promise.all([
-    getBucket(undefined).catch((e: unknown) => e),
-    removeBucket(undefined).catch((e: unknown) => e),
-  ]);
-  expect(got).not.toBe(removed);
-  expect(errorMetadata(got)?.call).toBe("GET /buckets/{name}");
-  expect(errorMetadata(removed)?.call).toBe("DELETE /buckets/{name}");
-  expect(matchError(got, removeBucket)).toBeUndefined();
-  expect(matchError(removed, getBucket)).toBeUndefined();
+test("a method rejects with an error that its run throws before it returns a promise", async () => {
+  const thrown = new Error("No token");
+  const method = clientMethod(DELETE, () => {
+    throw thrown;
+  });
+  const result = method(undefined);
+  expect(result).toBeInstanceOf(Promise);
+  await expect(result).rejects.toBe(thrown);
 });
 
-test("a method fails when fail gives an error that another call threw", async () => {
-  const error = new ProviderError("Not found", 404, "10006");
-  const details = http("DELETE /buckets/{name}");
-  await fail(error, "a", deleteErrors, details);
-  const again = await fail(error, "b", deleteErrors, details);
-  expect(again).toBeInstanceOf(TypeError);
+test("a method passes its input and options to its run", async () => {
+  const method = clientMethod(
+    DELETE,
+    async (input: number, options?: string) => [input, options],
+  );
+  expect(await method(1, "o")).toEqual([1, "o"]);
 });
 
-test("an error that matched no blueprint error has no match, but has metadata", async () => {
-  const error = await fail(
-    new ProviderError("Internal error", 500, "1"),
-    "cloudflare/r2 DELETE /buckets/{name}",
-    deleteErrors,
+test("an error's call identifier isn't one of its keys", () => {
+  const error = new ProviderError(DELETE, "x", notFound, http("GET /"));
+  expect(Object.keys(error)).toEqual(["matched", "metadata"]);
+  expect(Object.getOwnPropertySymbols(error)).toEqual([]);
+  expect(JSON.stringify(error)).not.toContain("blueprints-core");
+});
+
+test("an error of a provider gives its blueprint error and metadata", () => {
+  const metadata = { ...http("DELETE /buckets/{name}"), status: 409 };
+  const error = new ProviderError(DELETE, "x", notEmpty, metadata);
+  expect(matchError(error)).toEqual(notEmpty);
+  expect(matchError(error, deleteBucket)).toEqual(notEmpty);
+  expect(errorMetadata(error)).toEqual(metadata);
+});
+
+test("an error that matched no blueprint error has no match, but has metadata", () => {
+  const error = new ProviderError(
+    DELETE,
+    "Internal error",
+    undefined,
     http("DELETE /buckets/{name}"),
   );
   expect(matchError(error)).toBeUndefined();
@@ -213,13 +127,8 @@ test("an error that matched no blueprint error has no match, but has metadata", 
   expect(errorMetadata(error)?.call).toBe("DELETE /buckets/{name}");
 });
 
-test("matchError with a call reads only that call's errors", async () => {
-  const error = await fail(
-    new ProviderError("The specified bucket does not exist.", 404, "10006"),
-    "cloudflare/r2 DELETE /buckets/{name}",
-    deleteErrors,
-    http("DELETE /buckets/{name}"),
-  );
+test("matchError with a call reads only that call's errors", () => {
+  const error = new ProviderError(DELETE, "x", notFound);
   expect(matchError(error, deleteBucket)).toEqual(notFound);
   expect(matchError(error, createBucket)).toBeUndefined();
   expect(matchError(error, [createBucket, deleteBucket])).toEqual(notFound);
@@ -231,7 +140,7 @@ test("a client method's brand isn't one of its keys", () => {
   expect({ ...deleteBucket }).toEqual({});
 });
 
-test("an error that no client's method threw matches nothing", () => {
+test("an error without a call identifier matches nothing", () => {
   const error = Object.assign(
     new Error("The specified bucket does not exist."),
     {
@@ -244,6 +153,15 @@ test("an error that no client's method threw matches nothing", () => {
   expect(matchError(error)).toBeUndefined();
   expect(matchError(error, deleteBucket)).toBeUndefined();
   expect(errorMetadata(error)).toBeUndefined();
+});
+
+test("an error with the identifier under the key of a method's brand matches nothing", () => {
+  const error = Object.defineProperties(new Error("x"), {
+    matched: { value: notFound, enumerable: true },
+    "@notation/blueprints-core/call/v1": { value: DELETE },
+  });
+  expect(matchError(error)).toBeUndefined();
+  expect(matchError(error, deleteBucket)).toBeUndefined();
 });
 
 test("matchError narrows to the errors of the calls it is given", () => {
@@ -297,26 +215,13 @@ test("matchError accepts and narrows the client method of another copy of the pa
   >();
 });
 
-test("errorMetadata follows the chain of causes of a wrapped error", async () => {
-  const details = http("DELETE /buckets/{name}");
-  const original = await fail(
-    new ProviderError(
-      "The bucket you tried to delete (b) is not empty.",
-      409,
-      "10008",
-    ),
-    "cloudflare/r2 DELETE /buckets/{name}",
-    deleteErrors,
-    details,
-  );
+test("errorMetadata follows the chain of causes of a wrapped error", () => {
+  const metadata = { ...http("DELETE /buckets/{name}"), status: 409 };
+  const original = new ProviderError(DELETE, "x", notEmpty, metadata);
   const wrapped = new Error("Empty the bucket first", {
     cause: new Error("Can't delete", { cause: original }),
   });
-  expect(errorMetadata(wrapped)).toEqual({
-    ...details,
-    status: 409,
-    code: "10008",
-  });
+  expect(errorMetadata(wrapped)).toEqual(metadata);
   // matchError reads only the error it is given.
   expect(matchError(wrapped)).toBeUndefined();
 });
@@ -328,25 +233,12 @@ test("errorMetadata stops at a cycle of causes", () => {
   expect(errorMetadata(a)).toBeUndefined();
 });
 
-test("an error without a status has metadata without its code", async () => {
-  const details = http("GET /");
-  const error = await fail(
-    new ProviderError("socket hang up", undefined, "ECONNRESET"),
-    "x",
-    deleteErrors,
-    details,
-  );
-  expect(errorMetadata(error)).toEqual(details);
-});
-
 test("an error that a method of another copy of the package threw is read", () => {
   const metadata = http("GET /");
   const error = Object.defineProperties(new Error("x"), {
     matched: { value: notFound, enumerable: true },
     metadata: { value: metadata, enumerable: true },
-    "@notation/blueprints-core/call/v1": {
-      value: "cloudflare/r2 DELETE /buckets/{name}",
-    },
+    "@notation/blueprints-core/error/v1": { value: DELETE },
   });
   expect(matchError(error)).toEqual(notFound);
   expect(matchError(error, deleteBucket)).toEqual(notFound);
