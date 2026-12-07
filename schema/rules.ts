@@ -90,10 +90,15 @@ export function withRules<T extends z.ZodType>(
       },
       // zod skips a refinement once the value has an issue, which would hide
       // a broken rule until the other issues are fixed. A JSON schema
-      // validator reports both. The rules are checked on any object, since
-      // `holds` takes any value, but not on a value of another type, which
-      // would only break rules such as `oneOf` over required keys.
-      { when: ({ value }) => isObject(value) },
+      // validator reports both. The rules are checked on any value of the
+      // schema's own type, list or object, since on a value of another type
+      // they would only break, as `oneOf` over required keys does.
+      {
+        when: ({ value }) =>
+          schema._zod.def.type === "array"
+            ? Array.isArray(value)
+            : isObject(value),
+      },
     )
     .meta(meta);
   rulesOf.set(ruled, rules);
