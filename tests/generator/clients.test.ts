@@ -367,7 +367,14 @@ test("an AWS service's client has a camelCase method for each call, which sends 
   expect(check(a, [a])).toEqual([]);
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
-  const source = generated.get("blueprints/aws/fixture.ts")!;
+  const source = generated.get("blueprints/aws/fixture/index.ts")!;
+  // The client is the root module of the service's package, beside a copy of
+  // the AWS clients' shared module.
+  expect(source).toContain('export * from "@notation/blueprints-core";');
+  expect(source).toContain('from "./client.ts";');
+  expect(generated.get("blueprints/aws/fixture/client.ts")).toContain(
+    "export class AwsClient",
+  );
   expect(source.replace(/\s+/g, " ")).toContain(
     'import { FixtureThingsClient, DescribeThingsCommand, } from "@aws-sdk/client-fixture-things";',
   );
@@ -406,7 +413,7 @@ test("a request member is required when the field's required names the call, eve
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
   const source = generated
-    .get("blueprints/aws/fixture.ts")!
+    .get("blueprints/aws/fixture/index.ts")!
     .replace(/\s+/g, " ");
   expect(source).toContain(
     "type DeleteThingInput = { thingId: string; reason: string; note?: string; };",
@@ -543,7 +550,7 @@ test("an AWS call's unmapped list of objects has the members that its sends give
   const { generated, failed } = await clients([file(a)]);
   expect(failed).toEqual(new Map());
   expect(
-    generated.get("blueprints/aws/fixture.ts")!.replace(/\s+/g, " "),
+    generated.get("blueprints/aws/fixture/index.ts")!.replace(/\s+/g, " "),
   ).toContain(
     "type DescribeThingsInput = { filters?: Array<{ key: string; values?: Array<string> }>; owner: { id?: string }; };",
   );
@@ -613,7 +620,7 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
   ]);
 });
 
-const AWS_SERVICE = "blueprints/aws/fixture.ts";
+const AWS_SERVICE = "blueprints/aws/fixture/index.ts";
 
 // What `pok check` and the client generator say about a DescribeThings call
 // with these sends and returns.

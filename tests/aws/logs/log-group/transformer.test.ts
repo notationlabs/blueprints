@@ -12,7 +12,7 @@ import {
   standardOnly,
   withoutMetadata,
 } from "./helpers.ts";
-import type { PutTransformerInput } from "../../../../blueprints/aws/logs.ts";
+import type { PutTransformerInput } from "../../../../blueprints/aws/logs/index.ts";
 
 type Processor = PutTransformerInput["transformerConfig"][number];
 

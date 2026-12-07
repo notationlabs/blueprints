@@ -1,10 +1,16 @@
 import { defineTask } from "@pokit/core";
 import { checkBlueprints } from "../lib/checks/index.ts";
+import { listBlueprintFiles } from "../lib/files/blueprints.ts";
 import { SCHEMA } from "../lib/files/schema.ts";
 
 export const validateBlueprintsTask = defineTask({
   label: "Validate the blueprints against the schema",
-  exec: `pnpm exec ajv validate --spec=draft2020 --strict=false -s ${SCHEMA} -d 'blueprints/*/*/*.json'`,
+  // An AWS service's package has its package files beside its blueprints, so
+  // the task names each blueprint in place of a glob.
+  exec: () =>
+    `pnpm exec ajv validate --spec=draft2020 --strict=false -s ${SCHEMA} ${listBlueprintFiles()
+      .map((file) => `-d ${file}`)
+      .join(" ")}`,
 });
 
 export const checkBlueprintsTask = defineTask({

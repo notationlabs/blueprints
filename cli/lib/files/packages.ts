@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { readJson } from "../../utils/json.ts";
 
@@ -7,8 +8,21 @@ type PackageJson = {
   dependencies?: Record<string, string>;
 };
 
-const readPackage = (dir: string): PackageJson =>
+export const readPackage = (dir: string): PackageJson =>
   readJson(path.join(dir, "package.json"));
+
+/**
+ * The directories of the provider packages, such as `blueprints/cloudflare`,
+ * and of the AWS packages, one for each service, such as `blueprints/aws/logs`.
+ */
+export function providerPackageDirs() {
+  return fs
+    .globSync(["blueprints/*/package.json", "blueprints/*/*/package.json"], {
+      exclude: ["blueprints/**/node_modules/**"],
+    })
+    .map((file) => path.dirname(file))
+    .sort();
+}
 
 /**
  * The package in `dir`, and the name and version of each workspace package

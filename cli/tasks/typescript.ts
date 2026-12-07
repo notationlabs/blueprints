@@ -1,4 +1,5 @@
 import { defineTask } from "@pokit/core";
+import { providerPackageDirs } from "../lib/files/packages.ts";
 
 export const typecheckTask = defineTask({
   label: "Typecheck",
@@ -11,10 +12,10 @@ export const typecheckTask = defineTask({
 // `@notation/blueprints-core` from its build, as their own builds do.
 export const typecheckPackageTask = defineTask({
   label: "Typecheck the packages",
-  exec: [
-    "pnpm exec tsc -p core --noEmit",
-    "pnpm --filter @notation/blueprints-core build",
-    "pnpm exec tsc -p blueprints/cloudflare --noEmit",
-    "pnpm exec tsc -p blueprints/aws --noEmit",
-  ].join(" && "),
+  exec: () =>
+    [
+      "pnpm exec tsc -p core --noEmit",
+      "pnpm --filter @notation/blueprints-core build",
+      ...providerPackageDirs().map((dir) => `pnpm exec tsc -p ${dir} --noEmit`),
+    ].join(" && "),
 });

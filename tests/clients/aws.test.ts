@@ -31,7 +31,7 @@ import type {
 } from "@aws-sdk/client-cloudwatch-logs";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { errorMetadata, matchError } from "@notation/blueprints-core";
-import { CloudWatchLogs } from "../../blueprints/aws/logs.ts";
+import { CloudWatchLogs } from "../../blueprints/aws/logs/index.ts";
 import type {
   CreateLogGroupInput,
   DescribeLogGroupsInput,
@@ -58,7 +58,7 @@ import type {
   PutResourcePolicyInput,
   DescribeResourcePoliciesInput,
   DeleteResourcePolicyInput,
-} from "../../blueprints/aws/logs.ts";
+} from "../../blueprints/aws/logs/index.ts";
 
 // An error as the AWS SDK throws it: its code in `name`, and its status in
 // `$metadata`.

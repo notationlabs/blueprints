@@ -13,7 +13,7 @@ import {
 import type {
   CreateLogGroupInput,
   TagResourceInput,
-} from "../../../../blueprints/aws/logs.ts";
+} from "../../../../blueprints/aws/logs/index.ts";
 
 const names: string[] = [];
 afterAll(async () => {

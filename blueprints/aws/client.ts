@@ -3,8 +3,10 @@
 // service that it builds from its options, and makes each of its methods with
 // the `method` of `serviceMethod`.
 //
-// The package's build bundles the AWS SDK. Nothing here names the SDK's
-// types, so that the package's declarations don't depend on it.
+// Each AWS service is its own package, such as `@notation/blueprints-aws-logs`
+// in `blueprints/aws/logs`, and `pok generate` copies this module into each
+// one as `client.ts`. Nothing here names the SDK's types, so that the
+// packages' declarations don't depend on the SDK's.
 
 import type { BlueprintError } from "@notation/blueprints-core";
 import { clientMethod } from "@notation/blueprints-core/internal";
@@ -25,6 +27,12 @@ export interface ClientOptions {
    * profile's region in the shared config files, by default.
    */
   region?: string;
+  /**
+   * The profile of the shared config and credentials files that the region and
+   * credentials are read from. `AWS_PROFILE` from the environment, or
+   * `default`, by default. Only Node has the files.
+   */
+  profile?: string;
   /**
    * The credentials, or a function that gives them. The SDK's default chain,
    * which reads the environment, the shared config files, SSO, and the

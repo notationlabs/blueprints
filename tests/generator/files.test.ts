@@ -8,7 +8,7 @@ const cwd = process.cwd();
 
 afterEach(() => process.chdir(cwd));
 
-test("a JSON file in blueprints at another depth than a blueprint's is misplaced, and the providers' package files aren't", () => {
+test("a JSON file in blueprints at another depth than a blueprint's is misplaced, and the packages' files aren't", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-files-"));
   const files = [
     "blueprints/package.json",
@@ -22,6 +22,11 @@ test("a JSON file in blueprints at another depth than a blueprint's is misplaced
     "blueprints/cloudflare/dist/x.json",
     "blueprints/cloudflare/node_modules/a/b.json",
     "blueprints/cloudflare/node_modules/a/b/c.json",
+    "blueprints/aws/logs/package.json",
+    "blueprints/aws/logs/tsconfig.json",
+    "blueprints/aws/logs/log-group.json",
+    "blueprints/aws/logs/dist/x.json",
+    "blueprints/aws/logs/node_modules/a/b.json",
   ];
   for (const file of files) {
     fs.mkdirSync(path.join(root, path.dirname(file)), { recursive: true });

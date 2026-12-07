@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import type { Blueprint, Call } from "../../../schema/index.d.ts";
 import type { BlueprintError } from "../../../core/match.ts";
@@ -26,11 +27,30 @@ export const blueprintModulePath = (blueprintPath: string) =>
   blueprintPath.replace(/\.json$/, ".ts");
 
 /**
- * The path of a service's client module, such as
- * `blueprints/cloudflare/r2.ts`.
+ * The path of a service's client module. A Cloudflare service's is a module
+ * of the provider's package, such as `blueprints/cloudflare/r2.ts`. Each AWS
+ * service is a package, and its client is the package's root module, such as
+ * `blueprints/aws/logs/index.ts`.
  */
 export const serviceModulePath = (serviceId: string) =>
-  path.join("blueprints", `${serviceId}.ts`);
+  providerOf(serviceId) === "aws"
+    ? path.join("blueprints", serviceId, "index.ts")
+    : path.join("blueprints", `${serviceId}.ts`);
+
+// The module of the parts of the AWS clients that are the same in every
+// service, which each AWS service's package has a copy of.
+const AWS_CLIENT = "blueprints/aws/client.ts";
+
+// The path of the copy of AWS_CLIENT in an AWS service's package.
+const awsClientPath = (serviceId: string) =>
+  path.join("blueprints", serviceId, "client.ts");
+
+function awsClientSource(serviceId: string) {
+  const target = awsClientPath(serviceId);
+  const source = fs.readFileSync(AWS_CLIENT, "utf8");
+  const banner = `// Generated from ${AWS_CLIENT} by \`pok generate\`. Do not edit.`;
+  return formatAs(target, `${banner}\n\n${source}`);
+}
 
 /** The first line of every generated module. */
 export const BANNER =
@@ -238,9 +258,9 @@ function classSource(
  */`
       : `/**
  * A client of ${title}, such as \`new ${name}({ region })\`. It sends each
- * call with the AWS SDK v3, which the package bundles, and throws what the
- * SDK throws. A method returns the SDK's response as it
- * is, so it also has the SDK's \`$metadata\`, which its type leaves out. A
+ * call with the AWS SDK v3's \`${name}Client\`, and throws what the SDK
+ * throws. A method returns the SDK's response as it is, so it also has the
+ * SDK's \`$metadata\`, which its type leaves out. A
  * thrown error is tagged with the call's blueprint error, which
  * \`matchError\` reads, and the details of the call, which \`errorMetadata\`
  * reads.
@@ -262,7 +282,9 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
 
   const client = importPath(
     target,
-    path.join("blueprints", provider, "client.ts"),
+    provider === "aws"
+      ? awsClientPath(serviceId)
+      : path.join("blueprints", provider, "client.ts"),
   );
   const sdk = [`${name}Client`, ...methods.map((m) => commandName(m.call))];
   const imports =
@@ -282,6 +304,15 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
     const from = importPath(target, blueprintModulePath(filePath));
     imports.push(`import type * as ${namespaceOf(blueprint)} from "${from}";`);
   }
+  // The client is the root module of its service's package, which
+  // re-exports core, as the provider packages' root modules do.
+  const exports =
+    provider === "aws"
+      ? [
+          `export * from "@notation/blueprints-core";`,
+          `export type { CallOptions, ClientOptions, Credentials } from "${client}";`,
+        ].join("\n")
+      : "";
 
   const errorGroups = methods.map(
     (m) =>
@@ -291,6 +322,7 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
   const sections = [
     `// Generated from the blueprints of ${serviceId} by \`pok generate\`. Do not edit.`,
     imports.join("\n"),
+    exports,
     [
       "// The errors that the blueprints list for each call. A method looks up",
       "// the error that its call throws in them.",
@@ -311,7 +343,8 @@ async function serviceSource(serviceId: string, files: BlueprintFile[]) {
 
 /**
  * The generated modules by their paths: the module beside each blueprint, with
- * its values and resource type, and the client module of each service. Also
+ * its values and resource type, the client module of each service, and each
+ * AWS service's copy of `blueprints/aws/client.ts`. Also
  * gives the error of each module that can't be generated, by its path. A
  * service's client can't be generated when the module of one of its
  * blueprints can't be.
@@ -344,6 +377,9 @@ export async function clients(files: BlueprintFile[] = readBlueprints()) {
       generated.set(target, await serviceSource(serviceId, serviceFiles));
     } catch (error) {
       failed.set(target, (error as Error).message);
+    }
+    if (providerOf(serviceId) === "aws") {
+      generated.set(awsClientPath(serviceId), await awsClientSource(serviceId));
     }
   }
   return { generated, failed };

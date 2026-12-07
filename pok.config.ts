@@ -1,23 +1,37 @@
 import { defineConfig } from "@pokit/core";
 import { release } from "pok-plugins";
+import { providerPackageDirs, readPackage } from "./cli/lib/files/packages.ts";
 
 // The build of a package that depends on another package of the workspace
 // runs `pok deps-published`. It fails when the version that the package
 // depends on isn't on the registry, because pok doesn't order the groups.
 // Release the schema, then core, then the providers.
-const provider = (dir: string, name: string) => ({
-  label: `@notation/blueprints-${name}`,
-  tag: `blueprints-${name}@%s`,
-  commit: `release: blueprints-${name}@%s`,
-  packages: [
-    // `pok check` fails when a client is out of date with its blueprint. The
-    // build compiles the clients to `dist`.
+//
+// The group of the package in `dir`, keyed by the package's name without
+// `@notation/blueprints-`, such as `aws-logs`.
+const group = (dir: string) => {
+  const { name } = readPackage(dir);
+  const tagName = name.replace(/^@notation\//, "");
+  return [
+    tagName.replace(/^blueprints-/, ""),
     {
-      file: `${dir}/package.json`,
-      build: `pok check && pok deps-published --dir ${dir} && pnpm --filter @notation/blueprints-${name} build`,
+      label: name,
+      tag: `${tagName}@%s`,
+      commit: `release: ${tagName}@%s`,
+      packages: [
+        // `pok check` fails when a client is out of date with its blueprint.
+        // The build compiles the package to `dist`. `pok check` builds core
+        // too, to check the providers' packages against it, but each release
+        // builds its package itself so that what it publishes doesn't depend
+        // on what `pok check` runs.
+        {
+          file: `${dir}/package.json`,
+          build: `pok check && pok deps-published --dir ${dir} && pnpm --filter ${name} build`,
+        },
+      ],
     },
-  ],
-});
+  ] as const;
+};
 
 export default defineConfig({
   commandsDir: "./cli/commands",
@@ -37,20 +51,7 @@ export default defineConfig({
             { file: "schema/blueprint.schema.json", publish: false },
           ],
         },
-        core: {
-          label: "@notation/blueprints-core",
-          tag: "blueprints-core@%s",
-          commit: "release: blueprints-core@%s",
-          packages: [
-            {
-              file: "core/package.json",
-              build:
-                "pok check && pok deps-published --dir core && pnpm --filter @notation/blueprints-core build",
-            },
-          ],
-        },
-        cloudflare: provider("blueprints/cloudflare", "cloudflare"),
-        aws: provider("blueprints/aws", "aws"),
+        ...Object.fromEntries(["core", ...providerPackageDirs()].map(group)),
       },
     }),
   ],

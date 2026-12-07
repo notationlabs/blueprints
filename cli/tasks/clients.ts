@@ -11,7 +11,7 @@ function orphans(generated: Map<string, string>, failed: Map<string, string>) {
   const modulePaths = new Set([...generated.keys(), ...failed.keys()]);
   return fs
     .globSync(["blueprints/*/*.ts", "blueprints/*/*/*.ts"], {
-      exclude: ["blueprints/*/dist/**", "blueprints/*/node_modules/**"],
+      exclude: ["blueprints/**/dist/**", "blueprints/**/node_modules/**"],
     })
     .filter(
       (filePath) =>

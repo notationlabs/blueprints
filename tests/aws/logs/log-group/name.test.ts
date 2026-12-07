@@ -9,7 +9,7 @@ import {
   invalidParameter,
   logs,
 } from "./helpers.ts";
-import type { CreateLogGroupInput } from "../../../../blueprints/aws/logs.ts";
+import type { CreateLogGroupInput } from "../../../../blueprints/aws/logs/index.ts";
 
 // Only names that the service could accept go here. `destroy` throws on a name
 // that fails validation.
