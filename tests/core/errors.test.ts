@@ -76,11 +76,15 @@ const http = (call: string): ErrorMetadata => ({
   path: "/buckets/b",
 });
 
-test("an error's marker and call identifier aren't among its keys", () => {
+test("an error's marker is among its keys and its call identifier isn't", () => {
   const error = new ProviderError("x", http("GET /"), notFound);
-  expect(Object.keys(error)).toEqual(["metadata", "matched"]);
+  expect(Object.keys(error)).toEqual([
+    "metadata",
+    "matched",
+    "@notation/blueprints-core/error/v1",
+  ]);
   expect(Object.getOwnPropertySymbols(error)).toEqual([]);
-  expect(JSON.stringify(error)).not.toContain("blueprints-core");
+  expect(JSON.stringify(error)).not.toContain("error-call");
 });
 
 test("an error of a provider gives its metadata", () => {
@@ -101,6 +105,12 @@ test("errorMetadata follows the chain of causes of a wrapped error", () => {
     cause: new Error("Can't delete", { cause: original }),
   });
   expect(errorMetadata(wrapped)).toEqual(metadata);
+});
+
+test("errorMetadata reads a copy of an error's own enumerable properties", () => {
+  const metadata = http("GET /");
+  const recorded = { ...new ProviderError("x", metadata) };
+  expect(errorMetadata(recorded)).toEqual(metadata);
 });
 
 test("errorMetadata stops at a cycle of causes", () => {
