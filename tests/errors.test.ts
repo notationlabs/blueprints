@@ -53,20 +53,28 @@ test("the template with the most literal text wins", () => {
     10061,
     "Invalid Lifecycle Configuration: Cannot have more than 1000 rules.",
   );
-  expect(findErrorEntry(bucket.putBucketLifecycle, tooMany)?.kind).toBe("quota");
+  expect(findErrorEntry(bucket.putBucketLifecycle, tooMany)?.kind).toBe(
+    "quota",
+  );
 
   const other = cloudflare(
     400,
     10061,
     "Invalid Lifecycle Configuration: rule ids must be unique",
   );
-  expect(findErrorEntry(bucket.putBucketLifecycle, other)?.kind).toBe("invalid input");
+  expect(findErrorEntry(bucket.putBucketLifecycle, other)?.kind).toBe(
+    "invalid input",
+  );
 });
 
 test("a call's own entry wins over the general entry for the same error", () => {
   const error = aws("OperationAbortedException", 400, CONFLICT);
-  expect(findErrorEntry(logGroup.PutResourcePolicy, error)?.kind).toBe("refused");
-  expect(findErrorEntry(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
+  expect(findErrorEntry(logGroup.PutResourcePolicy, error)?.kind).toBe(
+    "refused",
+  );
+  expect(findErrorEntry(logGroup.PutRetentionPolicy, error)?.kind).toBe(
+    "retry",
+  );
 });
 
 test("an entry with a status matches only errors with that status", () => {
@@ -83,7 +91,9 @@ test("an entry with a status matches only errors with that status", () => {
 test("an entry without a status matches any status", () => {
   for (const status of [401, 403]) {
     const error = cloudflare(status, 10000, "Authentication error");
-    expect(findErrorEntry(bucket.putBucketLifecycle, error)?.kind).toBe("permission");
+    expect(findErrorEntry(bucket.putBucketLifecycle, error)?.kind).toBe(
+      "permission",
+    );
   }
 });
 
@@ -92,12 +102,12 @@ test("an entry without a message matches its code when no template does", () => 
     { kind: "retry", code: "Busy", message: "Try again in {seconds} seconds" },
     { kind: "refused", code: "Busy" },
   ];
-  expect(findErrorEntry(entries, aws("Busy", 400, "Try again in 5 seconds"))?.kind).toBe(
-    "retry",
-  );
-  expect(findErrorEntry(entries, aws("Busy", 400, "Something else"))?.kind).toBe(
-    "refused",
-  );
+  expect(
+    findErrorEntry(entries, aws("Busy", 400, "Try again in 5 seconds"))?.kind,
+  ).toBe("retry");
+  expect(
+    findErrorEntry(entries, aws("Busy", 400, "Something else"))?.kind,
+  ).toBe("refused");
 });
 
 test("an entry without a code matches errors without a code by message", () => {
@@ -116,7 +126,9 @@ test("an entry without a code matches only an error that has a status", () => {
     { kind: "retry", message: "{reason}" },
     { kind: "not found", status: 404, message: "No bucket named {name}" },
   ];
-  expect(findErrorEntry(entries, new TypeError("fetch failed"))).toBeUndefined();
+  expect(
+    findErrorEntry(entries, new TypeError("fetch failed")),
+  ).toBeUndefined();
   expect(
     findErrorEntry(
       entries,
@@ -126,12 +138,16 @@ test("an entry without a code matches only an error that has a status", () => {
   expect(findErrorEntry(entries, text(404, "No bucket named b"))?.kind).toBe(
     "not found",
   );
-  expect(findErrorEntry(entries, text(500, "No bucket named b"))?.kind).toBe("retry");
+  expect(findErrorEntry(entries, text(500, "No bucket named b"))?.kind).toBe(
+    "retry",
+  );
 });
 
 test("an AwsError matches by its code and status", () => {
   const error = aws("ServiceUnavailableException", 503, "Unavailable");
-  expect(findErrorEntry(logGroup.PutRetentionPolicy, error)?.kind).toBe("retry");
+  expect(findErrorEntry(logGroup.PutRetentionPolicy, error)?.kind).toBe(
+    "retry",
+  );
   // The SDK's error gives its code in `name` and its status in `$metadata`,
   // which match doesn't read.
   expect(

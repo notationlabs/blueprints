@@ -104,10 +104,7 @@ const sameError = (ref: ErrorRef, error: SchemaError) =>
 const appliesTo = (calls: string[] | undefined, call: Call) =>
   !calls || calls.includes(call.name);
 
-const entryOf = (
-  error: SchemaError,
-  message = error.message,
-): ErrorEntry => ({
+const entryOf = (error: SchemaError, message = error.message): ErrorEntry => ({
   kind: error.kind,
   code: error.code,
   status: error.status,
