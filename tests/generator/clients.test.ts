@@ -385,7 +385,7 @@ test("an AWS service's client has a camelCase method for each call, which sends 
     'import { FixtureThingsClient, DescribeThingsCommand, } from "@aws-sdk/client-fixture-things";',
   );
   expect(source.replace(/\s+/g, " ")).toContain(
-    "export class FixtureThings extends AwsClient { constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) { super(new FixtureThingsClient({ region, profile, credentials, endpoint })); }",
+    "export class FixtureThings extends AwsClient { constructor(options: ClientOptions = {}) { super(new FixtureThingsClient(sdkOptions(options))); }",
   );
   // A path that names a list entry makes its member a list.
   expect(source).toContain(
@@ -410,7 +410,7 @@ test("an AWS service's client sends its calls with the client class of the SDK p
     'import { SFNClient, DescribeThingsCommand } from "@aws-sdk/client-sfn";',
   );
   expect(source).toContain("export class StepFunctions extends AwsClient {");
-  expect(source).toContain("super(new SFNClient({");
+  expect(source).toContain("super(new SFNClient(sdkOptions(options)))");
 });
 
 test("an AWS service's client fails to generate when its SDK can't be read", async () => {

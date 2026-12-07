@@ -29,7 +29,12 @@ import {
   DeleteResourcePolicyCommand,
 } from "@aws-sdk/client-cloudwatch-logs";
 import type { ErrorEntry } from "@notation/blueprints-core";
-import { AwsClient, type ClientOptions, serviceMethod } from "./client.ts";
+import {
+  AwsClient,
+  type ClientOptions,
+  sdkOptions,
+  serviceMethod,
+} from "./client.ts";
 import type * as logGroup from "./log-group.ts";
 
 export * from "@notation/blueprints-core";
@@ -1761,11 +1766,13 @@ const method = serviceMethod("cloudwatch-logs");
  * The error has the SDK's error as its `cause`, the blueprint error,
  * which `matchError` reads, and the details of the call, which
  * `errorMetadata` reads. A call that its signal stops throws an
- * `AwsCancelledError`.
+ * `AwsCancelledError`. A call without credentials throws the error of
+ * the client's credentials function, or the SDK's own when it finds none,
+ * as it is.
  */
 export class CloudWatchLogs extends AwsClient {
-  constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {
-    super(new CloudWatchLogsClient({ region, profile, credentials, endpoint }));
+  constructor(options: ClientOptions = {}) {
+    super(new CloudWatchLogsClient(sdkOptions(options)));
   }
 
   /** `CreateLogGroup` */

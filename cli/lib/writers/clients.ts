@@ -275,12 +275,11 @@ function classSource(
  * The error has the SDK's error as its \`cause\`, the blueprint error,
  * which \`matchError\` reads, and the details of the call, which
  * \`errorMetadata\` reads. A call that its signal stops throws an
- * \`AwsCancelledError\`.
+ * \`AwsCancelledError\`. A call without credentials throws the error of
+ * the client's credentials function, or the SDK's own when it finds none,
+ * as it is.
  */`;
-  // The SDK client is given only the options that ClientOptions names, so a
-  // property that a caller's object has besides them, such as the SDK's
-  // `maxAttempts`, doesn't configure it.
-  const constructor = `constructor({ region, profile, credentials, endpoint }: ClientOptions = {}) {\n super(new ${sdk.client}({ region, profile, credentials, endpoint }));\n }`;
+  const constructor = `constructor(options: ClientOptions = {}) {\n super(new ${sdk.client}(sdkOptions(options)));\n }`;
   return `${doc}\nexport class ${name} extends AwsClient {\n${[constructor, ...members].join("\n\n")}\n}`;
 }
 
@@ -311,7 +310,7 @@ async function serviceSource(
     : [
         `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,
         `import type { ErrorEntry } from "@notation/blueprints-core";`,
-        `import { AwsClient, type ClientOptions, serviceMethod } from "${client}";`,
+        `import { AwsClient, type ClientOptions, sdkOptions, serviceMethod } from "${client}";`,
       ];
   const owners = new Set(methods.map((m) => m.owner));
   for (const { filePath, blueprint } of files) {

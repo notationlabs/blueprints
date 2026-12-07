@@ -163,7 +163,7 @@ test("a client sends to the endpoint, with the credentials, that its options giv
   });
 });
 
-test("a client gives the SDK client only the options that ClientOptions names", async () => {
+test("a client gives the SDK client only its region, profile, credentials and endpoint", async () => {
   send.mockImplementation(async function (this: CloudWatchLogsClient) {
     return this.config;
   } as never);
@@ -395,7 +395,7 @@ test("matchError narrows to the errors of the client's methods", () => {
 });
 
 test("an error without an answer from AWS is thrown as an AwsNetworkError, with the call's details and no code or status", async () => {
-  const thrown = Object.freeze(new Error("Could not load credentials"));
+  const thrown = Object.freeze(new Error("socket hang up"));
   const logs = stubbed(async () => {
     throw thrown;
   });
@@ -404,7 +404,7 @@ test("an error without an answer from AWS is thrown as an AwsNetworkError, with 
     .catch((e: unknown) => e);
   expect(error).toBeInstanceOf(AwsNetworkError);
   expect((error as AwsNetworkError).message).toBe(
-    "DeleteLogGroup failed before AWS answered: Could not load credentials",
+    "DeleteLogGroup failed before AWS answered: socket hang up",
   );
   expect((error as AwsNetworkError).cause).toBe(thrown);
   expect((error as AwsNetworkError).status).toBeUndefined();
@@ -419,14 +419,9 @@ test("an error without an answer from AWS is thrown as an AwsNetworkError, with 
 });
 
 test("calls that the SDK rejects with the same error each throw their own, with their own call", async () => {
-  // A credentials function that shares one attempt between calls, so that
-  // both calls reject with its error.
-  let pending: Promise<never> | undefined;
-  const shared = new Error("Could not load credentials");
-  const logs = new CloudWatchLogs({
-    region: "us-east-1",
-    endpoint: "http://127.0.0.1:1",
-    credentials: () => (pending ??= Promise.reject(shared)),
+  const shared = Object.freeze(new Error("socket hang up"));
+  const logs = stubbed(async () => {
+    throw shared;
   });
   const [created, deleted] = await Promise.all([
     logs.createLogGroup({ logGroupName: "g" }).catch((e: unknown) => e),
@@ -440,6 +435,41 @@ test("calls that the SDK rejects with the same error each throw their own, with 
   expect(errorMetadata(created)?.call).toBe("CreateLogGroup");
   expect(errorMetadata(deleted)?.call).toBe("DeleteLogGroup");
   expect(errorMetadata(shared)).toBeUndefined();
+});
+
+test("a call throws the error of the client's credentials function as it is", async () => {
+  // A credentials function that shares one attempt between calls, so that
+  // both calls reject with its error.
+  let pending: Promise<never> | undefined;
+  const shared = new Error("No credentials for this tenant");
+  const logs = new CloudWatchLogs({
+    region: "us-east-1",
+    endpoint: "http://127.0.0.1:1",
+    credentials: () => (pending ??= Promise.reject(shared)),
+  });
+  const [created, deleted] = await Promise.all([
+    logs.createLogGroup({ logGroupName: "g" }).catch((e: unknown) => e),
+    logs.deleteLogGroup({ logGroupName: "g" }).catch((e: unknown) => e),
+  ]);
+  expect(created).toBe(shared);
+  expect(deleted).toBe(shared);
+  expect(errorMetadata(shared)).toBeUndefined();
+  expect(matchError(shared)).toBeUndefined();
+});
+
+test("a call throws the SDK's error as it is when the SDK finds no credentials", async () => {
+  const thrown = Object.assign(
+    new Error("Could not load credentials from any providers"),
+    { name: "CredentialsProviderError" },
+  );
+  const logs = stubbed(async () => {
+    throw thrown;
+  });
+  const error = await logs
+    .deleteLogGroup({ logGroupName: "g" })
+    .catch((e: unknown) => e);
+  expect(error).toBe(thrown);
+  expect(errorMetadata(error)).toBeUndefined();
 });
 
 test("a call that its signal stops throws its own AwsCancelledError, with the SDK's AbortError as its cause", async () => {

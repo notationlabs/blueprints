@@ -53,7 +53,8 @@ export interface ClientOptions {
   /**
    * The credentials, or a function that gives them. On Node, the SDK's default
    * chain, which reads the environment, the shared config files, SSO, and the
-   * container's or instance's role, by default.
+   * container's or instance's role, by default. A call throws the function's
+   * error as it is.
    */
   credentials?: Credentials | (() => Promise<Credentials>);
   /** The service's URL. The region's endpoint by default. */
@@ -70,6 +71,50 @@ export interface CallOptions {
   /** How long the request may take, in milliseconds. */
   requestTimeout?: number;
 }
+
+// The errors that the caller's credentials functions threw, which a call
+// throws as they are.
+const credentialErrors = new WeakSet<object>();
+
+/**
+ * The options that a service's client gives its SDK client: only those that
+ * {@link ClientOptions} names, so that a property that a caller's object has
+ * besides them, such as the SDK's `maxAttempts`, doesn't configure it.
+ */
+export function sdkOptions({
+  region,
+  profile,
+  credentials,
+  endpoint,
+}: ClientOptions) {
+  return {
+    region,
+    profile,
+    credentials:
+      typeof credentials === "function"
+        ? async () => {
+            try {
+              return await credentials();
+            } catch (error) {
+              if (typeof error === "object" && error !== null) {
+                credentialErrors.add(error);
+              }
+              throw error;
+            }
+          }
+        : credentials,
+    endpoint,
+  };
+}
+
+// Whether the SDK threw `error` because it had no credentials: the error of
+// the caller's credentials function, or the SDK's own when its default chain
+// finds none, which the SDK names `CredentialsProviderError`.
+const isCredentialsError = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  (credentialErrors.has(error) ||
+    (error as { name?: unknown }).name === "CredentialsProviderError");
 
 /** An SDK client of a service, which sends the service's commands. */
 export interface SdkClient {
@@ -196,8 +241,7 @@ export class AwsPermissionError extends AwsError {
 
 /**
  * A call that failed without an answer from AWS, such as when the connection
- * failed, the SDK found no credentials, or the request took longer than its
- * `requestTimeout`. The request may or may not have reached AWS, so a call
+ * failed or the request took longer than its `requestTimeout`. The request may or may not have reached AWS, so a call
  * that changes something may have changed it.
  */
 export class AwsNetworkError extends AwsError {
@@ -265,8 +309,11 @@ function failure(
  * `cloudwatch-logs`. A method sends the command that `command` makes from its
  * input with the client's SDK client. A failed call throws a new error of the
  * class of the kind of its blueprint error, such as {@link AwsNotFoundError},
- * with the entry, the details of the call and the SDK's error as its `cause`. When the
- * call's signal stops it, it throws an {@link AwsCancelledError}.
+ * with the entry, the details of the call and the SDK's error as its
+ * `cause`. When the call's signal stops it, it throws an
+ * {@link AwsCancelledError}. When the SDK has no credentials, it throws the
+ * error of the client's credentials function, or the SDK's own when it finds
+ * none, as it is.
  */
 export const serviceMethod =
   (service: string) =>
@@ -285,6 +332,7 @@ export const serviceMethod =
             options,
           )) as Output;
         } catch (error) {
+          if (isCredentialsError(error)) throw error;
           // The SDK makes a new AbortError for each call, with the signal's
           // reason as its cause.
           if (
