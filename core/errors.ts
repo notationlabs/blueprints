@@ -1,7 +1,35 @@
-// A string rather than a unique symbol, so that an error that one copy of this
-// package's provider threw is read by another copy, such as when a provider
-// package and its consumer resolve to different versions.
+import type { BlueprintError } from "./match.ts";
+
+// The keys are strings rather than unique symbols, so that the ClientMethod of
+// one copy of this package is the ClientMethod of another, and so that an
+// error that one copy's provider threw is read by another, such as when a
+// provider package and its consumer resolve to different versions. The
+// version in a call key changes when the identifier of a call does.
+//
+// ERROR marks an error of a provider's client, and ERROR_CALL holds the
+// identifier of the call that threw it. CALL holds a method's identifier.
 const ERROR = "@notation/blueprints-core/error/v1";
+const ERROR_CALL = "@notation/blueprints-core/error-call/v1";
+const CALL = "@notation/blueprints-core/call/v1";
+
+// Carries a method's errors in its type only. No method has the property.
+declare const ERRORS: "@notation/blueprints-core/errors";
+
+/**
+ * A method of a Blueprints service client. It carries the identifier of its
+ * call, which {@link matchError} compares with the call that threw an error,
+ * and the union of the call's blueprint errors in its type, which
+ * {@link matchError} narrows to.
+ */
+export interface ClientMethod<Input, Output, Errors extends BlueprintError> {
+  (input: Input): Promise<Output>;
+  readonly [CALL]: string;
+  readonly [ERRORS]?: Errors;
+}
+
+type AnyClientMethod = ClientMethod<never, unknown, BlueprintError>;
+
+type ErrorsOf<M> = M extends ClientMethod<never, unknown, infer E> ? E : never;
 
 /** The details of the call of a Blueprints client that threw an error. */
 interface CallMetadata {
@@ -50,6 +78,18 @@ const isObject = (value: unknown): value is object =>
 const isProviderError = (error: unknown): error is ProviderError =>
   isObject(error) && (error as Partial<ProviderError>)[ERROR] === true;
 
+// An error of a provider's client that `brandError` gave the identifier of
+// its call.
+type CallError = {
+  readonly matched?: BlueprintError;
+  readonly [ERROR_CALL]: string;
+};
+
+const isCallError = (error: unknown): error is CallError =>
+  isObject(error) &&
+  typeof error !== "function" &&
+  typeof (error as Partial<CallError>)[ERROR_CALL] === "string";
+
 /**
  * Marks `error` as an error of a provider's client, whose `metadata`
  * {@link errorMetadata} reads. A provider's base error class calls it in its
@@ -58,6 +98,84 @@ const isProviderError = (error: unknown): error is ProviderError =>
 export function markError(error: object) {
   // Not enumerable, so that it stays out of logs and JSON.
   Object.defineProperty(error, ERROR, { value: true });
+}
+
+/**
+ * Gives `error` the identifier of the call that throws it, which
+ * {@link matchError} compares with a method's, and whose `matched`
+ * {@link matchError} reads. A provider's base error class calls it in its
+ * constructor, with the identifier that {@link clientMethod} gave the method.
+ */
+export function brandError(error: object, call: string) {
+  // Not enumerable, so that it stays out of logs and JSON.
+  Object.defineProperty(error, ERROR_CALL, { value: call });
+}
+
+/**
+ * Makes `run` the {@link ClientMethod} of the call `call`, whose blueprint
+ * errors are `Errors`. `run` throws the provider's error for a failed call,
+ * which has `call` as its identifier.
+ *
+ * `call` must tell the call apart from every other call of every client.
+ */
+export function clientMethod<
+  Input,
+  Output,
+  Errors extends BlueprintError,
+  Options,
+>(
+  call: string,
+  run: (input: Input, options?: Options) => Promise<Output>,
+): ClientMethod<Input, Output, Errors> &
+  ((input: Input, options?: Options) => Promise<Output>) {
+  // Async, so that an error that `run` throws before it returns, such as one
+  // from the caller's token function, rejects the promise.
+  const method = async (input: Input, options?: Options) => run(input, options);
+  // The brand isn't enumerable, so that it stays out of `Object.keys` and
+  // spreads of the method.
+  return Object.defineProperty(method, CALL, {
+    value: call,
+  }) as typeof method & {
+    readonly [CALL]: string;
+  };
+}
+
+/**
+ * Reads the blueprint error that `error` matched, when a Blueprints client's
+ * method threw it. Returns undefined when the error matched none of its call's
+ * blueprint errors, or when no client's method threw it. It doesn't look at
+ * `error.cause`.
+ */
+export function matchError(error: unknown): BlueprintError | undefined;
+/**
+ * Reads the blueprint error that `error` matched, when `call` threw it.
+ * Returns undefined when another call threw the error, or the error matched
+ * none of the call's blueprint errors.
+ */
+export function matchError<M extends AnyClientMethod>(
+  error: unknown,
+  call: M,
+): ErrorsOf<M> | undefined;
+/**
+ * Reads the blueprint error that `error` matched, when one of `calls` threw
+ * it. Returns undefined when another call threw the error, or the error
+ * matched none of the call's blueprint errors.
+ */
+export function matchError<const M extends readonly AnyClientMethod[]>(
+  error: unknown,
+  calls: M,
+): ErrorsOf<M[number]> | undefined;
+export function matchError(
+  error: unknown,
+  calls?: AnyClientMethod | readonly AnyClientMethod[],
+): BlueprintError | undefined {
+  if (!isCallError(error)) return undefined;
+  if (calls === undefined) return error.matched;
+  const list: readonly AnyClientMethod[] =
+    typeof calls === "function" ? [calls] : calls;
+  return list.some((method) => method[CALL] === error[ERROR_CALL])
+    ? error.matched
+    : undefined;
 }
 
 /**

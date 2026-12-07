@@ -1,3 +1,3 @@
 // For the generated clients of the provider packages. Not a public API: it can
 // change in any release.
-export { markError } from "./errors.ts";
+export { brandError, clientMethod, markError } from "./errors.ts";
