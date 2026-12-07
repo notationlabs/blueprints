@@ -11,8 +11,11 @@ const pointer = (path: Path) => path.reduce(childPointer, "") || "(root)";
 const valueAt = (value: unknown, path: Path) =>
   path.reduce<any>((parent, key) => parent?.[key], value);
 
-// A union of literals, such as a field's `role`, fails with one issue per
-// literal. Its message lists the literals once, as an enum's would.
+/**
+ * The literals of a union of literals, such as a field's `role`, from its
+ * issue's branches, one per literal, so that its message can list them once,
+ * as an enum's would. `undefined` when a branch isn't a literal.
+ */
 function literals(branches: Issue[][]): unknown[] | undefined {
   const values = branches.map(([issue, ...rest]) =>
     issue?.code === "invalid_value" && !issue.path.length && !rest.length
@@ -22,6 +25,10 @@ function literals(branches: Issue[][]): unknown[] | undefined {
   return values.every(Boolean) ? values.flatMap((v) => v!) : undefined;
 }
 
+/**
+ * The messages of `issues` in `value`, at `base`. A union's issue is followed
+ * by the messages of each of its types, indented.
+ */
 function messages(issues: Issue[], value: unknown, base: Path): string[] {
   return issues.flatMap((issue) => {
     const path = [...base, ...issue.path];

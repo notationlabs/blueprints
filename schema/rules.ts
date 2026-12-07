@@ -70,9 +70,10 @@ export function holds(rule: Rule, value: unknown): boolean {
 const rulesOf = new WeakMap<z.ZodType, Rule[]>();
 
 /**
- * The schema with `rules` added to its validation and, as `allOf`, to its
- * JSON schema when `z.toJSONSchema` is given `writeRules`, and with the
- * metadata `meta`.
+ * Returns `schema` with the metadata `meta` and the `rules`. Parsing fails
+ * with a rule's `description` for each rule that the value breaks, and
+ * `z.toJSONSchema` writes the rules as the schema's `allOf` when its
+ * `override` is `writeRules`.
  */
 export function withRules<T extends z.ZodType>(
   schema: T,
@@ -90,9 +91,10 @@ export function withRules<T extends z.ZodType>(
       },
       // zod skips a refinement once the value has an issue, which would hide
       // a broken rule until the other issues are fixed. A JSON schema
-      // validator reports both. The rules are checked on any value of the
-      // schema's own type, list or object, since on a value of another type
-      // they would only break, as `oneOf` over required keys does.
+      // validator reports both, so the rules are checked on any value of the
+      // schema's own type, list or object. On a value of another type they
+      // would fail spuriously: every `required` holds for a non-object, so a
+      // `oneOf` over required keys fails.
       {
         when: ({ value }) =>
           schema._zod.def.type === "array"

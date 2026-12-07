@@ -18,10 +18,10 @@ function jsonSchema(): JsonObject {
   return { $schema, version, title, description, ...rest };
 }
 
-// The types are printed from the JSON schema, which has only the keywords
-// below, rather than from zod's own types, so that the package's consumers
-// don't need zod. A schema's `allOf` holds rules between its properties, which
-// the types leave out.
+// The types are printed from the JSON schema rather than from zod's own types,
+// so that the package's consumers don't need zod. `type` handles only the
+// keywords that the JSON schema uses. It leaves out a schema's `allOf`, which
+// holds rules between its properties.
 
 const docs = (schema: JsonObject, indent = "") =>
   schema.description
@@ -87,12 +87,13 @@ function declaration(name: string, schema: JsonObject) {
     : `${docs(schema)}export type ${name} = ${type(schema)};\n`;
 }
 
-// tsc fails when the printed types don't take the values that zod's take, or
-// when one has an optional property that the other doesn't. Taking the same
-// values leaves out optional properties, so `Same` also compares the types
-// with every property made required. tsc's strict equality would do both, but
+// tsc fails when the printed types don't take the same values as zod's, or
+// when one has an optional property that the other doesn't. `Same` alone
+// misses the second, since `{ a?: string }` and `{}` take each other's values,
+// so the types are also compared with every property made required. The
+// strict equality check `<X>() => X extends A ? 1 : 2` would catch both, but
 // it tells apart identical object types, such as an object literal and an
-// alias of the same object, when they're inside an array of a property.
+// alias of the same object, inside an array of a property.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type Filled<T> = T extends object ? { [K in keyof T]-?: Filled<T[K]> } : T;
 type Zod = z.infer<typeof blueprint>;

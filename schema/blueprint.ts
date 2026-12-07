@@ -15,17 +15,18 @@ function choice<const T extends string>(values: Record<T, string>) {
   return z.union([first!, ...rest]);
 }
 
-// An array of at least one `item`. zod types a non-empty array as `T[]`, and
-// the cast gives it the type `[T, ...T[]]`, which index.d.ts prints for an
-// array with `minItems: 1`. A tuple with a rest element would have that type
-// without a cast, but zod reports its empty array as a missing first item.
+/** An array of at least one `item`, typed as `[T, ...T[]]`. */
 const nonEmpty = <T extends z.ZodType>(item: T) =>
+  // zod types a non-empty array as `T[]`, and the cast gives it the type that
+  // index.d.ts prints for an array with `minItems: 1`. A tuple with a rest
+  // element would have that type without a cast, but zod reports its empty
+  // array as a missing first item.
   z.array(item).nonempty() as unknown as z.ZodType<
     [z.output<T>, ...z.output<T>[]],
     [z.input<T>, ...z.input<T>[]]
   >;
 
-// A rule that exactly one of `keys` is present.
+/** A rule that exactly one of `keys` is present. */
 const oneOfKeys = (description: string, keys: string[]) => ({
   description,
   oneOf: keys.map((key) => ({ required: [key] })),
@@ -174,8 +175,8 @@ const note = withRules(
   ],
 );
 
-// `refused` is apart from the other kinds because only a `refused` error has a
-// `reason`.
+// `refused` is separate from the other kinds because only a `refused` error
+// has a `reason`.
 const refused = z
   .literal("refused")
   .describe(
@@ -260,8 +261,8 @@ const error = z
       { kind: otherErrorKind, ...errorFields },
       {
         error: (issue) =>
-          // zod's own message names every unknown key, so it stays when
-          // there's another.
+          // When `reason` isn't the only unknown key, zod's own message stays,
+          // since it names them all.
           issue.code === "unrecognized_keys" &&
           issue.keys.length === 1 &&
           issue.keys[0] === "reason"
