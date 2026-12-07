@@ -12,7 +12,7 @@ export const writeSchemaTask = defineTask({
   },
 });
 
-// The package ships its files as they are committed, so they have to match
+// The package ships these files as they are committed, so they have to match
 // the zod schema and the package's version before a release.
 export const checkSchemaPackageTask = defineTask({
   label: "Check the schema package",

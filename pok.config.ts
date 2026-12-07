@@ -44,9 +44,14 @@ export default defineConfig({
           tag: "blueprints-schema@%s",
           commit: "release: blueprints-schema@%s",
           packages: [
-            // The package ships its files as they are committed. `pok check`
-            // fails when they are out of date with schema/blueprint.ts.
-            { file: "schema/package.json", build: "pok check" },
+            // The package ships its types and JSON schema as they are
+            // committed, and `pok check` fails when they are out of date with
+            // schema/blueprint.ts. The build compiles its validation to `dist`.
+            {
+              file: "schema/package.json",
+              build:
+                "pok check && pnpm --filter @notation/blueprints-schema build",
+            },
             // The schema's own version is bumped with the package's.
             { file: "schema/blueprint.schema.json", publish: false },
           ],
