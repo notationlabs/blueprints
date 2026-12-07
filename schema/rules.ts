@@ -80,13 +80,21 @@ export function withRules<T extends z.ZodType>(
   rules: (Rule & { description: string })[],
 ): T {
   const ruled = schema
-    .superRefine((value, ctx) => {
-      for (const rule of rules) {
-        if (!holds(rule, value)) {
-          ctx.addIssue({ code: "custom", message: rule.description });
+    .superRefine(
+      (value, ctx) => {
+        for (const rule of rules) {
+          if (!holds(rule, value)) {
+            ctx.addIssue({ code: "custom", message: rule.description });
+          }
         }
-      }
-    })
+      },
+      // zod skips a refinement once the value has an issue, which would hide
+      // a broken rule until the other issues are fixed. A JSON schema
+      // validator reports both. The rules are checked on any object, since
+      // `holds` takes any value, but not on a value of another type, which
+      // would only break rules such as `oneOf` over required keys.
+      { when: ({ value }) => isObject(value) },
+    )
     .meta(meta);
   rulesOf.set(ruled, rules);
   return ruled;
@@ -101,5 +109,7 @@ export function writeRules({
   jsonSchema: Record<string, unknown>;
 }) {
   const rules = rulesOf.get(zodSchema as z.ZodType);
-  if (rules) jsonSchema.allOf = rules;
+  if (rules) {
+    jsonSchema.allOf = [...((jsonSchema.allOf as Rule[]) ?? []), ...rules];
+  }
 }
