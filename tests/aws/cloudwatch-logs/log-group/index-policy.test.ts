@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -7,6 +6,12 @@ import {
   groupName,
   logs,
 } from "./helpers.ts";
+import {
+  AwsInvalidInputError,
+  AwsNotFoundError,
+  AwsPreconditionError,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -68,7 +73,7 @@ test("delete removes the field index policy, and a second delete is refused with
   const error = await failure(
     logs.deleteIndexPolicy({ logGroupIdentifier: name }),
   );
-  expect(matchError(error, logs.deleteIndexPolicy)).toEqual({
+  expectError(error, AwsPreconditionError, {
     kind: "refused",
     code: "ResourceNotFoundException",
     status: 400,
@@ -82,7 +87,7 @@ test("put of a field index policy that isn't JSON, or whose Fields is not a list
     const error = await failure(
       logs.putIndexPolicy({ logGroupIdentifier: name, policyDocument }),
     );
-    expect(matchError(error, logs.putIndexPolicy)).toEqual({
+    expectError(error, AwsInvalidInputError, {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,
@@ -100,18 +105,15 @@ test("put of a field index policy on a missing log group is refused with Resourc
       policyDocument: '{"Fields":["requestId"]}',
     }),
   );
-  expect(matchError(error, logs.putIndexPolicy)).toEqual(missingGroup);
+  expectError(error, AwsNotFoundError, missingGroup);
 });
 
 test("describe and delete of a field index policy on a missing log group are refused with ResourceNotFoundException", async () => {
   const name = groupName("index-missing");
-  expect(
-    matchError(await failure(policies(name)), logs.describeIndexPolicies),
-  ).toEqual(missingGroup);
-  expect(
-    matchError(
-      await failure(logs.deleteIndexPolicy({ logGroupIdentifier: name })),
-      logs.deleteIndexPolicy,
-    ),
-  ).toEqual(missingGroup);
+  expectError(await failure(policies(name)), AwsNotFoundError, missingGroup);
+  expectError(
+    await failure(logs.deleteIndexPolicy({ logGroupIdentifier: name })),
+    AwsNotFoundError,
+    missingGroup,
+  );
 });

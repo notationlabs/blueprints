@@ -1,11 +1,17 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  call,
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+  CloudflarePreconditionError,
+  CloudflareQuotaExceededError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutBucketLockInput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   bucketName,
   errorsOf,
+  expectError,
   failure,
   putObject,
   r2,
@@ -39,10 +45,6 @@ function putBody(name: string, body: object) {
 async function getRules(name: string): Promise<unknown[]> {
   return (await r2.getBucketLock(on(name))).result.rules;
 }
-
-// The error of PUT's blueprint that the call failed with.
-const putError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.putBucketLock);
 
 const OBJECT =
   "DELETE /accounts/{account_id}/r2/buckets/{bucket_name}/objects/{key}";
@@ -160,12 +162,18 @@ test("PUT refuses malformed rules with 10040", async () => {
     { id: "x", enabled: true, condition: { type: "Date" } },
   ];
   for (const rule of bad) {
-    expect(await putError(putBody(bucket, { rules: [rule] }))).toEqual(
+    expectError(
+      await failure(putBody(bucket, { rules: [rule] })),
+      CloudflareInvalidInputError,
       malformed,
     );
   }
   // A body without `rules`.
-  expect(await putError(putBody(bucket, {}))).toEqual(malformed);
+  expectError(
+    await failure(putBody(bucket, {})),
+    CloudflareInvalidInputError,
+    malformed,
+  );
   expect(await getRules(bucket)).toEqual([]);
 });
 
@@ -205,13 +213,17 @@ test("PUT accepts 1000 rules and refuses 1001", async () => {
       prefix: `p${i}/`,
       condition: { type: "Indefinite" as const },
     }));
-  expect(await putError(putRules(bucket, many(1001)))).toEqual({
-    kind: "quota",
-    code: "10068",
-    status: 400,
-    message:
-      "The maximum number of bucket lock rules has been exceeded for this bucket.",
-  });
+  expectError(
+    await failure(putRules(bucket, many(1001))),
+    CloudflareQuotaExceededError,
+    {
+      kind: "quota",
+      code: "10068",
+      status: 400,
+      message:
+        "The maximum number of bucket lock rules has been exceeded for this bucket.",
+    },
+  );
 
   expect((await putRules(bucket, many(1000))).success).toBe(true);
   const rules = (await getRules(bucket)) as { id: string }[];
@@ -258,16 +270,18 @@ test("a lock rule blocks deleting a matching object, and so deleting the bucket"
     { code: 10069, message: "The object is locked by the bucket policy." },
   ]);
 
-  expect(
-    matchError(await failure(r2.deleteBucket(on(name))), r2.deleteBucket),
-  ).toEqual({
-    kind: "refused",
-    code: "10008",
-    status: 409,
-    message:
-      "The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).",
-    callMayHaveApplied: false,
-  });
+  expectError(
+    await failure(r2.deleteBucket(on(name))),
+    CloudflarePreconditionError,
+    {
+      kind: "refused",
+      code: "10008",
+      status: 409,
+      message:
+        "The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).",
+      callMayHaveApplied: false,
+    },
+  );
 
   expect((await putRules(name, [])).success).toBe(true);
   const retry = await call(OBJECT, object);
@@ -283,14 +297,19 @@ test("the lock endpoints return 404 with 10006 for a bucket that doesn't exist",
     status: 404,
     message: "The specified bucket does not exist.",
   };
-  expect(
-    matchError(await failure(r2.getBucketLock(on(ghost))), r2.getBucketLock),
-  ).toEqual(missing);
-  expect(await putError(putRules(ghost, []))).toEqual(missing);
-  expect(
-    matchError(
-      await failure(r2.deleteBucketLock(on(ghost))),
-      r2.deleteBucketLock,
-    ),
-  ).toEqual(missing);
+  expectError(
+    await failure(r2.getBucketLock(on(ghost))),
+    CloudflareNotFoundError,
+    missing,
+  );
+  expectError(
+    await failure(putRules(ghost, [])),
+    CloudflareNotFoundError,
+    missing,
+  );
+  expectError(
+    await failure(r2.deleteBucketLock(on(ghost))),
+    CloudflareNotFoundError,
+    missing,
+  );
 });

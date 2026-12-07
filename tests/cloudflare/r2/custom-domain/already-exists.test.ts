@@ -1,5 +1,6 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareAlreadyExistsError } from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -28,9 +29,9 @@ const inUse = {
   callMayHaveApplied: false,
 };
 
-// The error of POST's blueprint that the call failed with.
-const createError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.createCustomDomain);
+// Asserts that a POST failed with the entry `inUse`.
+const expectInUse = async (promise: Promise<unknown>) =>
+  expectError(await failure(promise), CloudflareAlreadyExistsError, inUse);
 
 const on = (bucket_name: string) => ({ account_id: accountId, bucket_name });
 
@@ -41,22 +42,18 @@ test("a second POST of an attached domain to the same bucket is refused with 409
 
   await r2.createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true });
 
-  expect(
-    await createError(
-      r2.createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true }),
-    ),
-  ).toEqual(inUse);
-  expect(
-    await createError(
-      r2.createCustomDomain({
-        ...on(bucket),
-        domain,
-        zoneId,
-        enabled: false,
-        minTLS: "1.2",
-      }),
-    ),
-  ).toEqual(inUse);
+  await expectInUse(
+    r2.createCustomDomain({ ...on(bucket), domain, zoneId, enabled: true }),
+  );
+  await expectInUse(
+    r2.createCustomDomain({
+      ...on(bucket),
+      domain,
+      zoneId,
+      enabled: false,
+      minTLS: "1.2",
+    }),
+  );
 
   const stored = await r2.getCustomDomain({ ...on(bucket), domain });
   expect(stored.result).toEqual({
@@ -79,11 +76,9 @@ test("a POST of a domain attached to bucket A onto bucket B is refused with 409,
 
   await r2.createCustomDomain({ ...on(a), domain, zoneId, enabled: true });
 
-  expect(
-    await createError(
-      r2.createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
-    ),
-  ).toEqual(inUse);
+  await expectInUse(
+    r2.createCustomDomain({ ...on(b), domain, zoneId, enabled: true }),
+  );
 
   const onA = await r2.getCustomDomain({ ...on(a), domain });
   expect(onA.result.enabled).toBe(true);

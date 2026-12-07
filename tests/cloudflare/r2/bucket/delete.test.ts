@@ -1,11 +1,16 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import { matchError } from "@notation/blueprints-core";
+import {
+  call,
+  CloudflareNotFoundError,
+  CloudflarePreconditionError,
+  CloudflareUnavailableError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { BucketLocation } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
   putObject,
   r2,
@@ -55,7 +60,7 @@ async function recreateAfterBlock(name: string, locationHint?: BucketLocation) {
   const refused = await failure(
     r2.createBucket({ account_id: accountId, name, locationHint }),
   );
-  expect(matchError(refused, r2.createBucket)).toEqual(blocked);
+  expectError(refused, CloudflareUnavailableError, blocked);
   expect((refused.body as { errors: unknown[] }).errors).toHaveLength(1);
   const match = blockedMessage.exec(refused.message);
   expect(match).not.toBeNull();
@@ -69,7 +74,7 @@ async function recreateAfterBlock(name: string, locationHint?: BucketLocation) {
     if (res.ok) {
       return { res: res.body, waitedMs: Date.now() - deletedAt };
     }
-    expect(matchError(res.error, r2.createBucket)).toEqual(blocked);
+    expectError(res.error, CloudflareUnavailableError, blocked);
     expect(attempt).toBeLessThan(15);
     await sleep(2000);
   }
@@ -82,9 +87,11 @@ test("deleting an empty bucket returns 200 with an empty result, and the bucket 
   const res = await r2.deleteBucket(on(name));
   expect(res).toMatchObject({ success: true, errors: [], result: {} });
 
-  expect(
-    matchError(await failure(r2.getBucket(on(name))), r2.getBucket),
-  ).toEqual(notFound);
+  expectError(
+    await failure(r2.getBucket(on(name))),
+    CloudflareNotFoundError,
+    notFound,
+  );
 });
 
 test("deleting a bucket that holds an object is refused with 409 10008, and nothing is deleted", async () => {
@@ -93,7 +100,7 @@ test("deleting a bucket that holds an object is refused with 409 10008, and noth
   await putObject(name, "k.txt", "hello");
 
   const error = await failure(r2.deleteBucket(on(name)));
-  expect(matchError(error, r2.deleteBucket)).toEqual({
+  expectError(error, CloudflarePreconditionError, {
     kind: "refused",
     code: "10008",
     status: 409,
@@ -114,19 +121,20 @@ test("deleting a bucket that holds an object is refused with 409 10008, and noth
 });
 
 test("deleting a bucket that doesn't exist, or was just deleted, returns 404 10006", async () => {
-  expect(
-    matchError(
-      await failure(r2.deleteBucket(on(bucketName("del-none")))),
-      r2.deleteBucket,
-    ),
-  ).toEqual(notFound);
+  expectError(
+    await failure(r2.deleteBucket(on(bucketName("del-none")))),
+    CloudflareNotFoundError,
+    notFound,
+  );
 
   const name = bucketName("del-twice");
   expect((await create(name)).ok).toBe(true);
   await r2.deleteBucket(on(name));
-  expect(
-    matchError(await failure(r2.deleteBucket(on(name))), r2.deleteBucket),
-  ).toEqual(notFound);
+  expectError(
+    await failure(r2.deleteBucket(on(name))),
+    CloudflareNotFoundError,
+    notFound,
+  );
 });
 
 // This is the only test that waits out the 60-second block on a deleted name.
@@ -204,7 +212,7 @@ test("a deleted name can be created again only after 60 seconds; the new bucket 
   expect((await r2.getBucket(on(name))).result.location).toBe("APAC");
 
   const cors2 = await failure(r2.getBucketCors(on(name)));
-  expect(matchError(cors2, r2.getBucketCors)).toEqual({
+  expectError(cors2, CloudflarePreconditionError, {
     kind: "refused",
     code: "10059",
     status: 404,

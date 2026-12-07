@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   bucketName,
@@ -23,38 +24,31 @@ test("every custom domain call on a bucket that doesn't exist is refused with 40
   };
   const domain = domainName("none");
 
-  expect(
-    matchError(
-      await failure(r2.listCustomDomains(bucket)),
-      r2.listCustomDomains,
+  expectError(
+    await failure(r2.listCustomDomains(bucket)),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(
+      r2.createCustomDomain({ ...bucket, domain, zoneId, enabled: true }),
     ),
-  ).toEqual(noSuchBucket);
-  expect(
-    matchError(
-      await failure(
-        r2.createCustomDomain({ ...bucket, domain, zoneId, enabled: true }),
-      ),
-      r2.createCustomDomain,
-    ),
-  ).toEqual(noSuchBucket);
-  expect(
-    matchError(
-      await failure(r2.getCustomDomain({ ...bucket, domain })),
-      r2.getCustomDomain,
-    ),
-  ).toEqual(noSuchBucket);
-  expect(
-    matchError(
-      await failure(
-        r2.updateCustomDomain({ ...bucket, domain, enabled: false }),
-      ),
-      r2.updateCustomDomain,
-    ),
-  ).toEqual(noSuchBucket);
-  expect(
-    matchError(
-      await failure(r2.deleteCustomDomain({ ...bucket, domain })),
-      r2.deleteCustomDomain,
-    ),
-  ).toEqual(noSuchBucket);
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.getCustomDomain({ ...bucket, domain })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.updateCustomDomain({ ...bucket, domain, enabled: false })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.deleteCustomDomain({ ...bucket, domain })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
 });

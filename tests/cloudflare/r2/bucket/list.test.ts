@@ -1,11 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
 import type {
   ListBucketsInput,
   ListBucketsOutput,
 } from "../../../../blueprints/cloudflare/r2.ts";
-import { accountId, client, failure, r2, removeBucket } from "./helpers.js";
+import {
+  accountId,
+  client,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers.js";
 
 // The entry for every 10029 of the list. Its template is the whole message, so
 // the tests check the message as well.
@@ -95,7 +102,7 @@ test("per_page accepts 1000, 1001 and 1000000, and refuses 1000001", async () =>
   const over = await failure(
     list({ name_contains: prefix, per_page: 1000001 }),
   );
-  expect(matchError(over, r2.listBuckets)).toEqual(invalidQuery);
+  expectError(over, CloudflareInvalidInputError, invalidQuery);
   expect(over.message).toBe("per_page must be between 1 and 1000000");
 });
 
@@ -115,7 +122,7 @@ test("invalid query values are refused with 400", async () => {
   // per_page "abc" isn't a number, so the types refuse it.
   const abc = () =>
     list({ name_contains: prefix, per_page: "abc" as never as number });
-  const cases: [() => Promise<unknown>, object, string][] = [
+  const cases: [() => Promise<unknown>, typeof invalidQuery, string][] = [
     [
       () => list({ name_contains: prefix, per_page: -1 }),
       invalidQuery,
@@ -140,7 +147,7 @@ test("invalid query values are refused with 400", async () => {
   ];
   for (const [send, entry, message] of cases) {
     const error = await failure(send());
-    expect(matchError(error, r2.listBuckets)).toEqual(entry);
+    expectError(error, CloudflareInvalidInputError, entry);
     expect(error.message).toBe(message);
   }
 });

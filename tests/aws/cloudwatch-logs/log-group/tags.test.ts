@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -10,10 +9,14 @@ import {
   logs,
   missingGroup,
 } from "./helpers.ts";
-import type {
-  CreateLogGroupInput,
-  TagResourceInput,
+import {
+  AwsInvalidInputError,
+  AwsNotFoundError,
+  AwsQuotaExceededError,
+  type CreateLogGroupInput,
+  type TagResourceInput,
 } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -61,9 +64,9 @@ const emptyMap = refused(
 const reserved = refused("Tags starting with 'AWS:' are reserved for AWS use.");
 
 const createError = async (input: CreateLogGroupInput) =>
-  matchError(await failure(logs.createLogGroup(input)), logs.createLogGroup);
+  failure(logs.createLogGroup(input));
 const tagError = async (input: TagResourceInput) =>
-  matchError(await failure(logs.tagResource(input)), logs.tagResource);
+  failure(logs.tagResource(input));
 
 test("tags given to CreateLogGroup are listed by ListTagsForResource on logGroupArn and are not in DescribeLogGroups", async () => {
   const { name, logGroupArn } = await create("tags-create", {
@@ -78,20 +81,20 @@ test("tags given to CreateLogGroup are listed by ListTagsForResource on logGroup
 test("ListTagsForResource, TagResource and UntagResource refuse the arn that ends in :*", async () => {
   const { arn } = await create("tags-star-arn", { team: "a" });
   // The entries have no message, so this checks the ones that the service sent.
-  const refusedArn = (error: Error, matched: unknown) => {
-    expect(matched).toEqual(invalidValidation);
+  const refusedArn = (error: Error) => {
+    expectError(error, AwsInvalidInputError, invalidValidation);
     expect(error.message).toBe("Invalid resourceArn");
   };
   const list = await failure(logs.listTagsForResource({ resourceArn: arn }));
-  refusedArn(list, matchError(list, logs.listTagsForResource));
+  refusedArn(list);
   const tag = await failure(
     logs.tagResource({ resourceArn: arn, tags: { b: "1" } }),
   );
-  refusedArn(tag, matchError(tag, logs.tagResource));
+  refusedArn(tag);
   const untag = await failure(
     logs.untagResource({ resourceArn: arn, tagKeys: ["team"] }),
   );
-  refusedArn(untag, matchError(untag, logs.untagResource));
+  refusedArn(untag);
 });
 
 test("TagResource adds new keys and overwrites existing ones, keeps keys not in the request, and is listed at once", async () => {
@@ -120,28 +123,30 @@ test("UntagResource removes only the named keys, ignores keys that are not there
 test("tagging calls refuse a missing group with ResourceNotFoundException", async () => {
   const { name, logGroupArn } = await create("tags-missing");
   const missingArn = logGroupArn.replace(name, groupName("tags-missing"));
-  expect(
-    matchError(
-      await failure(logs.listTagsForResource({ resourceArn: missingArn })),
-      logs.listTagsForResource,
-    ),
-  ).toEqual(missingGroup);
-  expect(await tagError({ resourceArn: missingArn, tags: { a: "1" } })).toEqual(
+  expectError(
+    await failure(logs.listTagsForResource({ resourceArn: missingArn })),
+    AwsNotFoundError,
     missingGroup,
   );
-  expect(
-    matchError(
-      await failure(
-        logs.untagResource({ resourceArn: missingArn, tagKeys: ["a"] }),
-      ),
-      logs.untagResource,
+  expectError(
+    await tagError({ resourceArn: missingArn, tags: { a: "1" } }),
+    AwsNotFoundError,
+    missingGroup,
+  );
+  expectError(
+    await failure(
+      logs.untagResource({ resourceArn: missingArn, tagKeys: ["a"] }),
     ),
-  ).toEqual(missingGroup);
+    AwsNotFoundError,
+    missingGroup,
+  );
 });
 
 test("CreateLogGroup refuses 51 tags and creates no group", async () => {
   const name = groupName("tags-51");
-  expect(await createError({ logGroupName: name, tags: numbered(51) })).toEqual(
+  expectError(
+    await createError({ logGroupName: name, tags: numbered(51) }),
+    AwsInvalidInputError,
     refused(
       "1 validation error detected: Value at 'tags' failed to satisfy constraint: Member must have length less than or equal to 50",
     ),
@@ -151,14 +156,16 @@ test("CreateLogGroup refuses 51 tags and creates no group", async () => {
 
 test("TagResource refuses to take a group from 50 to 51 tags and still overwrites a value at 50", async () => {
   const { logGroupArn } = await create("tags-50", numbered(50));
-  expect(
+  expectError(
     await tagError({ resourceArn: logGroupArn, tags: { extra: "x" } }),
-  ).toEqual({
-    kind: "quota",
-    code: "InvalidParameterException",
-    status: 400,
-    message: "The resultant tag set must not have more than 50 user tags.",
-  });
+    AwsQuotaExceededError,
+    {
+      kind: "quota",
+      code: "InvalidParameterException",
+      status: 400,
+      message: "The resultant tag set must not have more than 50 user tags.",
+    },
+  );
   await logs.tagResource({ resourceArn: logGroupArn, tags: { tag0: "y" } });
   expect(await tagsOf(logGroupArn)).toEqual({ ...numbered(50), tag0: "y" });
 });
@@ -173,43 +180,59 @@ test("tag keys may have up to 128 characters and values up to 256, and a value m
   });
   expect(await tagsOf(logGroupArn)).toEqual({ [key128]: value256, empty: "" });
 
-  expect(
+  expectError(
     await tagError({
       resourceArn: logGroupArn,
       tags: { ["k".repeat(129)]: "x" },
     }),
-  ).toEqual(keyConstraint);
-  expect(
+    AwsInvalidInputError,
+    keyConstraint,
+  );
+  expectError(
     await tagError({ resourceArn: logGroupArn, tags: { v: "v".repeat(257) } }),
-  ).toEqual(valueConstraint);
+    AwsInvalidInputError,
+    valueConstraint,
+  );
 
   const name = groupName("tags-long-key");
-  expect(
+  expectError(
     await createError({ logGroupName: name, tags: { ["k".repeat(129)]: "x" } }),
-  ).toEqual(keyConstraint);
+    AwsInvalidInputError,
+    keyConstraint,
+  );
   expect(await read(name)).toBeUndefined();
 });
 
 test("tag keys beginning with aws: are refused by CreateLogGroup and TagResource", async () => {
   const name = groupName("tags-aws-prefix");
-  expect(
+  expectError(
     await createError({ logGroupName: name, tags: { "aws:team": "a" } }),
-  ).toEqual(reserved);
+    AwsInvalidInputError,
+    reserved,
+  );
   expect(await read(name)).toBeUndefined();
 
   const { logGroupArn } = await create("tags-aws-prefix");
-  expect(
+  expectError(
     await tagError({ resourceArn: logGroupArn, tags: { "aws:team": "a" } }),
-  ).toEqual(reserved);
+    AwsInvalidInputError,
+    reserved,
+  );
 });
 
 test("CreateLogGroup and TagResource refuse an empty tags map", async () => {
   const name = groupName("tags-empty");
-  expect(await createError({ logGroupName: name, tags: {} })).toEqual(emptyMap);
+  expectError(
+    await createError({ logGroupName: name, tags: {} }),
+    AwsInvalidInputError,
+    emptyMap,
+  );
   expect(await read(name)).toBeUndefined();
 
   const { logGroupArn } = await create("tags-empty");
-  expect(await tagError({ resourceArn: logGroupArn, tags: {} })).toEqual(
+  expectError(
+    await tagError({ resourceArn: logGroupArn, tags: {} }),
+    AwsInvalidInputError,
     emptyMap,
   );
 });

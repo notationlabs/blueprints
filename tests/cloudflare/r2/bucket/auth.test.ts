@@ -1,8 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareNotFoundError,
+  CloudflarePermissionError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import { R2 } from "../../../../blueprints/cloudflare/r2.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers.js";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers.js";
 
 const missing = bucketName("auth-none");
 const refusedNames: string[] = [];
@@ -60,7 +70,7 @@ async function expectNoBucket(name: string) {
   const error = await failure(
     r2.getBucket({ account_id: accountId, bucket_name: name }),
   );
-  expect(matchError(error, r2.getBucket)).toEqual({
+  expectError(error, CloudflareNotFoundError, {
     kind: "not found",
     code: "10006",
     status: 404,
@@ -75,7 +85,7 @@ test("calls with an invalid token are refused with 401 and code 10000, and the c
     const error = await failure(send(new R2({ token })));
     // The entry has no status, because the 403 below has the same code.
     expect(error.status).toBe(401);
-    expect(matchError(error, methods)).toEqual(authenticationError);
+    expectError(error, CloudflarePermissionError, authenticationError);
   }
   await expectNoBucket(name);
 });
@@ -85,7 +95,7 @@ test("calls with no Authorization header are refused with 400 and code 9106, and
   for (const send of calls) {
     // The transport sends no Authorization header for an empty token.
     const error = await failure(send(new R2({ token: "" })));
-    expect(matchError(error, methods)).toEqual({
+    expectError(error, CloudflarePermissionError, {
       kind: "permission",
       code: "9106",
       status: 400,
@@ -106,9 +116,7 @@ test.each([{ label: "list" }, { label: "get" }])(
         : r2.getBucket({ account_id: otherAccount, bucket_name: missing }),
     );
     expect(error.status).toBe(403);
-    expect(matchError(error, [r2.listBuckets, r2.getBucket])).toEqual(
-      authenticationError,
-    );
+    expectError(error, CloudflarePermissionError, authenticationError);
     // Unlike the 401 above, this error carries a documentation_url.
     expect(error.body).toMatchObject({
       errors: [

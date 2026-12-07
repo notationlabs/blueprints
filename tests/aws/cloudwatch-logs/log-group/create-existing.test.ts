@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -7,6 +6,8 @@ import {
   groupName,
   logs,
 } from "./helpers.ts";
+import { AwsAlreadyExistsError } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -27,27 +28,25 @@ test("creating a log group whose name exists is refused with the same or differe
   await logs.createLogGroup({ logGroupName: name, tags: { a: "1" } });
   const before = await read(name);
 
-  expect(
-    matchError(
-      await failure(
-        logs.createLogGroup({ logGroupName: name, tags: { a: "1" } }),
-      ),
-      logs.createLogGroup,
+  expectError(
+    await failure(
+      logs.createLogGroup({ logGroupName: name, tags: { a: "1" } }),
     ),
-  ).toEqual(alreadyExists);
-  expect(
-    matchError(
-      await failure(
-        logs.createLogGroup({
-          logGroupName: name,
-          tags: { a: "2" },
-          logGroupClass: "INFREQUENT_ACCESS",
-          deletionProtectionEnabled: true,
-        }),
-      ),
-      logs.createLogGroup,
+    AwsAlreadyExistsError,
+    alreadyExists,
+  );
+  expectError(
+    await failure(
+      logs.createLogGroup({
+        logGroupName: name,
+        tags: { a: "2" },
+        logGroupClass: "INFREQUENT_ACCESS",
+        deletionProtectionEnabled: true,
+      }),
     ),
-  ).toEqual(alreadyExists);
+    AwsAlreadyExistsError,
+    alreadyExists,
+  );
 
   const after = await read(name);
   expect(after).toEqual(before);

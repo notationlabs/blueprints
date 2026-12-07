@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
-import { CloudWatchLogs } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import {
+  AwsPermissionError,
+  CloudWatchLogs,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
 import {
   CreateRoleCommand,
   DeleteRoleCommand,
@@ -20,6 +22,7 @@ import {
   groupName,
   region,
 } from "./helpers.ts";
+import { expectError } from "../../../helpers.ts";
 
 const iam = new IAMClient({ region });
 const sts = new STSClient({ region });
@@ -97,7 +100,7 @@ test("a principal with no logs permissions is refused CreateLogGroup with Access
   const name = groupName("denied-create");
   names.push(name);
   const error = await failure(denied.createLogGroup({ logGroupName: name }));
-  expect(matchError(error, denied.createLogGroup)).toEqual(accessDenied);
+  expectError(error, AwsPermissionError, accessDenied);
   // The template doesn't say which principal, action and resource the
   // message names.
   expect(error.message).toBe(
@@ -110,7 +113,7 @@ test("a principal with no logs permissions is refused CreateLogGroup with Access
 
 test("a principal with no logs permissions is refused DescribeLogGroups with AccessDeniedException (400)", async () => {
   const error = await failure(denied.describeLogGroups({}));
-  expect(matchError(error, denied.describeLogGroups)).toEqual(accessDenied);
+  expectError(error, AwsPermissionError, accessDenied);
   expect(error.message).toBe(
     `User: arn:aws:sts::${account}:assumed-role/${roleName}/${sessionName} is not authorized to perform: ` +
       `logs:DescribeLogGroups on resource: arn:aws:logs:${region}:${account}:log-group::log-stream: ` +
@@ -126,15 +129,14 @@ test("a made-up access key is refused with UnrecognizedClientException (400)", a
       secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
     },
   });
-  expect(
-    matchError(
-      await failure(unknown.describeLogGroups({})),
-      unknown.describeLogGroups,
-    ),
-  ).toEqual({
-    kind: "permission",
-    code: "UnrecognizedClientException",
-    status: 400,
-    message: "The security token included in the request is invalid.",
-  });
+  expectError(
+    await failure(unknown.describeLogGroups({})),
+    AwsPermissionError,
+    {
+      kind: "permission",
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+  );
 });

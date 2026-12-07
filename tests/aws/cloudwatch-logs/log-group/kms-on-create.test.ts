@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { KeyMetadata } from "@aws-sdk/client-kms";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -9,6 +8,8 @@ import {
   logs,
   region,
 } from "./helpers.ts";
+import { AwsInvalidInputError } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 import { accountId, createKey, scheduleDeletion } from "./kms.ts";
 
 const names: string[] = [];
@@ -63,34 +64,42 @@ test("create is refused with AccessDeniedException, and no group is created, whe
   const key = await createKey(account, { allowLogs: false });
   keys.push(key.KeyId!);
   const name = newName("kms-no-policy");
-  expect(
-    matchError(await createError(name, key.Arn), logs.createLogGroup),
-  ).toEqual(accessDenied);
+  expectError(
+    await createError(name, key.Arn),
+    AwsInvalidInputError,
+    accessDenied,
+  );
   expect(await read(name)).toBeUndefined();
 });
 
 test("create is refused with the same AccessDeniedException, and no group is created, when the key ARN does not exist", async () => {
   const name = newName("kms-missing");
   const missingArn = `arn:aws:kms:${region}:${account}:key/00000000-0000-0000-0000-000000000000`;
-  expect(
-    matchError(await createError(name, missingArn), logs.createLogGroup),
-  ).toEqual(accessDenied);
+  expectError(
+    await createError(name, missingArn),
+    AwsInvalidInputError,
+    accessDenied,
+  );
   expect(await read(name)).toBeUndefined();
 });
 
 test("create is refused with InvalidParameterException, and no group is created, when kmsKeyId is a bare key ID", async () => {
   const name = newName("kms-key-id");
-  expect(
-    matchError(await createError(name, logsKey.KeyId), logs.createLogGroup),
-  ).toEqual(keyNotFound);
+  expectError(
+    await createError(name, logsKey.KeyId),
+    AwsInvalidInputError,
+    keyNotFound,
+  );
   expect(await read(name)).toBeUndefined();
 });
 
 test("create is refused with InvalidParameterException, and no group is created, when kmsKeyId is an alias name", async () => {
   const name = newName("kms-alias");
-  expect(
-    matchError(await createError(name, "alias/aws/logs"), logs.createLogGroup),
-  ).toEqual(keyNotFound);
+  expectError(
+    await createError(name, "alias/aws/logs"),
+    AwsInvalidInputError,
+    keyNotFound,
+  );
   expect(await read(name)).toBeUndefined();
 });
 
@@ -101,9 +110,7 @@ test("create is refused with InvalidParameterException, and no group is created,
   });
   keys.push(key.KeyId!);
   const name = newName("kms-asymmetric");
-  expect(
-    matchError(await createError(name, key.Arn), logs.createLogGroup),
-  ).toEqual({
+  expectError(await createError(name, key.Arn), AwsInvalidInputError, {
     kind: "invalid input",
     code: "InvalidParameterException",
     status: 400,
@@ -118,9 +125,7 @@ test("create is refused with InvalidParameterException, and no group is created,
   keys.push(key.KeyId!);
   await scheduleDeletion(key.KeyId!);
   const name = newName("kms-pending");
-  expect(
-    matchError(await createError(name, key.Arn), logs.createLogGroup),
-  ).toEqual({
+  expectError(await createError(name, key.Arn), AwsInvalidInputError, {
     kind: "invalid input",
     code: "InvalidParameterException",
     status: 400,

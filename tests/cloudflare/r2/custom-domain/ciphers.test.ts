@@ -1,5 +1,9 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -58,13 +62,6 @@ const postRaw = (bucket: string, body: object) =>
     ...body,
   } as never);
 
-// The error of PUT's blueprint that the call failed with.
-const updateError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.updateCustomDomain);
-// The error of POST's blueprint that the call failed with.
-const createError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.createCustomDomain);
-
 // The GET result without `status`, which changes while the certificate is issued.
 async function stored(item: Item) {
   const { status, ...rest } = (await r2.getCustomDomain(item)).result;
@@ -106,7 +103,11 @@ test("a PUT with an empty ciphers list removes the list, and a null or non-array
   await r2.updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1] });
 
   for (const ciphers of [null, C1, [1]]) {
-    expect(await updateError(putRaw(item, { ciphers }))).toEqual(notWellFormed);
+    expectError(
+      await failure(putRaw(item, { ciphers })),
+      CloudflareInvalidInputError,
+      notWellFormed,
+    );
   }
   expect((await stored(item)).ciphers).toEqual([C1]);
 
@@ -132,9 +133,11 @@ test("a PUT with an unknown or TLS 1.3 cipher name fails with 500 on every attem
     ["TLS_AES_128_GCM_SHA256"],
   ]) {
     for (let attempt = 0; attempt < 3; attempt++) {
-      expect(
-        await updateError(r2.updateCustomDomain({ ...item, ciphers })),
-      ).toEqual(internalError);
+      expectError(
+        await failure(r2.updateCustomDomain({ ...item, ciphers })),
+        CloudflareInvalidInputError,
+        internalError,
+      );
     }
   }
   expect(await stored(item)).toEqual({
@@ -152,19 +155,23 @@ test("a PUT of ciphers with minTLS 1.3, sent or stored, fails with 500 on every 
   await r2.updateCustomDomain({ ...item, minTLS: "1.2", ciphers: [C1] });
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    expect(
-      await updateError(
+    expectError(
+      await failure(
         r2.updateCustomDomain({ ...item, minTLS: "1.3", ciphers: [C1] }),
       ),
-    ).toEqual(internalError);
+      CloudflareInvalidInputError,
+      internalError,
+    );
   }
   expect((await stored(item)).minTLS).toBe("1.2");
 
   await r2.updateCustomDomain({ ...item, minTLS: "1.3" });
   for (let attempt = 0; attempt < 3; attempt++) {
-    expect(
-      await updateError(r2.updateCustomDomain({ ...item, ciphers: [C1] })),
-    ).toEqual(internalError);
+    expectError(
+      await failure(r2.updateCustomDomain({ ...item, ciphers: [C1] })),
+      CloudflareInvalidInputError,
+      internalError,
+    );
   }
   expect(await stored(item)).toEqual({
     domain,
@@ -204,8 +211,8 @@ test("a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400", asyn
 
   // The same combination that a PUT fails with 500 is refused here with 400.
   const refused = domainName("cd-ciph-post");
-  expect(
-    await createError(
+  expectError(
+    await failure(
       r2.createCustomDomain({
         ...on,
         domain: refused,
@@ -215,13 +222,14 @@ test("a POST stores ciphers, and refuses ciphers with minTLS 1.3 with 400", asyn
         ciphers: [C1],
       }),
     ),
-  ).toEqual(notWellFormed);
-  expect(
-    matchError(
-      await failure(r2.getCustomDomain({ ...on, domain: refused })),
-      r2.getCustomDomain,
-    ),
-  ).toEqual(domainNotFound);
+    CloudflareInvalidInputError,
+    notWellFormed,
+  );
+  expectError(
+    await failure(r2.getCustomDomain({ ...on, domain: refused })),
+    CloudflareNotFoundError,
+    domainNotFound,
+  );
 });
 
 test("a POST with an unknown or TLS 1.3 cipher name fails with 500 on every attempt and attaches nothing", async () => {
@@ -236,8 +244,8 @@ test("a POST with an unknown or TLS 1.3 cipher name fails with 500 on every atte
     ["TLS_AES_128_GCM_SHA256"],
   ]) {
     for (let attempt = 0; attempt < 3; attempt++) {
-      expect(
-        await createError(
+      expectError(
+        await failure(
           r2.createCustomDomain({
             ...on,
             domain,
@@ -247,7 +255,9 @@ test("a POST with an unknown or TLS 1.3 cipher name fails with 500 on every atte
             ciphers,
           }),
         ),
-      ).toEqual(internalError);
+        CloudflareInvalidInputError,
+        internalError,
+      );
     }
   }
   expect((await r2.listCustomDomains(on)).result.domains).toEqual([]);
@@ -259,8 +269,8 @@ test("a POST with a null or non-array ciphers is refused with 400 and attaches n
   const domain = domainName("cd-ciph-ptype");
 
   for (const ciphers of [null, C1, [1]]) {
-    expect(
-      await createError(
+    expectError(
+      await failure(
         postRaw(bucket, {
           domain,
           zoneId,
@@ -269,7 +279,9 @@ test("a POST with a null or non-array ciphers is refused with 400 and attaches n
           ciphers,
         }),
       ),
-    ).toEqual(notWellFormed);
+      CloudflareInvalidInputError,
+      notWellFormed,
+    );
   }
   expect(
     (await r2.listCustomDomains({ account_id: accountId, bucket_name: bucket }))

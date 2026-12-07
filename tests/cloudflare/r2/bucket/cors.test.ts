@@ -1,7 +1,18 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+  CloudflarePreconditionError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutBucketCorsInput } from "../../../../blueprints/cloudflare/r2.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers.js";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers.js";
 
 const name = bucketName("cors");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -40,10 +51,6 @@ const malformed = {
   message: "The JSON you provided was not well formed.",
 };
 
-// The error of PUT's blueprint that the call failed with.
-const putError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.putBucketCors);
-
 const full: Rule = {
   id: "z-full",
   allowed: {
@@ -71,9 +78,11 @@ beforeAll(async () => {
 afterAll(() => removeBucket(name));
 
 test("GET on a new bucket returns 10059", async () => {
-  expect(
-    matchError(await failure(r2.getBucketCors(bucket)), r2.getBucketCors),
-  ).toEqual(noPolicy);
+  expectError(
+    await failure(r2.getBucketCors(bucket)),
+    CloudflarePreconditionError,
+    noPolicy,
+  );
 });
 
 test("PUT stores rules as sent, in order, and omits unset properties", async () => {
@@ -99,10 +108,16 @@ test("PUT replaces the whole set of rules", async () => {
 });
 
 test("PUT with an empty or missing rules list is refused and changes nothing", async () => {
-  expect(await putError(r2.putBucketCors({ ...bucket, rules: [] }))).toEqual(
+  expectError(
+    await failure(r2.putBucketCors({ ...bucket, rules: [] })),
+    CloudflareInvalidInputError,
     notValidated,
   );
-  expect(await putError(putRaw({}))).toEqual(malformed);
+  expectError(
+    await failure(putRaw({})),
+    CloudflareInvalidInputError,
+    malformed,
+  );
   expect((await r2.getBucketCors(bucket)).result).toEqual({ rules: [single] });
 });
 
@@ -110,9 +125,11 @@ test("DELETE removes the policy and succeeds again when there is none", async ()
   const first = await r2.deleteBucketCors(bucket);
   expect(first.success).toBe(true);
   expect(first.result).toEqual({});
-  expect(
-    matchError(await failure(r2.getBucketCors(bucket)), r2.getBucketCors),
-  ).toEqual(noPolicy);
+  expectError(
+    await failure(r2.getBucketCors(bucket)),
+    CloudflarePreconditionError,
+    noPolicy,
+  );
 
   const again = await r2.deleteBucketCors(bucket);
   expect(again.success).toBe(true);
@@ -169,7 +186,11 @@ test.each([
     },
   ],
 ])("PUT refuses a rule with %s", async (_, rule, expected) => {
-  expect(await putError(putRaw({ rules: [rule] }))).toEqual(expected);
+  expectError(
+    await failure(putRaw({ rules: [rule] })),
+    CloudflareInvalidInputError,
+    expected,
+  );
 });
 
 test.each<[string, Rule]>([
@@ -192,16 +213,19 @@ test("GET, PUT and DELETE on a missing bucket return 10006", async () => {
     account_id: accountId,
     bucket_name: bucketName("cors-missing"),
   };
-  expect(
-    matchError(await failure(r2.getBucketCors(missing)), r2.getBucketCors),
-  ).toEqual(missingBucket);
-  expect(
-    await putError(r2.putBucketCors({ ...missing, rules: [valid] })),
-  ).toEqual(missingBucket);
-  expect(
-    matchError(
-      await failure(r2.deleteBucketCors(missing)),
-      r2.deleteBucketCors,
-    ),
-  ).toEqual(missingBucket);
+  expectError(
+    await failure(r2.getBucketCors(missing)),
+    CloudflareNotFoundError,
+    missingBucket,
+  );
+  expectError(
+    await failure(r2.putBucketCors({ ...missing, rules: [valid] })),
+    CloudflareNotFoundError,
+    missingBucket,
+  );
+  expectError(
+    await failure(r2.deleteBucketCors(missing)),
+    CloudflareNotFoundError,
+    missingBucket,
+  );
 });

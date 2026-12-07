@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflarePermissionError } from "../../../../blueprints/cloudflare/transport.ts";
+import { type BlueprintError, match } from "@notation/blueprints-core";
+import { expectError } from "../../../helpers.ts";
 import { R2 } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
@@ -258,33 +260,30 @@ async function readsOnly(token: string, label: string) {
   expect(list.result.domains.map((d) => d.domain)).toEqual([domain]);
 
   const other = domainName(`${label}2`);
-  expect(
-    matchError(
-      await failure(
-        client.createCustomDomain({
-          ...on(bucket),
-          domain: other,
-          zoneId,
-          enabled: true,
-        }),
-      ),
-      client.createCustomDomain,
+  expectError(
+    await failure(
+      client.createCustomDomain({
+        ...on(bucket),
+        domain: other,
+        zoneId,
+        enabled: true,
+      }),
     ),
-  ).toEqual(denied);
-  expect(
-    matchError(
-      await failure(
-        client.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
-      ),
-      client.updateCustomDomain,
+    CloudflarePermissionError,
+    denied,
+  );
+  expectError(
+    await failure(
+      client.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
     ),
-  ).toEqual(denied);
-  expect(
-    matchError(
-      await failure(client.deleteCustomDomain({ ...on(bucket), domain })),
-      client.deleteCustomDomain,
-    ),
-  ).toEqual(denied);
+    CloudflarePermissionError,
+    denied,
+  );
+  expectError(
+    await failure(client.deleteCustomDomain({ ...on(bucket), domain })),
+    CloudflarePermissionError,
+    denied,
+  );
 
   const after = await r2.listCustomDomains(on(bucket));
   expect(after.result.domains.map((d) => d.domain)).toEqual([domain]);
@@ -335,16 +334,18 @@ test("without an R2 permission, every call is refused with 403 and code 10000, a
       ["DELETE", () => client.deleteCustomDomain(item)],
     ];
     for (const [method, send] of calls) {
-      const res = matchError(await failure(send()), [
-        client.createCustomDomain,
-        client.listCustomDomains,
-        client.getCustomDomain,
-        client.updateCustomDomain,
-        client.deleteCustomDomain,
-      ]);
-      expect({ method, target: t, res }).toEqual({
+      // The call and target are in the compared value, so that a failure
+      // names them.
+      const error = await failure(send());
+      expect({
         method,
         target: t,
+        class: error.constructor,
+        res: match([denied as BlueprintError], error),
+      }).toEqual({
+        method,
+        target: t,
+        class: CloudflarePermissionError,
         res: denied,
       });
     }

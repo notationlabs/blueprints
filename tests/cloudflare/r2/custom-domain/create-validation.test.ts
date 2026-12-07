@@ -1,5 +1,6 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -35,9 +36,13 @@ const postRaw = (bucket: string, body: object) =>
     ...body,
   } as never);
 
-// The error of POST's blueprint that the call failed with.
-const createError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.createCustomDomain);
+// Asserts that a POST failed with the entry `notWellFormed`.
+const expectNotWellFormed = async (promise: Promise<unknown>) =>
+  expectError(
+    await failure(promise),
+    CloudflareInvalidInputError,
+    notWellFormed,
+  );
 
 // The API model lists `enabled` as required. Its description, and the
 // Terraform docs, say an undefined `enabled` enables the domain.
@@ -46,9 +51,7 @@ test("a POST without enabled is refused with 400 code 10040 and attaches nothing
   buckets.push(name);
   const domain = domainName("noen");
 
-  expect(await createError(postRaw(name, { domain, zoneId }))).toEqual(
-    notWellFormed,
-  );
+  await expectNotWellFormed(postRaw(name, { domain, zoneId }));
 
   const list = await r2.listCustomDomains({
     account_id: accountId,
@@ -69,7 +72,7 @@ test("a POST without domain or zoneId, or with a wrongly typed domain, zoneId or
     { domain: domainName("enstr"), zoneId, enabled: "yes" },
   ];
   for (const body of bodies) {
-    expect(await createError(postRaw(name, body))).toEqual(notWellFormed);
+    await expectNotWellFormed(postRaw(name, body));
   }
 
   const list = await r2.listCustomDomains({

@@ -1,11 +1,15 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
   bucketName,
   client,
+  expectError,
   failure,
   r2,
   removeBucket,
@@ -32,13 +36,6 @@ const noSuchBucket = {
   status: 404,
   message: "The specified bucket does not exist.",
 };
-
-// The error of the PUT's blueprint that the PUT failed with.
-const putError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.putManagedDomain);
-
-const getError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.getManagedDomain);
 
 // Fetches the object over the r2.dev domain until `done` accepts the status,
 // for up to 60 s. Returns the last status and the seconds it took.
@@ -119,14 +116,18 @@ test("the r2.dev domain of a bucket is off by default and a PUT turns it on and 
 
   // A missing `enabled` and a string `enabled` get the same refusal. The types
   // refuse both.
-  expect(await putError(r2.putManagedDomain(bucket as never))).toEqual(
+  expectError(
+    await failure(r2.putManagedDomain(bucket as never)),
+    CloudflareInvalidInputError,
     notWellFormed,
   );
-  expect(
-    await putError(
+  expectError(
+    await failure(
       r2.putManagedDomain({ ...bucket, enabled: "yes" as never as boolean }),
     ),
-  ).toEqual(notWellFormed);
+    CloudflareInvalidInputError,
+    notWellFormed,
+  );
   const { result: afterRefusals } = await r2.getManagedDomain(bucket);
   expect(afterRefusals.enabled).toBe(false);
 });
@@ -148,7 +149,9 @@ test("the r2.dev domain of an eu bucket is read and changed with the eu header",
   // The domain has the same form as in the default jurisdiction.
   expect(domain).toBe(`pub-${bucketId}.r2.dev`);
 
-  expect(await getError(r2.getManagedDomain(withoutHeader))).toEqual(
+  expectError(
+    await failure(r2.getManagedDomain(withoutHeader)),
+    CloudflareNotFoundError,
     noSuchBucket,
   );
 
@@ -164,8 +167,14 @@ test("the r2.dev domain of an eu bucket is read and changed with the eu header",
 test("the r2.dev domain of a bucket that doesn't exist is refused with 404", async () => {
   const name = bucketName("mdom-none");
   const bucket = { account_id: accountId, bucket_name: name };
-  expect(await getError(r2.getManagedDomain(bucket))).toEqual(noSuchBucket);
-  expect(
-    await putError(r2.putManagedDomain({ ...bucket, enabled: true })),
-  ).toEqual(noSuchBucket);
+  expectError(
+    await failure(r2.getManagedDomain(bucket)),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.putManagedDomain({ ...bucket, enabled: true })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
 });

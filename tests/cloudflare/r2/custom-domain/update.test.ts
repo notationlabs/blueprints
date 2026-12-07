@@ -1,6 +1,7 @@
 import { test, expect, afterAll } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -161,12 +162,11 @@ test("`enabled` is set to false and back to true, and a non-boolean `enabled` is
 
   await r2.updateCustomDomain({ ...item, enabled: false });
   for (const enabled of ["true", "false", 1, null]) {
-    expect(
-      matchError(
-        await failure(r2.updateCustomDomain({ ...item, enabled } as never)),
-        r2.updateCustomDomain,
-      ),
-    ).toEqual(notWellFormed);
+    expectError(
+      await failure(r2.updateCustomDomain({ ...item, enabled } as never)),
+      CloudflareInvalidInputError,
+      notWellFormed,
+    );
   }
   expect(await stored(item)).toEqual({ ...base, enabled: false });
 });

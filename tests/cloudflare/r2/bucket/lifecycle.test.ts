@@ -1,11 +1,16 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  call,
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+  CloudflareQuotaExceededError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
 import {
   accountId,
   bucketName,
   errorsOf,
+  expectError,
   failure,
   r2,
   removeBucket,
@@ -21,10 +26,6 @@ type Rule = PutBucketLifecycleInput["rules"][number];
 function putRaw(body: object) {
   return r2.putBucketLifecycle({ ...bucket, ...body } as never);
 }
-
-// The error of PUT's blueprint that the call failed with.
-const putError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.putBucketLifecycle);
 
 beforeAll(async () => {
   await r2.createBucket({ account_id: accountId, name });
@@ -169,7 +170,11 @@ test("PUT with an empty list removes every rule, and the default rule does not c
 
 test("PUT without rules is refused as malformed and leaves the rules unchanged", async () => {
   await r2.putBucketLifecycle({ ...bucket, rules: [rule("x")] });
-  expect(await putError(putRaw({}))).toEqual(malformed);
+  expectError(
+    await failure(putRaw({})),
+    CloudflareInvalidInputError,
+    malformed,
+  );
   expect(await rules()).toEqual([rule("x")]);
 });
 
@@ -289,18 +294,22 @@ test.each([
     }),
   ],
 ])("a rule with %s is refused as malformed", async (_, bad) => {
-  expect(await putError(putRaw({ rules: [bad] }))).toEqual(malformed);
+  expectError(
+    await failure(putRaw({ rules: [bad] })),
+    CloudflareInvalidInputError,
+    malformed,
+  );
   expect(await rules()).toEqual([rule("x")]);
 });
 
 test("a rule without a transition is refused with 10061", async () => {
-  const res = await putError(
+  const res = await failure(
     r2.putBucketLifecycle({
       ...bucket,
       rules: [{ id: "c", enabled: true, conditions: { prefix: "" } }],
     }),
   );
-  expect(res).toEqual({
+  expectError(res, CloudflareInvalidInputError, {
     kind: "invalid input",
     code: "10061",
     status: 400,
@@ -320,13 +329,13 @@ test("a rule whose conditions have no prefix is accepted and stored without one"
 });
 
 test("two rules with the same id are refused", async () => {
-  const res = await putError(
+  const res = await failure(
     r2.putBucketLifecycle({
       ...bucket,
       rules: [rule("same"), rule("same", { conditions: { prefix: "other/" } })],
     }),
   );
-  expect(res).toEqual({
+  expectError(res, CloudflareInvalidInputError, {
     kind: "invalid input",
     code: "10061",
     status: 400,
@@ -354,10 +363,10 @@ test("1000 rules are accepted and 1001 are refused", async () => {
   expect(ok).toMatchObject({ success: true });
   expect(await rules()).toHaveLength(1000);
 
-  const over = await putError(
+  const over = await failure(
     r2.putBucketLifecycle({ ...bucket, rules: many(1001) }),
   );
-  expect(over).toEqual({
+  expectError(over, CloudflareQuotaExceededError, {
     kind: "quota",
     code: "10061",
     status: 400,
@@ -371,13 +380,14 @@ test("GET and PUT on a bucket that does not exist are refused with 404", async (
     account_id: accountId,
     bucket_name: bucketName("lc-missing"),
   };
-  expect(
-    matchError(
-      await failure(r2.getBucketLifecycle(missing)),
-      r2.getBucketLifecycle,
-    ),
-  ).toEqual(notFound);
-  expect(
-    await putError(r2.putBucketLifecycle({ ...missing, rules: [] })),
-  ).toEqual(notFound);
+  expectError(
+    await failure(r2.getBucketLifecycle(missing)),
+    CloudflareNotFoundError,
+    notFound,
+  );
+  expectError(
+    await failure(r2.putBucketLifecycle({ ...missing, rules: [] })),
+    CloudflareNotFoundError,
+    notFound,
+  );
 });

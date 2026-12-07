@@ -1,11 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, beforeAll, afterAll } from "vitest";
+import { type BlueprintError, match } from "@notation/blueprints-core";
 import {
-  type BlueprintError,
-  type ClientMethod,
-  matchError,
-} from "@notation/blueprints-core";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
+  call,
+  CloudflareError,
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutSippyInput } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import { accountId, bucketName, ok, r2, removeBucket, settle } from "./helpers";
@@ -93,14 +94,19 @@ const r2Destination = (c: R2Credentials = r2Main) => ({
   secretAccessKey: c.secretAccessKey,
 });
 
-// The envelope of a success, or the error of `method`'s blueprint that the
-// call failed with, so that one expected value can describe either.
-async function answer(
-  promise: Promise<unknown>,
-  method: ClientMethod<never, unknown, BlueprintError>,
-) {
+// The envelope of a success, or the entry below that the call's error matched,
+// so that one expected value can describe either. An error that matched none
+// of them, or isn't of its entry's class, is returned as it is.
+async function answer(promise: Promise<unknown>) {
   const settled = await settle(promise);
-  return settled.ok ? settled.body : matchError(settled.error, method);
+  if (settled.ok) return settled.body;
+  const { error } = settled;
+  const entry = match(
+    entries.map(([entry]) => entry as BlueprintError),
+    error,
+  );
+  const Class = entries.find(([e]) => e === entry)?.[1];
+  return entry && error.constructor === Class ? entry : error;
 }
 
 const bucketOf = (bucket: string, jurisdiction?: BucketJurisdiction) => ({
@@ -113,22 +119,18 @@ const enable = (
   request: Pick<PutSippyInput, "source" | "destination">,
   bucket = name,
   jurisdiction?: BucketJurisdiction,
-) =>
-  answer(
-    r2.putSippy({ ...bucketOf(bucket, jurisdiction), ...request }),
-    r2.putSippy,
-  );
+) => answer(r2.putSippy({ ...bucketOf(bucket, jurisdiction), ...request }));
 
 // Sends a source and destination that the types refuse. The client sends them
 // as they are given.
 const put = (body: object, bucket = name) =>
-  answer(r2.putSippy({ ...bucketOf(bucket), ...body } as never), r2.putSippy);
+  answer(r2.putSippy({ ...bucketOf(bucket), ...body } as never));
 
 const get = (bucket = name, jurisdiction?: BucketJurisdiction) =>
-  answer(r2.getSippy(bucketOf(bucket, jurisdiction)), r2.getSippy);
+  answer(r2.getSippy(bucketOf(bucket, jurisdiction)));
 
 const del = (bucket = name, jurisdiction?: BucketJurisdiction) =>
-  answer(r2.deleteSippy(bucketOf(bucket, jurisdiction)), r2.deleteSippy);
+  answer(r2.deleteSippy(bucketOf(bucket, jurisdiction)));
 
 const listObjects = async (bucket: string) =>
   (
@@ -165,6 +167,14 @@ const noSuchBucket = {
   status: 404,
   message: "The specified bucket does not exist.",
 };
+
+// The entries that the calls fail with, and the class of each one's kind.
+const entries: [Omit<BlueprintError, "kind">, typeof CloudflareError][] = [
+  [notWellFormed, CloudflareInvalidInputError],
+  [badUpstream, CloudflareInvalidInputError],
+  [badR2, CloudflareInvalidInputError],
+  [noSuchBucket, CloudflareNotFoundError],
+];
 
 const enabledWith = (
   src: Record<string, string>,

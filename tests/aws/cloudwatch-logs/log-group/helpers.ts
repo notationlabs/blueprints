@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { CloudWatchLogs as AwsCloudWatchLogs } from "@aws-sdk/client-cloudwatch-logs";
-import { matchError } from "@notation/blueprints-core";
 import {
   AwsError,
   AwsNetworkError,
+  AwsNotFoundError,
+  AwsUnavailableError,
   CloudWatchLogs,
   type DescribeLogGroupsOutput,
 } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
@@ -97,12 +98,8 @@ export async function destroy(name: string): Promise<void> {
       await logs.deleteLogGroup({ logGroupName: name });
       return;
     } catch (error) {
-      const known = matchError(error, [
-        logs.putLogGroupDeletionProtection,
-        logs.deleteLogGroup,
-      ]);
-      if (known?.kind === "not found") return;
-      if (known?.kind === "retry" && attempt < 5) {
+      if (error instanceof AwsNotFoundError) return;
+      if (error instanceof AwsUnavailableError && attempt < 5) {
         await sleep(2000);
         continue;
       }

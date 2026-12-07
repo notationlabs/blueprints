@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const name = bucketName("lc-date");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -72,18 +79,17 @@ test.each([
   ["storageClassTransitions", "2031-13-45", storageRule],
 ])("%s with date %s is refused as malformed", async (_, date, make) => {
   await r2.putBucketLifecycle({ ...bucket, rules: [baseline] });
-  expect(
-    matchError(
-      await failure(
-        r2.putBucketLifecycle({ ...bucket, rules: [make("c", date)] }),
-      ),
-      r2.putBucketLifecycle,
+  expectError(
+    await failure(
+      r2.putBucketLifecycle({ ...bucket, rules: [make("c", date)] }),
     ),
-  ).toEqual({
-    kind: "invalid input",
-    code: "10040",
-    status: 400,
-    message: "The JSON you provided was not well formed.",
-  });
+    CloudflareInvalidInputError,
+    {
+      kind: "invalid input",
+      code: "10040",
+      status: 400,
+      message: "The JSON you provided was not well formed.",
+    },
+  );
   expect(await rules()).toEqual([baseline]);
 });

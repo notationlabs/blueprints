@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import type { LogGroupClass } from "../../../../blueprints/aws/cloudwatch-logs/log-group.ts";
 import {
   describe as read,
@@ -10,6 +9,11 @@ import {
   logs,
   standardOnly,
 } from "./helpers.ts";
+import {
+  AwsInvalidInputError,
+  AwsPreconditionError,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -76,7 +80,7 @@ test("CreateLogGroup refuses an unknown class and creates no group", async () =>
       logGroupClass: "FOO" as LogGroupClass,
     }),
   );
-  expect(matchError(error, logs.createLogGroup)).toEqual({
+  expectError(error, AwsInvalidInputError, {
     kind: "invalid input",
     code: "InvalidParameterException",
     status: 400,
@@ -140,12 +144,12 @@ test("a DELIVERY group reports retentionInDays 2 and refuses PutRetentionPolicy 
     const error = await failure(
       logs.putRetentionPolicy({ logGroupName: name, retentionInDays: days }),
     );
-    expect(matchError(error, logs.putRetentionPolicy)).toEqual(notForDelivery);
+    expectError(error, AwsPreconditionError, notForDelivery);
   }
   const error = await failure(
     logs.deleteRetentionPolicy({ logGroupName: name }),
   );
-  expect(matchError(error, logs.deleteRetentionPolicy)).toEqual(notForDelivery);
+  expectError(error, AwsPreconditionError, notForDelivery);
   expect((await read(name))!.retentionInDays).toBe(2);
 });
 
@@ -167,7 +171,7 @@ test("INFREQUENT_ACCESS and ESSENTIALS groups refuse PutIndexPolicy and accept d
         policyDocument: indexPolicy,
       }),
     );
-    expect(matchError(error, logs.putIndexPolicy)).toEqual(standardOnly);
+    expectError(error, AwsPreconditionError, standardOnly);
     await logs.putDataProtectionPolicy({
       logGroupIdentifier: name,
       policyDocument: dataProtectionPolicy,
@@ -189,37 +193,33 @@ test("INFREQUENT_ACCESS and ESSENTIALS groups refuse PutIndexPolicy and accept d
 
 test("a DELIVERY group refuses PutIndexPolicy, PutDataProtectionPolicy and PutBearerTokenAuthentication and accepts deletion protection", async () => {
   const name = await create(groupName("class-delivery-calls"), "DELIVERY");
-  expect(
-    matchError(
-      await failure(
-        logs.putIndexPolicy({
-          logGroupIdentifier: name,
-          policyDocument: indexPolicy,
-        }),
-      ),
-      logs.putIndexPolicy,
+  expectError(
+    await failure(
+      logs.putIndexPolicy({
+        logGroupIdentifier: name,
+        policyDocument: indexPolicy,
+      }),
     ),
-  ).toEqual(standardOnly);
-  expect(
-    matchError(
-      await failure(
-        logs.putDataProtectionPolicy({
-          logGroupIdentifier: name,
-          policyDocument: dataProtectionPolicy,
-        }),
-      ),
-      logs.putDataProtectionPolicy,
+    AwsPreconditionError,
+    standardOnly,
+  );
+  expectError(
+    await failure(
+      logs.putDataProtectionPolicy({
+        logGroupIdentifier: name,
+        policyDocument: dataProtectionPolicy,
+      }),
     ),
-  ).toEqual(standardOnly);
+    AwsPreconditionError,
+    standardOnly,
+  );
   const error = await failure(
     logs.putBearerTokenAuthentication({
       logGroupIdentifier: name,
       bearerTokenAuthenticationEnabled: true,
     }),
   );
-  expect(matchError(error, logs.putBearerTokenAuthentication)).toEqual(
-    notForDelivery,
-  );
+  expectError(error, AwsPreconditionError, notForDelivery);
   await logs.putLogGroupDeletionProtection({
     logGroupIdentifier: name,
     deletionProtectionEnabled: true,

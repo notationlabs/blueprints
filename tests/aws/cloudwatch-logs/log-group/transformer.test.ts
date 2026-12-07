@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import type { LogGroupClass } from "../../../../blueprints/aws/cloudwatch-logs/log-group.ts";
 import {
   describe as read,
@@ -12,7 +11,13 @@ import {
   standardOnly,
   withoutMetadata,
 } from "./helpers.ts";
-import type { PutTransformerInput } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import {
+  AwsInvalidInputError,
+  AwsNotFoundError,
+  AwsPreconditionError,
+  type PutTransformerInput,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 type Processor = PutTransformerInput["transformerConfig"][number];
 
@@ -48,20 +53,21 @@ async function remove(name: string) {
 }
 
 const putError = async (name: string, transformerConfig: Processor[]) =>
-  matchError(await failure(put(name, transformerConfig)), logs.putTransformer);
-// The entry that a refused put matched, and the error's message, which shows
-// the values that the entry's template has placeholders for.
-const putRefusal = async (name: string, transformerConfig: Processor[]) => {
+  failure(put(name, transformerConfig));
+// Asserts that a put is refused with `refusal.entry`, an entry of kind
+// `invalid input`, and with `refusal.message`, which shows the values that the
+// entry's template has placeholders for.
+async function expectRefusal(
+  name: string,
+  transformerConfig: Processor[],
+  refusal: { entry: ReturnType<typeof invalid>; message: string },
+) {
   const error = await failure(put(name, transformerConfig));
-  return {
-    entry: matchError(error, logs.putTransformer),
-    message: error.message,
-  };
-};
-const getError = async (name: string) =>
-  matchError(await failure(get(name)), logs.getTransformer);
-const removeError = async (name: string) =>
-  matchError(await failure(remove(name)), logs.deleteTransformer);
+  expectError(error, AwsInvalidInputError, refusal.entry);
+  expect(error.message).toBe(refusal.message);
+}
+const getError = async (name: string) => failure(get(name));
+const removeError = async (name: string) => failure(remove(name));
 
 // An entry of PutTransformer that refuses the processors.
 function invalid(message: string) {
@@ -153,7 +159,7 @@ test("delete removes the transformer, and delete on a log group without one is r
   // The entry has a placeholder for the name, so this checks the message too.
   const absent = async (identifier: string) => {
     const error = await failure(remove(identifier));
-    expect(matchError(error, logs.deleteTransformer)).toEqual({
+    expectError(error, AwsPreconditionError, {
       kind: "refused",
       code: "ResourceNotFoundException",
       status: 400,
@@ -192,17 +198,25 @@ test("INFREQUENT_ACCESS, ESSENTIALS and DELIVERY groups refuse PutTransformer, G
       `transformer-${logGroupClass.toLowerCase()}`,
       logGroupClass,
     );
-    expect(await putError(name, [{ parseJSON: {} }])).toEqual(standardOnly);
-    expect(await getError(name)).toEqual(standardOnly);
-    expect(await removeError(name)).toEqual(standardOnly);
+    expectError(
+      await putError(name, [{ parseJSON: {} }]),
+      AwsPreconditionError,
+      standardOnly,
+    );
+    expectError(await getError(name), AwsPreconditionError, standardOnly);
+    expectError(await removeError(name), AwsPreconditionError, standardOnly);
   }
 });
 
 test("put, get and delete of a transformer on a missing log group are refused with ResourceNotFoundException", async () => {
   const name = groupName("transformer-missing");
-  expect(await putError(name, [{ parseJSON: {} }])).toEqual(missingGroup);
-  expect(await getError(name)).toEqual(missingGroup);
-  expect(await removeError(name)).toEqual(missingGroup);
+  expectError(
+    await putError(name, [{ parseJSON: {} }]),
+    AwsNotFoundError,
+    missingGroup,
+  );
+  expectError(await getError(name), AwsNotFoundError, missingGroup);
+  expectError(await removeError(name), AwsNotFoundError, missingGroup);
 });
 
 test("put accepts 20 processors, refuses 0 and 21 with InvalidParameterException, and a refused put leaves the transformer unchanged", async () => {
@@ -217,12 +231,16 @@ test("put accepts 20 processors, refuses 0 and 21 with InvalidParameterException
   await put(name, twenty);
   const before = await get(name);
   expect(before.transformerConfig).toHaveLength(20);
-  expect(await putError(name, [])).toEqual(
+  expectError(
+    await putError(name, []),
+    AwsInvalidInputError,
     invalid(
       "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length greater than or equal to 1",
     ),
   );
-  expect(await putError(name, [...twenty, lower(19)])).toEqual(
+  expectError(
+    await putError(name, [...twenty, lower(19)]),
+    AwsInvalidInputError,
     invalid(
       "1 validation error detected: Value at 'transformerConfig' failed to satisfy constraint: Member must have length less than or equal to 20",
     ),
@@ -239,20 +257,18 @@ test("put refuses a config that doesn't begin with a parser, a vended-log parser
     message:
       "Transformer config should begin with parser. Allowed parsers are parsePostgres, parseWAF, parseCloudfront, parseCloudfrontOCSF, parseRoute53, parseLambda, parseVPC, parseSyslog, parseRDS, parseCiscoFTD, parseF5BigIP, parseCiscoISE, parseForescoutNac, parseInfobloxDDI, parseToOCSF, parseJSON, grok, csv, parseKeyValue",
   };
-  expect(await putRefusal(name, [addKeys])).toEqual(noParser);
-  expect(await putRefusal(name, [addKeys, { parseJSON: {} }])).toEqual(
-    noParser,
-  );
-  expect(await putRefusal(name, [{ parseJSON: {} }, { parseVPC: {} }])).toEqual(
-    {
-      entry: invalid(
-        "Log processor {processor_type} must be in the first position of the processor list",
-      ),
-      message:
-        "Log processor parseVPC must be in the first position of the processor list",
-    },
-  );
-  expect(await putError(name, [{ parseVPC: {} }, { parseVPC: {} }])).toEqual(
+  await expectRefusal(name, [addKeys], noParser);
+  await expectRefusal(name, [addKeys, { parseJSON: {} }], noParser);
+  await expectRefusal(name, [{ parseJSON: {} }, { parseVPC: {} }], {
+    entry: invalid(
+      "Log processor {processor_type} must be in the first position of the processor list",
+    ),
+    message:
+      "Log processor parseVPC must be in the first position of the processor list",
+  });
+  expectError(
+    await putError(name, [{ parseVPC: {} }, { parseVPC: {} }]),
+    AwsInvalidInputError,
     invalid("Transformer config should have a maximum of 1 built in parser"),
   );
   expect(await get(name)).toEqual({ transformerConfig: [] });
@@ -263,16 +279,11 @@ test("put refuses a second addKeys or copyValue processor, and accepts six parse
   const repeated = invalid(
     "Transformer config should have a maximum of 1 {processor_type} processors",
   );
-  expect(await putRefusal(name, [{ parseJSON: {} }, addKeys, addKeys])).toEqual(
-    {
-      entry: repeated,
-      message:
-        "Transformer config should have a maximum of 1 addKeys processors",
-    },
-  );
-  expect(
-    await putRefusal(name, [{ parseJSON: {} }, copyValue, copyValue]),
-  ).toEqual({
+  await expectRefusal(name, [{ parseJSON: {} }, addKeys, addKeys], {
+    entry: repeated,
+    message: "Transformer config should have a maximum of 1 addKeys processors",
+  });
+  await expectRefusal(name, [{ parseJSON: {} }, copyValue, copyValue], {
     entry: repeated,
     message:
       "Transformer config should have a maximum of 1 copyValue processors",
@@ -290,15 +301,17 @@ test("put refuses a second addKeys or copyValue processor, and accepts six parse
 
 test("put refuses a processor with no type, a processor with two types, and a grok pattern that isn't defined", async () => {
   const name = await newGroup("transformer-processor");
-  expect(await putError(name, [{}])).toEqual(
+  expectError(
+    await putError(name, [{}]),
+    AwsInvalidInputError,
     invalid("Processor cannot be null"),
   );
-  expect(await putError(name, [{ parseJSON: {}, ...addKeys }])).toEqual(
+  expectError(
+    await putError(name, [{ parseJSON: {}, ...addKeys }]),
+    AwsInvalidInputError,
     invalid("Processor can only be of a single type"),
   );
-  expect(
-    await putRefusal(name, [{ grok: { match: "%{NOTAPATTERN:x}" } }]),
-  ).toEqual({
+  await expectRefusal(name, [{ grok: { match: "%{NOTAPATTERN:x}" } }], {
     entry: invalid("No definition for key '{pattern}' found"),
     message: "No definition for key 'NOTAPATTERN' found",
   });

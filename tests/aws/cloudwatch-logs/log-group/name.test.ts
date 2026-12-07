@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -8,7 +7,11 @@ import {
   groupName,
   logs,
 } from "./helpers.ts";
-import type { CreateLogGroupInput } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import {
+  AwsInvalidInputError,
+  type CreateLogGroupInput,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 // Only names that the service could accept go here. `destroy` throws on a name
 // that fails validation.
@@ -19,7 +22,7 @@ afterAll(async () => {
 
 const create = (input: CreateLogGroupInput) => logs.createLogGroup(input);
 const createError = async (input: CreateLogGroupInput) =>
-  matchError(await failure(create(input)), logs.createLogGroup);
+  failure(create(input));
 
 // An entry of CreateLogGroup that refuses the name.
 function refused(message: string) {
@@ -43,7 +46,9 @@ test("a name of 512 characters is accepted, and 513 is refused", async () => {
   await create({ logGroupName: name });
   expect((await read(name))?.logGroupName).toBe(name);
 
-  expect(await createError({ logGroupName: `${name}b` })).toEqual(
+  expectError(
+    await createError({ logGroupName: `${name}b` }),
+    AwsInvalidInputError,
     refused(
       "Invalid LogGroup or LogStream, both must have length less than or equal to 512.",
     ),
@@ -57,20 +62,24 @@ test("a name may contain a-z A-Z 0-9 _ - / . #, and a space, colon or * is refus
   expect((await read(name))?.logGroupName).toBe(name);
 
   for (const character of [" ", ":", "*"]) {
-    expect(
+    expectError(
       await createError({
         logGroupName: `${groupName("name-chars")}${character}x`,
       }),
-    ).toEqual(pattern);
+      AwsInvalidInputError,
+      pattern,
+    );
   }
 });
 
 test("a name starting with aws/ is refused in any letter case, while /aws/ and aws without a slash are accepted", async () => {
   const suffix = randomBytes(4).toString("hex");
   for (const prefix of ["aws/", "AWS/", "Aws/"]) {
-    expect(
+    expectError(
       await createError({ logGroupName: `${prefix}bp-${suffix}` }),
-    ).toEqual(refused("Log groups starting with AWS/ are reserved for AWS."));
+      AwsInvalidInputError,
+      refused("Log groups starting with AWS/ are reserved for AWS."),
+    );
   }
   for (const name of [`/aws/bp-${suffix}`, `awsbp-${suffix}`]) {
     names.push(name);
@@ -93,14 +102,14 @@ test("an empty name is refused by the service with a length and a pattern error"
   for (let attempt = 0; attempt < 10; attempt++) {
     const error = await failure(create({ logGroupName: "" }));
     expect(orders).toContain(error.message);
-    expect(matchError(error, logs.createLogGroup)).toEqual(
-      refused(error.message),
-    );
+    expectError(error, AwsInvalidInputError, refused(error.message));
   }
 });
 
 test("a create without logGroupName is sent by the SDK and refused by the service", async () => {
-  expect(await createError({} as never)).toEqual(
+  expectError(
+    await createError({} as never),
+    AwsInvalidInputError,
     refused(
       "1 validation error detected: Value at 'logGroupName' failed to satisfy constraint: Member must not be null",
     ),

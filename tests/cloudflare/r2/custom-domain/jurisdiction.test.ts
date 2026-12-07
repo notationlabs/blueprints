@@ -1,6 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareAlreadyExistsError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
@@ -41,12 +45,11 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
   const domain = domainName("eu");
   const body = { domain, zoneId, enabled: true };
 
-  expect(
-    matchError(
-      await failure(r2.createCustomDomain({ ...on(bucket), ...body })),
-      r2.createCustomDomain,
-    ),
-  ).toEqual(noSuchBucket);
+  expectError(
+    await failure(r2.createCustomDomain({ ...on(bucket), ...body })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
   expect(await r2.createCustomDomain({ ...onEu(bucket), ...body })).toEqual(
     ok({ domain, enabled: true, zoneId }),
   );
@@ -61,43 +64,39 @@ test("the custom domains of an eu bucket are reached only with the eu header", a
     zoneName,
     enabled: true,
   };
-  expect(
-    matchError(
-      await failure(r2.listCustomDomains(on(bucket))),
-      r2.listCustomDomains,
-    ),
-  ).toEqual(noSuchBucket);
+  expectError(
+    await failure(r2.listCustomDomains(on(bucket))),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
   expect(await r2.listCustomDomains(onEu(bucket))).toEqual(
     ok({ domains: [listed] }),
   );
-  expect(
-    matchError(
-      await failure(r2.getCustomDomain({ ...on(bucket), domain })),
-      r2.getCustomDomain,
-    ),
-  ).toEqual(noSuchBucket);
+  expectError(
+    await failure(r2.getCustomDomain({ ...on(bucket), domain })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
   expect(await r2.getCustomDomain({ ...onEu(bucket), domain })).toEqual(
     ok(listed),
   );
 
-  expect(
-    matchError(
-      await failure(
-        r2.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
-      ),
-      r2.updateCustomDomain,
+  expectError(
+    await failure(
+      r2.updateCustomDomain({ ...on(bucket), domain, enabled: false }),
     ),
-  ).toEqual(noSuchBucket);
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
   expect(
     await r2.updateCustomDomain({ ...onEu(bucket), domain, enabled: false }),
   ).toEqual(ok({ domain, enabled: false }));
 
-  expect(
-    matchError(
-      await failure(r2.deleteCustomDomain({ ...on(bucket), domain })),
-      r2.deleteCustomDomain,
-    ),
-  ).toEqual(noSuchBucket);
+  expectError(
+    await failure(r2.deleteCustomDomain({ ...on(bucket), domain })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
   expect(await r2.deleteCustomDomain({ ...onEu(bucket), domain })).toEqual(
     ok({ domain }),
   );
@@ -121,19 +120,18 @@ test("a default bucket and an eu bucket of the same name list only their own cus
   ).toEqual(ok({ domain: defaultDomain, enabled: true, zoneId }));
 
   expect(await r2.listCustomDomains(onEu(bucket))).toEqual(ok({ domains: [] }));
-  expect(
-    matchError(
-      await failure(
-        r2.getCustomDomain({ ...onEu(bucket), domain: defaultDomain }),
-      ),
-      r2.getCustomDomain,
+  expectError(
+    await failure(
+      r2.getCustomDomain({ ...onEu(bucket), domain: defaultDomain }),
     ),
-  ).toEqual({
-    kind: "not found",
-    code: "10053",
-    status: 404,
-    message: "Domain not found.",
-  });
+    CloudflareNotFoundError,
+    {
+      kind: "not found",
+      code: "10053",
+      status: 404,
+      message: "Domain not found.",
+    },
+  );
   const defaultList = await r2.listCustomDomains(on(bucket));
   expect(defaultList.result.domains.map((d) => d.domain)).toEqual([
     defaultDomain,
@@ -182,23 +180,22 @@ test("a domain attached to an eu bucket can also be attached to a default bucket
   expect(defaultItem.result.status.ssl).not.toBe("unknown");
 
   // The eu attachment is still listed, so the domain can't be attached to it again.
-  expect(
-    matchError(
-      await failure(
-        r2.createCustomDomain({
-          ...onEu(euBucket),
-          domain,
-          zoneId,
-          enabled: true,
-        }),
-      ),
-      r2.createCustomDomain,
+  expectError(
+    await failure(
+      r2.createCustomDomain({
+        ...onEu(euBucket),
+        domain,
+        zoneId,
+        enabled: true,
+      }),
     ),
-  ).toEqual({
-    kind: "already exists",
-    code: "10052",
-    status: 409,
-    message: "Domain already in use.",
-    callMayHaveApplied: false,
-  });
+    CloudflareAlreadyExistsError,
+    {
+      kind: "already exists",
+      code: "10052",
+      status: 409,
+      message: "Domain already in use.",
+      callMayHaveApplied: false,
+    },
+  );
 });

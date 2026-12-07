@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -8,6 +7,8 @@ import {
   logs,
   missingGroup,
 } from "./helpers.ts";
+import { AwsNotFoundError } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -39,7 +40,5 @@ test("PutBearerTokenAuthentication refuses a missing group with ResourceNotFound
       bearerTokenAuthenticationEnabled: true,
     }),
   );
-  expect(matchError(error, logs.putBearerTokenAuthentication)).toEqual(
-    missingGroup,
-  );
+  expectError(error, AwsNotFoundError, missingGroup);
 });

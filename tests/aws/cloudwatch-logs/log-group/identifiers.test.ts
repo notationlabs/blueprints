@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -10,6 +9,8 @@ import {
   logs,
   type LogGroup,
 } from "./helpers.ts";
+import { AwsInvalidInputError } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const name = groupName("identifiers");
 let group: LogGroup;
@@ -29,7 +30,7 @@ const byIdentifier = (identifier: string) =>
 // also check the message that the service sent.
 async function refused(promise: Promise<unknown>, message: string) {
   const error = await failure(promise);
-  expect(matchError(error, logs.describeLogGroups)).toEqual(invalidParameter);
+  expectError(error, AwsInvalidInputError, invalidParameter);
   expect(error.message).toBe(message);
 }
 

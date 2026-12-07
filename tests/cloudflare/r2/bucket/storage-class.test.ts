@@ -1,9 +1,13 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  call,
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
   putObject,
   r2,
@@ -77,12 +81,11 @@ test("PATCH changes the storage class, refuses bad headers, and sets the class o
   expect(afterPatch.result.storage_class).toBe("Standard");
 
   for (const value of [undefined, "Glacier", "standard"]) {
-    expect(
-      matchError(
-        await failure(patchStorageClass(name, value)),
-        r2.updateBucket,
-      ),
-    ).toEqual(invalidStorageClass);
+    expectError(
+      await failure(patchStorageClass(name, value)),
+      CloudflareInvalidInputError,
+      invalidStorageClass,
+    );
   }
   const afterRefusals = await r2.getBucket(on(name));
   expect(afterRefusals.result.storage_class).toBe("Standard");
@@ -119,15 +122,15 @@ test("create refuses a storageClass outside Standard and InfrequentAccess", asyn
       r2.createBucket({ account_id: accountId, name, storageClass } as never),
     );
     // The body is valid JSON; the refusal names the JSON, not the storage class.
-    expect(matchError(res, r2.createBucket)).toEqual({
+    expectError(res, CloudflareInvalidInputError, {
       kind: "invalid input",
       code: "10040",
       status: 400,
       message: "The JSON you provided was not well formed.",
     });
-    expect(
-      matchError(await failure(r2.getBucket(on(name))), r2.getBucket)?.kind,
-    ).toBe("not found");
+    expect(await failure(r2.getBucket(on(name)))).toBeInstanceOf(
+      CloudflareNotFoundError,
+    );
   }
 });
 
@@ -161,7 +164,7 @@ test("PATCH on a bucket that does not exist is refused with 404", async () => {
       "cf-r2-storage-class": "Standard",
     }),
   );
-  expect(matchError(res, r2.updateBucket)).toEqual({
+  expectError(res, CloudflareNotFoundError, {
     kind: "not found",
     code: "10006",
     status: 404,

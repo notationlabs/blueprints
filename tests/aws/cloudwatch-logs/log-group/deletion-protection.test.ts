@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -9,6 +8,12 @@ import {
   logs,
   missingGroup,
 } from "./helpers.ts";
+import {
+  AwsInvalidInputError,
+  AwsNotFoundError,
+  AwsPreconditionError,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -33,18 +38,17 @@ test("a protected log group refuses DeleteLogGroup, and deletes once protection 
   });
   expect((await read(name))!.deletionProtectionEnabled).toBe(true);
 
-  expect(
-    matchError(
-      await failure(logs.deleteLogGroup({ logGroupName: name })),
-      logs.deleteLogGroup,
-    ),
-  ).toEqual({
-    kind: "refused",
-    code: "InvalidParameterException",
-    status: 400,
-    message:
-      "LogGroup has delete protection enabled. Disable delete protection before attempting to delete the resource.",
-  });
+  expectError(
+    await failure(logs.deleteLogGroup({ logGroupName: name })),
+    AwsPreconditionError,
+    {
+      kind: "refused",
+      code: "InvalidParameterException",
+      status: 400,
+      message:
+        "LogGroup has delete protection enabled. Disable delete protection before attempting to delete the resource.",
+    },
+  );
   expect(await read(name)).toBeDefined();
 
   await protect(name, false);
@@ -72,9 +76,7 @@ test("PutLogGroupDeletionProtection refuses the arn that ends in :*", async () =
   await logs.createLogGroup({ logGroupName: name });
   const { arn } = (await read(name))!;
   const error = await failure(protect(arn, true));
-  expect(matchError(error, logs.putLogGroupDeletionProtection)).toEqual(
-    invalidParameter,
-  );
+  expectError(error, AwsInvalidInputError, invalidParameter);
   // The entry has no message, so this checks the one that the service sent.
   expect(error.message).toBe(
     "1 validation error detected: Value at 'logGroupIdentifier' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\w#+=/:,.@-]*",
@@ -82,10 +84,9 @@ test("PutLogGroupDeletionProtection refuses the arn that ends in :*", async () =
 });
 
 test("PutLogGroupDeletionProtection on a missing log group is refused with ResourceNotFoundException", async () => {
-  expect(
-    matchError(
-      await failure(protect(groupName("protection-missing"), false)),
-      logs.putLogGroupDeletionProtection,
-    ),
-  ).toEqual(missingGroup);
+  expectError(
+    await failure(protect(groupName("protection-missing"), false)),
+    AwsNotFoundError,
+    missingGroup,
+  );
 });

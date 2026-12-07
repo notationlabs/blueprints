@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import type { KeyMetadata } from "@aws-sdk/client-kms";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -11,6 +10,11 @@ import {
   logs,
   missingGroup,
 } from "./helpers.ts";
+import {
+  AwsInvalidInputError,
+  AwsNotFoundError,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 import { accountId, createKey, scheduleDeletion } from "./kms.ts";
 
 const names: string[] = [];
@@ -62,14 +66,14 @@ test("associate on a missing log group is refused with ResourceNotFoundException
       kmsKeyId: keyA.Arn!,
     }),
   );
-  expect(matchError(error, logs.associateKmsKey)).toEqual(missingGroup);
+  expectError(error, AwsNotFoundError, missingGroup);
 });
 
 test("disassociate on a missing log group is refused with ResourceNotFoundException", async () => {
   const error = await failure(
     logs.disassociateKmsKey({ logGroupName: groupName("kms-missing") }),
   );
-  expect(matchError(error, logs.disassociateKmsKey)).toEqual(missingGroup);
+  expectError(error, AwsNotFoundError, missingGroup);
 });
 
 test("associate with both logGroupName and resourceIdentifier is refused with ValidationException and sets no key", async () => {
@@ -82,7 +86,7 @@ test("associate with both logGroupName and resourceIdentifier is refused with Va
       kmsKeyId: keyA.Arn!,
     }),
   );
-  expect(matchError(error, logs.associateKmsKey)).toEqual(invalidValidation);
+  expectError(error, AwsInvalidInputError, invalidValidation);
   // The entry has no message, so this checks the one that the service sent.
   expect(error.message).toBe(
     "resourceIdentifier should not be specified with any other log group attributes",
@@ -109,13 +113,18 @@ test("associate refuses a key CloudWatch Logs can't use, a missing key and a key
       "00000000-0000-0000-0000-000000000000",
     );
     const associate = async (kmsKeyId: string) =>
-      matchError(
-        await failure(logs.associateKmsKey({ logGroupName: name, kmsKeyId })),
-        logs.associateKmsKey,
-      );
-    expect(await associate(denied.Arn!)).toEqual(accessDenied);
-    expect(await associate(missingArn)).toEqual(accessDenied);
-    expect(await associate(keyB.KeyId!)).toEqual({
+      failure(logs.associateKmsKey({ logGroupName: name, kmsKeyId }));
+    expectError(
+      await associate(denied.Arn!),
+      AwsInvalidInputError,
+      accessDenied,
+    );
+    expectError(
+      await associate(missingArn),
+      AwsInvalidInputError,
+      accessDenied,
+    );
+    expectError(await associate(keyB.KeyId!), AwsInvalidInputError, {
       kind: "invalid input",
       code: "InvalidParameterException",
       status: 400,

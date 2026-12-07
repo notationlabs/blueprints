@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -9,6 +8,12 @@ import {
   logs,
   withoutMetadata,
 } from "./helpers.ts";
+import {
+  AwsInvalidInputError,
+  AwsNotFoundError,
+  AwsPreconditionError,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 import { accountId } from "./kms.ts";
 
 const names: string[] = [];
@@ -138,7 +143,7 @@ test("delete on a log group that never had a data protection policy is refused w
   const error = await failure(
     logs.deleteDataProtectionPolicy({ logGroupIdentifier: name }),
   );
-  expect(matchError(error, logs.deleteDataProtectionPolicy)).toEqual({
+  expectError(error, AwsPreconditionError, {
     kind: "refused",
     code: "ResourceNotFoundException",
     status: 400,
@@ -160,7 +165,7 @@ test("put of a data protection policy without a Version is refused with InvalidP
       policyDocument: '{"Name":"x"}',
     }),
   );
-  expect(matchError(error, logs.putDataProtectionPolicy)).toEqual({
+  expectError(error, AwsInvalidInputError, {
     kind: "invalid input",
     code: "InvalidParameterException",
     status: 400,
@@ -178,23 +183,21 @@ test("put of a data protection policy on a missing log group is refused with Res
       policyDocument: JSON.stringify(policy("EmailAddress")),
     }),
   );
-  expect(matchError(error, logs.putDataProtectionPolicy)).toEqual(missingGroup);
+  expectError(error, AwsNotFoundError, missingGroup);
 });
 
 test("get and delete of a data protection policy on a missing log group are refused with ResourceNotFoundException", async () => {
   const name = groupName("dp-missing");
-  expect(
-    matchError(
-      await failure(logs.getDataProtectionPolicy({ logGroupIdentifier: name })),
-      logs.getDataProtectionPolicy,
+  expectError(
+    await failure(logs.getDataProtectionPolicy({ logGroupIdentifier: name })),
+    AwsNotFoundError,
+    missingGroup,
+  );
+  expectError(
+    await failure(
+      logs.deleteDataProtectionPolicy({ logGroupIdentifier: name }),
     ),
-  ).toEqual(missingGroup);
-  expect(
-    matchError(
-      await failure(
-        logs.deleteDataProtectionPolicy({ logGroupIdentifier: name }),
-      ),
-      logs.deleteDataProtectionPolicy,
-    ),
-  ).toEqual(missingGroup);
+    AwsNotFoundError,
+    missingGroup,
+  );
 });

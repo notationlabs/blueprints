@@ -1,5 +1,9 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareAlreadyExistsError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -26,9 +30,9 @@ const notFound = {
   message: "Domain not found.",
 };
 
-// The error of GET's blueprint that the call failed with.
-const getError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.getCustomDomain);
+// Asserts that a GET failed with the entry `notFound`.
+const expectNotFound = async (promise: Promise<unknown>) =>
+  expectError(await failure(promise), CloudflareNotFoundError, notFound);
 
 const on = (bucket_name: string) => ({ account_id: accountId, bucket_name });
 
@@ -49,9 +53,7 @@ test("DELETE of a custom domain returns its name and a later GET gives 404", asy
   expect(await r2.deleteCustomDomain({ ...on(bucket), domain })).toEqual(
     ok({ domain }),
   );
-  expect(await getError(r2.getCustomDomain({ ...on(bucket), domain }))).toEqual(
-    notFound,
-  );
+  await expectNotFound(r2.getCustomDomain({ ...on(bucket), domain }));
   expect(await r2.listCustomDomains(on(bucket))).toEqual(ok({ domains: [] }));
 });
 
@@ -60,9 +62,7 @@ test("DELETE and PUT of a domain that isn't attached answer 200 as if it were; G
   buckets.push(bucket);
 
   const never = domainName("never");
-  expect(
-    await getError(r2.getCustomDomain({ ...on(bucket), domain: never })),
-  ).toEqual(notFound);
+  await expectNotFound(r2.getCustomDomain({ ...on(bucket), domain: never }));
   expect(
     await r2.updateCustomDomain({
       ...on(bucket),
@@ -89,9 +89,7 @@ test("DELETE and PUT of a domain that isn't attached answer 200 as if it were; G
   expect(await r2.deleteCustomDomain({ ...on(bucket), domain: gone })).toEqual(
     ok({ domain: gone }),
   );
-  expect(
-    await getError(r2.getCustomDomain({ ...on(bucket), domain: gone })),
-  ).toEqual(notFound);
+  await expectNotFound(r2.getCustomDomain({ ...on(bucket), domain: gone }));
   expect(
     await r2.updateCustomDomain({
       ...on(bucket),
@@ -114,18 +112,17 @@ test("through bucket B, a PUT of a domain attached to bucket A answers 200 and a
   expect(
     await r2.updateCustomDomain({ ...on(b), domain, enabled: false }),
   ).toEqual(ok({ domain, enabled: false }));
-  expect(
-    matchError(
-      await failure(r2.deleteCustomDomain({ ...on(b), domain })),
-      r2.deleteCustomDomain,
-    ),
-  ).toEqual({
-    kind: "already exists",
-    code: "10052",
-    status: 409,
-    message: "Domain already in use.",
-    callMayHaveApplied: false,
-  });
+  expectError(
+    await failure(r2.deleteCustomDomain({ ...on(b), domain })),
+    CloudflareAlreadyExistsError,
+    {
+      kind: "already exists",
+      code: "10052",
+      status: 409,
+      message: "Domain already in use.",
+      callMayHaveApplied: false,
+    },
+  );
 
   const onA = await r2.getCustomDomain({ ...on(a), domain });
   expect(onA.result.enabled).toBe(true);

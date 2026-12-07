@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import {
   describe as read,
   destroy,
@@ -9,6 +8,8 @@ import {
   logs,
   missingGroup,
 } from "./helpers.ts";
+import { AwsNotFoundError } from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 afterAll(async () => {
@@ -26,12 +27,11 @@ test("a deleted log group is gone from DescribeLogGroups at once", async () => {
 
 test("deleting a log group that doesn't exist is refused with ResourceNotFoundException", async () => {
   const name = groupName("delete-missing");
-  expect(
-    matchError(
-      await failure(logs.deleteLogGroup({ logGroupName: name })),
-      logs.deleteLogGroup,
-    ),
-  ).toEqual(missingGroup);
+  expectError(
+    await failure(logs.deleteLogGroup({ logGroupName: name })),
+    AwsNotFoundError,
+    missingGroup,
+  );
 });
 
 test("a deleted name can be created again at once, and the new group has none of the old retention or tags", async () => {

@@ -1,12 +1,15 @@
 import { randomBytes } from "node:crypto";
 import Cloudflare from "cloudflare";
-import { matchError } from "@notation/blueprints-core";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  call,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import { R2 } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import { accountId } from "../../helpers.ts";
 
 export { accountId, errorsOf, failure, ok, settle } from "../../helpers.ts";
+export { expectError } from "../../../helpers.ts";
 
 // The R2 client with the token of the environment, CLOUDFLARE_API_TOKEN.
 export const r2 = new R2();
@@ -73,6 +76,6 @@ export async function removeBucket(
   try {
     await r2.deleteBucket(input);
   } catch (error) {
-    if (matchError(error, r2.deleteBucket)?.kind !== "not found") throw error;
+    if (!(error instanceof CloudflareNotFoundError)) throw error;
   }
 }

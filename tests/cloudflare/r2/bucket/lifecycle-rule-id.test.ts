@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const name = bucketName("lc-rule-id");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -38,10 +45,6 @@ async function accepted(...sent: string[]) {
   expect(put).toMatchObject({ success: true });
 }
 
-// The error of PUT's blueprint that the call failed with.
-const putError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.putBucketLifecycle);
-
 const tooLong = {
   kind: "invalid input",
   code: "10061",
@@ -52,10 +55,10 @@ const tooLong = {
 
 test("an empty id is refused with 10061 and the rules are left unchanged", async () => {
   await accepted("keep");
-  const put = await putError(
+  const put = await failure(
     r2.putBucketLifecycle({ ...bucket, rules: [rule("")] }),
   );
-  expect(put).toEqual({
+  expectError(put, CloudflareInvalidInputError, {
     kind: "invalid input",
     code: "10061",
     status: 400,
@@ -97,10 +100,10 @@ test("an id of 255 characters is accepted and one of 256 is refused", async () =
   expect(await ids()).toEqual([max]);
 
   for (const n of [256, 1000, 1024, 1025]) {
-    const put = await putError(
+    const put = await failure(
       r2.putBucketLifecycle({ ...bucket, rules: [rule("x".repeat(n))] }),
     );
-    expect(put).toEqual(tooLong);
+    expectError(put, CloudflareInvalidInputError, tooLong);
   }
   expect(await ids()).toEqual([max]);
 });
@@ -117,10 +120,10 @@ test("the length limit counts UTF-16 code units, not bytes or code points", asyn
   expect(await ids()).toEqual([surrogates]);
 
   for (const id of ["é".repeat(256), "😀".repeat(128)]) {
-    const put = await putError(
+    const put = await failure(
       r2.putBucketLifecycle({ ...bucket, rules: [rule(id)] }),
     );
-    expect(put).toEqual(tooLong);
+    expectError(put, CloudflareInvalidInputError, tooLong);
   }
   expect(await ids()).toEqual([surrogates]);
 });

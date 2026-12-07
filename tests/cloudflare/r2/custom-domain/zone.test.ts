@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -42,8 +43,8 @@ const formatInvalid = {
   callMayHaveApplied: false,
 };
 
-// Posts a domain that the test expects to be refused, and returns the
-// blueprint error that the POST failed with. If the API accepts it, the domain
+// Posts a domain that the test expects to be refused, and returns the error
+// that the POST failed with. If the API accepts it, the domain
 // is removed at once and the test fails.
 async function attachRefused(
   bucket: string,
@@ -55,7 +56,7 @@ async function attachRefused(
     await r2.deleteCustomDomain({ ...input, domain: res.body.result.domain });
     throw new Error(`${body.domain} was accepted: ${JSON.stringify(res)}`);
   }
-  return matchError(res.error, r2.createCustomDomain);
+  return res.error;
 }
 
 async function expectNoDomains(bucket: string): Promise<void> {
@@ -72,7 +73,7 @@ test("a zone id that doesn't exist is refused with 400 and code 10057", async ()
     zoneId: randomBytes(16).toString("hex"),
     enabled: true,
   });
-  expect(res).toEqual(zoneNotFound);
+  expectError(res, CloudflareInvalidInputError, zoneNotFound);
   await expectNoDomains(bucket);
 });
 
@@ -84,7 +85,7 @@ test("a zone id of another zone in the account is refused with 400 and code 1005
     zoneId: otherZoneId,
     enabled: true,
   });
-  expect(res).toEqual(zoneIdNotValid);
+  expectError(res, CloudflareInvalidInputError, zoneIdNotValid);
   await expectNoDomains(bucket);
 });
 
@@ -96,24 +97,28 @@ test("a domain outside the zone is refused with 400 and code 10051", async () =>
     zoneId,
     enabled: true,
   });
-  expect(res).toEqual(zoneIdNotValid);
+  expectError(res, CloudflareInvalidInputError, zoneIdNotValid);
   await expectNoDomains(bucket);
 });
 
 test("an empty domain and a domain with a space are refused with 400 and code 10074", async () => {
   const bucket = await makeBucket("cdom-zone");
   buckets.push(bucket);
-  expect(
+  expectError(
     await attachRefused(bucket, { domain: "", zoneId, enabled: true }),
-  ).toEqual(formatInvalid);
+    CloudflareInvalidInputError,
+    formatInvalid,
+  );
   const [label, ...rest] = domainName("space").split(".");
-  expect(
+  expectError(
     await attachRefused(bucket, {
       domain: [`${label} x`, ...rest].join("."),
       zoneId,
       enabled: true,
     }),
-  ).toEqual(formatInvalid);
+    CloudflareInvalidInputError,
+    formatInvalid,
+  );
   await expectNoDomains(bucket);
 });
 
@@ -125,7 +130,7 @@ test("a domain with a trailing dot is refused as outside the zone", async () => 
     zoneId,
     enabled: true,
   });
-  expect(res).toEqual(zoneIdNotValid);
+  expectError(res, CloudflareInvalidInputError, zoneIdNotValid);
   await expectNoDomains(bucket);
 });
 
@@ -157,7 +162,7 @@ test("a wildcard domain fails with 500 and code 10001 on every attempt and is no
   const domain = `*.${domainName("wild")}`;
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await attachRefused(bucket, { domain, zoneId, enabled: true });
-    expect(res).toEqual({
+    expectError(res, CloudflareInvalidInputError, {
       kind: "invalid input",
       code: "10001",
       status: 500,

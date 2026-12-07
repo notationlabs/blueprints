@@ -1,8 +1,15 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const created: [string, BucketJurisdiction][] = [];
 
@@ -76,20 +83,18 @@ test("without the header, lifecycle GET and PUT on a name that exists only in eu
 
   const before = await r2.getBucketLifecycle({ ...bucket, ...eu });
 
-  expect(
-    matchError(
-      await failure(r2.getBucketLifecycle(bucket)),
-      r2.getBucketLifecycle,
+  expectError(
+    await failure(r2.getBucketLifecycle(bucket)),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(
+      r2.putBucketLifecycle({ ...bucket, rules: [rule("no-header")] }),
     ),
-  ).toEqual(noSuchBucket);
-  expect(
-    matchError(
-      await failure(
-        r2.putBucketLifecycle({ ...bucket, rules: [rule("no-header")] }),
-      ),
-      r2.putBucketLifecycle,
-    ),
-  ).toEqual(noSuchBucket);
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
 
   const after = await r2.getBucketLifecycle({ ...bucket, ...eu });
   expect(after.result.rules).toEqual(before.result.rules);

@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
 import type { LogGroupRetentionInDays } from "../../../../blueprints/aws/cloudwatch-logs/log-group.ts";
 import {
   describe as read,
@@ -11,6 +10,11 @@ import {
   missingGroup,
   sdk,
 } from "./helpers.ts";
+import {
+  AwsInvalidInputError,
+  AwsNotFoundError,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 
 const names: string[] = [];
 const accountPolicies: string[] = [];
@@ -60,9 +64,7 @@ test("retentionInDays accepts the 22 listed values, shown at once, and refuses 0
         retentionInDays: days as never,
       }),
     );
-    expect(matchError(error, logs.putRetentionPolicy)).toEqual(
-      invalidRetention,
-    );
+    expectError(error, AwsInvalidInputError, invalidRetention);
   }
   expect((await read(name))!.retentionInDays).toBe(3653);
 });
@@ -88,9 +90,9 @@ test("PutRetentionPolicy and DeleteRetentionPolicy refuse a missing group with R
   const put = await failure(
     logs.putRetentionPolicy({ logGroupName: name, retentionInDays: 1 }),
   );
-  expect(matchError(put, logs.putRetentionPolicy)).toEqual(missingGroup);
+  expectError(put, AwsNotFoundError, missingGroup);
   const del = await failure(logs.deleteRetentionPolicy({ logGroupName: name }));
-  expect(matchError(del, logs.deleteRetentionPolicy)).toEqual(missingGroup);
+  expectError(del, AwsNotFoundError, missingGroup);
   expect(await read(name)).toBeUndefined();
 });
 

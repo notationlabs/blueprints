@@ -1,7 +1,18 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+  CloudflarePreconditionError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const created: [string, BucketJurisdiction][] = [];
 
@@ -29,10 +40,6 @@ const notInJurisdiction = {
   status: 403,
   message: "Local uploads is not available for this jurisdiction.",
 };
-
-// The error of PUT's blueprint that the call failed with.
-const putError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.putLocalUploads);
 
 // A successful GET has no `errors` or `messages`, unlike other R2 responses.
 const getResult = (enabled: boolean) => ({
@@ -64,12 +71,16 @@ test("local uploads are off by default and a PUT turns them on and off", async (
 
   // A missing `enabled` and a string `enabled` get the same refusal. The types
   // refuse both, and the client sends `enabled` as it is given.
-  expect(await putError(r2.putLocalUploads(bucket as never))).toEqual(
+  expectError(
+    await failure(r2.putLocalUploads(bucket as never)),
+    CloudflareInvalidInputError,
     notWellFormed,
   );
-  expect(
-    await putError(r2.putLocalUploads({ ...bucket, enabled: "yes" } as never)),
-  ).toEqual(notWellFormed);
+  expectError(
+    await failure(r2.putLocalUploads({ ...bucket, enabled: "yes" } as never)),
+    CloudflareInvalidInputError,
+    notWellFormed,
+  );
 });
 
 test("local uploads can't be set on an eu bucket but can be read", async () => {
@@ -87,33 +98,43 @@ test("local uploads can't be set on an eu bucket but can be read", async () => {
   };
 
   expect(await r2.getLocalUploads(bucket)).toEqual(getResult(false));
-  expect(
-    await putError(r2.putLocalUploads({ ...bucket, enabled: true })),
-  ).toEqual(notInJurisdiction);
+  expectError(
+    await failure(r2.putLocalUploads({ ...bucket, enabled: true })),
+    CloudflarePreconditionError,
+    notInJurisdiction,
+  );
   // Turning it off, which is the current value, is refused too.
-  expect(
-    await putError(r2.putLocalUploads({ ...bucket, enabled: false })),
-  ).toEqual(notInJurisdiction);
+  expectError(
+    await failure(r2.putLocalUploads({ ...bucket, enabled: false })),
+    CloudflarePreconditionError,
+    notInJurisdiction,
+  );
   expect(await r2.getLocalUploads(bucket)).toEqual(getResult(false));
 });
 
 test("local uploads of a bucket that doesn't exist are refused with 404", async () => {
   const name = bucketName("lup-none");
   const bucket = { account_id: accountId, bucket_name: name };
-  expect(
-    matchError(await failure(r2.getLocalUploads(bucket)), r2.getLocalUploads),
-  ).toEqual(noSuchBucket);
-  expect(
-    await putError(r2.putLocalUploads({ ...bucket, enabled: true })),
-  ).toEqual(noSuchBucket);
+  expectError(
+    await failure(r2.getLocalUploads(bucket)),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
+  expectError(
+    await failure(r2.putLocalUploads({ ...bucket, enabled: true })),
+    CloudflareNotFoundError,
+    noSuchBucket,
+  );
   // The jurisdiction check comes before the bucket lookup.
-  expect(
-    await putError(
+  expectError(
+    await failure(
       r2.putLocalUploads({
         ...bucket,
         "cf-r2-jurisdiction": "eu",
         enabled: true,
       }),
     ),
-  ).toEqual(notInJurisdiction);
+    CloudflarePreconditionError,
+    notInJurisdiction,
+  );
 });

@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
 import type { PutBucketLifecycleInput } from "../../../../blueprints/cloudflare/r2.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const name = bucketName("lc-sct");
 const bucket = { account_id: accountId, bucket_name: name };
@@ -93,12 +100,11 @@ test.each([
 ])(
   "a rule with %s is refused as malformed and leaves the rules unchanged",
   async (_, transitions) => {
-    expect(
-      matchError(
-        await failure(put(rule(transitions, deleteAfterOneDay))),
-        r2.putBucketLifecycle,
-      ),
-    ).toEqual(malformed);
+    expectError(
+      await failure(put(rule(transitions, deleteAfterOneDay))),
+      CloudflareInvalidInputError,
+      malformed,
+    );
     expect(await rules()).toEqual([baseline]);
   },
 );
@@ -109,12 +115,11 @@ test.each([10, 100, 1000])(
     const transitions = Array.from({ length: n }, (_, i) =>
       age(86400 * (i + 1)),
     );
-    expect(
-      matchError(
-        await failure(put(rule(transitions, deleteAfterOneDay))),
-        r2.putBucketLifecycle,
-      ),
-    ).toEqual(malformed);
+    expectError(
+      await failure(put(rule(transitions, deleteAfterOneDay))),
+      CloudflareInvalidInputError,
+      malformed,
+    );
     expect(await rules()).toEqual([baseline]);
   },
 );

@@ -1,5 +1,10 @@
 import { afterAll, expect, test } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { match } from "@notation/blueprints-core";
+import {
+  AwsPreconditionError,
+  AwsUnavailableError,
+} from "../../../../blueprints/aws/cloudwatch-logs/index.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   describe,
   destroy,
@@ -19,7 +24,7 @@ const aborted = {
   status: 400,
   message:
     "A conflicting operation is currently in progress against this resource. Please try again.",
-};
+} as const;
 // The retention values that the concurrent PutRetentionPolicy calls set.
 const days = [
   1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827,
@@ -29,7 +34,7 @@ const throttled = {
   kind: "retry",
   code: "ThrottlingException",
   message: "Rate exceeded",
-};
+} as const;
 
 test("concurrent PutRetentionPolicy calls on one log group are partly refused with OperationAbortedException (400)", async () => {
   const name = groupName("aborted");
@@ -41,15 +46,18 @@ test("concurrent PutRetentionPolicy calls on one log group are partly refused wi
     ),
   );
   const errors = results.flatMap((result) =>
-    result.status === "rejected"
-      ? [matchError(result.reason, logs.putRetentionPolicy)]
-      : [],
+    result.status === "rejected" ? [result.reason] : [],
   );
   expect(errors.length).toBeLessThan(days.length);
-  expect(errors).toContainEqual(aborted);
-  // Bursts also hit the request rate limit, which the SDK retries before giving up.
+  // Both entries are of kind `retry`.
   for (const error of errors) {
-    expect([aborted, throttled]).toContainEqual(error);
+    expect(error.constructor).toBe(AwsUnavailableError);
+  }
+  // Bursts also hit the request rate limit, which the SDK retries before giving up.
+  const entries = errors.map((error) => match([aborted, throttled], error));
+  expect(entries).toContain(aborted);
+  for (const entry of entries) {
+    expect([aborted, throttled]).toContain(entry);
   }
 });
 
@@ -109,18 +117,15 @@ async function revision(group: LogGroup) {
   return resourcePolicies?.[0]?.revisionId;
 }
 
-// The revisionIds of the calls that succeeded, and the entries that the
-// failures matched.
-function settle(
-  results: PromiseSettledResult<{ revisionId?: string }>[],
-  call: typeof logs.putResourcePolicy | typeof logs.deleteResourcePolicy,
-) {
+// The revisionIds of the calls that succeeded, and the errors that the
+// failures threw.
+function settle(results: PromiseSettledResult<{ revisionId?: string }>[]) {
   return {
     succeeded: results.flatMap((result) =>
       result.status === "fulfilled" ? [result.value.revisionId] : [],
     ),
     errors: results.flatMap((result) =>
-      result.status === "rejected" ? [matchError(result.reason, call)] : [],
+      result.status === "rejected" ? [result.reason] : [],
     ),
   };
 }
@@ -130,10 +135,12 @@ test("of 10 concurrent first PutResourcePolicy calls on one log group, one succe
   const results = await Promise.allSettled(
     Array.from({ length: 10 }, () => putPolicy(group)),
   );
-  expect(settle(results, logs.putResourcePolicy)).toEqual({
-    succeeded: ["1"],
-    errors: Array.from({ length: 9 }, () => conflict),
-  });
+  const { succeeded, errors } = settle(results);
+  expect(succeeded).toEqual(["1"]);
+  expect(errors).toHaveLength(9);
+  for (const error of errors) {
+    expectError(error, AwsPreconditionError, conflict);
+  }
   expect(await revision(group)).toBe("1");
 });
 
@@ -143,10 +150,12 @@ test("of 10 concurrent PutResourcePolicy calls with the current expectedRevision
   const results = await Promise.allSettled(
     Array.from({ length: 10 }, () => putPolicy(group, "1")),
   );
-  expect(settle(results, logs.putResourcePolicy)).toEqual({
-    succeeded: ["2"],
-    errors: Array.from({ length: 9 }, () => conflict),
-  });
+  const { succeeded, errors } = settle(results);
+  expect(succeeded).toEqual(["2"]);
+  expect(errors).toHaveLength(9);
+  for (const error of errors) {
+    expectError(error, AwsPreconditionError, conflict);
+  }
   expect(await revision(group)).toBe("2");
 });
 
@@ -161,7 +170,7 @@ test("of 5 concurrent DeleteResourcePolicy calls with the current expectedRevisi
       }),
     ),
   );
-  expect(settle(results, logs.deleteResourcePolicy)).toEqual({
+  expect(settle(results)).toEqual({
     succeeded: [undefined],
     errors: Array.from({ length: 4 }, () => expect.objectContaining(noPolicy)),
   });

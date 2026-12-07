@@ -1,8 +1,17 @@
 import { test, expect, afterAll } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
-import { matchError } from "@notation/blueprints-core";
+import {
+  call,
+  CloudflareInvalidInputError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { BucketLocation } from "../../../../blueprints/cloudflare/r2/bucket.ts";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const created: string[] = [];
 
@@ -58,7 +67,7 @@ test("an unknown or empty hint is refused", async () => {
     const name = bucketName("loc-bad");
     created.push(name);
     const refused = await failure(createWithHint(name, hint));
-    expect(matchError(refused, r2.createBucket)).toEqual(invalidRegion);
+    expectError(refused, CloudflareInvalidInputError, invalidRegion);
   }
 });
 
@@ -87,7 +96,7 @@ test("create accepts auto in lowercase only, and R2 chooses one of the regions",
   const upper = bucketName("loc-auto-up");
   created.push(upper);
   const refused = await failure(createWithHint(upper, "AUTO"));
-  expect(matchError(refused, r2.createBucket)).toEqual(invalidRegion);
+  expectError(refused, CloudflareInvalidInputError, invalidRegion);
 });
 
 test("PATCH does not change the location", async () => {

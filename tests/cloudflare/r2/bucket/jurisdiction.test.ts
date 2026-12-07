@@ -1,10 +1,15 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+  CloudflarePermissionError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import type { CreateBucketInput } from "../../../../blueprints/cloudflare/r2.ts";
 import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bucket.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
   r2,
   removeBucket,
@@ -111,14 +116,7 @@ test(
       await failure(r2.getBucketCors(onName)),
     ];
     for (const miss of misses) {
-      expect(
-        matchError(miss, [
-          r2.getBucket,
-          r2.updateBucket,
-          r2.deleteBucket,
-          r2.getBucketCors,
-        ]),
-      ).toEqual(notFound);
+      expectError(miss, CloudflareNotFoundError, notFound);
     }
 
     const listDefault = await r2.listBuckets({
@@ -151,9 +149,7 @@ test("create accepts us and refuses fedramp on a non-Enterprise account", async 
 
   const fedramp = await create("jur-fr", "fedramp");
   expect(fedramp.res.ok).toBe(false);
-  expect(
-    matchError(!fedramp.res.ok && fedramp.res.error, r2.createBucket),
-  ).toEqual({
+  expectError(!fedramp.res.ok && fedramp.res.error, CloudflarePermissionError, {
     kind: "permission",
     code: "10003",
     status: 403,
@@ -165,7 +161,7 @@ test("create accepts us and refuses fedramp on a non-Enterprise account", async 
   const high = await createWithHeader("jur-frh", "fedramp-high");
   expect(high.res.ok).toBe(false);
   const highError = !high.res.ok && high.res.error;
-  expect(matchError(highError, r2.createBucket)).toEqual(invalidJurisdiction);
+  expectError(highError, CloudflareInvalidInputError, invalidJurisdiction);
   expect(highError && highError.body).toBe("BadRequest: invalid jurisdiction");
 });
 
@@ -174,7 +170,7 @@ test("create refuses unknown jurisdictions and treats an empty one as default", 
     const { res } = await createWithHeader("jur-bad", value);
     expect(res.ok).toBe(false);
     const error = !res.ok && res.error;
-    expect(matchError(error, r2.createBucket)).toEqual(invalidJurisdiction);
+    expectError(error, CloudflareInvalidInputError, invalidJurisdiction);
     expect(error && error.body).toBe("BadRequest: invalid jurisdiction");
   }
 

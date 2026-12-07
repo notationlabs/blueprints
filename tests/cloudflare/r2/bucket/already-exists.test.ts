@@ -1,6 +1,13 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
-import { accountId, bucketName, failure, r2, removeBucket } from "./helpers";
+import { CloudflareAlreadyExistsError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  failure,
+  r2,
+  removeBucket,
+} from "./helpers";
 
 const name = bucketName("exists");
 const eu = { "cf-r2-jurisdiction": "eu" } as const;
@@ -22,9 +29,13 @@ const alreadyOwned = {
   callMayHaveApplied: false,
 };
 
-// The error of the create's blueprint that the create failed with.
-const createError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.createBucket);
+// Asserts that a create failed because the bucket exists.
+const expectOwned = async (promise: Promise<unknown>) =>
+  expectError(
+    await failure(promise),
+    CloudflareAlreadyExistsError,
+    alreadyOwned,
+  );
 
 let original: { creation_date: string };
 
@@ -39,18 +50,14 @@ afterAll(async () => {
 });
 
 test("a second create with the same input is refused with 10004", async () => {
-  expect(await createError(r2.createBucket(input))).toEqual(alreadyOwned);
+  await expectOwned(r2.createBucket(input));
 });
 
 test("a second create with different input is refused and leaves the bucket unchanged", async () => {
-  expect(
-    await createError(
-      r2.createBucket({ ...input, storageClass: "InfrequentAccess" }),
-    ),
-  ).toEqual(alreadyOwned);
-  expect(
-    await createError(r2.createBucket({ ...input, locationHint: "WEUR" })),
-  ).toEqual(alreadyOwned);
+  await expectOwned(
+    r2.createBucket({ ...input, storageClass: "InfrequentAccess" }),
+  );
+  await expectOwned(r2.createBucket({ ...input, locationHint: "WEUR" }));
 
   const after = await r2.getBucket(onName);
   expect(after.result).toMatchObject({
@@ -62,9 +69,7 @@ test("a second create with different input is refused and leaves the bucket unch
 });
 
 test("PUT /{bucket_name} for an existing name is refused with 10004", async () => {
-  expect(matchError(await failure(r2.putBucket(onName)), r2.putBucket)).toEqual(
-    alreadyOwned,
-  );
+  await expectOwned(r2.putBucket(onName));
 });
 
 test("a name is unique per jurisdiction", async () => {

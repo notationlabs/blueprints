@@ -1,9 +1,10 @@
 import { test, expect, afterAll } from "vitest";
 import { setTimeout as sleep } from "node:timers/promises";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   accountId,
   bucketName,
+  expectError,
   failure,
   r2,
   removeBucket,
@@ -117,7 +118,7 @@ test("reads of a bucket that does not exist", async () => {
   const get = await failure(
     r2.getBucket({ account_id: accountId, bucket_name: missing }),
   );
-  expect(matchError(get, r2.getBucket)).toEqual({
+  expectError(get, CloudflareNotFoundError, {
     kind: "not found",
     code: "10006",
     status: 404,

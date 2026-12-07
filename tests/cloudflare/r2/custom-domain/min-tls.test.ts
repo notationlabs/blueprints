@@ -1,5 +1,6 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import type { CustomDomainMinTLS } from "../../../../blueprints/cloudflare/r2/custom-domain.ts";
 import {
   accountId,
@@ -47,12 +48,9 @@ async function attach(label: string): Promise<Item> {
 }
 
 // Sends a minTLS that the types refuse. The client sends `minTLS` as it is
-// given, and returns the blueprint error that the PUT failed with.
+// given, and returns the error that the PUT failed with.
 const rawPut = async (item: Item, body: { minTLS: unknown }) =>
-  matchError(
-    await failure(r2.updateCustomDomain({ ...item, ...body } as never)),
-    r2.updateCustomDomain,
-  );
+  failure(r2.updateCustomDomain({ ...item, ...body } as never));
 
 test("a PUT accepts and stores each minTLS from 1.0 to 1.3", async () => {
   const item = await attach("cd-tls-ok");
@@ -78,7 +76,11 @@ test("a PUT with a minTLS outside 1.0 to 1.3 is refused with 400 and changes not
   await r2.updateCustomDomain({ ...item, minTLS: "1.2" });
 
   for (const minTLS of ["1.4", "TLSv1.2", 1.2, "", "default", null]) {
-    expect(await rawPut(item, { minTLS })).toEqual(notWellFormed);
+    expectError(
+      await rawPut(item, { minTLS }),
+      CloudflareInvalidInputError,
+      notWellFormed,
+    );
   }
   expect(await stored(item)).toEqual({
     domain,
@@ -114,20 +116,19 @@ test("a POST accepts and stores minTLS, and refuses a minTLS outside 1.0 to 1.3 
 
   const refused = domainName("cd-tls-post");
   for (const minTLS of ["1.4", "TLSv1.2", 1.2, "", "default", null]) {
-    expect(
-      matchError(
-        await failure(
-          r2.createCustomDomain({
-            ...input,
-            domain: refused,
-            zoneId,
-            enabled: true,
-            minTLS,
-          } as never),
-        ),
-        r2.createCustomDomain,
+    expectError(
+      await failure(
+        r2.createCustomDomain({
+          ...input,
+          domain: refused,
+          zoneId,
+          enabled: true,
+          minTLS,
+        } as never),
       ),
-    ).toEqual(notWellFormed);
+      CloudflareInvalidInputError,
+      notWellFormed,
+    );
   }
   expect(
     (await failure(r2.getCustomDomain({ ...input, domain: refused }))).status,
@@ -140,7 +141,11 @@ test("a stored minTLS can't be removed with a PUT, only by detaching and attachi
   await r2.updateCustomDomain({ ...item, minTLS: "1.2" });
 
   for (const minTLS of [null, ""]) {
-    expect(await rawPut(item, { minTLS })).toEqual(notWellFormed);
+    expectError(
+      await rawPut(item, { minTLS }),
+      CloudflareInvalidInputError,
+      notWellFormed,
+    );
   }
   // Each call below throws unless the answer is a 2xx.
   await r2.updateCustomDomain(item);

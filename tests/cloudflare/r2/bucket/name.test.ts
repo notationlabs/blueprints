@@ -1,7 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
-import { accountId, bucketName, r2, removeBucket, settle } from "./helpers.js";
+import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  accountId,
+  bucketName,
+  expectError,
+  r2,
+  removeBucket,
+  settle,
+} from "./helpers.js";
 
 const created: string[] = [];
 const invalid = {
@@ -30,14 +37,11 @@ function expectAccepted(res: Settled, name: string): void {
   expect(res.ok && res.body.result.name).toBe(name);
 }
 
-// Checks that the create, or the PUT, was refused with `entry`.
-function expectRefused(
-  res: Settled,
-  entry: object = invalid,
-  method: typeof r2.createBucket | typeof r2.putBucket = r2.createBucket,
-): void {
+// Checks that the create, or the PUT, was refused with `entry`, an entry of
+// kind `invalid input`.
+function expectRefused(res: Settled, entry = invalid): void {
   expect(res.ok).toBe(false);
-  expect(matchError(!res.ok && res.error, method)).toEqual(entry);
+  expectError(!res.ok && res.error, CloudflareInvalidInputError, entry);
 }
 
 afterAll(async () => {
@@ -102,5 +106,5 @@ test("PUT /{bucket_name} applies the same name check", async () => {
     r2.putBucket({ account_id: accountId, bucket_name: upper }),
   );
   if (res.ok) created.push(upper.toLowerCase());
-  expectRefused(res, invalid, r2.putBucket);
+  expectRefused(res);
 });

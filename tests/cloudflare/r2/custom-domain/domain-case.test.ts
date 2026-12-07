@@ -1,5 +1,9 @@
 import { test, expect, afterAll } from "vitest";
-import { matchError } from "@notation/blueprints-core";
+import {
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   accountId,
   deleteBucketAndDomains,
@@ -27,10 +31,6 @@ const notFound = {
   message: "Domain not found.",
 };
 
-// The error of GET's blueprint that the call failed with.
-const getError = async (promise: Promise<unknown>) =>
-  matchError(await failure(promise), r2.getCustomDomain);
-
 test("a domain with uppercase letters is refused with a zone id error", async () => {
   const bucket = await makeBucket("cd-case");
   buckets.push(bucket);
@@ -42,12 +42,9 @@ test("a domain with uppercase letters is refused with a zone id error", async ()
     message: "The specified zone id is not valid.",
     callMayHaveApplied: false,
   };
-  const createError = async (promise: Promise<unknown>) =>
-    matchError(await failure(promise), r2.createCustomDomain);
-
   const upperLabel = domainName("case").replace("bp-case", "BP-Case");
-  expect(
-    await createError(
+  expectError(
+    await failure(
       r2.createCustomDomain({
         ...on,
         domain: upperLabel,
@@ -55,14 +52,16 @@ test("a domain with uppercase letters is refused with a zone id error", async ()
         enabled: true,
       }),
     ),
-  ).toEqual(invalidZone);
+    CloudflareInvalidInputError,
+    invalidZone,
+  );
 
   const upperZone = domainName("case").replace(
     zoneName,
     zoneName.toUpperCase(),
   );
-  expect(
-    await createError(
+  expectError(
+    await failure(
       r2.createCustomDomain({
         ...on,
         domain: upperZone,
@@ -70,7 +69,9 @@ test("a domain with uppercase letters is refused with a zone id error", async ()
         enabled: true,
       }),
     ),
-  ).toEqual(invalidZone);
+    CloudflareInvalidInputError,
+    invalidZone,
+  );
 
   expect((await r2.listCustomDomains(on)).result).toEqual({ domains: [] });
 });
@@ -84,7 +85,9 @@ test("an attached domain can't be read in another case, but PUT and DELETE in an
 
   await r2.createCustomDomain({ ...on, domain, zoneId, enabled: true });
 
-  expect(await getError(r2.getCustomDomain({ ...on, domain: upper }))).toEqual(
+  expectError(
+    await failure(r2.getCustomDomain({ ...on, domain: upper })),
+    CloudflareNotFoundError,
     notFound,
   );
 
