@@ -85,6 +85,10 @@ export type LoadPackage = (name: string) => Record<string, unknown> | undefined;
 
 const SDK_PACKAGE = /^@aws-sdk\/client-/;
 
+// The `@aws-sdk/client-*` packages that `pkg` depends on.
+const sdkDependencies = (pkg: PackageJson) =>
+  Object.keys(pkg.dependencies ?? {}).filter((name) => SDK_PACKAGE.test(name));
+
 /**
  * Gives the AWS SDK of the service whose package is `pkg`, in `dir`: the
  * package's one `@aws-sdk/client-*` dependency, and the client class that it
@@ -98,19 +102,20 @@ export function awsSdk(
   pkg: PackageJson = readPackage(dir),
   load: LoadPackage = loadFrom(dir),
 ): AwsSdk {
-  const sdks = Object.keys(pkg.dependencies ?? {}).filter((name) =>
-    SDK_PACKAGE.test(name),
-  );
-  if (sdks.length !== 1) {
+  const sdks = sdkDependencies(pkg);
+  if (sdks.length === 0) {
+    throw new Error(`${dir}/package.json has no @aws-sdk/client-* dependency`);
+  }
+  if (sdks.length > 1) {
     throw new Error(
-      `${dir}/package.json depends on ${sdks.length === 0 ? "no @aws-sdk/client-* package" : sdks.join(", ")}, not one @aws-sdk/client-* package`,
+      `${dir}/package.json depends on ${sdks.join(", ")}; it must depend on exactly one @aws-sdk/client-* package`,
     );
   }
   const sdk = sdks[0]!;
   const exports = load(sdk);
   if (!exports) {
     throw new Error(
-      `${pkg.name} depends on ${sdk}, which isn't installed: run pnpm install`,
+      `${dir}/package.json depends on ${sdk}, which isn't installed: run pnpm install`,
     );
   }
   // Every SDK client class extends the SDK's base class, which the package
@@ -176,13 +181,18 @@ export function awsPackageErrors(
       errors.push(`${dir}/package.json is named ${pkg.name}, not ${name}`);
     }
     const sdk = `@aws-sdk/client-${path.basename(serviceId)}`;
+    // The dependency's name is checked before `awsSdk` loads it: another
+    // service's SDK package is usually not installed, and `awsSdk` would only
+    // say that.
+    const [dependency, ...others] = sdkDependencies(pkg);
+    if (dependency && others.length === 0 && dependency !== sdk) {
+      errors.push(
+        `${dir}/package.json depends on ${dependency}, not ${sdk}: an AWS service's directory has the name of its SDK package`,
+      );
+      return errors;
+    }
     try {
-      const { package: dependency } = awsSdk(dir, pkg, load(dir));
-      if (dependency !== sdk) {
-        errors.push(
-          `${dir}/package.json depends on ${dependency}, not ${sdk}: an AWS service's directory has the name of its SDK package`,
-        );
-      }
+      awsSdk(dir, pkg, load(dir));
     } catch (error) {
       errors.push((error as Error).message);
     }

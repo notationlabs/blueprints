@@ -60,7 +60,7 @@ test("a package's SDK is refused unless the package depends on one installed SDK
   const dir = "blueprints/aws/fixture";
   const { pkg, load } = sdkPackage("@aws-sdk/client-sfn", fakeSdk("SFN"));
   expect(() => awsSdk(dir, { ...pkg, dependencies: {} }, load)).toThrow(
-    "blueprints/aws/fixture/package.json depends on no @aws-sdk/client-* package, not one @aws-sdk/client-* package",
+    "blueprints/aws/fixture/package.json has no @aws-sdk/client-* dependency",
   );
   expect(() =>
     awsSdk(
@@ -75,10 +75,10 @@ test("a package's SDK is refused unless the package depends on one installed SDK
       load,
     ),
   ).toThrow(
-    "blueprints/aws/fixture/package.json depends on @aws-sdk/client-sfn, @aws-sdk/client-ssm, not one @aws-sdk/client-* package",
+    "blueprints/aws/fixture/package.json depends on @aws-sdk/client-sfn, @aws-sdk/client-ssm; it must depend on exactly one @aws-sdk/client-* package",
   );
   expect(() => awsSdk(dir, pkg, () => undefined)).toThrow(
-    "@notation/blueprints-aws-fixture depends on @aws-sdk/client-sfn, which isn't installed: run pnpm install",
+    "blueprints/aws/fixture/package.json depends on @aws-sdk/client-sfn, which isn't installed: run pnpm install",
   );
   expect(() => awsSdk(dir, pkg, () => ({ SFNClient: class {} }))).toThrow(
     "@aws-sdk/client-sfn exports no client class, not one",
@@ -172,12 +172,23 @@ test("an AWS service's package that depends on another service's SDK package is 
   ]);
 });
 
+test("an AWS service's package that depends on another service's SDK package that isn't installed is refused for the name", () => {
+  expect(
+    errorsOf(
+      { ...valid, dependencies: { "@aws-sdk/client-sfn": "^3.0.0" } },
+      null,
+    ),
+  ).toEqual([
+    "blueprints/aws/fixture/package.json depends on @aws-sdk/client-sfn, not @aws-sdk/client-fixture: an AWS service's directory has the name of its SDK package",
+  ]);
+});
+
 test("an AWS service's package whose SDK can't be read is refused", () => {
   expect(errorsOf({ ...valid, dependencies: {} })).toEqual([
-    "blueprints/aws/fixture/package.json depends on no @aws-sdk/client-* package, not one @aws-sdk/client-* package",
+    "blueprints/aws/fixture/package.json has no @aws-sdk/client-* dependency",
   ]);
   expect(errorsOf(valid, null)).toEqual([
-    "@notation/blueprints-aws-fixture depends on @aws-sdk/client-fixture, which isn't installed: run pnpm install",
+    "blueprints/aws/fixture/package.json depends on @aws-sdk/client-fixture, which isn't installed: run pnpm install",
   ]);
 });
 
