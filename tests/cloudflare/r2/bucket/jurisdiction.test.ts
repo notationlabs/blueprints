@@ -156,10 +156,10 @@ test("create accepts us, and refuses fedramp and fedramp-high, on an account wit
     message: "Access Denied",
   });
 
-  // This account gets the error of an unknown value for fedramp-high, with a
-  // plain-text body rather than the JSON error envelope. It has no FedRAMP
-  // access, so the refusal doesn't show whether an account with FedRAMP High
-  // access can use the value.
+  // This account, which has no FedRAMP access, gets the same error for
+  // fedramp-high as for an unknown value, with a plain-text body rather than
+  // the JSON error envelope. That says nothing about an account with FedRAMP
+  // access, so no blueprint entry cites this check.
   const high = await create("jur-frh", "fedramp-high");
   expect(high.res.ok).toBe(false);
   const highError = !high.res.ok && high.res.error;
