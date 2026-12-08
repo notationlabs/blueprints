@@ -35,7 +35,7 @@ Record every name that a call refuses to leave out. When the name maps a field, 
 
 Give the members of an unmapped `object` or `list<object>` in a call's `sends` or `returns` as more unmapped names, whose paths continue the object's path. `[]` steps into each entry of a list, in a request too: `{ "path": "logGroupTags", "type": "list<object>" }` with `{ "path": "logGroupTags[].key", "type": "string", "required": true }` makes each entry need a `key`, and `logGroupTags` stays optional. `required` on a member means the object needs the member, and `omittedWhen` means the answer can leave it out of the object. Take the members from the API model or the provider's API reference. A request lists the object's own name too, which says whether the request can leave the object out. Members map no field, and a name that maps a field has no members. `pok check` refuses a member of a name whose type has no members, a member path without a `[]` for each list, a member in a request whose object isn't listed, and a member that maps a field.
 
-When the test account refuses a value, keep it in `values` if the API model or the docs list it, because a refusal on one account doesn't show that every account is refused.
+When the test account refuses a value that the account may not have access to (such as a government or enterprise feature), keep it in `values` if the API model or the docs list it, because a refusal on one account doesn't show that every account is refused.
 
 List a call in only one blueprint of a service. `pok generate` and `pok check` refuse a call that two blueprints of a service list.
 
