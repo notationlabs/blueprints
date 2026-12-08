@@ -2,7 +2,7 @@
 
 /** The values that each field accepts, by the field's path. */
 export const values = {
-  jurisdiction: ["default", "eu", "us", "fedramp"],
+  jurisdiction: ["default", "eu", "us", "fedramp", "fedramp-high"],
   location: ["APAC", "EEUR", "ENAM", "WEUR", "WNAM", "OC", "auto"],
   storage_class: ["Standard", "InfrequentAccess"],
   "cors.rules[].allowed.methods": ["GET", "PUT", "POST", "DELETE", "HEAD"],
