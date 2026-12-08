@@ -2,7 +2,7 @@
 
 /** The values that each field accepts, by the field's path. */
 export const values = {
-  jurisdiction: ["default", "eu", "us", "fedramp"],
+  jurisdiction: ["default", "eu", "us", "fedramp", "fedramp-high"],
   minTLS: ["1.0", "1.1", "1.2", "1.3"],
   "status.ssl": [
     "initializing",

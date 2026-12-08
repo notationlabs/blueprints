@@ -138,7 +138,7 @@ test(
   },
 );
 
-test("create accepts us and refuses fedramp on a non-Enterprise account", async () => {
+test("create accepts us, and refuses fedramp and fedramp-high, on an account without FedRAMP access", async () => {
   const us = await create("jur-us", "us");
   expect(us.res.ok).toBe(true);
   // The location of a us bucket was ENAM on some runs and WNAM on others.
@@ -156,9 +156,12 @@ test("create accepts us and refuses fedramp on a non-Enterprise account", async 
     message: "Access Denied",
   });
 
-  // fedramp-high is in the OpenAPI enum but is refused as an unknown value,
-  // with a plain-text body rather than the JSON error envelope.
-  const high = await createWithHeader("jur-frh", "fedramp-high");
+  // Uncited test – requires an account with fedramp access.
+  // Although the test account, which has no FedRAMP access, gets the same error for
+  // fedramp-high as for an unknown value (a plain-text body rather than
+  // the JSON error envelope), we can not assume that fedramp-high
+  // is generally unavailable.
+  const high = await create("jur-frh", "fedramp-high");
   expect(high.res.ok).toBe(false);
   const highError = !high.res.ok && high.res.error;
   expectError(highError, CloudflareInvalidInputError, invalidJurisdiction);
