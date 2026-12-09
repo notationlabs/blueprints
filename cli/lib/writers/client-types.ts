@@ -325,6 +325,27 @@ const nodeOf = (
     ? containerOf(name, optional)
     : { kind: "leaf", type, optional };
 
+// An unmapped enum with values, or a list or map of one, takes only those
+// values.
+function unmappedType(
+  type: string,
+  literals: readonly string[] | undefined,
+  mode: Mode,
+  values: ValueTypes,
+): string {
+  if (!literals) return typeOf(type, "", undefined, mode, values);
+  const entry = entryType(type);
+  if (entry) {
+    const inner = unmappedType(entry, literals, mode, values);
+    return type.startsWith("list<")
+      ? `Array<${inner}>`
+      : `Record<string, ${inner}>`;
+  }
+  if (type === "enum")
+    return literals.map((v) => JSON.stringify(v)).join(" | ");
+  return typeOf(type, "", undefined, mode, values);
+}
+
 function mappingType(
   blueprint: Blueprint,
   mapping: Mapping | Unmapped,
@@ -332,14 +353,8 @@ function mappingType(
   values: ValueTypes,
 ) {
   if (!("field" in mapping)) {
-    if (mapping.type === "enum" && mapping.values) {
-      return {
-        type: mapping.values.map((v) => JSON.stringify(v)).join(" | "),
-        field: undefined,
-      };
-    }
     return {
-      type: typeOf(mapping.type, "", undefined, mode, values),
+      type: unmappedType(mapping.type, mapping.values, mode, values),
       field: undefined,
     };
   }

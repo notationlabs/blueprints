@@ -313,6 +313,18 @@ test("an unmapped enum with values is typed as their union", async () => {
   );
 });
 
+test("an unmapped list of enums with values is typed as a list of their union", async () => {
+  const source = await putSource({
+    sends: [
+      ...getThing().sends,
+      { path: "scopes", type: "list<enum>", values: ["ACCOUNT", "RESOURCE"] },
+    ],
+  });
+  expect(source).toContain(
+    'type PutThingInput = { account_id: string; id: string; scopes?: Array<"ACCOUNT" | "RESOURCE">; };',
+  );
+});
+
 test("a binary name is typed as bytes", async () => {
   const source = await putSource({
     sends: [...getThing().sends, { path: "zip", type: "binary" }],
