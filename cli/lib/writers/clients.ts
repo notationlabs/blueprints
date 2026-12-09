@@ -195,9 +195,20 @@ function requestSource(places: Map<string, string[]>) {
   return `({ ${parts.join("\n")} })`;
 }
 
+// The words that can't name a namespace import.
+const RESERVED = new Set(
+  "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package private protected public await".split(
+    " ",
+  ),
+);
+
 // The namespace that a service's client imports a blueprint's module as,
-// such as `customDomain` for `CustomDomain`.
-const namespaceOf = (blueprint: Blueprint) => uncapitalise(blueprint.name);
+// such as `customDomain` for `CustomDomain`, or `function_` for `Function`,
+// whose name in camelCase is a reserved word.
+const namespaceOf = (blueprint: Blueprint) => {
+  const name = uncapitalise(blueprint.name);
+  return RESERVED.has(name) ? `${name}_` : name;
+};
 
 // The types and class member of a method. A value type is named in the
 // namespace of its blueprint's module.

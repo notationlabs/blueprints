@@ -179,6 +179,8 @@ function typeOf(
   }
   if (type === "boolean") return "boolean";
   if (NUMBERS.has(type)) return "number";
+  // The AWS SDKs take and return a blob as bytes.
+  if (type === "binary") return "Uint8Array";
   throw new Error(`no TypeScript type for the blueprint type ${type}`);
 }
 

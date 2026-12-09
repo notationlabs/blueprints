@@ -202,6 +202,17 @@ test("a field with values inside a list of lists of objects has its value type",
   );
 });
 
+test("a blueprint whose name in camelCase is a reserved word is imported as a namespace with an underscore", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    name: "Function",
+    fields: [...fields(), field("mode", { type: "enum", values: ["on"] })],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  const client = generated.get(SERVICE)!;
+  expect(client).toContain('import type * as function_ from "./fixture/a.ts";');
+});
+
 test("a value type's name starts with the resource's name, so that it doesn't hide a global", async () => {
   const a = fixture("cloudflare/fixture/a", {
     name: "Bucket",
@@ -299,6 +310,15 @@ test("an unmapped enum with values is typed as their union", async () => {
   });
   expect(source).toContain(
     'type PutThingInput = { account_id: string; id: string; scope?: "ACCOUNT" | "RESOURCE"; };',
+  );
+});
+
+test("a binary name is typed as bytes", async () => {
+  const source = await putSource({
+    sends: [...getThing().sends, { path: "zip", type: "binary" }],
+  });
+  expect(source).toContain(
+    "type PutThingInput = { account_id: string; id: string; zip?: Uint8Array; };",
   );
 });
 
