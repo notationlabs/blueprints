@@ -1,0 +1,2977 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "aws/eventbridge/target",
+  "version": "2.0.0",
+  "provider": "AWS",
+  "service": "EventBridge",
+  "name": "Target",
+  "title": "EventBridge target",
+  "summary": "A resource that a rule sends the events that it matches to, such as a Lambda function, an SQS queue or another event bus, with the input and retries to send them with.",
+  "identity": {
+    "key": ["EventBusName", "Rule", "Id"],
+    "notes": []
+  },
+  "related": [
+    {
+      "id": "aws/eventbridge/rule",
+      "name": "Rule"
+    },
+    {
+      "id": "aws/eventbridge/event-bus",
+      "name": "EventBus"
+    }
+  ],
+  "fields": [
+    {
+      "name": "Rule",
+      "description": "The name of the rule that the target belongs to.",
+      "type": "string",
+      "constraint": "1 to 64 characters. Matches `^[\\.\\-_A-Za-z0-9]+$`.",
+      "role": "input",
+      "required": [
+        {
+          "call": "PutTargets",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          }
+        },
+        {
+          "call": "RemoveTargets",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          }
+        },
+        {
+          "call": "ListTargetsByRule",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          }
+        }
+      ],
+      "references": {
+        "resource": "aws/eventbridge/rule",
+        "field": "Name",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["PutTargets"],
+          "error": {
+            "code": "ResourceNotFoundException",
+            "kind": "invalid input",
+            "message": "Rule {Rule} does not exist on EventBus {EventBusName}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/references.test.ts",
+                "name": "PutTargets, RemoveTargets and ListTargetsByRule on a rule that doesn't exist are ResourceNotFoundException 400 'Rule {rule} does not exist on EventBus {bus}.', on the default bus and on a custom bus, and also for a rule of another bus",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The rule can't be deleted while it has a target. DeleteRule is refused with `ValidationException` (400) and the message `Rule can't be deleted since it has targets.`, and the rule keeps the target. After RemoveTargets of each target, DeleteRule deletes the rule.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/rule/delete.test.ts",
+                "name": "DeleteRule of a rule with a target is refused with ValidationException 400 'Rule can't be deleted since it has targets.', on the default bus and on a custom bus, and the rule and its target remain; once the target is removed, DeleteRule deletes the rule",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      },
+      "createCall": "PutTargets",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "A rule of a custom bus is `ResourceNotFoundException` when the request leaves out `EventBusName`, whose message names the bus as `default`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/references.test.ts",
+                "name": "PutTargets, RemoveTargets and ListTargetsByRule on a rule that doesn't exist are ResourceNotFoundException 400 'Rule {rule} does not exist on EventBus {bus}.', on the default bus and on a custom bus, and also for a rule of another bus",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EventBusName",
+      "description": "The name or ARN of the event bus of the rule. The default event bus when it is left out.",
+      "type": "string",
+      "constraint": "1 to 1,600 characters. Matches `^(arn:aws[\\w-]*:events:[a-z]+-[a-z]+-[\\w-]+:[0-9]{12}:event-bus\\/)?[/\\.\\-_A-Za-z0-9]+$`.",
+      "role": "input",
+      "references": {
+        "resource": "aws/eventbridge/event-bus",
+        "field": "Name",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["PutTargets"],
+          "error": {
+            "code": "ResourceNotFoundException",
+            "kind": "invalid input",
+            "message": "Event bus {EventBusName} does not exist."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/references.test.ts",
+                "name": "PutTargets, RemoveTargets and ListTargetsByRule with an event bus that doesn't exist are ResourceNotFoundException 400 'Event bus {bus} does not exist.', also when the rule exists on the default bus",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      },
+      "createCall": "PutTargets",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "The calls take the bus's ARN as well as its name, and both address the same rule and targets.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/references.test.ts",
+                "name": "EventBusName takes the bus's ARN as well as its name: PutTargets with the ARN puts the target that ListTargetsByRule with the name lists, and RemoveTargets with the ARN removes it",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Id",
+      "description": "The ID of the target within the specified rule.",
+      "type": "string",
+      "constraint": "1 to 64 characters of A-Z, a-z, 0-9, `.`, `-` and `_`.",
+      "role": "input",
+      "required": [
+        {
+          "call": "PutTargets",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          }
+        },
+        {
+          "call": "RemoveTargets",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          }
+        }
+      ],
+      "createCall": "PutTargets",
+      "changeCall": null,
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "more than 64 characters",
+          "calls": ["PutTargets"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{Id}' at 'targets.1.member.id' failed to satisfy constraint: Member must have length less than or equal to 64"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/id.test.ts",
+                "name": "an Id of 64 characters of A-Z, a-z, 0-9, . - and _ is accepted; an Id of 65 characters is ValidationException 400 for the length, and one with a space for the pattern",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a character other than A-Z, a-z, 0-9, `.`, `-` and `_`, such as a space",
+          "calls": ["PutTargets"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{Id}' at 'targets.1.member.id' failed to satisfy constraint: Member must satisfy regular expression pattern: [\\.\\-_A-Za-z0-9]+"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/id.test.ts",
+                "name": "an Id of 64 characters of A-Z, a-z, 0-9, . - and _ is accepted; an Id of 65 characters is ValidationException 400 for the length, and one with a space for the pattern",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a character other than A-Z, a-z, 0-9, `.`, `-` and `_`, such as a space",
+          "calls": ["RemoveTargets"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '[{Id}]' at 'ids' failed to satisfy constraint: Member must satisfy constraint: [Member must have length less than or equal to 64, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: [\\.\\-_A-Za-z0-9]+]"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/id.test.ts",
+                "name": "an Id of 64 characters of A-Z, a-z, 0-9, . - and _ is accepted; an Id of 65 characters is ValidationException 400 for the length, and one with a space for the pattern",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "an Id that another entry of the same request has",
+          "calls": ["PutTargets"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter targets is not valid. Reason: More than one target with Id '{Id}' is provided."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/id.test.ts",
+                "name": "PutTargets with two targets of the same Id is ValidationException 400 'Parameter targets is not valid. Reason: More than one target with Id '{id}' is provided.', and adds neither",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "an Id that another entry of the same request has",
+          "calls": ["RemoveTargets"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter ids is not valid. Reason: Duplicate target Id '{Id}' is provided."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/remove.test.ts",
+                "name": "RemoveTargets with the same Id twice is ValidationException 400 'Parameter ids is not valid. Reason: Duplicate target Id '{id}' is provided.', and removes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Arn",
+      "description": "The ARN of the resource that the target sends events to, such as a Lambda function, an SQS queue or another event bus.",
+      "type": "string",
+      "constraint": "1 to 1,600 characters.",
+      "role": "input",
+      "required": [
+        {
+          "call": "PutTargets",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+          }
+        }
+      ],
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [
+        {
+          "behaviour": "PutTargets doesn't check that the target exists. It accepts the ARNs of an SQS queue, a Lambda function, a log group, an API destination and an ECS cluster that don't exist, and of an SQS queue or a Lambda function in another region.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "PutTargets doesn't check that the target exists: the ARNs of an SQS queue, a Lambda function, a CloudWatch Logs log group and an API destination that don't exist, and of an SQS queue and a Lambda function in another region, are accepted and read back",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "PutTargets of an ECS cluster that doesn't exist, with only a TaskDefinitionArn, is accepted, and ListTargetsByRule reads EcsParameters with TaskCount 1, EnableECSManagedTags false and EnableExecuteCommand false",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "a string that isn't an ARN, such as `garbage`",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter {Arn} is not valid. Reason: Provided Arn is not in correct format."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "an Arn or a RoleArn that isn't an ARN, and a RoleArn that is the ARN of an SQS queue, are ValidationException 400 'Parameter {value} is not valid. Reason: Provided Arn is not in correct format.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the ARN of a Step Functions state machine, of an event bus of the same account other than the rule's own (in the same or another region), or of an SQS queue or a Lambda function of another account",
+          "when": {
+            "field": "RoleArn",
+            "unset": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "RoleArn is required for target {Arn}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "without a RoleArn, a Step Functions state machine, an event bus of the same account in the same or another region, and an SQS queue or a Lambda function of another account are ValidationException 400 'RoleArn is required for target {arn}.', and a Kinesis stream 'Rule {rule} does not have RoleArn assigned to invoke target {arn}.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the ARN of a Kinesis stream",
+          "when": {
+            "field": "RoleArn",
+            "unset": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Rule {Rule} does not have RoleArn assigned to invoke target {Arn}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "without a RoleArn, a Step Functions state machine, an event bus of the same account in the same or another region, and an SQS queue or a Lambda function of another account are ValidationException 400 'RoleArn is required for target {arn}.', and a Kinesis stream 'Rule {rule} does not have RoleArn assigned to invoke target {arn}.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the ARN of the rule's own event bus",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Source EventBus and Target EventBus must not be the same."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "the rule's own event bus as the target is ValidationException 400 'Source EventBus and Target EventBus must not be the same.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the ARN of an event bus of another account whose policy doesn't allow the account",
+          "error": {
+            "code": "AccessDeniedException",
+            "kind": "permission",
+            "message": "Access to the resource {Arn} is denied. Reason: EventBus does not exist or its policy does not allow this operation."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "the event bus of another account that hasn't allowed the test account is AccessDeniedException 400 'Access to the resource {arn} is denied. Reason: EventBus does not exist or its policy does not allow this operation.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the ARN of an SQS FIFO queue",
+          "when": {
+            "field": "SqsParameters",
+            "unset": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) SqsParameters must be specified for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/sqs-parameters.test.ts",
+                "name": "PutTargets of a FIFO queue without SqsParameters is ValidationException 400 'Parameter(s) SqsParameters must be specified for target: {id}.', and with SqsParameters without a MessageGroupId 'Parameter(s) MessageGroupId not valid for target: {id}.'; with a MessageGroupId it is accepted and read back",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the ARN of an ECS cluster",
+          "when": {
+            "field": "EcsParameters",
+            "unset": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) EcsParameters must be specified for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "an ECS cluster target without EcsParameters is ValidationException 400 'Parameter(s) EcsParameters must be specified for target: {id}.', and a Batch job queue target without BatchParameters 'Parameter(s) BatchParameters must be specified for target: {id}.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the ARN of a Batch job queue",
+          "when": {
+            "field": "BatchParameters",
+            "unset": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) BatchParameters must be specified for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "an ECS cluster target without EcsParameters is ValidationException 400 'Parameter(s) EcsParameters must be specified for target: {id}.', and a Batch job queue target without BatchParameters 'Parameter(s) BatchParameters must be specified for target: {id}.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "RoleArn",
+      "description": "The ARN of the IAM role that EventBridge assumes to send events to the target. Targets such as Kinesis streams, Step Functions state machines, other event buses and the resources of other accounts need it.",
+      "type": "string",
+      "constraint": "1 to 1,600 characters.",
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [
+        {
+          "behaviour": "PutTargets doesn't check the role: it accepts the ARN of a role that doesn't exist. It also accepts and keeps a RoleArn on a target that doesn't use one, such as an SQS queue or a Lambda function of the account.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "PutTargets doesn't check the RoleArn: the ARN of a role that doesn't exist is accepted for a Kinesis stream, a Step Functions state machine and another event bus, and a RoleArn on an SQS queue and a Lambda function is accepted and read back",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The docs say that on an event bus target of another account, PutTargets of the same Id and Arn without a RoleArn keeps the role the target had, unlike the other fields that a request leaves out.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutTargets.html"
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "a string that isn't the ARN of an IAM role, such as `garbage` or the ARN of an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter {RoleArn} is not valid. Reason: Provided Arn is not in correct format."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/arn.test.ts",
+                "name": "an Arn or a RoleArn that isn't an ARN, and a RoleArn that is the ARN of an SQS queue, are ValidationException 400 'Parameter {value} is not valid. Reason: Provided Arn is not in correct format.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Input",
+      "description": "The JSON text that EventBridge sends to the target in place of the event.",
+      "type": "string",
+      "constraint": "0 to 8,192 characters.",
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [
+        {
+          "behaviour": "Any JSON value is accepted, such as `5`, and so is an empty string, which ListTargetsByRule reads back as `\"\"`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "PutTargets with an Input that isn't JSON is ValidationException 400 'JSON syntax error in input for target {id}: ...'; an Input of any JSON value, such as 5, and an empty Input are accepted and read back as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "any value",
+          "when": {
+            "field": "InputPath",
+            "set": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Only one of Input, InputPath, or InputTransformer must be provided for target {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "PutTargets with two of Input, InputPath and InputTransformer is ValidationException 400 'Only one of Input, InputPath, or InputTransformer must be provided for target {id}.', for each pair, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "any value",
+          "when": {
+            "field": "InputTransformer",
+            "set": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Only one of Input, InputPath, or InputTransformer must be provided for target {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "PutTargets with two of Input, InputPath and InputTransformer is ValidationException 400 'Only one of Input, InputPath, or InputTransformer must be provided for target {id}.', for each pair, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "text that isn't JSON",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "JSON syntax error in input for target {Id}: {detail}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "PutTargets with an Input that isn't JSON is ValidationException 400 'JSON syntax error in input for target {id}: ...'; an Input of any JSON value, such as 5, and an empty Input are accepted and read back as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "more than 8,192 characters",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{Input}' at 'targets.1.member.input' failed to satisfy constraint: Member must have length less than or equal to 8192"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "an Input of 8,192 characters is accepted, and of 8,193 is ValidationException 400 'Member must have length less than or equal to 8192'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "InputPath",
+      "description": "The JSONPath, such as `$.detail`, of the part of the event that EventBridge sends to the target.",
+      "type": "string",
+      "constraint": "0 to 256 characters.",
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value",
+          "when": {
+            "field": "InputTransformer",
+            "set": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Only one of Input, InputPath, or InputTransformer must be provided for target {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "PutTargets with two of Input, InputPath and InputTransformer is ValidationException 400 'Only one of Input, InputPath, or InputTransformer must be provided for target {id}.', for each pair, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a string that isn't a JSONPath, such as `detail`",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "InputPath for target {Id} is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "an InputPath that isn't a JSONPath, such as `detail`, is ValidationException 400 'InputPath for target {id} is invalid.', and one of 257 characters is refused for the length 256; `$.detail` is accepted and read back",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "more than 256 characters",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{InputPath}' at 'targets.1.member.inputPath' failed to satisfy constraint: Member must have length less than or equal to 256"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "an InputPath that isn't a JSONPath, such as `detail`, is ValidationException 400 'InputPath for target {id} is invalid.', and one of 257 characters is refused for the length 256; `$.detail` is accepted and read back",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "InputTransformer",
+      "description": "The JSONPaths to take from the event and the template to put their values in, to make what EventBridge sends to the target.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "InputPathsMap",
+          "description": "The names of the template's placeholders, each with the JSONPath of the value from the event that fills it.",
+          "type": "map<string, string>",
+          "constraint": "0 to 100 entries. Keys are 1 to 256 characters of A-Z, a-z, 0-9, `_` and `-`.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "refuses": [
+            {
+              "input": "a key with a character other than A-Z, a-z, 0-9, `_` and `-`, such as a space or a dot",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{InputPathsMap}' at 'targets.1.member.inputTransformer.inputPathsMap' failed to satisfy constraint: Map keys must satisfy constraint: [Member must have length less than or equal to 256, Member must have length greater than or equal to 1, Member must satisfy regular expression pattern: [A-Za-z0-9\\_\\-]+]"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/input.test.ts",
+                    "name": "PutTargets refuses an InputPathsMap key with a character other than A-Z, a-z, 0-9, _ and -, such as a space or a dot, and an InputPathsMap of 101 entries, each with ValidationException 400",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "more than 100 entries",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{InputPathsMap}' at 'targets.1.member.inputTransformer.inputPathsMap' failed to satisfy constraint: Member must have length less than or equal to 100"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/input.test.ts",
+                    "name": "PutTargets refuses an InputPathsMap key with a character other than A-Z, a-z, 0-9, _ and -, such as a space or a dot, and an InputPathsMap of 101 entries, each with ValidationException 400",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "a value that isn't a JSONPath, such as `detail`",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "InputPath for target {Id} is invalid."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/input.test.ts",
+                    "name": "PutTargets refuses an InputTransformer whose path isn't a JSONPath, whose template isn't JSON once its placeholders are filled, whose template has a placeholder that InputPathsMap doesn't have, or whose template is empty, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "default": {
+            "omitted": true,
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/eventbridge/target/input.test.ts",
+                  "name": "an InputTransformer is read back as sent, and one with only an InputTemplate is accepted and read back without InputPathsMap",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "InputTemplate",
+          "description": "Input template where you specify placeholders that will be filled with the values of the keys from InputPathsMap to customize the data sent to the target.",
+          "type": "string",
+          "constraint": "1 to 8,192 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "required": [
+            {
+              "call": "PutTargets",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              }
+            }
+          ],
+          "refuses": [
+            {
+              "input": "a template that isn't JSON once its placeholders are filled, such as `plain <a>`",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "Invalid InputTemplate for target {Id} : {detail}."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/input.test.ts",
+                    "name": "PutTargets refuses an InputTransformer whose path isn't a JSONPath, whose template isn't JSON once its placeholders are filled, whose template has a placeholder that InputPathsMap doesn't have, or whose template is empty, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "a placeholder that InputPathsMap doesn't have",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "InputTemplate for target {Id} contains invalid placeholder {name}."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/input.test.ts",
+                    "name": "PutTargets refuses an InputTransformer whose path isn't a JSONPath, whose template isn't JSON once its placeholders are filled, whose template has a placeholder that InputPathsMap doesn't have, or whose template is empty, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "an empty string",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '' at 'targets.1.member.inputTransformer.inputTemplate' failed to satisfy constraint: Member must have length greater than or equal to 1"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/input.test.ts",
+                    "name": "PutTargets refuses an InputTransformer whose path isn't a JSONPath, whose template isn't JSON once its placeholders are filled, whose template has a placeholder that InputPathsMap doesn't have, or whose template is empty, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value",
+          "when": {
+            "field": "Input",
+            "set": true
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Only one of Input, InputPath, or InputTransformer must be provided for target {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/input.test.ts",
+                "name": "PutTargets with two of Input, InputPath and InputTransformer is ValidationException 400 'Only one of Input, InputPath, or InputTransformer must be provided for target {id}.', for each pair, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "KinesisParameters",
+      "description": "The custom parameter you can use to control the shard assignment, when the target is a Kinesis data stream.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "PartitionKeyPath",
+          "description": "The JSON path to be extracted from the event and used as the partition key.",
+          "type": "string",
+          "constraint": "0 to 256 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "required": [
+            {
+              "call": "PutTargets",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              }
+            }
+          ]
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Kinesis Parameters for target {Id} is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "RunCommandParameters",
+      "description": "Parameters used when you are using the rule to invoke Amazon EC2 Run Command.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "RunCommandTargets",
+          "description": "Currently, we support including only one RunCommandTarget block, which specifies either an array of InstanceIds or a tag.",
+          "type": "list<object>",
+          "fields": [
+            {
+              "name": "Key",
+              "description": "Can be either tag: tag-key or InstanceIds.",
+              "type": "string",
+              "constraint": "1 to 128 characters. Matches `^[\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*$`.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": [],
+              "required": [
+                {
+                  "call": "PutTargets",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Values",
+              "description": "If Key is tag: tag-key, Values is a list of tag values.",
+              "type": "list<string>",
+              "constraint": "1 to 50 entries.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": [],
+              "required": [
+                {
+                  "call": "PutTargets",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                  }
+                }
+              ]
+            }
+          ],
+          "constraint": "1 to 5 entries.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "required": [
+            {
+              "call": "PutTargets",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              }
+            }
+          ]
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter RunCommandParameters is not valid for target {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EcsParameters",
+      "description": "Contains the Amazon ECS task definition and task count to be used, if the event target is an Amazon ECS task.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "TaskDefinitionArn",
+          "description": "The ARN of the task definition to use if the event target is an Amazon ECS task.",
+          "type": "string",
+          "constraint": "1 to 1,600 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "required": [
+            {
+              "call": "PutTargets",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TaskCount",
+          "description": "The number of tasks to create based on TaskDefinition.",
+          "type": "integer",
+          "constraint": "At least 1.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "default": {
+            "value": "1",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                  "name": "PutTargets of an ECS cluster that doesn't exist, with only a TaskDefinitionArn, is accepted, and ListTargetsByRule reads EcsParameters with TaskCount 1, EnableECSManagedTags false and EnableExecuteCommand false",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "LaunchType",
+          "description": "Specifies the launch type on which your task is running.",
+          "type": "enum",
+          "values": ["EC2", "FARGATE", "EXTERNAL"],
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "NetworkConfiguration",
+          "description": "Use this structure if the Amazon ECS task uses the awsvpc network mode.",
+          "type": "object",
+          "fields": [
+            {
+              "name": "awsvpcConfiguration",
+              "description": "Use this structure to specify the VPC subnets and security groups for the task, and whether a public IP address is to be used.",
+              "type": "object",
+              "fields": [
+                {
+                  "name": "Subnets",
+                  "description": "Specifies the subnets associated with the task.",
+                  "type": "list<string>",
+                  "role": "input",
+                  "createCall": "PutTargets",
+                  "changeCall": "PutTargets",
+                  "readCall": "ListTargetsByRule",
+                  "notes": [],
+                  "required": [
+                    {
+                      "call": "PutTargets",
+                      "proof": {
+                        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "SecurityGroups",
+                  "description": "Specifies the security groups associated with the task.",
+                  "type": "list<string>",
+                  "role": "input",
+                  "createCall": "PutTargets",
+                  "changeCall": "PutTargets",
+                  "readCall": "ListTargetsByRule",
+                  "notes": []
+                },
+                {
+                  "name": "AssignPublicIp",
+                  "description": "Specifies whether the task's elastic network interface receives a public IP address.",
+                  "type": "enum",
+                  "values": ["ENABLED", "DISABLED"],
+                  "role": "input",
+                  "createCall": "PutTargets",
+                  "changeCall": "PutTargets",
+                  "readCall": "ListTargetsByRule",
+                  "notes": []
+                }
+              ],
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            }
+          ],
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "PlatformVersion",
+          "description": "Specifies the platform version for the task.",
+          "type": "string",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "Group",
+          "description": "Specifies an ECS task group for the task.",
+          "type": "string",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "CapacityProviderStrategy",
+          "description": "The capacity provider strategy to use for the task.",
+          "type": "list<object>",
+          "fields": [
+            {
+              "name": "capacityProvider",
+              "description": "The short name of the capacity provider.",
+              "type": "string",
+              "constraint": "1 to 255 characters.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": [],
+              "required": [
+                {
+                  "call": "PutTargets",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "weight",
+              "description": "The weight value designates the relative percentage of the total number of tasks launched that should use the specified capacity provider.",
+              "type": "integer",
+              "constraint": "0 to 1,000.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            },
+            {
+              "name": "base",
+              "description": "The base value designates how many tasks, at a minimum, to run on the specified capacity provider.",
+              "type": "integer",
+              "constraint": "0 to 100,000.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            }
+          ],
+          "constraint": "0 to 6 entries.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "EnableECSManagedTags",
+          "description": "Specifies whether to enable Amazon ECS managed tags for the task.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "default": {
+            "value": "false",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                  "name": "PutTargets of an ECS cluster that doesn't exist, with only a TaskDefinitionArn, is accepted, and ListTargetsByRule reads EcsParameters with TaskCount 1, EnableECSManagedTags false and EnableExecuteCommand false",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "EnableExecuteCommand",
+          "description": "Whether or not to enable the execute command functionality for the containers in this task.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "default": {
+            "value": "false",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                  "name": "PutTargets of an ECS cluster that doesn't exist, with only a TaskDefinitionArn, is accepted, and ListTargetsByRule reads EcsParameters with TaskCount 1, EnableECSManagedTags false and EnableExecuteCommand false",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PlacementConstraints",
+          "description": "An array of placement constraint objects to use for the task.",
+          "type": "list<object>",
+          "fields": [
+            {
+              "name": "type",
+              "description": "The type of constraint.",
+              "type": "enum",
+              "values": ["distinctInstance", "memberOf"],
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            },
+            {
+              "name": "expression",
+              "description": "A cluster query language expression to apply to the constraint.",
+              "type": "string",
+              "constraint": "0 to 2,000 characters.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            }
+          ],
+          "constraint": "0 to 10 entries.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "PlacementStrategy",
+          "description": "The placement strategy objects to use for the task.",
+          "type": "list<object>",
+          "fields": [
+            {
+              "name": "type",
+              "description": "The type of placement strategy.",
+              "type": "enum",
+              "values": ["random", "spread", "binpack"],
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            },
+            {
+              "name": "field",
+              "description": "The field to apply the placement strategy against.",
+              "type": "string",
+              "constraint": "0 to 255 characters.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            }
+          ],
+          "constraint": "0 to 5 entries.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "PropagateTags",
+          "description": "Specifies whether to propagate the tags from the task definition to the task.",
+          "type": "enum",
+          "values": ["TASK_DEFINITION"],
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "ReferenceId",
+          "description": "The reference ID to use for the task.",
+          "type": "string",
+          "constraint": "0 to 1,024 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "Tags",
+          "description": "The metadata that you apply to the task to help you categorize and organize them.",
+          "type": "list<object>",
+          "fields": [
+            {
+              "name": "Key",
+              "description": "A string you can use to assign a value.",
+              "type": "string",
+              "constraint": "1 to 128 characters.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": [],
+              "required": [
+                {
+                  "call": "PutTargets",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Value",
+              "description": "The value for the specified tag key.",
+              "type": "string",
+              "constraint": "0 to 256 characters.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": [],
+              "required": [
+                {
+                  "call": "PutTargets",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                  }
+                }
+              ]
+            }
+          ],
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) EcsParameters not supported for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "BatchParameters",
+      "description": "If the event target is an Batch job, this contains the job definition, job name, and other parameters.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "JobDefinition",
+          "description": "The ARN or name of the job definition to use if the event target is an Batch job.",
+          "type": "string",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "required": [
+            {
+              "call": "PutTargets",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              }
+            }
+          ]
+        },
+        {
+          "name": "JobName",
+          "description": "The name to use for this execution of the job, if the target is an Batch job.",
+          "type": "string",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "required": [
+            {
+              "call": "PutTargets",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              }
+            }
+          ]
+        },
+        {
+          "name": "ArrayProperties",
+          "description": "The array properties for the submitted job, such as the size of the array.",
+          "type": "object",
+          "fields": [
+            {
+              "name": "Size",
+              "description": "The size of the array, if this is an array batch job.",
+              "type": "integer",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            }
+          ],
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "RetryStrategy",
+          "description": "The retry strategy to use for failed jobs, if the target is an Batch job.",
+          "type": "object",
+          "fields": [
+            {
+              "name": "Attempts",
+              "description": "The number of times to attempt to retry, if the job fails.",
+              "type": "integer",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": []
+            }
+          ],
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) BatchParameters not supported for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "SqsParameters",
+      "description": "The message group ID to send events to an SQS FIFO or fair queue with.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "MessageGroupId",
+          "description": "The ID of the message group to use as the target.",
+          "type": "string",
+          "constraint": "0 to 100 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "refuses": [
+            {
+              "input": "more than 100 characters",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{MessageGroupId}' at 'targets.1.member.sqsParameters.messageGroupId' failed to satisfy constraint: Member must have length less than or equal to 100"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/sqs-parameters.test.ts",
+                    "name": "a MessageGroupId of 100 characters is accepted, and of 101 is ValidationException 400 'Member must have length less than or equal to 100'",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [
+        {
+          "behaviour": "PutTargets accepts SqsParameters on a standard queue and on a Lambda function, and ListTargetsByRule reads them back.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/sqs-parameters.test.ts",
+                "name": "SqsParameters on a standard queue and on a Lambda function are accepted and read back",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "an object without MessageGroupId, on a FIFO queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) MessageGroupId not valid for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/sqs-parameters.test.ts",
+                "name": "PutTargets of a FIFO queue without SqsParameters is ValidationException 400 'Parameter(s) SqsParameters must be specified for target: {id}.', and with SqsParameters without a MessageGroupId 'Parameter(s) MessageGroupId not valid for target: {id}.'; with a MessageGroupId it is accepted and read back",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "HttpParameters",
+      "description": "Contains the HTTP parameters to use when the target is a API Gateway endpoint or EventBridge ApiDestination.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "PathParameterValues",
+          "description": "The values of the `*` wildcards of the path of the API Gateway API's or the API destination's ARN, in order.",
+          "type": "list<string>",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "refuses": [
+            {
+              "input": "a number of values other than the number of `*` in the path of the target's ARN",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "Parameter(s) not valid for target {Id}. Reason: Parameter 'PathParameterValues'. The number of path parameter values provided does not match the number of path parameters required by the invoke URL path ('{path}'). Provided '{provided}' expected '{expected}'."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                    "name": "HttpParameters on an API Gateway target that doesn't exist are accepted and read back when PathParameterValues has a value for each `*` of the ARN's path; another number of values is ValidationException 400 'Parameter(s) not valid for target {id}. Reason: Parameter 'PathParameterValues'. The number of path parameter values provided does not match ...'",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "HeaderParameters",
+          "description": "The headers that need to be sent as part of request invoking the API Gateway API or EventBridge ApiDestination.",
+          "type": "map<string, string>",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "QueryStringParameters",
+          "description": "The query string keys/values that need to be sent as part of request invoking the API Gateway API or EventBridge ApiDestination.",
+          "type": "map<string, string>",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [
+        {
+          "behaviour": "PutTargets accepts HttpParameters on the ARN of an API Gateway API that doesn't exist, and ListTargetsByRule reads them back as sent.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "HttpParameters on an API Gateway target that doesn't exist are accepted and read back when PathParameterValues has a value for each `*` of the ARN's path; another number of values is ValidationException 400 'Parameter(s) not valid for target {id}. Reason: Parameter 'PathParameterValues'. The number of path parameter values provided does not match ...'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) HttpParameters not supported for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "RedshiftDataParameters",
+      "description": "Contains the Amazon Redshift Data API parameters to use when the target is a Amazon Redshift cluster.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "SecretManagerArn",
+          "description": "The name or ARN of the secret that enables access to the database.",
+          "type": "string",
+          "constraint": "1 to 1,600 characters. Matches `^(^arn:aws([a-z]|\\-)*:secretsmanager:[a-z0-9-.]+:.*)|(\\$(\\.[\\w_-]+(\\[(\\d+|\\*)\\])*)*)$`.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "Database",
+          "description": "The name of the database.",
+          "type": "string",
+          "constraint": "1 to 64 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "required": [
+            {
+              "call": "PutTargets",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+              }
+            }
+          ]
+        },
+        {
+          "name": "DbUser",
+          "description": "The database user name.",
+          "type": "string",
+          "constraint": "1 to 128 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "Sql",
+          "description": "The SQL statement text to run.",
+          "type": "string",
+          "constraint": "1 to 100,000 characters.",
+          "sensitive": true,
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "StatementName",
+          "description": "The name of the SQL statement.",
+          "type": "string",
+          "constraint": "1 to 500 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "WithEvent",
+          "description": "Indicates whether to send an event back to EventBridge after the SQL statement runs.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        },
+        {
+          "name": "Sqls",
+          "description": "One or more SQL statements to run.",
+          "type": "list<string>",
+          "constraint": "0 to 40 entries.",
+          "sensitive": true,
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) RedshiftDataParameters not supported for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "SageMakerPipelineParameters",
+      "description": "Contains the SageMaker AI Model Building Pipeline parameters to start execution of a SageMaker AI Model Building Pipeline.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "PipelineParameterList",
+          "description": "List of Parameter names and values for SageMaker AI Model Building Pipeline execution.",
+          "type": "list<object>",
+          "fields": [
+            {
+              "name": "Name",
+              "description": "Name of parameter to start execution of a SageMaker AI Model Building Pipeline.",
+              "type": "string",
+              "constraint": "1 to 256 characters. Matches `^[a-zA-Z0-9](-*[a-zA-Z0-9])*$`.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": [],
+              "required": [
+                {
+                  "call": "PutTargets",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Value",
+              "description": "Value of parameter to start execution of a SageMaker AI Model Building Pipeline.",
+              "type": "string",
+              "constraint": "0 to 1,024 characters.",
+              "role": "input",
+              "createCall": "PutTargets",
+              "changeCall": "PutTargets",
+              "readCall": "ListTargetsByRule",
+              "notes": [],
+              "required": [
+                {
+                  "call": "PutTargets",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+                  }
+                }
+              ]
+            }
+          ],
+          "constraint": "0 to 200 entries.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) SageMakerPipelineParameters not supported for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DeadLetterConfig",
+      "description": "The SQS queue that EventBridge sends the events to that it couldn't deliver to the target.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "Arn",
+          "description": "The ARN of the standard SQS queue.",
+          "type": "string",
+          "constraint": "1 to 1,600 characters.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [
+            {
+              "behaviour": "PutTargets doesn't check that the queue exists.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "a DeadLetterConfig with the ARN of an SQS queue that doesn't exist is accepted and read back",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "refuses": [
+            {
+              "input": "the ARN of a Lambda function",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "lambda is not supported as a dead letter resource."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "PutTargets refuses a DeadLetterConfig with the ARN of a Lambda function, of a FIFO queue, a string that isn't an ARN, or no Arn, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "the ARN of a FIFO queue",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "SQS FIFO is not supported by Dead Letter Queues."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "PutTargets refuses a DeadLetterConfig with the ARN of a Lambda function, of a FIFO queue, a string that isn't an ARN, or no Arn, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "a string that isn't an ARN, such as `garbage`",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "Parameter {Arn} is not valid. Reason: Provided Arn is not in correct format."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "PutTargets refuses a DeadLetterConfig with the ARN of a Lambda function, of a FIFO queue, a string that isn't an ARN, or no Arn, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "required": [
+            {
+              "call": "PutTargets",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "Parameter null is not valid. Reason: Provided Arn is not in correct format."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "PutTargets refuses a DeadLetterConfig with the ARN of a Lambda function, of a FIFO queue, a string that isn't an ARN, or no Arn, each with ValidationException 400, and changes nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/create-read.test.ts",
+              "name": "PutTargets with only Id and Arn answers FailedEntryCount 0 and FailedEntries []; ListTargetsByRule lists the target at once with only Id and Arn, without RetryPolicy, DeadLetterConfig or any input",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "RetryPolicy",
+      "description": "How many times and for how long EventBridge retries sending an event to the target.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "MaximumRetryAttempts",
+          "description": "The maximum number of retry attempts to make before the request fails.",
+          "type": "integer",
+          "constraint": "0 to 185.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "refuses": [
+            {
+              "input": "less than 0",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{value}' at 'targets.1.member.retryPolicy.maximumRetryAttempts' failed to satisfy constraint: Member must have value greater than or equal to 0"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "MaximumRetryAttempts 0 and 185 and MaximumEventAgeInSeconds 60 and 86,400 are accepted; -1, 186, 59 and 86,401 are ValidationException 400 for the range, and change nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "more than 185",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{value}' at 'targets.1.member.retryPolicy.maximumRetryAttempts' failed to satisfy constraint: Member must have value less than or equal to 185"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "MaximumRetryAttempts 0 and 185 and MaximumEventAgeInSeconds 60 and 86,400 are accepted; -1, 186, 59 and 86,401 are ValidationException 400 for the range, and change nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MaximumEventAgeInSeconds",
+          "description": "The maximum amount of time, in seconds, to continue to make retry attempts.",
+          "type": "integer",
+          "constraint": "60 to 86,400.",
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": [],
+          "refuses": [
+            {
+              "input": "less than 60",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{value}' at 'targets.1.member.retryPolicy.maximumEventAgeInSeconds' failed to satisfy constraint: Member must have value greater than or equal to 60"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "MaximumRetryAttempts 0 and 185 and MaximumEventAgeInSeconds 60 and 86,400 are accepted; -1, 186, 59 and 86,401 are ValidationException 400 for the range, and change nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "more than 86,400",
+              "error": {
+                "code": "ValidationException",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{value}' at 'targets.1.member.retryPolicy.maximumEventAgeInSeconds' failed to satisfy constraint: Member must have value less than or equal to 86400"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                    "name": "MaximumRetryAttempts 0 and 185 and MaximumEventAgeInSeconds 60 and 86,400 are accepted; -1, 186, 59 and 86,401 are ValidationException 400 for the range, and change nothing",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "default": {
+            "omitted": true,
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/eventbridge/target/replace.test.ts",
+                  "name": "PutTargets with a RetryPolicy of only MaximumRetryAttempts removes the MaximumEventAgeInSeconds that the target had, and ListTargetsByRule reads the RetryPolicy without it",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "an object with neither member",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "At least one Retry Policy property is required."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/retry-dead-letter.test.ts",
+                "name": "an empty RetryPolicy is ValidationException 400 'At least one Retry Policy property is required.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "default": {
+        "omitted": true,
+        "note": "The docs say that without a RetryPolicy EventBridge retries for 24 hours and up to 185 times.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/create-read.test.ts",
+              "name": "PutTargets with only Id and Arn answers FailedEntryCount 0 and FailedEntries []; ListTargetsByRule lists the target at once with only Id and Arn, without RetryPolicy, DeadLetterConfig or any input",
+              "verifiedAt": "2026-12-09"
+            }
+          ],
+          "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html"
+        }
+      }
+    },
+    {
+      "name": "AppSyncParameters",
+      "description": "Contains the GraphQL operation to be parsed and executed, if the event target is an AppSync API.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "GraphQLOperation",
+          "description": "The GraphQL operation; that is, the query, mutation, or subscription to be parsed and executed by the GraphQL service.",
+          "type": "string",
+          "constraint": "1 to 1,048,576 characters.",
+          "sensitive": true,
+          "role": "input",
+          "createCall": "PutTargets",
+          "changeCall": "PutTargets",
+          "readCall": "ListTargetsByRule",
+          "notes": []
+        }
+      ],
+      "role": "input",
+      "createCall": "PutTargets",
+      "changeCall": "PutTargets",
+      "readCall": "ListTargetsByRule",
+      "notes": [],
+      "refuses": [
+        {
+          "input": "any value, on a target of another type, such as an SQS queue",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "Parameter(s) AppSyncParameters not supported for target: {Id}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/target-parameters.test.ts",
+                "name": "on an SQS queue target, EcsParameters, BatchParameters, HttpParameters, RedshiftDataParameters, SageMakerPipelineParameters and AppSyncParameters are ValidationException 400 'Parameter(s) {name} not supported for target: {id}.', KinesisParameters 'Kinesis Parameters for target {id} is invalid.' and RunCommandParameters 'Parameter RunCommandParameters is not valid for target {id}.', and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "PutTargets",
+      "sends": [
+        {
+          "path": "Rule",
+          "field": "Rule"
+        },
+        {
+          "path": "EventBusName",
+          "field": "EventBusName"
+        },
+        {
+          "path": "Targets[0].Id",
+          "field": "Id"
+        },
+        {
+          "path": "Targets[0].Arn",
+          "field": "Arn"
+        },
+        {
+          "path": "Targets[0].RoleArn",
+          "field": "RoleArn"
+        },
+        {
+          "path": "Targets[0].Input",
+          "field": "Input"
+        },
+        {
+          "path": "Targets[0].InputPath",
+          "field": "InputPath"
+        },
+        {
+          "path": "Targets[0].InputTransformer",
+          "field": "InputTransformer"
+        },
+        {
+          "path": "Targets[0].KinesisParameters",
+          "field": "KinesisParameters"
+        },
+        {
+          "path": "Targets[0].RunCommandParameters",
+          "field": "RunCommandParameters"
+        },
+        {
+          "path": "Targets[0].EcsParameters",
+          "field": "EcsParameters"
+        },
+        {
+          "path": "Targets[0].BatchParameters",
+          "field": "BatchParameters"
+        },
+        {
+          "path": "Targets[0].SqsParameters",
+          "field": "SqsParameters"
+        },
+        {
+          "path": "Targets[0].HttpParameters",
+          "field": "HttpParameters"
+        },
+        {
+          "path": "Targets[0].RedshiftDataParameters",
+          "field": "RedshiftDataParameters"
+        },
+        {
+          "path": "Targets[0].SageMakerPipelineParameters",
+          "field": "SageMakerPipelineParameters"
+        },
+        {
+          "path": "Targets[0].DeadLetterConfig",
+          "field": "DeadLetterConfig"
+        },
+        {
+          "path": "Targets[0].RetryPolicy",
+          "field": "RetryPolicy"
+        },
+        {
+          "path": "Targets[0].AppSyncParameters",
+          "field": "AppSyncParameters"
+        }
+      ],
+      "returns": [
+        {
+          "path": "FailedEntryCount",
+          "type": "integer",
+          "text": "The number of targets that weren't added or changed."
+        },
+        {
+          "path": "FailedEntries",
+          "type": "list<object>",
+          "text": "The targets that weren't added or changed."
+        },
+        {
+          "path": "FailedEntries[].TargetId",
+          "type": "string"
+        },
+        {
+          "path": "FailedEntries[].ErrorCode",
+          "type": "string"
+        },
+        {
+          "path": "FailedEntries[].ErrorMessage",
+          "type": "string"
+        }
+      ],
+      "permission": "events:PutTargets; iam:PassRole with RoleArn",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/create-read.test.ts",
+            "name": "PutTargets with only Id and Arn answers FailedEntryCount 0 and FailedEntries []; ListTargetsByRule lists the target at once with only Id and Arn, without RetryPolicy, DeadLetterConfig or any input",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/create-read.test.ts",
+            "name": "PutTargets with Input, RetryPolicy and DeadLetterConfig sets them, and ListTargetsByRule reads them at once as sent",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/replace.test.ts",
+            "name": "PutTargets of an existing Id removes the RoleArn, Input, RetryPolicy, DeadLetterConfig and SqsParameters that the request leaves out",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/replace.test.ts",
+            "name": "PutTargets with a RetryPolicy of only MaximumRetryAttempts removes the MaximumEventAgeInSeconds that the target had, and ListTargetsByRule reads the RetryPolicy without it",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/permission.test.ts",
+            "name": "PutTargets with a RoleArn by a caller allowed events:PutTargets but not iam:PassRole on the role is AccessDeniedException 400 'User: {principal} is not authorized to perform: iam:PassRole on resource: {role ARN} ...', and adds nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutTargets.html"
+      },
+      "notes": [
+        {
+          "behaviour": "PutTargets can succeed (200) and still not put the target: PutTargets calls of the same target made at the same time can answer `FailedEntryCount` 1 and `FailedEntries` `[{TargetId, ErrorCode: \"ConcurrentModificationException\", ErrorMessage: \"Target {Id} was modified concurrently.\"}]`, without throwing. A program checks `FailedEntryCount` and treats a failed entry as a failed call, which it can retry. The docs give too many requests at the same time as the cause.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/concurrent.test.ts",
+                "name": "PutTargets calls of the same target at the same time can answer 200 with FailedEntryCount 1 and FailedEntries [{TargetId, ErrorCode ConcurrentModificationException, ErrorMessage 'Target {id} was modified concurrently.'}] instead of throwing",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutTargets.html"
+          }
+        },
+        {
+          "behaviour": "The refusals that the tests met were all thrown for the whole request; none came back in `FailedEntries`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/id.test.ts",
+                "name": "a PutTargets request whose second target is refused adds neither target: the call throws for the whole request instead of answering FailedEntries",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "omitted": "removed"
+    },
+    {
+      "name": "RemoveTargets",
+      "sends": [
+        {
+          "path": "Rule",
+          "field": "Rule"
+        },
+        {
+          "path": "EventBusName",
+          "field": "EventBusName"
+        },
+        {
+          "path": "Ids[0]",
+          "field": "Id"
+        },
+        {
+          "path": "Force",
+          "type": "boolean",
+          "text": "Lets the call remove a target of a rule that an AWS service manages, which is refused with ManagedRuleException without it."
+        }
+      ],
+      "returns": [
+        {
+          "path": "FailedEntryCount",
+          "type": "integer",
+          "text": "The number of targets that weren't removed."
+        },
+        {
+          "path": "FailedEntries",
+          "type": "list<object>",
+          "text": "The targets that weren't removed."
+        },
+        {
+          "path": "FailedEntries[].TargetId",
+          "type": "string"
+        },
+        {
+          "path": "FailedEntries[].ErrorCode",
+          "type": "string"
+        },
+        {
+          "path": "FailedEntries[].ErrorMessage",
+          "type": "string"
+        }
+      ],
+      "permission": "events:RemoveTargets",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/remove.test.ts",
+            "name": "RemoveTargets removes only that target and answers FailedEntryCount 0 and FailedEntries []; removing it again, or an Id that the rule never had, answers the same and changes nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_RemoveTargets.html"
+      },
+      "notes": [
+        {
+          "behaviour": "The docs say that RemoveTargets can succeed (200) and still not remove a target when too many requests are made at the same time, answering a non-zero `FailedEntryCount` and the target in `FailedEntries` with its `ErrorCode`.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_RemoveTargets.html"
+          }
+        }
+      ],
+      "notFound": {
+        "succeeds": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/remove.test.ts",
+              "name": "RemoveTargets removes only that target and answers FailedEntryCount 0 and FailedEntries []; removing it again, or an Id that the rule never had, answers the same and changes nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ListTargetsByRule",
+      "sends": [
+        {
+          "path": "Rule",
+          "field": "Rule"
+        },
+        {
+          "path": "EventBusName",
+          "field": "EventBusName"
+        },
+        {
+          "path": "NextToken",
+          "type": "string"
+        },
+        {
+          "path": "Limit",
+          "type": "integer",
+          "text": "1 to 100."
+        }
+      ],
+      "returns": [
+        {
+          "path": "Targets[].Id",
+          "field": "Id"
+        },
+        {
+          "path": "Targets[].Arn",
+          "field": "Arn"
+        },
+        {
+          "path": "Targets[].RoleArn",
+          "field": "RoleArn"
+        },
+        {
+          "path": "Targets[].Input",
+          "field": "Input"
+        },
+        {
+          "path": "Targets[].InputPath",
+          "field": "InputPath"
+        },
+        {
+          "path": "Targets[].InputTransformer",
+          "field": "InputTransformer"
+        },
+        {
+          "path": "Targets[].KinesisParameters",
+          "field": "KinesisParameters"
+        },
+        {
+          "path": "Targets[].RunCommandParameters",
+          "field": "RunCommandParameters"
+        },
+        {
+          "path": "Targets[].EcsParameters",
+          "field": "EcsParameters"
+        },
+        {
+          "path": "Targets[].BatchParameters",
+          "field": "BatchParameters"
+        },
+        {
+          "path": "Targets[].SqsParameters",
+          "field": "SqsParameters"
+        },
+        {
+          "path": "Targets[].HttpParameters",
+          "field": "HttpParameters"
+        },
+        {
+          "path": "Targets[].RedshiftDataParameters",
+          "field": "RedshiftDataParameters"
+        },
+        {
+          "path": "Targets[].SageMakerPipelineParameters",
+          "field": "SageMakerPipelineParameters"
+        },
+        {
+          "path": "Targets[].DeadLetterConfig",
+          "field": "DeadLetterConfig"
+        },
+        {
+          "path": "Targets[].RetryPolicy",
+          "field": "RetryPolicy"
+        },
+        {
+          "path": "Targets[].AppSyncParameters",
+          "field": "AppSyncParameters"
+        },
+        {
+          "path": "NextToken",
+          "type": "string",
+          "omittedWhen": "No more pages remain."
+        }
+      ],
+      "pages": "NextToken",
+      "permission": "events:ListTargetsByRule",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/create-read.test.ts",
+            "name": "PutTargets with only Id and Arn answers FailedEntryCount 0 and FailedEntries []; ListTargetsByRule lists the target at once with only Id and Arn, without RetryPolicy, DeadLetterConfig or any input",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/list.test.ts",
+            "name": "Limit 1 pages through 3 targets one at a time with a NextToken, and the last page has no NextToken; the pages together give each target once, in the order of their Ids",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListTargetsByRule.html"
+      },
+      "notes": [
+        {
+          "behaviour": "A rule without targets lists `Targets` as an empty list, without a `NextToken`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/list.test.ts",
+                "name": "a rule without targets lists Targets [] without a NextToken",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The targets are listed in the order of their Ids.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/list.test.ts",
+                "name": "Limit 1 pages through 3 targets one at a time with a NextToken, and the last page has no NextToken; the pages together give each target once, in the order of their Ids",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A `Limit` outside 1 to 100 is refused with `ValidationException` (400) for the range, and a `NextToken` that the call didn't give with `Parameter NextToken is not valid.`",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/list.test.ts",
+                "name": "ListTargetsByRule refuses a Limit of 0 or 101 for the range 1 to 100, and a NextToken that it didn't give with 'Parameter NextToken is not valid.', each with ValidationException 400",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "PutTargets"
+        }
+      ],
+      "notes": [],
+      "whenExists": {
+        "sameInput": "kept",
+        "otherInput": "changed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/replace.test.ts",
+              "name": "PutTargets of an existing Id with the same input succeeds with FailedEntryCount 0, and the rule still has the one target as it was",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/eventbridge/target/replace.test.ts",
+              "name": "PutTargets of an existing Id with other values replaces the target at once: the new Arn and Input, and the rule's other targets kept",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/create-read.test.ts",
+              "name": "in 5 rounds, ListTargetsByRule lists a target at once after PutTargets, and doesn't at once after RemoveTargets",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "ListTargetsByRule"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "No call reads one target. ListTargetsByRule lists every target of the rule, so the program pages through the list and keeps the entry whose `Id` is the target's. The target doesn't exist when no entry has it.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/eventbridge/target/list.test.ts",
+                "name": "Limit 1 pages through 3 targets one at a time with a NextToken, and the last page has no NextToken; the pages together give each target once, in the order of their Ids",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/eventbridge/target/remove.test.ts",
+                "name": "RemoveTargets removes only that target and answers FailedEntryCount 0 and FailedEntries []; removing it again, or an Id that the rule never had, answers the same and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "call": "PutTargets"
+        }
+      ],
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/replace.test.ts",
+              "name": "PutTargets of an existing Id with other values replaces the target at once: the new Arn and Input, and the rule's other targets kept",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "RemoveTargets"
+        }
+      ],
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/create-read.test.ts",
+              "name": "in 5 rounds, ListTargetsByRule lists a target at once after PutTargets, and doesn't at once after RemoveTargets",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "ListTargetsByRule"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "ValidationException",
+      "kind": "invalid input",
+      "status": 400,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/input.test.ts",
+            "name": "PutTargets with two of Input, InputPath and InputTransformer is ValidationException 400 'Only one of Input, InputPath, or InputTransformer must be provided for target {id}.', for each pair, and changes nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/remove.test.ts",
+            "name": "RemoveTargets with the same Id twice is ValidationException 400 'Parameter ids is not valid. Reason: Duplicate target Id '{id}' is provided.', and removes nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/list.test.ts",
+            "name": "ListTargetsByRule refuses a Limit of 0 or 101 for the range 1 to 100, and a NextToken that it didn't give with 'Parameter NextToken is not valid.', each with ValidationException 400",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/CommonErrors.html"
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/input.test.ts",
+              "name": "PutTargets with two of Input, InputPath and InputTransformer is ValidationException 400 'Only one of Input, InputPath, or InputTransformer must be provided for target {id}.', for each pair, and changes nothing",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/eventbridge/target/id.test.ts",
+              "name": "a PutTargets request whose second target is refused adds neither target: the call throws for the whole request instead of answering FailedEntries",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "ResourceNotFoundException",
+      "kind": "not found",
+      "status": 400,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/references.test.ts",
+            "name": "PutTargets, RemoveTargets and ListTargetsByRule on a rule that doesn't exist are ResourceNotFoundException 400 'Rule {rule} does not exist on EventBus {bus}.', on the default bus and on a custom bus, and also for a rule of another bus",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/references.test.ts",
+            "name": "PutTargets, RemoveTargets and ListTargetsByRule with an event bus that doesn't exist are ResourceNotFoundException 400 'Event bus {bus} does not exist.', also when the rule exists on the default bus",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      }
+    },
+    {
+      "code": "ResourceNotFoundException",
+      "kind": "invalid input",
+      "message": "Rule {Rule} does not exist on EventBus {EventBusName}.",
+      "status": 400,
+      "calls": ["PutTargets"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/references.test.ts",
+            "name": "PutTargets, RemoveTargets and ListTargetsByRule on a rule that doesn't exist are ResourceNotFoundException 400 'Rule {rule} does not exist on EventBus {bus}.', on the default bus and on a custom bus, and also for a rule of another bus",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/references.test.ts",
+            "name": "PutTargets, RemoveTargets and ListTargetsByRule with an event bus that doesn't exist are ResourceNotFoundException 400 'Event bus {bus} does not exist.', also when the rule exists on the default bus",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "LimitExceededException",
+      "kind": "quota",
+      "status": 400,
+      "calls": ["PutTargets"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/limit.test.ts",
+            "name": "a rule accepts 5 targets; a sixth is LimitExceededException 400 'The requested resource exceeds the maximum number allowed.' and adds nothing, while PutTargets of one of the 5 with another Input still succeeds",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/limit.test.ts",
+            "name": "PutTargets of 6 targets on a rule without targets is LimitExceededException 400 and adds none of them",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      },
+      "message": "The requested resource exceeds the maximum number allowed.",
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/limit.test.ts",
+              "name": "a rule accepts 5 targets; a sixth is LimitExceededException 400 'The requested resource exceeds the maximum number allowed.' and adds nothing, while PutTargets of one of the 5 with another Input still succeeds",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/eventbridge/target/limit.test.ts",
+              "name": "PutTargets of 6 targets on a rule without targets is LimitExceededException 400 and adds none of them",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "AccessDeniedException",
+      "kind": "permission",
+      "status": 400,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/permission.test.ts",
+            "name": "a caller without EventBridge permissions is refused PutTargets, RemoveTargets and ListTargetsByRule with AccessDeniedException 400 'User: {principal} is not authorized to perform: events:{call} on resource: {rule ARN} because no identity-based policy allows the events:{call} action', and the rule's target is kept",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/permission.test.ts",
+            "name": "PutTargets with a RoleArn by a caller allowed events:PutTargets but not iam:PassRole on the role is AccessDeniedException 400 'User: {principal} is not authorized to perform: iam:PassRole on resource: {role ARN} ...', and adds nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/arn.test.ts",
+            "name": "the event bus of another account that hasn't allowed the test account is AccessDeniedException 400 'Access to the resource {arn} is denied. Reason: EventBus does not exist or its policy does not allow this operation.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/CommonErrors.html"
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/target/permission.test.ts",
+              "name": "a caller without EventBridge permissions is refused PutTargets, RemoveTargets and ListTargetsByRule with AccessDeniedException 400 'User: {principal} is not authorized to perform: events:{call} on resource: {rule ARN} because no identity-based policy allows the events:{call} action', and the rule's target is kept",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/eventbridge/target/permission.test.ts",
+              "name": "PutTargets with a RoleArn by a caller allowed events:PutTargets but not iam:PassRole on the role is AccessDeniedException 400 'User: {principal} is not authorized to perform: iam:PassRole on resource: {role ARN} ...', and adds nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "ConcurrentModificationException",
+      "kind": "retry",
+      "calls": ["PutTargets", "RemoveTargets"],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      }
+    },
+    {
+      "code": "ManagedRuleException",
+      "kind": "refused",
+      "reason": "An AWS service created the rule on behalf of the account and manages it.",
+      "calls": ["PutTargets", "RemoveTargets"],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      }
+    },
+    {
+      "code": "InternalException",
+      "kind": "retry",
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/eventbridge/service/2015-10-07/eventbridge-2015-10-07.json"
+      }
+    },
+    {
+      "code": "ThrottlingException",
+      "kind": "retry",
+      "status": 400,
+      "unlisted": true,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/CommonErrors.html"
+      }
+    }
+  ],
+  "limits": [
+    {
+      "kind": "resource",
+      "what": "Targets of one rule",
+      "max": "5",
+      "error": {
+        "code": "LimitExceededException",
+        "kind": "quota",
+        "message": "The requested resource exceeds the maximum number allowed."
+      },
+      "adjustable": false,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/limit.test.ts",
+            "name": "a rule accepts 5 targets; a sixth is LimitExceededException 400 'The requested resource exceeds the maximum number allowed.' and adds nothing, while PutTargets of one of the 5 with another Input still succeeds",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/eventbridge/target/limit.test.ts",
+            "name": "PutTargets of 6 targets on a rule without targets is LimitExceededException 400 and adds none of them",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html"
+      }
+    },
+    {
+      "kind": "call",
+      "what": "Targets in one PutTargets request, or Ids in one RemoveTargets request",
+      "max": "10",
+      "error": {
+        "code": "ValidationException",
+        "kind": "invalid input",
+        "message": "At most 10 targets allowed for each request."
+      },
+      "adjustable": false,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/eventbridge/target/limit.test.ts",
+            "name": "PutTargets and RemoveTargets of 11 entries are ValidationException 400 'At most 10 targets allowed for each request.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ],
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutTargets.html"
+      }
+    },
+    {
+      "kind": "call",
+      "what": "Requests to EventBridge's control plane API operations, together",
+      "max": "50 requests per second",
+      "error": {
+        "code": "ThrottlingException",
+        "kind": "retry"
+      },
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-quota.html"
+      }
+    }
+  ]
+}
