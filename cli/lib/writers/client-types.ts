@@ -186,6 +186,7 @@ function typeOf(
   if (NUMBERS.has(type)) return "number";
   // The AWS SDKs take and return a blob as bytes.
   if (type === "binary") return "Uint8Array";
+  if (type === "json") return "unknown";
   throw new Error(`no TypeScript type for the blueprint type ${type}`);
 }
 
@@ -502,12 +503,14 @@ function throwOnMemberProblems(
 const isBinaryBody = (
   blueprint: Blueprint,
   name: Mapping | Unmapped,
-): boolean =>
-  name.path === "$" &&
-  ("field" in name
+): boolean => name.path === "$" && blueprintType(blueprint, name) === "binary";
+
+// The blueprint type of a name of a call's sends or returns.
+const blueprintType = (blueprint: Blueprint, name: Mapping | Unmapped) =>
+  "field" in name
     ? nestedFields(blueprint.fields).find((f) => f.path === name.field)?.field
-        .type === "binary"
-    : name.type === "binary");
+        .type
+    : name.type;
 
 // The input's path of a name of a REST call's request: `$`, the whole body,
 // is the member `body`, and the entry at a position of a list, such as
@@ -553,14 +556,19 @@ const sourceOf = (send: Mapping | Unmapped) =>
 /**
  * The request of a REST call: the places of each member of the input, the
  * values that it sends without the input, how it sends `$`, the whole body,
- * and the input's type. A call can send one name in two places, such as
- * `zone_id` in the path and in the body, when both places send the same
- * field. The input then has one member, which goes to both places. Throws
+ * the members that are sent as JSON text, and the input's type. A call can
+ * send one name in two places, such as `zone_id` in the path and in the
+ * body, when both places send the same field. The input then has one member, which goes to both places. Throws
  * when a call sends the same name in two places for different values.
  *
  * The input's member for `$` is `body`, which is required. A binary `$` is
  * sent as raw bytes, and any other as the JSON body. A binary part takes a
  * `Blob` too, such as a `File` with its name and type.
+ *
+ * A member that is a `json` value is sent as its JSON text outside the body,
+ * in `encoded`, because the transport sends a string in a part, a query, a
+ * header or a path as it is, and a string value must go as `"hello"`. The
+ * body is JSON, which encodes the value already.
  */
 export function requestOf(
   blueprint: Blueprint,
@@ -574,6 +582,7 @@ export function requestOf(
     members: new Map(),
   };
   const places = new Map<string, RequestPlace[]>();
+  const encoded = new Set<string>();
   const inputs = call.sends.filter((send) => !isConst(send));
   const byTop = Map.groupBy(
     inputs,
@@ -584,6 +593,13 @@ export function requestOf(
       ...new Set(sends.map((send) => (send.in ?? "body") as RequestPlace)),
     ];
     places.set(top, inPlaces);
+    if (
+      sends.some(
+        (s) => s.path === top && blueprintType(blueprint, s) === "json",
+      )
+    ) {
+      encoded.add(top);
+    }
     if (inPlaces.length === 1) {
       for (const send of sends) {
         const mapped = mappingType(blueprint, send, mode, values);
@@ -641,6 +657,7 @@ export function requestOf(
     places,
     consts: constsOf(call),
     whole,
+    encoded,
     type: render(root, mode),
   };
 }

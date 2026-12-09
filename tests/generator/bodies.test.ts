@@ -374,3 +374,79 @@ test("$, {field} and in are refused in an AWS SDK call", async () => {
     "call PutThing returns things.{id}.size, which only a REST call has. An AWS SDK call takes one input object.",
   ]);
 });
+
+// The fields of a store whose values have metadata, which is any JSON value.
+const withMetadata = {
+  fields: [
+    field("account_id"),
+    field("namespace_id"),
+    field("key_name"),
+    field("value", { type: "binary" }),
+    field("metadata", { type: "json" }),
+  ],
+};
+
+test("a json field is unknown, and is sent as its JSON text in a part, a query or a header, and as it is in the body", async () => {
+  const client = await source(
+    [
+      put([
+        ...keyPath,
+        { path: "value", field: "value", in: "part" },
+        { path: "metadata", field: "metadata", in: "part" },
+        { path: "filter", type: "json", in: "query" },
+        { path: "x-meta", type: "json", in: "header" },
+        { path: "tags", type: "list<json>", in: "part" },
+      ]),
+      call(`PUT ${BULK}`, {
+        function: "putValues",
+        sends: [
+          ...nsPath,
+          { path: "$[].key", field: "key_name" },
+          { path: "$[].metadata", field: "metadata" },
+        ],
+      }),
+      call(`GET ${VALUE}/metadata`, {
+        function: "getMetadata",
+        sends: keyPath,
+        returns: [{ path: "result", field: "metadata" }],
+      }),
+    ],
+    withMetadata,
+  );
+  expect(client).toContain(
+    'type PutValueInput = { account_id: string; namespace_id: string; key_name: string; value?: Uint8Array | Blob; metadata?: unknown; filter?: unknown; "x-meta"?: unknown; tags?: Array<unknown>; };',
+  );
+  expect(client).toContain(
+    'query: { filter: JSON.stringify(input.filter) }, header: { "x-meta": JSON.stringify(input["x-meta"]) }, part: { value: input.value, metadata: JSON.stringify(input.metadata), tags: input.tags, },',
+  );
+  expect(client).toContain(
+    "body: Array<{ key?: string; metadata?: unknown }>;",
+  );
+  expect(client).toContain("body: input.body, })");
+  expect(client).toContain("type GetMetadataOutput = unknown | undefined;");
+});
+
+test("a list or map of json is refused in the query or a header, as are a json header in a response and a json const", async () => {
+  const { checked } = await problems(
+    [
+      put([
+        ...keyPath,
+        { path: "value", field: "value", in: "part" },
+        { path: "filters", type: "list<json>", in: "query" },
+        { path: "x-meta", type: "map<string, json>", in: "header" },
+        { path: "seed", type: "json", in: "query", const: "a" },
+      ]),
+      get([
+        { path: "$", field: "value" },
+        { path: "x-metadata", field: "metadata", in: "header" },
+      ]),
+    ],
+    withMetadata,
+  );
+  expect(checked).toEqual([
+    `call PUT ${VALUE} sends filters in the query, a list<json>. A list or map of json is sent only in the body or a part.`,
+    `call PUT ${VALUE} sends x-meta in the header, a map<string, json>. A list or map of json is sent only in the body or a part.`,
+    `call PUT ${VALUE} sends seed with const "a", which isn't a value of its type json.`,
+    `call GET ${VALUE} returns x-metadata in the header, a json. A header maps only a string, integer, long, boolean or enum.`,
+  ]);
+});

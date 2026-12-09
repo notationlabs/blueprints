@@ -194,11 +194,14 @@ function valueSource(name: string, consts: Consts) {
 // with body members always sends a body, `{}` when the input sets none of
 // them, and a call without body members sends none. A `const` is sent as its
 // value. `$`, the whole body, is the input's `body`, sent as `raw` when it is
-// bytes.
+// bytes. A member in `encoded` is sent as its JSON text outside the body.
+// `JSON.stringify` gives undefined for undefined, so a member that the input
+// leaves out isn't sent.
 function requestSource(
   places: Map<string, RequestPlace[]>,
   consts: Consts,
   whole: "raw" | "json" | undefined,
+  encoded: Set<string>,
 ) {
   const parts = PLACES.flatMap((place) => {
     const names = [...places]
@@ -206,8 +209,12 @@ function requestSource(
       .map(([n]) => n);
     const fixed = consts.names.get(place) ?? [];
     if (names.length === 0 && fixed.length === 0) return [];
+    const valueOf = (n: string) =>
+      place !== "body" && encoded.has(n)
+        ? `JSON.stringify(${valueSource(n, consts)})`
+        : valueSource(n, consts);
     const members = [
-      ...names.map((n) => `${key(n)}: ${valueSource(n, consts)},`),
+      ...names.map((n) => `${key(n)}: ${valueOf(n)},`),
       ...fixed.map(([n, v]) => `${key(n)}: ${v},`),
     ];
     return [`${place}: { ${members.join(" ")} },`];
@@ -278,9 +285,10 @@ function methodSource(provider: Provider, method: Method) {
       places,
       consts,
       whole,
+      encoded,
       type: input,
     } = requestOf(owner, call, values);
-    const request = requestSource(places, consts, whole);
+    const request = requestSource(places, consts, whole, encoded);
     const tail = answer
       ? `, { headers: ${JSON.stringify(answer.headers)} }`
       : "";

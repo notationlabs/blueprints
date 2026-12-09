@@ -204,7 +204,7 @@ export interface Field {
    */
   description?: string;
   /**
-   * The type of the field's value.
+   * The type of the field's value. `json` is any JSON value, which is sent as its JSON text in a part, a query, a header or a path, so that a string goes as `"hello"`.
    */
   type: string;
   /**

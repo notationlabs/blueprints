@@ -150,6 +150,9 @@ function fits(value: string | number | boolean, name: Unmapped) {
  *   which is the answer as bytes, beside nothing but headers.
  * - A header in a response maps a scalar, and is read beside a binary `$`.
  * - A request with parts has no body names.
+ * - A list or map of `json` is only in the body or a part. The query sends a
+ *   list as one comma-separated value of its entries' text, and a `json`
+ *   value is sent as its JSON text only on its own.
  * - The names that map a field with `[]` share one list, and each field of
  *   the resource's key is sent either outside the list, once for every
  *   entry, or in each entry, never both.
@@ -218,6 +221,19 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
     for (const send of body) {
       problems.push(
         `sends ${send.path} in the body beside parts. A multipart body has no body names.`,
+      );
+    }
+  }
+
+  for (const send of call.sends) {
+    const type = typeOf(send) ?? "";
+    if (
+      send.in !== undefined &&
+      send.in !== "part" &&
+      /^(list|map)<.*json\s*>$/.test(type)
+    ) {
+      problems.push(
+        `sends ${send.path} in the ${send.in}, a ${type}. A list or map of json is sent only in the body or a part.`,
       );
     }
   }

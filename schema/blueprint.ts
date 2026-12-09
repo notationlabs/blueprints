@@ -347,8 +347,10 @@ const refusal = withRules(
   ],
 );
 
+// `json` is any JSON value: an object, a list, a string, a number, a boolean
+// or null.
 const fieldType =
-  "string|integer|long|boolean|enum|object|binary|list<(string|integer|long|boolean|enum|object|binary)>|map<string, (string|integer|long|boolean|enum|object|binary)>";
+  "string|integer|long|boolean|enum|object|binary|json|list<(string|integer|long|boolean|enum|object|binary|json)>|map<string, (string|integer|long|boolean|enum|object|binary|json)>";
 
 const field = withRules(
   z.strictObject({
@@ -360,7 +362,9 @@ const field = withRules(
     type: z
       .string()
       .regex(new RegExp(`^(${fieldType})$`))
-      .describe("The type of the field's value."),
+      .describe(
+        'The type of the field\'s value. `json` is any JSON value, which is sent as its JSON text in a part, a query, a header or a path, so that a string goes as `"hello"`.',
+      ),
     get fields() {
       return z
         .array(field)
@@ -752,7 +756,7 @@ const requestPart = choice({
   path: "A segment of the URL's path.",
   query: "A parameter of the URL's query string.",
   header: "An HTTP header.",
-  part: "A part of a multipart body. A binary is sent as a file, an object or a list as JSON, and any other value as text.",
+  part: "A part of a multipart body. A binary is sent as a file, an object, a list or a `json` value as JSON, and any other value as text.",
 }).meta({ id: "requestPart" });
 
 const inRequest = requestPart.describe(
