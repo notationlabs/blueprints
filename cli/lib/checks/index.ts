@@ -11,6 +11,7 @@ import {
 import { idIsUnique, idMatchesPath, versionIsBumped } from "./file.ts";
 import {
   callsHaveOneBlueprint,
+  containerAgreesWithMembers,
   omittedWhenIsInReturns,
   pathParamsAreSent,
   requiredIsInSends,
@@ -50,6 +51,7 @@ const CHECKS: Check[] = [
   omittedWhenIsInReturns,
   requiredIsInSends,
   unmappedMembersFit,
+  containerAgreesWithMembers,
 ];
 
 /**

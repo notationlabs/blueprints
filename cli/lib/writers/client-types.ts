@@ -204,8 +204,8 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
 // A tree of the names in a request or response. A leaf holds a type. An
 // object or a list is optional when `optional` says so. Else, in a request,
 // an object is optional when each of its members is, and in a response it is
-// required. `implicit` marks an object or list that a member's path made
-// before its own name was placed.
+// required. `implicit` marks an object or list that a member's path made, and
+// that the container's own name hasn't been merged into.
 type Node =
   | { kind: "leaf"; type: string; optional: boolean }
   | {
@@ -254,20 +254,30 @@ function insert(
     const depth = lists!.length / 2;
     if (i === segments.length - 1) {
       const placed = node.members.get(name);
-      // A member placed first made the container. The container's own name
-      // only sets whether it is optional, and can be placed once.
+      const made = wrap(leaf, depth);
+      // A leaf at a path such as `urls[]` makes the list that it is the entry
+      // of, as a member's path makes its container.
+      if (made.kind === "list" && leaf.kind === "leaf") made.implicit = true;
+      // The container that a member made has the member, and the
+      // container's own name only sets whether it is optional. Either can be
+      // placed first, and the container's name can be placed once.
       if (
-        placed?.kind !== "leaf" &&
-        placed?.implicit &&
-        leaf.kind !== "leaf" &&
-        sameShape(placed, leaf)
+        placed &&
+        placed.kind !== "leaf" &&
+        made.kind !== "leaf" &&
+        !placed.implicit !== !made.implicit &&
+        sameShape(placed, made)
       ) {
-        placed.optional = leaf.optional;
-        placed.implicit = false;
+        const [fromMember, container] = placed.implicit
+          ? [placed, made]
+          : [made, placed];
+        fromMember.optional = container.optional;
+        fromMember.implicit = false;
+        node.members.set(name, fromMember);
         return;
       }
       if (placed) throw new Error(`${path} is given twice`);
-      node.members.set(name, wrap(leaf, depth));
+      node.members.set(name, made);
       return;
     }
     let child = node.members.get(name);
@@ -291,11 +301,13 @@ function insert(
 const wrap = (leaf: Node, depth: number): Node =>
   depth === 0 ? leaf : { kind: "list", entry: wrap(leaf, depth - 1) };
 
-// Whether two nodes are objects, or lists of the same depth of objects.
-function sameShape(a: Node, b: Node): boolean {
+// Whether two nodes are objects, or lists of the same depth of objects or of
+// leaves.
+function sameShape(a: Node, b: Node, inList = false): boolean {
   if (a.kind === "list" && b.kind === "list") {
-    return sameShape(a.entry, b.entry);
+    return sameShape(a.entry, b.entry, true);
   }
+  if (a.kind === "leaf" && b.kind === "leaf") return inList;
   return a.kind === "object" && b.kind === "object";
 }
 
@@ -304,11 +316,23 @@ const hasMembers = (name: { path: string }, names: { path: string }[]) =>
   names.some((other) => isInside(other.path, name.path));
 
 // The node of an unmapped name whose members other names give: an empty
-// object, in as many lists as its type has.
-// `throwOnMemberProblems` has refused a type without members.
-function containerOf(send: Unmapped, optional: boolean): Node {
-  const depth = objectDepth(send.type)!;
-  const node = wrap({ kind: "object", members: new Map() }, depth);
+// object, in as many lists as its type has, or, for a list of a scalar such
+// as `list<string>`, a list of a leaf, whose entry the member `urls[]` gives
+// in place of this one. `throwOnMemberProblems` has refused a type without
+// members.
+function containerOf(send: Unmapped, type: string, optional: boolean): Node {
+  const depth = objectDepth(send.type);
+  const node =
+    depth === undefined
+      ? wrap(
+          {
+            kind: "leaf",
+            type: /^Array<(.+)>$/.exec(type)![1]!,
+            optional: false,
+          },
+          1,
+        )
+      : wrap({ kind: "object", members: new Map() }, depth);
   node.optional = optional;
   return node;
 }
@@ -322,7 +346,7 @@ const nodeOf = (
   optional: boolean,
 ): Node =>
   !("field" in name) && hasMembers(name, names)
-    ? containerOf(name, optional)
+    ? containerOf(name, type, optional)
     : { kind: "leaf", type, optional };
 
 // An unmapped enum with values, or a list or map of one, takes only those

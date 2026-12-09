@@ -1,6 +1,9 @@
-import type { Call } from "../../../schema/index.d.ts";
+import type { Call, Mapping } from "../../../schema/index.d.ts";
+import { asArray } from "../../utils/array.ts";
 import { serviceIdOf } from "../files/services.ts";
 import { isRestCall, memberProblems, operationKey } from "../queries/calls.ts";
+import { nestedFields } from "../queries/fields.ts";
+import { isInside } from "../queries/paths.ts";
 import type { Check, Subject } from "./subject.ts";
 
 type Listing = { subject: Subject; call: Call };
@@ -102,3 +105,31 @@ export const unmappedMembersFit: Check = ({ blueprint }) =>
       ),
     ),
   );
+
+// A field whose `required` names a call is required in the call's request, so
+// an unmapped container in the call's `sends` that the field is mapped inside
+// can't be left out either. The container says so with its own `required`.
+export const containerAgreesWithMembers: Check = ({ blueprint }) => {
+  const fields = new Map(
+    nestedFields(blueprint.fields).map(({ path, field }) => [path, field]),
+  );
+  return blueprint.calls.flatMap((call) =>
+    call.sends
+      .filter((send) => !("field" in send) && !send.required)
+      .flatMap((container) =>
+        call.sends
+          .filter(
+            (send): send is Mapping =>
+              "field" in send &&
+              isInside(send.path, container.path) &&
+              asArray(fields.get(send.field)?.required).some(
+                (r) => r.call === call.name,
+              ),
+          )
+          .map(
+            (send) =>
+              `call ${call.name} sends ${container.path} without required, but its member ${send.path} maps ${send.field}, whose required names the call. Give ${container.path} required: true.`,
+          ),
+      ),
+  );
+};

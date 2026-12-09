@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import type { Blueprint, Call } from "../../schema/index.d.ts";
+import type { Blueprint, Call, Field } from "../../schema/index.d.ts";
 import {
   callsHaveOneBlueprint,
+  containerAgreesWithMembers,
   omittedWhenIsInReturns,
   requiredIsInSends,
   unmappedMembersFit,
@@ -741,17 +742,103 @@ test("an unmapped object given twice fails to generate", async () => {
   }
 });
 
-test("a name that maps a field inside an unmapped name is refused", async () => {
+// The input and output types of DescribeThings with these sends and
+// returns, which `pok check` accepts, in a blueprint with these fields.
+async function describeThingsTypes(parts: Partial<Call>, fields?: Field[]) {
+  const { checked, failed } = await describeThings(parts);
+  expect(checked).toEqual([]);
+  expect(failed).toBeUndefined();
+  const a = awsFixture("aws/fixture/a", {
+    ...(fields && { fields }),
+    calls: [call("DescribeThings", { sends: [], returns: [], ...parts })],
+  });
+  const { generated } = await clients([file(a)], fixtureSdk);
+  const source = generated.get(AWS_SERVICE)!.replace(/\s+/g, " ");
+  return {
+    input: /type DescribeThingsInput = (\{.*?\});/.exec(source)?.[1],
+    output: /type DescribeThingsOutput = (\{.*?\});/.exec(source)?.[1],
+  };
+}
+
+test("a request's unmapped object may have members that map fields, and its required says whether the request can leave it out", async () => {
+  const container = { path: "spec", type: "object", required: true as const };
+  const member = { path: "spec.size", field: "size" };
+  for (const sends of [
+    [container, member],
+    [member, container],
+  ]) {
+    const { input } = await describeThingsTypes({ sends });
+    expect(input).toBe("{ spec: { size?: number } }");
+  }
+  // Left implicit, the object is optional when each of its members is.
+  const { input } = await describeThingsTypes({ sends: [member] });
+  expect(input).toBe("{ spec?: { size?: number } }");
+});
+
+test("a response's unmapped list of a scalar has one member, its entries, which may map a field, and its omittedWhen says whether the answer can leave it out", async () => {
+  const container = {
+    path: "sizes",
+    type: "list<integer>",
+    omittedWhen: "No thing matches.",
+  };
+  const member = { path: "sizes[]", field: "size" };
+  // The read always returns a field that only the provider sets.
+  const fields = [
+    field("id"),
+    field("size", { type: "integer", role: "output" }),
+  ];
+  for (const returns of [
+    [container, member],
+    [member, container],
+  ]) {
+    const { output } = await describeThingsTypes({ returns }, fields);
+    expect(output).toBe("{ sizes?: Array<number> }");
+  }
+  // Left implicit, the list is optional when its entry is.
+  const { output } = await describeThingsTypes({ returns: [member] }, fields);
+  expect(output).toBe("{ sizes: Array<number> }");
+});
+
+test("an unmapped list of a scalar is refused with a member other than its entries", async () => {
   const { checked, failed } = await describeThings({
     returns: [
-      { path: "page", type: "object" },
-      { path: "page.size", field: "size" },
+      { path: "sizes", type: "list<integer>" },
+      { path: "sizes[]", field: "size" },
+      { path: "sizes[].unit", type: "string" },
     ],
   });
   expect(checked).toEqual([
-    "call DescribeThings returns page.size, which maps a field, inside the unmapped page. A member of an unmapped name maps no field: give page.size a type instead.",
+    "call DescribeThings returns sizes[] inside sizes, a list<integer>. Its only member is sizes[].",
+    "call DescribeThings returns sizes[].unit inside sizes[], which maps a field. Only an unmapped object or list<object> has members.",
   ]);
   expect(failed).toBe(checked[0]!.replace(/^call /, ""));
+});
+
+test("a request's unmapped object without required is refused when a field mapped inside it is required by the call", () => {
+  const a = awsFixture("aws/fixture/a", {
+    fields: [
+      field("id"),
+      field("size", {
+        type: "integer",
+        required: [{ call: "DescribeThings" }],
+      }),
+    ],
+    calls: [
+      call("DescribeThings", {
+        sends: [
+          { path: "spec", type: "object" },
+          { path: "spec.size", field: "size" },
+          { path: "page", type: "object", required: true },
+          { path: "page.size", field: "size" },
+        ],
+        returns: [{ path: "things[].size", field: "size" }],
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  expect(containerAgreesWithMembers(subject, [subject])).toEqual([
+    "call DescribeThings sends spec without required, but its member spec.size maps size, whose required names the call. Give spec required: true.",
+  ]);
 });
 
 test("a name inside a name that maps a field is refused", async () => {

@@ -1,5 +1,10 @@
 import type { Call, Mapping, Unmapped } from "../../../schema/index.d.ts";
-import { isInside, memberContainer, objectDepth } from "./paths.ts";
+import {
+  isInside,
+  memberContainer,
+  objectDepth,
+  scalarEntry,
+} from "./paths.ts";
 
 /** A REST call's name is its method and path, such as `GET /accounts/{account_id}`. */
 export function isRestCall(call: Call) {
@@ -21,12 +26,14 @@ export function hasGeneratedFunction(call: Call) {
  * What is wrong with the members of unmapped names in a call's `sends` or
  * `returns`, one sentence for each problem, starting with the side and path.
  * A name inside an unmapped name is a member of its value, so the value is an
- * object or a list of objects, the path steps into each list with `[]`, and
- * the member maps no field. Only an unmapped name has members. A member in a
- * request needs its container listed, because the container's own name says
- * whether the request can leave it out. In a request, `[]` gives a member of
- * each entry of an unmapped list, and a name that maps a field gives its
- * position in a list instead, such as `[0]`.
+ * object or a list of objects, and the path steps into each list with `[]`.
+ * A list of a scalar, such as `list<string>`, has one member instead, the
+ * path with `[]`, which gives each entry. A member may map a field. Only an
+ * unmapped name has members. An unmapped member in a request needs its
+ * container listed, because the container's own name says whether the
+ * request can leave it out. In a request, `[]` gives a member of each entry
+ * of an unmapped list, and a name that maps a field gives its position in a
+ * list instead, such as `[0]`.
  */
 export function memberProblems(
   side: "sends" | "returns",
@@ -42,10 +49,13 @@ export function memberProblems(
       problems.push(
         `${at} inside ${outer.path}, which maps a field. Only an unmapped object or list<object> has members.`,
       );
-    } else if (outer && "field" in name) {
-      problems.push(
-        `${at}, which maps a field, inside the unmapped ${outer.path}. A member of an unmapped name maps no field: give ${name.path} a type instead.`,
-      );
+    } else if (outer && scalarEntry(outer.type)) {
+      const entries = names.filter((o) => isInside(o.path, outer.path));
+      if (name.path !== `${outer.path}[]` || entries.length > 1) {
+        problems.push(
+          `${at} inside ${outer.path}, a ${outer.type}. Its only member is ${outer.path}[].`,
+        );
+      }
     } else if (outer) {
       const depth = objectDepth(outer.type);
       const prefix = `${outer.path}${"[]".repeat(depth ?? 0)}.`;

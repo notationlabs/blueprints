@@ -420,7 +420,7 @@ const field = withRules(
         call: z
           .string()
           .describe(
-            "The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.",
+            "The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field. When its `sends` list the unmapped object that the field is mapped inside, that object has `required` too.",
           ),
         error: errorRef
           .describe(
@@ -781,7 +781,7 @@ const unmapped = z
     path: z
       .string()
       .describe(
-        "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. In a request, `[]` is only for the members of an unmapped list, and a name that maps a field gives its position in a list with `[0]`. A request lists the unmapped name of each object that its members are in.",
+        "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. A member may map a field, as `Attributes.DelaySeconds` does inside `Attributes`. A `list` of a type without members, such as `list<string>`, has one member, the path with `[]`: `QueueUrls[]` is each entry of `QueueUrls`. In a request, `[]` is only for the members of an unmapped list, and a name that maps a field gives its position in a list with `[0]`. A request lists the unmapped name of each object that its unmapped members are in, and may list the object that a field is in.",
       ),
     type: z.string().describe("The type of the value."),
     text: pathText.optional(),
@@ -797,7 +797,7 @@ const unmapped = z
     required: z
       .literal(true)
       .describe(
-        "The call refuses a request that leaves out the name. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.",
+        "The call refuses a request that leaves out the name. On a name whose value has members, `required` covers only the name: each member's own `required`, or its field's, says whether the value can leave the member out. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.",
       )
       .optional(),
     in: inRequest.optional(),

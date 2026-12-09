@@ -17,6 +17,15 @@ export function objectDepth(type: string): number | undefined {
 }
 
 /**
+ * The entry type of a list of a type without members, such as `string` in
+ * `list<string>`, or undefined for another type.
+ */
+export function scalarEntry(type: string): string | undefined {
+  const entry = /^list<\s*([a-z]+)\s*>$/.exec(type.trim())?.[1];
+  return entry === "object" ? undefined : entry;
+}
+
+/**
  * The name whose value a member path such as `filters[].key` is in, and that
  * value's type, such as `filters` and `list<object>`. Undefined for a path
  * with no `.`, which is a member of no name.
