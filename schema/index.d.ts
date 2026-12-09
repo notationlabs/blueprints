@@ -10,77 +10,71 @@ export interface Blueprint {
    */
   id: string;
   /**
-   * Semantic version of the blueprint. Bumped whenever a recorded fact changes.
+   * The blueprint's semantic version. It changes when a fact in the blueprint changes.
    */
   version: string;
   /**
-   * Provider name, such as `Cloudflare` or `AWS`.
+   * The name of the provider e.g. Cloudflare, AWS
    */
   provider: string;
   /**
-   * Service name, such as `R2` or `Lambda`.
+   * The name of service e.g. R2, Lambda.
    */
   service: string;
   /**
    * The resource's name in the provider's API model.
    */
   name: string;
-  /**
-   * Human-readable name of the resource.
-   */
   title: string;
   /**
-   * Short description of what the resource does.
+   * A short description of what the resource does.
    */
   summary: string;
   identity: {
     /**
-     * Field or fields whose combined values uniquely identify a resource.
+     * The field or fields whose combined values are unique to one resource.
      */
     key: FieldPath | [FieldPath, ...FieldPath[]];
     /**
-     * How long after deletion before the same identifier can be reused.
+     * How long before you can create a resource with the same identifier
      */
     reuseDelay?: {
       /**
-       * Delay in seconds, or `0` if the identifier can be reused immediately.
+       * The number of seconds. 0 when the identifier can be used at once.
        */
       seconds: number;
       /**
-       * Error returned when creating a resource during the reuse delay.
+       * The error that the create operation returns during that time.
        */
       error?: ErrorRef;
       proof?: Proof;
     };
     /**
-     * Other behaviours of the resource's identity.
+     * Other behaviours of the identity.
      */
     notes: Note[];
   };
   /**
-   * Other resources referenced by fields of this resource.
+   * The other resources that a field of this resource references.
    */
   related: {
     /**
-     * The `id` of the related resource.
+     * The `id` of the other resource.
      */
     id: string;
     /**
-     * The provider's name for the related resource.
+     * The provider's name for the other resource.
      */
     name: string;
   }[];
   /**
-   * Properties stored on the resource by the provider.
+   * Every value that the provider stores on the resource.
    */
   fields: Field[];
   /**
-   * API calls used to manage or interact with the resource.
+   * The API calls to create, read, change or delete the resource.
    */
   calls: Call[];
-  /**
-   * Lifecycle operations for the resource.
-   */
   operations: Operation[];
   /**
    * Calls in `calls` outside `operations`, such as generating short-lived credentials.
@@ -95,18 +89,12 @@ export interface Blueprint {
      */
     description: string;
   }[];
-  /**
-   * Errors the provider can return for this resource's calls.
-   */
   errors: Error[];
-  /**
-   * Provider limits that apply to the resource or its calls.
-   */
   limits: Limit[];
 }
 
 /**
- * Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`.
+ * The path to a field. The path of a field inside another field is the outer field's path, a dot and the field's name. A list or map field's path is followed by `[]` before the names of the fields in its entries, such as `cors.rules[].allowed.origins`.
  */
 export type FieldPath = string;
 
@@ -124,37 +112,37 @@ export type ErrorKind =
   | "unknown";
 
 /**
- * Reference to an entry in `errors`.
+ * An error in `errors`.
  */
 export interface ErrorRef {
   /**
-   * Provider error code. Omit when unknown.
+   * The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.
    */
   code?: string;
   kind: ErrorKind;
   /**
-   * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
+   * A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
    */
   message?: string;
 }
 
 /**
- * Sources and tests that prove a behaviour.
+ * The sources and tests that prove a behaviour.
  */
 export interface Proof {
   source?: Source;
   /**
-   * Tests that prove the behaviour.
+   * The tests that prove the behaviour.
    */
   tests?: [Test, ...Test[]];
   /**
-   * Source whose claim is disproved by a test.
+   * The source of a claim that a test disproves.
    */
   contradicts?: Source;
 }
 
 /**
- * URL of the provider's docs, API model, or source code.
+ * The URL of the provider's docs, API model or source code.
  */
 export type Source = string;
 
@@ -163,34 +151,34 @@ export type Source = string;
  */
 export interface Test {
   /**
-   * Path to the test file in this repository.
+   * The path in this repository of the test file.
    */
   path: string;
   /**
-   * Name of the test that proves the claim.
+   * The name of the test in the file that proves the claim.
    */
   name: string;
   /**
-   * Date the test last passed, as `YYYY-MM-DD`.
+   * The date the test last passed.
    */
   verifiedAt: string;
 }
 
 /**
- * A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.
+ * A behaviour of the provider that a program has to handle when it creates, reads, updates or deletes the resource, and that the blueprint doesn't record anywhere else.
  */
 export interface Note {
   /**
-   * What the provider does.
+   * The behaviour.
    */
   behaviour: string;
   /**
-   * Property path this note applies to, relative to the object containing `notes`.
+   * The path of the property that the note is about, relative to the parent object of `notes`.
    */
   path?: string;
   proof?: Proof;
   /**
-   * The cited source or test doesn't conclusively prove the behaviour.
+   * There is reasonable uncertainty that the cited source or test proves the behaviour.
    */
   assumed?: true;
   /**
@@ -198,7 +186,7 @@ export interface Note {
    */
   unknown?: true;
   /**
-   * Why the behaviour couldn't be tested.
+   * The kind of obstacle that prevents testing the behaviour.
    */
   blockedBy?:
     | "credentials-lack-permission"
@@ -211,13 +199,13 @@ export interface Note {
     | "needs-older-resource"
     | string;
   /**
-   * Details of what prevents testing the behaviour.
+   * The details of the obstacle.
    */
   reason?: string;
 }
 
 /**
- * A property stored on the resource, set or read through the resource's API calls.
+ * A value that the provider stores on the resource, and can be set or retrieved by calls that address the resource by its identifier.
  */
 export interface Field {
   /**
@@ -233,15 +221,15 @@ export interface Field {
    */
   type: string;
   /**
-   * Nested fields of an `object`, `list<object>`, or `map<string, object>`.
+   * The properties of the object, or of each entry of the list or map. Each of these fields states its own calls.
    */
   fields?: Field[];
   /**
-   * Allowed values for the field.
+   * The values the provider accepts.
    */
   values?: [string, ...string[]];
   /**
-   * Validation rules on the value, such as length, pattern, range, or item count.
+   * Any rule that the field's value must comply with, such as its length, its pattern, its range or its number of entries.
    */
   constraint?: string;
   /**
@@ -253,20 +241,20 @@ export interface Field {
      */
     resource: string;
     /**
-     * Referenced field on the target resource.
+     * The field of the other resource whose value this field takes.
      */
     field: FieldPath;
     /**
-     * Provider behaviour when the referenced resource doesn't exist.
+     * How the provider responds to a call when the referenced resource doesn't exist.
      */
     whenMissing?: {
       result: "refused" | "accepted";
       /**
-       * Calls with this behaviour. Omit if the behaviour applies to every call that sets the field.
+       * The calls that fail or succeed. Omit `calls` when the result is the same for every call that sets the field.
        */
       calls?: [string, ...string[]];
       /**
-       * Error returned when the call is refused.
+       * The error that a refused call returns.
        */
       error?: ErrorRef;
       proof?: Proof;
@@ -285,151 +273,148 @@ export interface Field {
    */
   role: "input" | "output";
   /**
-   * Calls that reject requests missing this field, whether to write the field or identify the resource. Unlisted calls treat the field as optional.
+   * The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it. The calls include those that create or change the field, and those that send it for another purpose, such as a call that sends the identifier of the resource that it deletes.
    */
   required?: [
     {
       /**
-       * Name of the call in `calls`.
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
        */
       call: string;
       /**
-       * Error returned when the field is omitted.
+       * The error that the call returns when the request leaves out the field.
        */
       error?: ErrorRef;
       proof?: Proof;
     },
     ...{
       /**
-       * Name of the call in `calls`.
+       * The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field.
        */
       call: string;
       /**
-       * Error returned when the field is omitted.
+       * The error that the call returns when the request leaves out the field.
        */
       error?: ErrorRef;
       proof?: Proof;
     }[],
   ];
-  /**
-   * Condition under which the provider requires this field.
-   */
   requiredWhen?: Condition;
   /**
-   * Combinations of entry fields that must be unique across the list.
+   * The provider refuses a request in which two entries of the list have the same values of these fields.
    */
   uniqueBy?: [
     {
       /**
-       * Field paths within each entry, such as `id` or `condition.type`. Duplicate entries are rejected when all listed fields match.
+       * The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.
        */
       fields: [string, ...string[]];
       /**
-       * Error returned on duplicate entries.
+       * The error that the provider returns.
        */
       error?: ErrorRef;
       proof?: Proof;
     },
     ...{
       /**
-       * Field paths within each entry, such as `id` or `condition.type`. Duplicate entries are rejected when all listed fields match.
+       * The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.
        */
       fields: [string, ...string[]];
       /**
-       * Error returned on duplicate entries.
+       * The error that the provider returns.
        */
       error?: ErrorRef;
       proof?: Proof;
     }[],
   ];
   /**
-   * Condition under which the provider accepts this field.
+   * The provider accepts the field only under this condition.
    */
   acceptedWhen?: Condition;
   /**
-   * Input values the provider rejects for this field.
+   * The inputs that the provider refuses for the field.
    */
   refuses?: Refusal[];
   /**
-   * Call that sets this field when creating the resource.
+   * The call that sets the field when the resource is created.
    */
   createCall?: Calls;
   /**
-   * Call that updates this field, or `null` if the field is immutable.
+   * The call that changes the field.
    */
   changeCall?: Calls | null;
   /**
-   * What `changeCall` does to map or list entries omitted from the request.
+   * What the call in `changeCall` does to the entries of a map or list field that the request leaves out.
    */
   omittedEntries?: {
     entries: "kept" | "removed";
     proof?: Proof;
   };
   /**
-   * Calls that support optimistic concurrency using this field. The provider rejects the call if the sent value doesn't match the resource's current value.
+   * A caller can send the value of the field that it last read. The provider refuses the call when the resource's value is different.
    */
   precondition?: {
     /**
-     * Calls that accept this field as a precondition.
+     * The calls that accept the value.
      */
     calls: string[];
     /**
-     * Error returned when the precondition fails.
+     * The error that a refused call returns.
      */
     error?: ErrorRef;
     proof?: Proof;
   };
   /**
-   * Call that removes this field's value.
+   * The call that removes the field's value.
    */
   unsetCall?: Calls;
   /**
-   * How to clear the field's value in `unsetCall`.
+   * What a caller sends in the `unsetCall` request to remove the field's value.
    */
   unsetRequest?: {
     /**
-     * JSON value sent to clear the field.
+     * The value that the caller sets the field to, as JSON.
      */
     value?: string;
     /**
-     * Omit the field from the request to clear it.
+     * The request leaves the field out.
      */
     omit?: true;
     /**
-     * The call itself deletes the value, such as deleting a policy.
+     * The call does nothing other than remove the value, like a call that deletes a policy.
      */
     removes?: true;
     proof?: Proof;
   };
   /**
-   * Call that returns this field. Omit if the provider never returns the field.
+   * The call that returns the field. Omit `readCall` when the provider doesn't return the field.
    */
   readCall?: Calls;
   /**
-   * What reads return when the field was never set.
+   * What the read operation returns for a field that no caller has set.
    */
   default?: {
     /**
-     * Default value returned by reads.
+     * The value that the read operation returns.
      */
     value?: string;
     /**
-     * Read responses omit the field.
+     * The read response leaves the field out.
      */
     omitted?: true;
     /**
-     * Provider assigns a dynamic value.
+     * A value chosen by the provider.
      */
     assigned?: true;
     note?: string;
     proof?: Proof;
   };
   /**
-   * Returned by a call, but missing from the provider's API model.
+   * A call returns the field and the provider's API model doesn't list it.
    */
   unlisted?: true;
   /**
-   * Calls that fail while this output field has one of the listed values.
+   * The calls that fail while an output field has one of the listed values.
    */
   blocks?: {
     values: string[];
@@ -447,53 +432,53 @@ export interface Field {
  */
 export interface Condition {
   /**
-   * Field this condition tests.
+   * The other field.
    */
   field: FieldPath;
   /**
-   * Matches when the field has one of these values.
+   * The condition is true when the other field has one of these values.
    */
   is?: string[];
   /**
-   * Matches when the field has none of these values.
+   * The condition is true when the other field has none of these values.
    */
   not?: string[];
   /**
-   * Matches when the field is set.
+   * The condition is true when the other field has a value.
    */
   set?: true;
   /**
-   * Matches when the field is unset.
+   * The condition is true when the other field has no value.
    */
   unset?: true;
   proof?: Proof;
 }
 
 /**
- * Input values the provider rejects for this field.
+ * Values of the field that the provider refuses.
  */
 export interface Refusal {
   /**
-   * Input value or pattern the provider rejects.
+   * The values of the field that the provider refuses.
    */
   input: string;
   /**
-   * Condition on another field under which these values are rejected.
+   * The condition on another field under which the provider refuses the values.
    */
   when?: Condition;
   /**
-   * Calls that reject these values. Omit if every call that sets the field rejects them.
+   * The calls in which the provider refuses the values. Omit `calls` when the provider refuses the values in every call that sets the field.
    */
   calls?: [string, ...string[]];
   /**
-   * Error returned by the provider.
+   * The error that the provider returns.
    */
   error: ErrorRef;
   proof?: Proof;
 }
 
 /**
- * API calls capable of performing an operation.
+ * The API calls capable of performing an operation.
  */
 export type Calls = string | [string, ...string[]];
 
@@ -502,11 +487,11 @@ export type Calls = string | [string, ...string[]];
  */
 export interface Call {
   /**
-   * The call's name in the provider's API model, such as `CreateQueue`. For REST APIs, use the HTTP method and path, such as `GET /accounts/{account_id}/workers/scripts`.
+   * The call's name in the provider's API model, such as `CreateQueue`. For REST APIs, the HTTP method and path, such as `GET /accounts/{account_id}/workers/scripts`.
    */
   name: string;
   /**
-   * Generated function name for a REST call, such as `getCustomDomain`. Must be unique within the service.
+   * The name of the function that calls a REST API's call, such as `getCustomDomain`. Every blueprint of a service that lists the call gives it the same name, and no other call of the service has the name.
    */
   function?: string;
   /**
@@ -514,19 +499,19 @@ export interface Call {
    */
   unlisted?: true;
   /**
-   * Properties sent in the call's request.
+   * The names in the call's request. Each one is a mapping or an unmapped name.
    */
   sends: (Mapping | Unmapped)[];
   /**
-   * Properties returned in the call's response.
+   * The names in the call's response. Each one is a mapping or an unmapped name.
    */
   returns: (AnswerMapping | AnswerUnmapped)[];
   /**
-   * Request property that accepts the pagination token for the next page.
+   * The name in the request that takes the token for the next page.
    */
   pages?: string;
   /**
-   * What the call does to fields omitted from the request.
+   * What the call does to a field that the request leaves out.
    */
   omitted?: "kept" | "removed";
   /**
@@ -534,11 +519,11 @@ export interface Call {
    */
   notFound?: {
     /**
-     * Error returned when the resource doesn't exist.
+     * The error that the call returns.
      */
     error?: ErrorRef;
     /**
-     * Response property that returns an empty list.
+     * The name in the response whose value is an empty list.
      */
     empty?: string;
     /**
@@ -548,11 +533,11 @@ export interface Call {
     proof?: Proof;
   };
   /**
-   * Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`.
+   * The permissions that the caller needs for the call, such as `events:PutRule; iam:PassRole with RoleArn`.
    */
   permission?: string;
   /**
-   * Sources and tests that prove this call's `sends`, `returns`, `pages`, `omitted`, and `permission`.
+   * The sources and tests that prove the call's `sends`, `returns`, `pages`, `omitted` and `permission`.
    */
   proof?: Proof;
   /**
@@ -570,15 +555,15 @@ export interface Mapping {
    */
   path: string;
   /**
-   * The field that this path maps to.
+   * The field that the path maps to.
    */
   field: FieldPath;
   /**
-   * Description of what is sent or returned at this path.
+   * A description of what is sent or returned under the path.
    */
   text?: string;
   /**
-   * Part of the HTTP request containing this property. Omit when the property is in the body.
+   * The part of the HTTP request that contains the property. Omit `in` when the property is in the body.
    */
   in?: RequestPart;
   /**
@@ -590,7 +575,7 @@ export interface Mapping {
 export type RequestPart = "path" | "query" | "header" | "part";
 
 /**
- * A property in a call's request or response that doesn't map to a field.
+ * A path in a call's request or response that maps to no field.
  */
 export interface Unmapped {
   /**
@@ -602,19 +587,19 @@ export interface Unmapped {
    */
   type: string;
   /**
-   * Description of what is sent or returned at this path.
+   * A description of what is sent or returned under the path.
    */
   text?: string;
   /**
-   * Allowed values when `type` is `enum`.
+   * The values the provider accepts, when the type is `enum`.
    */
   values?: [string, ...string[]];
   /**
-   * When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`.
+   * The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.
    */
   omittedWhen?: string;
   /**
-   * The call rejects requests that omit this property. On a nested member, the parent object or list must include the member. Only used in `sends`.
+   * The call refuses a request that leaves out the name. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.
    */
   required?: true;
   /**
@@ -622,7 +607,7 @@ export interface Unmapped {
    */
   const?: string | number | boolean;
   /**
-   * Part of the HTTP request containing this property. Omit when the property is in the body.
+   * The part of the HTTP request that contains the property. Omit `in` when the property is in the body.
    */
   in?: RequestPart;
   /**
@@ -640,11 +625,11 @@ export interface AnswerMapping {
    */
   path: string;
   /**
-   * The field that this path maps to.
+   * The field that the path maps to.
    */
   field: FieldPath;
   /**
-   * Description of what is sent or returned at this path.
+   * A description of what is sent or returned under the path.
    */
   text?: string;
   /**
@@ -670,19 +655,19 @@ export interface AnswerUnmapped {
    */
   type: string;
   /**
-   * Description of what is sent or returned at this path.
+   * A description of what is sent or returned under the path.
    */
   text?: string;
   /**
-   * Allowed values when `type` is `enum`.
+   * The values the provider accepts, when the type is `enum`.
    */
   values?: [string, ...string[]];
   /**
-   * When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`.
+   * The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.
    */
   omittedWhen?: string;
   /**
-   * The call rejects requests that omit this property. On a nested member, the parent object or list must include the member. Only used in `sends`.
+   * The call refuses a request that leaves out the name. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.
    */
   required?: true;
   /**
@@ -706,33 +691,33 @@ export interface AnswerUnmapped {
 export interface Operation {
   name: "create" | "read" | "update" | "delete" | "list";
   /**
-   * Steps of the operation. Array order has no meaning. Use `after` to express required ordering.
+   * The calls of the operation. The order of the list has no meaning. A step's `after` gives the calls that must precede it.
    */
   steps: [Step, ...Step[]];
   /**
-   * Provider behaviour when a create request targets an existing identifier.
+   * What the provider does with a create request when a resource with the same identifier already exists.
    */
   whenExists?: {
     /**
-     * Outcome when the request matches the existing resource.
+     * What the provider does when the create request has the same values as the existing resource.
      */
     sameInput?: CreateResult;
     /**
-     * Outcome when the request differs from the existing resource.
+     * What the provider does when the create request has different values from the existing resource.
      */
     otherInput?: CreateResult;
     /**
-     * Error returned when the request is refused.
+     * The error that a refused call returns.
      */
     error?: ErrorRef;
     proof?: Proof;
   };
   /**
-   * How long after the operation a read can still return stale state.
+   * How long after the operation the read operation can still return the old state.
    */
   readLag?: {
     /**
-     * Delay in seconds, or `0` if reads reflect the new state immediately.
+     * The number of seconds. 0 when the read operation shows the new state at once.
      */
     seconds: number;
     proof?: Proof;
@@ -744,7 +729,7 @@ export interface Operation {
 }
 
 /**
- * A step in an operation.
+ * One call of an operation.
  */
 export interface Step {
   /**
@@ -752,37 +737,37 @@ export interface Step {
    */
   call: Calls;
   /**
-   * Condition under which this step runs, such as `tags are removed`. Omit if the step always runs.
+   * The condition under which the call is made, such as `tags are removed`. Omit `when` when the call is always made.
    */
   when?: string;
   /**
-   * Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit if no ordering is required.
+   * The calls of the same operation that must complete before this step's call. A call that is not made because of its `when` condition does not hold the step back. Omit `after` when no ordering is known.
    */
   after?: {
     /**
-     * Names of the prerequisite calls.
+     * The names of the calls.
      */
     calls: [string, ...string[]];
     proof: Proof;
   };
   /**
-   * Read call to poll after this step until a field reaches a target value.
+   * A wait that follows the step's call. The caller repeats a read call until a field has an expected value.
    */
   wait?: {
     /**
-     * Read call to poll.
+     * The name of the read call that the caller repeats.
      */
     call: string;
     /**
-     * Field checked in each poll response.
+     * The field whose value the caller checks in each response.
      */
     field: FieldPath;
     /**
-     * Field values that indicate the step succeeded.
+     * The values that end the wait and mean that the step's call has taken effect.
      */
     until: string[];
     /**
-     * Field values that indicate the operation failed.
+     * The values that end the wait and mean that the operation failed.
      */
     fails?: string[];
     proof?: Proof;
@@ -792,7 +777,7 @@ export interface Step {
 export type CreateResult = "refused" | "kept" | "changed";
 
 /**
- * An error the provider can return. One entry per code and kind.
+ * An error that the provider returns. One entry per code and kind.
  */
 export type Error =
   | {
@@ -801,36 +786,36 @@ export type Error =
        */
       kind: "refused";
       /**
-       * Why the provider refuses the call.
+       * The reason that the provider refuses the call.
        */
       reason?: string;
       /**
-       * Provider error code. Omit when unknown.
+       * The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.
        */
       code?: string;
       /**
-       * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
+       * A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
        */
       message?: string;
       /**
-       * HTTP status code.
+       * The HTTP status.
        */
       status?: number;
       /**
-       * Calls that can return this error. Omit if any call can return it.
+       * The names of the calls that return the error. Omit `calls` when every call can return the error.
        */
       calls?: [string, ...string[]];
       /**
-       * The error is returned by the provider but missing from its API model.
+       * A call returns the error and the provider's API model doesn't list the error for that call.
        */
       unlisted?: true;
       proof?: Proof;
       /**
-       * Whether the call may have modified the resource despite returning this error.
+       * Whether a call that returned the error can have changed the resource.
        */
       callMayHaveApplied?: {
         /**
-         * `true` if the call may have modified the resource, `false` if it had no effect.
+         * `true` when the call can have changed the resource. `false` when it changed nothing.
          */
         value: boolean;
         proof?: Proof;
@@ -850,32 +835,32 @@ export type Error =
         | "permission"
         | "unknown";
       /**
-       * Provider error code. Omit when unknown.
+       * The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.
        */
       code?: string;
       /**
-       * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
+       * A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
        */
       message?: string;
       /**
-       * HTTP status code.
+       * The HTTP status.
        */
       status?: number;
       /**
-       * Calls that can return this error. Omit if any call can return it.
+       * The names of the calls that return the error. Omit `calls` when every call can return the error.
        */
       calls?: [string, ...string[]];
       /**
-       * The error is returned by the provider but missing from its API model.
+       * A call returns the error and the provider's API model doesn't list the error for that call.
        */
       unlisted?: true;
       proof?: Proof;
       /**
-       * Whether the call may have modified the resource despite returning this error.
+       * Whether a call that returned the error can have changed the resource.
        */
       callMayHaveApplied?: {
         /**
-         * `true` if the call may have modified the resource, `false` if it had no effect.
+         * `true` when the call can have changed the resource. `false` when it changed nothing.
          */
         value: boolean;
         proof?: Proof;
@@ -891,7 +876,7 @@ export type Error =
  */
 export interface Limit {
   /**
-   * Scope of the limit.
+   * What the limit applies to.
    */
   kind: "resource" | "call";
   /**
@@ -899,15 +884,15 @@ export interface Limit {
    */
   what: string;
   /**
-   * Maximum allowed amount, including units.
+   * The largest amount that the provider allows, with its unit.
    */
   max: string;
   /**
-   * Error returned when the limit is exceeded.
+   * The error that the provider returns when a request passes the limit.
    */
   error?: ErrorRef;
   /**
-   * Whether the provider can raise the limit on request.
+   * Whether the provider raises the limit when the account's owner asks.
    */
   adjustable?: boolean;
   proof?: Proof;
