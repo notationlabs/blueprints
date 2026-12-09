@@ -24,15 +24,34 @@ import { isInside, objectDepth } from "../queries/paths.ts";
  * has `required`. In a response, a member is optional when the
  * read can leave the field out, as `readMayOmit` says.
  */
-type Mode =
+type Mode = (
   | { kind: "resource" }
   | { kind: "request"; call: string }
-  | { kind: "response"; call: string };
+  | { kind: "response"; call: string }
+) & { timestamp: TimestampType };
+
+/**
+ * The TypeScript type of a `timestamp`. An AWS SDK takes and returns a
+ * timestamp as a `Date`. A Cloudflare call sends and answers JSON, in which a
+ * timestamp is a string, and the client passes the JSON as it is, so a
+ * timestamp stays the string that Cloudflare sends, such as
+ * `2024-05-01T12:00:00.123456Z`, which a `Date` would cut to milliseconds.
+ */
+type TimestampType = "Date" | "string";
+
+const timestampOf = (blueprint: Blueprint): TimestampType =>
+  blueprint.id.startsWith("aws/") ? "Date" : "string";
+
+const modeOf = (
+  blueprint: Blueprint,
+  kind: "request" | "response",
+  call: Call,
+): Mode => ({ kind, call: call.name, timestamp: timestampOf(blueprint) });
 
 /** A place in a request. A name without `in` is sent in the body. */
 export type RequestPlace = RequestPart | "body";
 
-const NUMBERS = new Set(["integer", "long", "double", "float", "number"]);
+const NUMBERS = new Set(["integer", "long", "number"]);
 
 const isIdentifier = (name: string) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
 
@@ -179,9 +198,8 @@ function typeOf(
     const entries = entryType(field.type) ? "[]" : "";
     return objectType(field.fields, `${path}${entries}.`, mode, values);
   }
-  if (type === "string" || type === "enum" || type === "timestamp") {
-    return "string";
-  }
+  if (type === "string" || type === "enum") return "string";
+  if (type === "timestamp") return mode.timestamp;
   if (type === "boolean") return "boolean";
   if (NUMBERS.has(type)) return "number";
   // The AWS SDKs take and return a blob as bytes.
@@ -199,7 +217,7 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
       field.type,
       field.name,
       field,
-      { kind: "resource" },
+      { kind: "resource", timestamp: timestampOf(blueprint) },
       values,
     );
     return `${key(field.name)}${optional}: ${type};`;
@@ -576,7 +594,7 @@ export function requestOf(
   values: ValueTypes,
 ) {
   throwOnMemberProblems(blueprint, call, "sends");
-  const mode: Mode = { kind: "request", call: call.name };
+  const mode = modeOf(blueprint, "request", call);
   const root: Node & { kind: "object" } = {
     kind: "object",
     members: new Map(),
@@ -673,7 +691,7 @@ export function sdkRequestOf(
   values: ValueTypes,
 ) {
   throwOnMemberProblems(blueprint, call, "sends");
-  const mode: Mode = { kind: "request", call: call.name };
+  const mode = modeOf(blueprint, "request", call);
   const root: Node & { kind: "object" } = {
     kind: "object",
     members: new Map(),
@@ -707,7 +725,7 @@ export function sdkRequestOf(
  * type.
  */
 export function conditionalMembers(blueprint: Blueprint, call: Call) {
-  const mode: Mode = { kind: "request", call: call.name };
+  const mode = modeOf(blueprint, "request", call);
   return call.sends.flatMap((send) => {
     if (!("field" in send) || !isIdentifier(send.path)) return [];
     const field = blueprint.fields.find((f) => f.name === send.field);
@@ -733,7 +751,7 @@ export function responseOf(
   keep?: readonly string[],
 ) {
   throwOnMemberProblems(blueprint, call, "returns");
-  const mode: Mode = { kind: "response", call: call.name };
+  const mode = modeOf(blueprint, "response", call);
   const root: Node & { kind: "object" } = {
     kind: "object",
     members: new Map(),
@@ -781,7 +799,7 @@ export function answerOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
     return undefined;
   }
   throwOnMemberProblems(blueprint, call, "returns");
-  const mode: Mode = { kind: "response", call: call.name };
+  const mode = modeOf(blueprint, "response", call);
   const headers: Record<string, string> = {};
   const members = ["body: Uint8Array;"];
   for (const ret of call.returns.filter((r) => r.in === "header")) {

@@ -349,8 +349,12 @@ const refusal = withRules(
 
 // `json` is any JSON value: an object, a list, a string, a number, a boolean
 // or null.
-const fieldType =
-  "string|integer|long|boolean|enum|object|binary|json|list<(string|integer|long|boolean|enum|object|binary|json)>|map<string, (string|integer|long|boolean|enum|object|binary|json)>";
+const scalarType =
+  "string|integer|long|number|boolean|enum|timestamp|object|binary|json";
+const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>`;
+
+const typeDescription =
+  "`integer` and `long` are whole numbers, and `number` is a number that can have a fraction, such as `1.5`. `timestamp` is a point in time, which an AWS SDK takes and returns as a `Date` and a REST API sends as a string, such as `2024-05-01T12:00:00Z`.";
 
 const field = withRules(
   z.strictObject({
@@ -363,7 +367,7 @@ const field = withRules(
       .string()
       .regex(new RegExp(`^(${fieldType})$`))
       .describe(
-        'The type of the field\'s value. `json` is any JSON value, which is sent as its JSON text in a part, a query, a header or a path, so that a string goes as `"hello"`.',
+        `The type of the field's value. ${typeDescription} \`json\` is any JSON value, which is sent as its JSON text in a part, a query, a header or a path, so that a string goes as \`"hello"\`.`,
       ),
     get fields() {
       return z
@@ -799,7 +803,7 @@ const unmapped = z
       .describe(
         "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. A member may map a field, as `Attributes.DelaySeconds` does inside `Attributes`. A `list` of a type without members, such as `list<string>`, has one member, the path with `[]`: `QueueUrls[]` is each entry of `QueueUrls`. A request lists the unmapped name of each object that its unmapped members are in, other than `$`, the whole body, and may list the object that a field is in. `$`, `$[]` and `{field}` are as in a mapping's path.",
       ),
-    type: z.string().describe("The type of the value."),
+    type: z.string().describe(`The type of the value. ${typeDescription}`),
     text: pathText.optional(),
     values: someStrings
       .describe("The values the provider accepts, when the type is `enum`.")

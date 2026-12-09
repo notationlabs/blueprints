@@ -150,7 +150,7 @@ test("a binary $ in a response is refused beside body names, a header without it
   ]);
   expect(beside.checked).toEqual([
     `call ${name} returns result.note in the body beside $, the whole answer as bytes, which has no envelope.`,
-    `call ${name} returns tags in the header, a list<string>. A header maps only a string, integer, long, boolean or enum.`,
+    `call ${name} returns tags in the header, a list<string>. A header maps only a string, integer, long, number, boolean or enum.`,
   ]);
   expect(beside.checked.map((c) => c.replace(/^call /, ""))).toContain(
     beside.failed,
@@ -447,6 +447,6 @@ test("a list or map of json is refused in the query or a header, as are a json h
     `call PUT ${VALUE} sends filters in the query, a list<json>. A list or map of json is sent only in the body or a part.`,
     `call PUT ${VALUE} sends x-meta in the header, a map<string, json>. A list or map of json is sent only in the body or a part.`,
     `call PUT ${VALUE} sends seed with const "a", which isn't a value of its type json.`,
-    `call GET ${VALUE} returns x-metadata in the header, a json. A header maps only a string, integer, long, boolean or enum.`,
+    `call GET ${VALUE} returns x-metadata in the header, a json. A header maps only a string, integer, long, number, boolean or enum.`,
   ]);
 });

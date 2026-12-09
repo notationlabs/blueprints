@@ -204,7 +204,7 @@ export interface Field {
    */
   description?: string;
   /**
-   * The type of the field's value. `json` is any JSON value, which is sent as its JSON text in a part, a query, a header or a path, so that a string goes as `"hello"`.
+   * The type of the field's value. `integer` and `long` are whole numbers, and `number` is a number that can have a fraction, such as `1.5`. `timestamp` is a point in time, which an AWS SDK takes and returns as a `Date` and a REST API sends as a string, such as `2024-05-01T12:00:00Z`. `json` is any JSON value, which is sent as its JSON text in a part, a query, a header or a path, so that a string goes as `"hello"`.
    */
   type: string;
   /**
@@ -562,7 +562,7 @@ export interface Unmapped {
    */
   path: string;
   /**
-   * The type of the value.
+   * The type of the value. `integer` and `long` are whole numbers, and `number` is a number that can have a fraction, such as `1.5`. `timestamp` is a point in time, which an AWS SDK takes and returns as a `Date` and a REST API sends as a string, such as `2024-05-01T12:00:00Z`.
    */
   type: string;
   /**
@@ -622,7 +622,7 @@ export interface AnswerUnmapped {
    */
   path: string;
   /**
-   * The type of the value.
+   * The type of the value. `integer` and `long` are whole numbers, and `number` is a number that can have a fraction, such as `1.5`. `timestamp` is a point in time, which an AWS SDK takes and returns as a `Date` and a REST API sends as a string, such as `2024-05-01T12:00:00Z`.
    */
   type: string;
   /**

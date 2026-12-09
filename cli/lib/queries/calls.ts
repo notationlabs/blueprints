@@ -118,7 +118,14 @@ export function memberProblems(
   });
 }
 
-const SCALARS = new Set(["string", "integer", "long", "boolean", "enum"]);
+const SCALARS = new Set([
+  "string",
+  "integer",
+  "long",
+  "number",
+  "boolean",
+  "enum",
+]);
 
 // Whether a value fits the type and values of an unmapped name.
 function fits(value: string | number | boolean, name: Unmapped) {
@@ -132,6 +139,8 @@ function fits(value: string | number | boolean, name: Unmapped) {
     case "integer":
     case "long":
       return Number.isInteger(value);
+    case "number":
+      return typeof value === "number";
     default:
       return false;
   }
@@ -262,7 +271,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
   for (const ret of call.returns.filter((r) => r.in === "header")) {
     if (!SCALARS.has(typeOf(ret) ?? "")) {
       problems.push(
-        `returns ${ret.path} in the header, a ${typeOf(ret)}. A header maps only a string, integer, long, boolean or enum.`,
+        `returns ${ret.path} in the header, a ${typeOf(ret)}. A header maps only a string, integer, long, number, boolean or enum.`,
       );
     }
     if (!answer) {
