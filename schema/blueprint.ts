@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { withRules } from "./rules.ts";
 
-// The source of the blueprint schema. `pok schema` writes blueprint.schema.json
-// and index.d.ts from it. A schema with an `id` is a definition in the JSON
-// schema's `$defs` and a named type in index.d.ts. A description on a use of
-// a definition describes the property, and the definition's own describes the
-// definition.
+// Source of truth for the blueprint schema. `pok schema` generates
+// blueprint.schema.json and index.d.ts from this file. A schema with an `id`
+// becomes a `$defs` entry and a named type. Calling `.describe()` on a
+// reference documents the property, while `meta.description` documents the
+// type itself.
 
 /** A string that is one of `values`, each with its description. */
 function choice<const T extends string>(values: Record<T, string>) {
@@ -40,7 +40,7 @@ const resourceId = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+$/);
 const fieldPath = z.string().meta({
   id: "fieldPath",
   description:
-    "The path to a field. The path of a field inside another field is the outer field's path, a dot and the field's name. A list or map field's path is followed by `[]` before the names of the fields in its entries, such as `cors.rules[].allowed.origins`.",
+    "Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`.",
 });
 
 const source = z
@@ -48,7 +48,7 @@ const source = z
   .regex(/^https:\/\//)
   .meta({
     id: "source",
-    description: "The URL of the provider's docs, API model or source code.",
+    description: "URL of the provider's docs, API model, or source code.",
   });
 
 const test = z
@@ -56,14 +56,12 @@ const test = z
     path: z
       .string()
       .regex(/^tests\//)
-      .describe("The path in this repository of the test file."),
-    name: z
-      .string()
-      .describe("The name of the test in the file that proves the claim."),
+      .describe("Path to the test file in this repository."),
+    name: z.string().describe("Name of the test that proves the claim."),
     verifiedAt: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .describe("The date the test last passed."),
+      .describe("Date the test last passed, as `YYYY-MM-DD`."),
   })
   .meta({
     id: "test",
@@ -75,23 +73,23 @@ const proof = withRules(
   z.strictObject({
     source: source.optional(),
     tests: nonEmpty(test)
-      .describe("The tests that prove the behaviour.")
+      .describe("Tests that prove the behaviour.")
       .optional(),
     contradicts: source
-      .describe("The source of a claim that a test disproves.")
+      .describe("Source whose claim is disproved by a test.")
       .optional(),
   }),
   {
     id: "proof",
-    description: "The sources and tests that prove a behaviour.",
+    description: "Sources and tests that prove a behaviour.",
   },
   [
     {
-      description: "A proof has a `source` or `tests`.",
+      description: "A proof must include `source` or `tests`.",
       anyOf: [{ required: ["source"] }, { required: ["tests"] }],
     },
     {
-      description: "A proof that `contradicts` a source has `tests`.",
+      description: "A proof with `contradicts` must include `tests`.",
       dependentRequired: { contradicts: ["tests"] },
     },
   ],
@@ -99,23 +97,23 @@ const proof = withRules(
 
 const calls = z.union([z.string(), someStrings]).meta({
   id: "calls",
-  description: "The API calls capable of performing an operation.",
+  description: "API calls capable of performing an operation.",
 });
 
 const note = withRules(
   z.strictObject({
-    behaviour: z.string().describe("The behaviour."),
+    behaviour: z.string().describe("What the provider does."),
     path: z
       .string()
       .describe(
-        "The path of the property that the note is about, relative to the parent object of `notes`.",
+        "Property path this note applies to, relative to the object containing `notes`.",
       )
       .optional(),
     proof: proof.optional(),
     assumed: z
       .literal(true)
       .describe(
-        "There is reasonable uncertainty that the cited source or test proves the behaviour.",
+        "The cited source or test doesn't conclusively prove the behaviour.",
       )
       .optional(),
     unknown: z
@@ -126,46 +124,50 @@ const note = withRules(
       .union([
         choice({
           "credentials-lack-permission":
-            "The test account's credentials lack a permission that the test needs.",
+            "The test account lacks a required permission.",
           "account-lacks-feature":
-            "The test account doesn't have a feature that the test needs, such as a paid plan.",
+            "The test account lacks a required feature, such as a paid plan.",
           "needs-other-partition":
-            "The behaviour occurs only in another partition of the provider, such as AWS GovCloud.",
+            "The behaviour only occurs in another provider partition, such as AWS GovCloud.",
           "needs-other-region":
-            "The behaviour occurs only in a region that the test account can't use.",
+            "The behaviour only occurs in a region unavailable to the test account.",
           "provider-error-not-reproducible":
-            "A test can't make the provider return the error.",
+            "The error can't be triggered reliably in a test.",
           "would-exhaust-shared-rate-limit":
-            "The test would use up a rate limit that other tests share.",
+            "The test would exhaust a rate limit shared with other tests.",
           "needs-long-wait":
-            "The test would have to wait longer than a test run allows.",
+            "Testing requires waiting longer than a test run allows.",
           "needs-older-resource":
-            "The behaviour occurs only on a resource that was created before a past date.",
+            "The behaviour only occurs on legacy resources created before a cutoff date.",
         }),
         z.string(),
       ])
-      .describe("The kind of obstacle that prevents testing the behaviour.")
+      .describe("Why the behaviour couldn't be tested.")
       .optional(),
-    reason: z.string().describe("The details of the obstacle.").optional(),
+    reason: z
+      .string()
+      .describe("Details of what prevents testing the behaviour.")
+      .optional(),
   }),
   {
     id: "note",
     description:
-      "A behaviour of the provider that a program has to handle when it creates, reads, updates or deletes the resource, and that the blueprint doesn't record anywhere else.",
+      "A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.",
   },
   [
     {
-      description: "A note has a `proof` or is `unknown`.",
+      description: "A note must include `proof` or set `unknown: true`.",
       anyOf: [{ required: ["proof"] }, { required: ["unknown"] }],
     },
     {
-      description: "An `assumed` note has a `proof` and isn't `unknown`.",
+      description:
+        "An `assumed` note must include `proof` and cannot set `unknown`.",
       if: { required: ["assumed"] },
       then: { required: ["proof"], not: { required: ["unknown"] } },
     },
     {
       description:
-        "An `unknown` note has `blockedBy` and `reason`, and no `path` or `proof`.",
+        "An `unknown` note must include `blockedBy` and `reason`, and cannot include `path` or `proof`.",
       if: { required: ["unknown"] },
       then: {
         required: ["blockedBy", "reason"],
@@ -184,9 +186,9 @@ const refused = z
   );
 const otherErrorKind = choice({
   "not found": "The resource doesn't exist.",
-  "already exists": "A resource has the identifier.",
-  retry: "The same call can succeed later.",
-  quota: "A limit is reached.",
+  "already exists": "A resource with this identifier already exists.",
+  retry: "Transient error that can succeed if retried.",
+  quota: "A provider limit or quota was exceeded.",
   "invalid input": "A value in the request is not valid.",
   permission: "The caller isn't allowed to make the call.",
   unknown: "The cause isn't known.",
@@ -197,13 +199,11 @@ const errorKind = z
 
 const errorCode = z
   .string()
-  .describe(
-    "The code that the provider returns for the error. Omit `code` when the sources and tests don't show a code.",
-  );
+  .describe("Provider error code. Omit when unknown.");
 const errorMessage = z
   .string()
   .describe(
-    "A template string that would produce the received error message e.g. `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.",
+    "Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.",
   );
 
 const errorRef = z
@@ -212,22 +212,22 @@ const errorRef = z
     kind: errorKind,
     message: errorMessage.optional(),
   })
-  .meta({ id: "errorRef", description: "An error in `errors`." });
+  .meta({ id: "errorRef", description: "Reference to an entry in `errors`." });
 
 // The fields of an error besides its `kind` and `reason`.
 const errorFields = {
   code: errorCode.optional(),
   message: errorMessage.optional(),
-  status: z.int().describe("The HTTP status.").optional(),
+  status: z.int().describe("HTTP status code.").optional(),
   calls: someStrings
     .describe(
-      "The names of the calls that return the error. Omit `calls` when every call can return the error.",
+      "Calls that can return this error. Omit if any call can return it.",
     )
     .optional(),
   unlisted: z
     .literal(true)
     .describe(
-      "A call returns the error and the provider's API model doesn't list the error for that call.",
+      "The error is returned by the provider but missing from its API model.",
     )
     .optional(),
   proof: proof.optional(),
@@ -236,12 +236,12 @@ const errorFields = {
       value: z
         .boolean()
         .describe(
-          "`true` when the call can have changed the resource. `false` when it changed nothing.",
+          "`true` if the call may have modified the resource, `false` if it had no effect.",
         ),
       proof: proof.optional(),
     })
     .describe(
-      "Whether a call that returned the error can have changed the resource.",
+      "Whether the call may have modified the resource despite returning this error.",
     )
     .optional(),
   notes: z.array(note).describe("Other behaviours of the error.").optional(),
@@ -253,7 +253,7 @@ const error = z
       kind: refused,
       reason: z
         .string()
-        .describe("The reason that the provider refuses the call.")
+        .describe("Why the provider refuses the call.")
         .optional(),
       ...errorFields,
     }),
@@ -266,7 +266,7 @@ const error = z
           issue.code === "unrecognized_keys" &&
           issue.keys.length === 1 &&
           issue.keys[0] === "reason"
-            ? "Only an error of kind `refused` has a `reason`."
+            ? "Only a `refused` error can have a `reason`."
             : undefined,
       },
     ),
@@ -274,29 +274,22 @@ const error = z
   .meta({
     id: "error",
     description:
-      "An error that the provider returns. One entry per code and kind.",
+      "An error the provider can return. One entry per code and kind.",
   });
 
 const condition = withRules(
   z.strictObject({
-    field: fieldPath.describe("The other field."),
+    field: fieldPath.describe("Field this condition tests."),
     is: strings
-      .describe(
-        "The condition is true when the other field has one of these values.",
-      )
+      .describe("Matches when the field has one of these values.")
       .optional(),
     not: strings
-      .describe(
-        "The condition is true when the other field has none of these values.",
-      )
+      .describe("Matches when the field has none of these values.")
       .optional(),
-    set: z
-      .literal(true)
-      .describe("The condition is true when the other field has a value.")
-      .optional(),
+    set: z.literal(true).describe("Matches when the field is set.").optional(),
     unset: z
       .literal(true)
-      .describe("The condition is true when the other field has no value.")
+      .describe("Matches when the field is unset.")
       .optional(),
     proof: proof.optional(),
   }),
@@ -306,7 +299,7 @@ const condition = withRules(
   },
   [
     oneOfKeys(
-      "A condition has exactly one of `is`, `not`, `set` and `unset`.",
+      "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
       ["is", "not", "set", "unset"],
     ),
   ],
@@ -314,30 +307,27 @@ const condition = withRules(
 
 const refusal = withRules(
   z.strictObject({
-    input: z
-      .string()
-      .describe("The values of the field that the provider refuses."),
+    input: z.string().describe("Input value or pattern the provider rejects."),
     when: condition
       .describe(
-        "The condition on another field under which the provider refuses the values.",
+        "Condition on another field under which these values are rejected.",
       )
       .optional(),
     calls: someStrings
       .describe(
-        "The calls in which the provider refuses the values. Omit `calls` when the provider refuses the values in every call that sets the field.",
+        "Calls that reject these values. Omit if every call that sets the field rejects them.",
       )
       .optional(),
-    error: errorRef.describe("The error that the provider returns."),
+    error: errorRef.describe("Error returned by the provider."),
     proof: proof.optional(),
   }),
   {
     id: "refusal",
-    description: "Values of the field that the provider refuses.",
+    description: "Input values the provider rejects for this field.",
   },
   [
     {
-      description:
-        "A refusal that `tests` prove gives the `message` of its `error`.",
+      description: "A refusal proved by `tests` must include `error.message`.",
       if: {
         required: ["proof"],
         properties: { proof: { required: ["tests"] } },
@@ -351,9 +341,6 @@ const scalarType =
   "string|integer|long|number|boolean|enum|timestamp|object|binary|json";
 const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>`;
 
-const typeDescription =
-  "`integer` and `long` are whole numbers, while `number` allows fractions (such as `1.5`). `timestamp` represents a point in time, typed as `Date` in AWS SDK calls and as a string (such as `2024-05-01T12:00:00Z`) in REST API calls.";
-
 const field = withRules(
   z.strictObject({
     name: z
@@ -364,30 +351,26 @@ const field = withRules(
     type: z
       .string()
       .regex(new RegExp(`^(${fieldType})$`))
-      .describe(
-        `The type of the field's value. ${typeDescription} \`json\` represents any JSON value. Outside a JSON body (in a multipart part, query, header, or path), it is encoded as JSON text so strings are quoted (for example, \`"hello"\`).`,
-      ),
+      .describe("The type of the field's value."),
     get fields() {
       return z
         .array(field)
         .describe(
-          "The properties of the object, or of each entry of the list or map. Each of these fields states its own calls.",
+          "Nested fields of an `object`, `list<object>`, or `map<string, object>`.",
         )
         .optional();
     },
-    values: someStrings.describe("The values the provider accepts.").optional(),
+    values: someStrings.describe("Allowed values for the field.").optional(),
     constraint: z
       .string()
       .describe(
-        "Any rule that the field's value must comply with, such as its length, its pattern, its range or its number of entries.",
+        "Validation rules on the value, such as length, pattern, range, or item count.",
       )
       .optional(),
     references: z
       .strictObject({
         resource: z.string().describe("The `id` of a resource in `related`."),
-        field: fieldPath.describe(
-          "The field of the other resource whose value this field takes.",
-        ),
+        field: fieldPath.describe("Referenced field on the target resource."),
         whenMissing: z
           .strictObject({
             result: choice({
@@ -396,16 +379,16 @@ const field = withRules(
             }),
             calls: someStrings
               .describe(
-                "The calls that fail or succeed. Omit `calls` when the result is the same for every call that sets the field.",
+                "Calls with this behaviour. Omit if the behaviour applies to every call that sets the field.",
               )
               .optional(),
             error: errorRef
-              .describe("The error that a refused call returns.")
+              .describe("Error returned when the call is refused.")
               .optional(),
             proof: proof.optional(),
           })
           .describe(
-            "How the provider responds to a call when the referenced resource doesn't exist.",
+            "Provider behaviour when the referenced resource doesn't exist.",
           )
           .optional(),
         whenDeleted: note
@@ -423,138 +406,136 @@ const field = withRules(
     }).describe("Who sets the field."),
     required: nonEmpty(
       z.strictObject({
-        call: z
-          .string()
-          .describe(
-            "The call that rejects requests omitting this field. Its `sends` must map this field, an enclosing field, or a nested field. If this field is mapped inside an unmapped container listed in `sends`, that container must also set `required: true`.",
-          ),
+        call: z.string().describe("Name of the call in `calls`."),
         error: errorRef
-          .describe(
-            "The error that the call returns when the request leaves out the field.",
-          )
+          .describe("Error returned when the field is omitted.")
           .optional(),
         proof: proof.optional(),
       }),
     )
       .describe(
-        "The calls that refuse a request that leaves out the field. A call that sends the field and has no entry accepts a request without it. The calls include those that create or change the field, and those that send it for another purpose, such as a call that sends the identifier of the resource that it deletes.",
+        "Calls that reject requests missing this field, whether to write the field or identify the resource. Unlisted calls treat the field as optional.",
       )
       .optional(),
-    requiredWhen: condition.optional(),
+    requiredWhen: condition
+      .describe("Condition under which the provider requires this field.")
+      .optional(),
     uniqueBy: nonEmpty(
       z.strictObject({
         fields: someStrings.describe(
-          "The paths of the fields inside each entry, such as `id` or `condition.type`. Two entries are refused only when every one of these fields has the same value.",
+          "Field paths within each entry, such as `id` or `condition.type`. Duplicate entries are rejected when all listed fields match.",
         ),
         error: errorRef
-          .describe("The error that the provider returns.")
+          .describe("Error returned on duplicate entries.")
           .optional(),
         proof: proof.optional(),
       }),
     )
       .describe(
-        "The provider refuses a request in which two entries of the list have the same values of these fields.",
+        "Combinations of entry fields that must be unique across the list.",
       )
       .optional(),
     acceptedWhen: condition
-      .describe("The provider accepts the field only under this condition.")
+      .describe("Condition under which the provider accepts this field.")
       .optional(),
     refuses: z
       .array(refusal)
-      .describe("The inputs that the provider refuses for the field.")
+      .describe("Input values the provider rejects for this field.")
       .optional(),
     createCall: calls
-      .describe("The call that sets the field when the resource is created.")
+      .describe("Call that sets this field when creating the resource.")
       .optional(),
     changeCall: z
       .union([calls, z.null().describe("The field can't be changed.")])
-      .describe("The call that changes the field.")
+      .describe(
+        "Call that updates this field, or `null` if the field is immutable.",
+      )
       .optional(),
     omittedEntries: z
       .strictObject({
         entries: choice({
-          kept: "The entries remain.",
-          removed: "The call removes the entries.",
+          kept: "Omitted entries remain.",
+          removed: "Omitted entries are removed.",
         }),
         proof: proof.optional(),
       })
       .describe(
-        "What the call in `changeCall` does to the entries of a map or list field that the request leaves out.",
+        "What `changeCall` does to map or list entries omitted from the request.",
       )
       .optional(),
     precondition: z
       .strictObject({
-        calls: strings.describe("The calls that accept the value."),
+        calls: strings.describe(
+          "Calls that accept this field as a precondition.",
+        ),
         error: errorRef
-          .describe("The error that a refused call returns.")
+          .describe("Error returned when the precondition fails.")
           .optional(),
         proof: proof.optional(),
       })
       .describe(
-        "A caller can send the value of the field that it last read. The provider refuses the call when the resource's value is different.",
+        "Calls that support optimistic concurrency using this field. The provider rejects the call if the sent value doesn't match the resource's current value.",
       )
       .optional(),
     unsetCall: calls
-      .describe("The call that removes the field's value.")
+      .describe("Call that removes this field's value.")
       .optional(),
     unsetRequest: withRules(
       z.strictObject({
         value: z
           .string()
-          .describe("The value that the caller sets the field to, as JSON.")
+          .describe("JSON value sent to clear the field.")
           .optional(),
         omit: z
           .literal(true)
-          .describe("The request leaves the field out.")
+          .describe("Omit the field from the request to clear it.")
           .optional(),
         removes: z
           .literal(true)
           .describe(
-            "The call does nothing other than remove the value, like a call that deletes a policy.",
+            "The call itself deletes the value, such as deleting a policy.",
           )
           .optional(),
         proof: proof.optional(),
       }),
       {
-        description:
-          "What a caller sends in the `unsetCall` request to remove the field's value.",
+        description: "How to clear the field's value in `unsetCall`.",
       },
       [
         oneOfKeys(
-          "An `unsetRequest` has exactly one of `value`, `omit` and `removes`.",
+          "`unsetRequest` must set exactly one of `value`, `omit`, and `removes`.",
           ["value", "omit", "removes"],
         ),
       ],
     ).optional(),
     readCall: calls
       .describe(
-        "The call that returns the field. Omit `readCall` when the provider doesn't return the field.",
+        "Call that returns this field. Omit if the provider never returns the field.",
       )
       .optional(),
     default: withRules(
       z.strictObject({
         value: z
           .string()
-          .describe("The value that the read operation returns.")
+          .describe("Default value returned by reads.")
           .optional(),
         omitted: z
           .literal(true)
-          .describe("The read response leaves the field out.")
+          .describe("Read responses omit the field.")
           .optional(),
         assigned: z
           .literal(true)
-          .describe("A value chosen by the provider.")
+          .describe("Provider assigns a dynamic value.")
           .optional(),
         note: z.string().optional(),
         proof: proof.optional(),
       }),
       {
-        description:
-          "What the read operation returns for a field that no caller has set.",
+        description: "What reads return when the field was never set.",
       },
       [
         oneOfKeys(
-          "A `default` has exactly one of `value`, `omitted` and `assigned`.",
+          "`default` must set exactly one of `value`, `omitted`, and `assigned`.",
           ["value", "omitted", "assigned"],
         ),
       ],
@@ -562,7 +543,7 @@ const field = withRules(
     unlisted: z
       .literal(true)
       .describe(
-        "A call returns the field and the provider's API model doesn't list it.",
+        "Returned by a call, but missing from the provider's API model.",
       )
       .optional(),
     blocks: z
@@ -572,7 +553,7 @@ const field = withRules(
         proof: proof.optional(),
       })
       .describe(
-        "The calls that fail while an output field has one of the listed values.",
+        "Calls that fail while this output field has one of the listed values.",
       )
       .optional(),
     notes: z.array(note).describe("Other behaviours of the field."),
@@ -580,12 +561,11 @@ const field = withRules(
   {
     id: "field",
     description:
-      "A value that the provider stores on the resource, and can be set or retrieved by calls that address the resource by its identifier.",
+      "A property stored on the resource, set or read through the resource's API calls.",
   },
   [
     {
-      description:
-        "A field with an `unsetCall` has an `unsetRequest`, and a field with an `unsetRequest` has an `unsetCall`.",
+      description: "`unsetCall` and `unsetRequest` must be set together.",
       dependentRequired: {
         unsetCall: ["unsetRequest"],
         unsetRequest: ["unsetCall"],
@@ -593,7 +573,7 @@ const field = withRules(
     },
     {
       description:
-        "A field has `fields` exactly when its type is `object`, `list<object>` or `map<string, object>`.",
+        "`fields` is required when `type` is `object`, `list<object>`, or `map<string, object>`, and disallowed otherwise.",
       if: {
         required: ["type"],
         properties: {
@@ -604,13 +584,12 @@ const field = withRules(
       else: { not: { required: ["fields"] } },
     },
     {
-      description: "Only a field of type `list<object>` has `uniqueBy`.",
+      description: "`uniqueBy` is only allowed on `list<object>` fields.",
       if: { required: ["uniqueBy"] },
       then: { properties: { type: { const: "list<object>" } } },
     },
     {
-      description:
-        "A string field with a fixed set of values has the type `enum`.",
+      description: "A `string` field with fixed `values` must use type `enum`.",
       if: { required: ["type"], properties: { type: { const: "string" } } },
       then: { not: { required: ["values"] } },
     },
@@ -620,92 +599,89 @@ const field = withRules(
 const step = z
   .strictObject({
     call: calls.describe(
-      "The call name, or an array of alternative call names that can perform this step (for example, a single-resource delete call and a batch delete call whose `sends` map fields with `[]`). Callers invoke a single alternative, and another step's `after` may reference any call in the array.",
+      "Name of the call, or a list of alternative calls that can perform this step.",
     ),
     when: z
       .string()
       .describe(
-        "The condition under which the call is made, such as `tags are removed`. Omit `when` when the call is always made.",
+        "Condition under which this step runs, such as `tags are removed`. Omit if the step always runs.",
       )
       .optional(),
     after: z
       .strictObject({
         calls: withRules(
           someStrings,
-          { description: "The names of the calls." },
-          [{ description: "The calls are unique.", uniqueItems: true }],
+          { description: "Names of the prerequisite calls." },
+          [
+            {
+              description: "Prerequisite calls must be unique.",
+              uniqueItems: true,
+            },
+          ],
         ),
         proof,
       })
       .describe(
-        "The calls of the same operation that must complete before this step's call. A call that is not made because of its `when` condition does not hold the step back. Omit `after` when no ordering is known.",
+        "Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit if no ordering is required.",
       )
       .optional(),
     wait: z
       .strictObject({
-        call: z
-          .string()
-          .describe("The name of the read call that the caller repeats."),
-        field: fieldPath.describe(
-          "The field whose value the caller checks in each response.",
-        ),
+        call: z.string().describe("Read call to poll."),
+        field: fieldPath.describe("Field checked in each poll response."),
         until: strings.describe(
-          "The values that end the wait and mean that the step's call has taken effect.",
+          "Field values that indicate the step succeeded.",
         ),
         fails: strings
-          .describe(
-            "The values that end the wait and mean that the operation failed.",
-          )
+          .describe("Field values that indicate the operation failed.")
           .optional(),
         proof: proof.optional(),
       })
       .describe(
-        "A wait that follows the step's call. The caller repeats a read call until a field has an expected value.",
+        "Read call to poll after this step until a field reaches a target value.",
       )
       .optional(),
   })
-  .meta({ id: "step", description: "One call of an operation." });
+  .meta({ id: "step", description: "A step in an operation." });
 
 const createResult = choice({
   refused: "The call fails.",
-  kept: "The call succeeds and changes nothing.",
-  changed: "The call succeeds and changes the resource.",
+  kept: "The call succeeds without changing the resource.",
+  changed: "The call succeeds and modifies the resource.",
 }).meta({ id: "createResult" });
 
 const operation = z
   .strictObject({
     name: choice({
-      create: "The operation that creates the resource.",
-      read: "The operation that reads one resource.",
-      update: "The operation that changes the resource.",
-      delete: "The operation that deletes the resource.",
-      list: "The operation that lists the resources.",
+      create: "Creates the resource.",
+      read: "Reads one resource.",
+      update: "Updates the resource.",
+      delete: "Deletes the resource.",
+      list: "Lists resources.",
     }),
     steps: nonEmpty(step).describe(
-      "The calls of the operation. The order of the list has no meaning. A step's `after` gives the calls that must precede it.",
+      "Steps of the operation. Array order has no meaning. Use `after` to express required ordering.",
     ),
     whenExists: withRules(
       z.strictObject({
         sameInput: createResult
-          .describe(
-            "What the provider does when the create request has the same values as the existing resource.",
-          )
+          .describe("Outcome when the request matches the existing resource.")
           .optional(),
         otherInput: createResult
           .describe(
-            "What the provider does when the create request has different values from the existing resource.",
+            "Outcome when the request differs from the existing resource.",
           )
           .optional(),
         error: errorRef
-          .describe("The error that a refused call returns.")
+          .describe("Error returned when the request is refused.")
           .optional(),
         proof: proof.optional(),
       }),
       {
         description:
-          "What the provider does with a create request when a resource with the same identifier already exists.",
+          "Provider behaviour when a create request targets an existing identifier.",
       },
-      [{ description: "`whenExists` isn't empty.", minProperties: 1 }],
+      [{ description: "`whenExists` cannot be empty.", minProperties: 1 }],
     ).optional(),
     readLag: z
       .strictObject({
@@ -713,12 +689,12 @@ const operation = z
           .number()
           .min(0)
           .describe(
-            "The number of seconds. 0 when the read operation shows the new state at once.",
+            "Delay in seconds, or `0` if reads reflect the new state immediately.",
           ),
         proof: proof.optional(),
       })
       .describe(
-        "How long after the operation the read operation can still return the old state.",
+        "How long after the operation a read can still return stale state.",
       )
       .optional(),
     notes: z.array(note).describe("Other behaviours of the operation."),
@@ -728,23 +704,17 @@ const operation = z
 const limit = z
   .strictObject({
     kind: choice({
-      resource: "The limit applies to the resource as a whole.",
-      call: "The limit applies to a call.",
-    }).describe("What the limit applies to."),
+      resource: "Applies to the resource as a whole.",
+      call: "Applies to an API call.",
+    }).describe("Scope of the limit."),
     what: z.string().describe("What is counted or measured."),
-    max: z
-      .string()
-      .describe("The largest amount that the provider allows, with its unit."),
+    max: z.string().describe("Maximum allowed amount, including units."),
     error: errorRef
-      .describe(
-        "The error that the provider returns when a request passes the limit.",
-      )
+      .describe("Error returned when the limit is exceeded.")
       .optional(),
     adjustable: z
       .boolean()
-      .describe(
-        "Whether the provider raises the limit when the account's owner asks.",
-      )
+      .describe("Whether the provider can raise the limit on request.")
       .optional(),
     proof: proof.optional(),
   })
@@ -758,24 +728,24 @@ const requestPart = choice({
   path: "A segment of the URL's path.",
   query: "A parameter of the URL's query string.",
   header: "An HTTP header.",
-  part: "A part of a multipart body. Binary values are sent as files. Objects, lists, and `json` values are serialized as JSON. All other values are sent as text.",
+  part: "A part of a multipart body.",
 }).meta({ id: "requestPart" });
 
 const inRequest = requestPart.describe(
-  "The part of the HTTP request that contains the property. Omit `in` when the property is in the body.",
+  "Part of the HTTP request containing this property. Omit when the property is in the body.",
 );
 const inAnswer = z
   .literal("header")
   .describe(
-    "Set to `header` when the property comes from an HTTP response header (with `path` set to the header name). Omit `in` when the property is in the response body.",
+    "Part of the HTTP response containing this property. Omit when the property is in the body.",
   );
 const pathText = z
   .string()
-  .describe("A description of what is sent or returned under the path.");
+  .describe("Description of what is sent or returned at this path.");
 const commaSeparated = z
   .literal(true)
   .describe(
-    'Join list elements with commas into a single query parameter (for example, `scopes=a,b`). Elements in a comma-separated list cannot contain commas. Without this flag, query lists repeat the parameter for each element (for example, `scopes=a&scopes=b`). Valid only on list parameters with `in: "query"` in `sends`.',
+    "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.",
   );
 
 const mapping = z
@@ -783,9 +753,9 @@ const mapping = z
     path: z
       .string()
       .describe(
-        "The path to the property in the request or response (for example, `logGroups[].arn` or `result.id`). Use `$` for the whole body, or `$[]` when the body is a list (for example, `$` with a `binary` field for raw bytes, or `$[].key` for each element's `key`). `$` may only appear alone or followed by `[`. In responses, `[]` represents every resource element in a list. In requests, `[]` on a field mapping indicates a batch list where each element represents a resource, and all such mappings in the call must use the same list path. Use `[n]` for a specific list index (for example, `logGroupIdentifiers[0]`). In REST responses, `{field}` represents a dynamic map key whose value comes from a field sent in the request (for example, `result.values.{key_name}.value`). In requests, object and list-of-object fields automatically include their nested fields except those with `role: \"output\"`. To include a nested `output` field in a request, add an entry inside the outer mapping's path in the same request part (for example, `policies[].id` inside `policies`).",
+        "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field.",
       ),
-    field: fieldPath.describe("The field that the path maps to."),
+    field: fieldPath.describe("The field that this path maps to."),
     text: pathText.optional(),
     in: inRequest.optional(),
     commaSeparated: commaSeparated.optional(),
@@ -805,29 +775,29 @@ const unmapped = z
     path: z
       .string()
       .describe(
-        "The path to the property in the request or response (for example, `logGroups[].arn` or `result.id`). Use `[]` for every element of a list. A path extending another unmapped `object` or `list<object>` defines a member of that container (for example, `dataSources[].name` inside `dataSources`), and members may also map fields (for example, `Attributes.DelaySeconds` inside `Attributes`). A list of a non-object type (such as `list<string>`) supports only the element path `<container>[]` (for example, `QueueUrls[]`). In requests, every container with unmapped members must also be declared as its own entry, except for the whole-body path `$`. `$`, `$[]`, and `{field}` follow the same rules as in `Mapping.path`.",
+        "Path to the property in the request or response, using the same syntax as a mapping path. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.",
       ),
-    type: z.string().describe(`The type of the value. ${typeDescription}`),
+    type: z.string().describe("The type of the value."),
     text: pathText.optional(),
     values: someStrings
-      .describe("The values the provider accepts, when the type is `enum`.")
+      .describe("Allowed values when `type` is `enum`.")
       .optional(),
     omittedWhen: z
       .string()
       .describe(
-        "The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.",
+        "When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`.",
       )
       .optional(),
     required: z
       .literal(true)
       .describe(
-        "The provider rejects requests that omit this property. On a container with nested members, `required` applies only to the container itself, while each nested member's own `required` (or its mapped field's `required`) controls whether the container can omit that member. Valid only in `sends`. Mapped properties derive their requirement from the field's `required` entries instead.",
+        "The call rejects requests that omit this property. On a nested member, the parent object or list must include the member. Only used in `sends`.",
       )
       .optional(),
     const: z
       .union([z.string(), z.number(), z.boolean()])
       .describe(
-        "A fixed value sent in every request without caller input. Must match `type` and `values`. Valid only in `sends`, at the top level or as a direct property of a list element.",
+        "Fixed value sent in every request without caller input. Only used in `sends`.",
       )
       .optional(),
     in: inRequest.optional(),
@@ -836,7 +806,7 @@ const unmapped = z
   .meta({
     id: "unmapped",
     description:
-      "A path in a call's request or response that maps to no field.",
+      "A property in a call's request or response that doesn't map to a field.",
   });
 
 const answerUnmapped = unmapped
@@ -844,14 +814,12 @@ const answerUnmapped = unmapped
     in: inAnswer.optional(),
     sensitive: z
       .literal(true)
-      .describe(
-        "Marks the returned value as a secret. Valid only on calls listed in `otherCalls`. Secrets stored on the resource should be mapped to a field with `sensitive: true` instead.",
-      )
+      .describe("The value is a secret. Only used on calls in `otherCalls`.")
       .optional(),
   })
   .meta({
     id: "answerUnmapped",
-    description: "A path in a call's response that maps to no field.",
+    description: "A property in a call's response that doesn't map to a field.",
   });
 
 const call = withRules(
@@ -859,49 +827,45 @@ const call = withRules(
     name: z
       .string()
       .describe(
-        "The call's name in the provider's API model, such as `CreateQueue`. For REST APIs, the HTTP method and path, such as `GET /accounts/{account_id}/workers/scripts`.",
+        "The call's name in the provider's API model, such as `CreateQueue`. For REST APIs, use the HTTP method and path, such as `GET /accounts/{account_id}/workers/scripts`.",
       ),
     function: z
       .string()
       .regex(/^[a-z][A-Za-z0-9]*$/)
       .describe(
-        "The name of the function that calls a REST API's call, such as `getCustomDomain`. Every blueprint of a service that lists the call gives it the same name, and no other call of the service has the name.",
+        "Generated function name for a REST call, such as `getCustomDomain`. Must be unique within the service.",
       )
       .optional(),
     unlisted: z
       .literal(true)
-      .describe(
-        "The call is absent from the provider's API model (for example, an internal endpoint used by the provider's own CLI).",
-      )
+      .describe("The provider's API model doesn't list the call.")
       .optional(),
     sends: z
       .array(z.union([mapping, unmapped]))
-      .describe(
-        "The names in the call's request. Each one is a mapping or an unmapped name.",
-      ),
+      .describe("Properties sent in the call's request."),
     returns: z
       .array(z.union([answerMapping, answerUnmapped]))
-      .describe(
-        "The names in the call's response. Each one is a mapping or an unmapped name.",
-      ),
+      .describe("Properties returned in the call's response."),
     pages: z
       .string()
       .describe(
-        "The name in the request that takes the token for the next page.",
+        "Request property that accepts the pagination token for the next page.",
       )
       .optional(),
     omitted: choice({
-      kept: "The field keeps its value.",
-      removed: "The call removes the value.",
+      kept: "Omitted fields keep their current value.",
+      removed: "Omitted fields are cleared.",
     })
-      .describe("What the call does to a field that the request leaves out.")
+      .describe("What the call does to fields omitted from the request.")
       .optional(),
     notFound: withRules(
       z.strictObject({
-        error: errorRef.describe("The error that the call returns.").optional(),
+        error: errorRef
+          .describe("Error returned when the resource doesn't exist.")
+          .optional(),
         empty: z
           .string()
-          .describe("The name in the response whose value is an empty list.")
+          .describe("Response property that returns an empty list.")
           .optional(),
         succeeds: z.literal(true).describe("The call succeeds.").optional(),
         proof: proof.optional(),
@@ -911,7 +875,7 @@ const call = withRules(
       },
       [
         oneOfKeys(
-          "A `notFound` has exactly one of `error`, `empty` and `succeeds`.",
+          "`notFound` must set exactly one of `error`, `empty`, and `succeeds`.",
           ["error", "empty", "succeeds"],
         ),
       ],
@@ -919,12 +883,12 @@ const call = withRules(
     permission: z
       .string()
       .describe(
-        "The permissions that the caller needs for the call, such as `events:PutRule; iam:PassRole with RoleArn`.",
+        "Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`.",
       )
       .optional(),
     proof: proof
       .describe(
-        "The sources and tests that prove the call's `sends`, `returns`, `pages`, `omitted` and `permission`.",
+        "Sources and tests that prove this call's `sends`, `returns`, `pages`, `omitted`, and `permission`.",
       )
       .optional(),
     notes: z.array(note).describe("Other behaviours of the call.").optional(),
@@ -933,7 +897,7 @@ const call = withRules(
   [
     {
       description:
-        "A call has a `function` exactly when its name is a REST API's method and path.",
+        "REST calls (method and path) must set `function`, and non-REST calls cannot.",
       if: { properties: { name: { pattern: "^[A-Z]+ /" } } },
       then: { required: ["function"] },
       else: { not: { required: ["function"] } },
@@ -950,24 +914,24 @@ export const blueprint = z
       .string()
       .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
       .describe(
-        "The blueprint's semantic version. It changes when a fact in the blueprint changes.",
+        "Semantic version of the blueprint. Bumped whenever a recorded fact changes.",
       ),
     provider: z
       .string()
-      .describe("The name of the provider e.g. Cloudflare, AWS"),
-    service: z.string().describe("The name of service e.g. R2, Lambda."),
+      .describe("Provider name, such as `Cloudflare` or `AWS`."),
+    service: z.string().describe("Service name, such as `R2` or `Lambda`."),
     name: z
       .string()
       .describe("The resource's name in the provider's API model."),
-    title: z.string(),
+    title: z.string().describe("Human-readable name of the resource."),
     summary: z
       .string()
-      .describe("A short description of what the resource does."),
+      .describe("Short description of what the resource does."),
     identity: z.strictObject({
       key: z
         .union([fieldPath, nonEmpty(fieldPath)])
         .describe(
-          "The field or fields whose combined values are unique to one resource.",
+          "Field or fields whose combined values uniquely identify a resource.",
         ),
       reuseDelay: z
         .strictObject({
@@ -975,59 +939,59 @@ export const blueprint = z
             .number()
             .min(0)
             .describe(
-              "The number of seconds. 0 when the identifier can be used at once.",
+              "Delay in seconds, or `0` if the identifier can be reused immediately.",
             ),
           error: errorRef
             .describe(
-              "The error that the create operation returns during that time.",
+              "Error returned when creating a resource during the reuse delay.",
             )
             .optional(),
           proof: proof.optional(),
         })
         .describe(
-          "How long before you can create a resource with the same identifier",
+          "How long after deletion before the same identifier can be reused.",
         )
         .optional(),
-      notes: z.array(note).describe("Other behaviours of the identity."),
+      notes: z
+        .array(note)
+        .describe("Other behaviours of the resource's identity."),
     }),
     related: z
       .array(
         z.strictObject({
-          id: resourceId.describe("The `id` of the other resource."),
+          id: resourceId.describe("The `id` of the related resource."),
           name: z
             .string()
-            .describe("The provider's name for the other resource."),
+            .describe("The provider's name for the related resource."),
         }),
       )
-      .describe(
-        "The other resources that a field of this resource references.",
-      ),
+      .describe("Other resources referenced by fields of this resource."),
     fields: z
       .array(field)
-      .describe("Every value that the provider stores on the resource."),
+      .describe("Properties stored on the resource by the provider."),
     calls: z
       .array(call)
-      .describe(
-        "The API calls to create, read, change or delete the resource.",
-      ),
-    operations: z.array(operation),
+      .describe("API calls used to manage or interact with the resource."),
+    operations: z
+      .array(operation)
+      .describe("Lifecycle operations for the resource."),
     otherCalls: z
       .array(
         z.strictObject({
-          call: z.string().describe("The name of a call in `calls`."),
-          description: z
-            .string()
-            .describe(
-              "Purpose of the call (for example, generating short-lived credentials to push images to a registry).",
-            ),
+          call: z.string().describe("Name of a call in `calls`."),
+          description: z.string().describe("What the call is for."),
         }),
       )
       .describe(
-        "Non-lifecycle calls in `calls` associated with the resource that are not steps of any operation (for example, generating short-lived credentials). These calls do not persist resource state, cannot appear in any field's `createCall`, `changeCall`, `unsetCall`, or `readCall`, and cannot map fields in `returns`. Returned secrets use unmapped entries with `sensitive: true`, and `sends` may map the fields that identify the resource.",
+        "Calls in `calls` outside `operations`, such as generating short-lived credentials.",
       )
       .optional(),
-    errors: z.array(error),
-    limits: z.array(limit),
+    errors: z
+      .array(error)
+      .describe("Errors the provider can return for this resource's calls."),
+    limits: z
+      .array(limit)
+      .describe("Provider limits that apply to the resource or its calls."),
   })
   .meta({
     title: "Blueprint",
