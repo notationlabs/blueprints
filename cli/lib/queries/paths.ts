@@ -17,8 +17,8 @@ export function objectDepth(type: string): number | undefined {
 }
 
 /**
- * The entry type of a list of a type without members, such as `string` in
- * `list<string>`, or undefined for another type.
+ * Returns the element type for a list of non-object values (such as `"string"`
+ * for `"list<string>"`), or `undefined` for object lists and non-list types.
  */
 export function scalarEntry(type: string): string | undefined {
   const entry = /^list<\s*([a-z]+)\s*>$/.exec(type.trim())?.[1];

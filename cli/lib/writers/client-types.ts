@@ -25,8 +25,8 @@ import { isInside, objectDepth } from "../queries/paths.ts";
  * has `required`. In a response, a member is optional when the
  * read can leave the field out, as `readMayOmit` says.
  *
- * A request's `members` are the paths of the fields that its call's `sends`
- * name inside a field that they send, such as `policies[].id`.
+ * For requests, `members` lists nested field paths (such as `policies[].id`)
+ * that are explicitly listed in `sends` inside a parent mapped field.
  */
 type Mode = (
   | { kind: "resource" }
@@ -34,13 +34,9 @@ type Mode = (
   | { kind: "response"; call: string }
 ) & { timestamp: TimestampType };
 
-/**
- * The TypeScript type of a `timestamp`. An AWS SDK takes and returns a
- * timestamp as a `Date`. A Cloudflare call sends and answers JSON, in which a
- * timestamp is a string, and the client passes the JSON as it is, so a
- * timestamp stays the string that Cloudflare sends, such as
- * `2024-05-01T12:00:00.123456Z`, which a `Date` would cut to milliseconds.
- */
+// AWS SDKs use `Date` for timestamps. Cloudflare clients pass JSON strings
+// through unchanged so sub-millisecond precision (for example,
+// `2024-05-01T12:00:00.123456Z`) is not truncated to milliseconds by `Date`.
 type TimestampType = "Date" | "string";
 
 const timestampOf = (blueprint: Blueprint): TimestampType =>
@@ -57,10 +53,9 @@ const modeOf = (
   return { kind, call: call.name, members, timestamp };
 };
 
-// The names of a call's `sends` that map a field inside the field of another
-// name that the call sends, such as `policies[].id` inside `policies`. The
-// request's type has each of them in the value of the outer name, so they
-// aren't placed in it on their own.
+// Returns `sends` mappings for nested fields that are already covered by a
+// parent mapped field (for example, `policies[].id` inside `policies`). These
+// are rendered inside the parent object type rather than as separate entries.
 function fieldMembers(call: Call): Mapping[] {
   return call.sends.filter((send): send is Mapping =>
     call.sends.some(
@@ -179,10 +174,9 @@ function sendIsOptional(
   return isOptional(field, nested, mode);
 }
 
-// The fields of an object type. A response has only the fields that its call
-// returns, which are the fields whose `readCall` names the call. A request
-// leaves out a field that only the provider sets, unless the call's `sends`
-// name it.
+// Renders an object type from blueprint fields. Responses include only fields
+// whose `readCall` includes the call. Requests omit `output` fields unless
+// they are explicitly listed in `sends`.
 function objectType(
   fields: Field[],
   prefix: string,
@@ -234,7 +228,7 @@ function typeOf(
   if (type === "timestamp") return mode.timestamp;
   if (type === "boolean") return "boolean";
   if (NUMBERS.has(type)) return "number";
-  // The AWS SDKs take and return a blob as bytes.
+  // Both AWS SDK blobs and REST binary payloads map to Uint8Array.
   if (type === "binary") return "Uint8Array";
   if (type === "json") return "unknown";
   throw new Error(`no TypeScript type for the blueprint type ${type}`);
@@ -257,11 +251,11 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
   return `{ ${members.join(" ")} }`;
 }
 
-// A tree of the names in a request or response. A leaf holds a type. An
-// object or a list is optional when `optional` says so. Else, in a request,
-// an object is optional when each of its members is, and in a response it is
-// required. `implicit` marks an object or list that a member's path made, and
-// that the container's own name hasn't been merged into.
+// Tree representation of a request or response type. Leaves store rendered
+// TypeScript types. When `optional` is unset on a container, request objects
+// default to optional if all of their members are optional, while response
+// objects default to required. `implicit` marks a container created from a
+// nested member path before its explicit container entry has been merged in.
 type Node =
   | { kind: "leaf"; type: string; optional: boolean }
   | {
@@ -273,7 +267,7 @@ type Node =
   | { kind: "list"; entry: Node; optional?: boolean; implicit?: boolean }
   | { kind: "map"; entry: Node; optional?: boolean; implicit?: boolean };
 
-// A step into the entries of a list, `[]`, or of a map, `{}`.
+// Path container step corresponding to `[]` ("list") or `{}` ("map").
 type Step = "list" | "map";
 
 function render(node: Node, mode: Mode): string {
@@ -295,16 +289,15 @@ function isOptionalNode(node: Node, mode: Mode): boolean {
   return [...node.members.values()].every((m) => isOptionalNode(m, mode));
 }
 
-// The segments of a path, such as `result`, `values{}` and `value` for
-// `result.values.{key_name}.value`, where `{}` steps into the entries of a
-// map, as `[]` steps into those of a list.
+// Splits a path into dot-separated segments, rewriting dynamic map segments
+// such as `.{key_name}` into `{}` on the preceding segment (for example,
+// `result.values.{key_name}.value` -> `["result", "values{}", "value"]`).
 const segmentsOf = (path: string) =>
   path.replace(/\.\{[^}]*\}/g, "{}").split(".");
 
-// Puts a leaf at a path such as `result.domains[].domain` in the tree.
-// `optional` gives, for some segments of the path before the last, whether
-// the object or list at that segment is optional. A segment `{field}` makes
-// the object before it a map, whose entries are keyed by the field's values.
+// Inserts `leaf` into `root` at `path` (such as `result.domains[].domain`).
+// `optional` overrides whether intermediate containers along `path` are
+// optional. Dynamic `{field}` segments turn the preceding container into a map.
 function insert(
   root: Node & { kind: "object" },
   path: string,
@@ -329,8 +322,8 @@ function insert(
     if (i === segments.length - 1) {
       const placed = node.members.get(name);
       const made = wrap(leaf, into);
-      // A leaf at a path such as `urls[]` makes the list that it is the entry
-      // of, as a member's path makes its container.
+      // A leaf ending in `[]` or `{}` (such as `urls[]`) implicitly creates its
+      // enclosing list or map so an explicit container entry can merge with it.
       if (
         made.kind !== "object" &&
         made.kind !== "leaf" &&
@@ -338,9 +331,9 @@ function insert(
       ) {
         made.implicit = true;
       }
-      // The container that a member made has the member, and the
-      // container's own name only sets whether it is optional. Either can be
-      // placed first, and the container's name can be placed once.
+      // Merge an implicit container (created by nested members) with its
+      // explicit container declaration regardless of declaration order. Only
+      // one explicit declaration is allowed, and it controls `optional`.
       if (
         placed &&
         placed.kind !== "leaf" &&
@@ -383,8 +376,9 @@ const wrap = (leaf: Node, steps: Step[]): Node => {
   return step ? { kind: step, entry: wrap(leaf, rest) } : leaf;
 };
 
-// Whether two nodes are objects, or lists or maps of the same depth of
-// objects or of leaves.
+// Returns true if two container nodes have the same nesting of lists/maps
+// around either objects or leaves (so an implicit container can merge with its
+// explicit declaration).
 function sameShape(a: Node, b: Node, inList = false): boolean {
   if (a.kind === "list" && b.kind === "list") {
     return sameShape(a.entry, b.entry, true);
@@ -400,11 +394,11 @@ function sameShape(a: Node, b: Node, inList = false): boolean {
 const hasMembers = (name: { path: string }, names: { path: string }[]) =>
   names.some((other) => isInside(other.path, name.path));
 
-// The node of an unmapped name whose members other names give: an empty
-// object, in as many lists as its type has, or, for a list of a scalar such
-// as `list<string>`, a list of a leaf, whose entry the member `urls[]` gives
-// in place of this one. `throwOnMemberProblems` has refused a type without
-// members.
+// Builds a container node for an unmapped entry whose nested members are
+// declared separately. Object types produce nested lists around an empty
+// object, while scalar lists (such as `list<string>`) produce a list around a
+// placeholder leaf that the `<container>[]` entry replaces. Assumes
+// `throwOnMemberProblems` has already rejected non-container types.
 function containerOf(send: Unmapped, type: string, optional: boolean): Node {
   const depth = objectDepth(send.type);
   const node =
@@ -437,8 +431,8 @@ const nodeOf = (
     ? containerOf(name, type, optional)
     : { kind: "leaf", type, optional };
 
-// An unmapped enum with values, or a list or map of one, takes only those
-// values.
+// Renders an unmapped type, substituting literal union members when `enum`
+// values are specified (including inside lists and maps).
 function unmappedType(
   type: string,
   literals: readonly string[] | undefined,
@@ -534,9 +528,8 @@ function requestOptional(
   });
 }
 
-// Throws the first problem with the members of unmapped names in a call's
-// `sends` or `returns`, or with the call's other names, which `pok check`
-// reports too.
+// Throws on the first member or call-structure violation (matching the rules
+// enforced by `pok check`).
 function throwOnMemberProblems(
   blueprint: Blueprint,
   call: Call,
@@ -549,32 +542,31 @@ function throwOnMemberProblems(
   if (problem) throw new Error(`${call.name} ${problem}`);
 }
 
-// Whether a name of a call's sends or returns is the binary whole body, `$`.
 const isBinaryBody = (
   blueprint: Blueprint,
   name: Mapping | Unmapped,
 ): boolean => name.path === "$" && blueprintType(blueprint, name) === "binary";
 
-// The blueprint type of a name of a call's sends or returns.
 const blueprintType = (blueprint: Blueprint, name: Mapping | Unmapped) =>
   "field" in name
     ? nestedFields(blueprint.fields).find((f) => f.path === name.field)?.field
         .type
     : name.type;
 
-// The input's path of a name of a REST call's request: `$`, the whole body,
-// is the member `body`, and the entry at a position of a list, such as
-// `ids[0]`, is any entry, as in an AWS SDK call's input.
+// Normalizes a REST `sends` path into the generated input property path,
+// mapping the whole-body `$` to `body` and indexed positions (such as `ids[0]`)
+// to generic list elements (`ids[]`).
 const inputPath = (path: string) =>
   path.replace(/^\$/, "body").replace(/\[\d+\]/g, "[]");
 
-/**
- * The values that a REST call's request sends without its input, as `const`
- * says: the names of each place, and the members of each entry of each list,
- * such as `base64` of `$[].base64`, by the input's member for the list.
- */
+/** Fixed `const` values injected into a REST request without caller input. */
 export type Consts = {
+  /** Top-level `[name, serializedValue]` pairs grouped by request place. */
   names: Map<RequestPlace, [string, string][]>;
+  /**
+   * List-element `[member, serializedValue]` pairs grouped by input list name
+   * (for example, `base64` from `$[].base64`).
+   */
   entries: Map<string, [string, string][]>;
 };
 
@@ -604,25 +596,21 @@ const sourceOf = (send: Mapping | Unmapped) =>
   "field" in send ? `field ${send.field}` : `unmapped ${send.type}`;
 
 /**
- * The request of a REST call: the places of each member of the input, the
- * values that it sends without the input, how it sends `$`, the whole body,
- * the members that are sent as JSON text, and the input's type. A call can
- * send one name in two places, such as `zone_id` in the path and in the
- * body, when both places send the same field. The input then has one member, which goes to both places. Throws
- * when a call sends the same name in two places for different values.
+ * Builds the generated input type and request-encoding metadata for a REST
+ * call.
  *
- * The input's member for `$` is `body`, which is required. A binary `$` is
- * sent as raw bytes, and any other as the JSON body. A binary part takes a
- * `Blob` too, such as a `File` with its name and type.
+ * A parameter name may appear in multiple request places (for example,
+ * `zone_id` in both `path` and `body`) only when every place maps the same
+ * field or unmapped type; otherwise this function throws.
  *
- * A member that is a `json` value is sent as its JSON text outside the body,
- * in `encoded`, because the transport sends a string in a part, a query, a
- * header or a path as it is, and a string value must go as `"hello"`. The
- * body is JSON, which encodes the value already.
+ * Whole-body `$` entries map to a required `body` input property (`whole: "raw"`
+ * for binary bodies, `"json"` otherwise). Binary multipart parts accept
+ * `Uint8Array | Blob`.
  *
- * A query list with `commaSeparated` is in `commaSeparated`, which the
- * transport sends as one comma-separated value rather than a parameter for
- * each entry.
+ * `json`-typed parameters sent outside the JSON body are added to `encoded` so
+ * the generated client serializes them with `JSON.stringify` (ensuring strings
+ * are quoted as JSON text). Query list parameters marked `commaSeparated` are
+ * added to `commaSeparated`.
  */
 export function requestOf(
   blueprint: Blueprint,
@@ -709,8 +697,8 @@ export function requestOf(
       : ("json" as const);
   if (whole) {
     places.delete("body");
-    // The whole body is always sent, also when each of its entries' members
-    // is optional.
+    // Whole-body requests always require `body`, even when all element fields
+    // are optional.
     const body = root.members.get("body");
     if (body && body.kind !== "leaf") body.optional = false;
   }
@@ -761,14 +749,14 @@ export function sdkRequestOf(
 }
 
 /**
- * The top-level members of an AWS SDK call's input that map a field with
- * `requiredWhen` and that the call's request can leave out. The SDK's types
- * can't say that a member is required only under a condition, so they may
- * require it of every request. The SDK's input types let a required member
- * be `undefined`, and the SDK sends a request without the members that are
- * `undefined`, so the client can set these members to `undefined` before the
- * caller's input and keep the rest of the input checked against the SDK's
- * type.
+ * Returns the top-level AWS SDK input property names that map to an optional
+ * field with `requiredWhen`.
+ *
+ * AWS SDK command types cannot express conditional requirements and may mark
+ * these properties as required, while still allowing `undefined` values (which
+ * the SDK omits during serialization). Pre-populating these keys with
+ * `undefined` before spreading caller input satisfies the SDK type while
+ * keeping the remaining properties type-checked.
  */
 export function conditionalMembers(blueprint: Blueprint, call: Call) {
   const mode = modeOf(blueprint, "request", call);
@@ -828,17 +816,17 @@ export function responseOf(
   return render({ kind: "object", members: new Map(kept) }, mode);
 }
 
-// The type of a header's value as `answerMethod` reads it.
+// Narrows a rendered TypeScript type to the header parser kind accepted by `answerMethod`.
 const headerType = (type: string) =>
   type === "boolean" ? "boolean" : type === "number" ? "number" : "string";
 
 /**
- * The output of a REST call whose response is `$`, the whole answer as
- * bytes: its type, `{ body: Uint8Array; ...headers }`, and the type that
- * each header in its response is read as, by the header's name. A header is
- * optional when the read can leave its field out, or, for a header that maps
- * no field, when it has `omittedWhen`. Undefined for a call whose response
- * isn't `$`.
+ * Builds the output type and header parser map for a REST call that returns a
+ * raw binary body (`$`), or returns `undefined` for JSON responses.
+ *
+ * The output type has the shape `{ body: Uint8Array; ...headers }`. A header
+ * property is optional when its mapped field may be omitted on read, or when an
+ * unmapped header specifies `omittedWhen`.
  */
 export function answerOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
   if (!call.returns.some((ret) => isBinaryBody(blueprint, ret))) {

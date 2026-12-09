@@ -19,8 +19,8 @@ export const uniqueNames: Check = ({ blueprint, fields }) => [
   ),
 ];
 
-// `after` names calls, so a call can be a step of an operation only once,
-// including as one of a step's calls.
+// Step `after` entries reference calls by name, so a call can appear in an
+// operation only once, even when a step lists multiple alternative calls.
 export const uniqueSteps: Check = ({ blueprint }) =>
   blueprint.operations.flatMap((op) =>
     repeats(op.steps.flatMap(callsOfStep)).map(

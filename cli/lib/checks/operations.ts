@@ -15,7 +15,8 @@ export const afterNamesSteps: Check = ({ blueprint }) =>
     );
   });
 
-// Each call of a step comes after the step's `after`.
+// Detects dependency cycles in an operation's step `after` ordering. When a
+// step lists multiple alternative calls, each alternative depends on `after`.
 export const stepsAreOrdered: Check = ({ blueprint }) =>
   blueprint.operations.flatMap((op) => {
     const cycle = findCycle(

@@ -41,33 +41,37 @@ type Scalar = string | number | boolean;
 export interface CallRequest {
   path?: Record<string, Scalar | undefined>;
   /**
-   * The query's parameters. A list repeats its parameter for each entry, such
-   * as `scopes=a&scopes=b`, unless `commaSeparated` names it. An empty list
-   * sends no parameter.
+   * Query string parameters. Array values repeat the parameter for each element
+   * (for example, `scopes=a&scopes=b`), unless the parameter name is listed in
+   * `commaSeparated`. Empty arrays are omitted from the query string.
    */
   query?: Record<string, Scalar | readonly Scalar[] | undefined>;
   /**
-   * The lists of `query` that are sent as one parameter whose value is the
-   * entries separated by commas, such as `scopes=a,b`. An entry of such a
-   * list can't have a comma.
+   * Names of array parameters in `query` to join with commas into a single
+   * parameter (for example, `scopes=a,b`). Elements in these arrays must not
+   * contain commas.
    */
   commaSeparated?: readonly string[];
   header?: Record<string, Scalar | undefined>;
   /**
-   * The parts of a multipart body, sent in place of `body`. A `Uint8Array` or
-   * `Blob` is sent as a file, a `File` with its name and type. A string is
-   * sent as it is, a number or boolean as text, and any other value as JSON.
-   * A part whose value is undefined isn't sent.
+   * Fields for a multipart form-data body, used instead of `body`. `Uint8Array`
+   * and `Blob` values are appended as files, and `File` values keep their
+   * filename and MIME type. Strings are sent unchanged, numbers and booleans
+   * are converted to strings, and all other values are serialized as JSON.
+   * Entries with `undefined` values are skipped.
    */
   part?: Record<string, unknown>;
-  /** Sent as JSON. A `Uint8Array` in it is sent as a base64 string. */
+  /**
+   * Request body serialized as JSON. Any `Uint8Array` values inside it are
+   * encoded as base64 strings.
+   */
   body?: unknown;
   /**
-   * Sent as it is, in place of `body`. The `Content-Type` comes from `header`,
-   * or from fetch for a `FormData` or `Blob`, and is
-   * `application/octet-stream` for bytes. It can't be a stream, because a
-   * stream can be sent only once, and the call sends the request again after
-   * a 429.
+   * Raw request body sent unchanged instead of `body`. Uses the `Content-Type`
+   * from `header` if provided, defaults to `application/octet-stream` for
+   * `ArrayBuffer` and typed-array views, and otherwise lets `fetch` set it (for
+   * example, for `FormData` or `Blob`). Streams are disallowed because requests
+   * may be retried after a 429 response.
    */
   raw?: Exclude<BodyInit, ReadableStream>;
 }
@@ -251,9 +255,9 @@ export class CloudflareQuotaExceededError extends CloudflareError {
 }
 
 /**
- * An answer that matched a blueprint error of kind `invalid input`, or a call
- * whose path values or comma-separated query lists can't be sent, which
- * throws before the request.
+ * Error thrown when a response matches a blueprint error of kind
+ * `invalid input`, or before sending the request when a path parameter or
+ * comma-separated query value is invalid.
  */
 export class CloudflareInvalidInputError extends CloudflareError {
   override name = "CloudflareInvalidInputError";
@@ -358,9 +362,10 @@ function url(name: string, request: CallRequest, options: CallOptions) {
     }
     return encodeURIComponent(text);
   });
-  // Each value is percent-encoded. The commas between the entries of a
-  // comma-separated list are not, because the API splits the value at them.
-  // A comma inside an entry would split the entry too, so it is refused.
+  // Each value is percent-encoded, while the commas separating elements of a
+  // comma-separated list are left literal because the API splits on them.
+  // Entries containing commas would be split unexpectedly, so they are rejected
+  // before sending.
   const query: string[] = [];
   for (const [param, value] of Object.entries(request.query ?? {})) {
     if (value === undefined) continue;
@@ -388,9 +393,10 @@ function url(name: string, request: CallRequest, options: CallOptions) {
   return { method: parts[1]!, template, path, href };
 }
 
-// The caller's headers replace the defaults. Header names ignore case, so a
-// caller's `content-type` replaces the default `Content-Type`. fetch gives a
-// multipart body its own, with the boundary between its parts.
+// Caller headers override the defaults. Because `Headers` matches names
+// case-insensitively, a caller's `content-type` replaces the default
+// `Content-Type`. Multipart bodies omit `Content-Type` so `fetch` generates it
+// with the multipart boundary.
 function headers(request: CallRequest, token: string | undefined) {
   const result = new Headers();
   if (token) result.set("Authorization", `Bearer ${token}`);
@@ -407,9 +413,8 @@ function headers(request: CallRequest, token: string | undefined) {
   return result;
 }
 
-// The base64 text of `bytes`. `btoa` takes a string of one character per
-// byte, which is built in chunks, because a spread of a large array passes
-// too many arguments.
+// Converts `bytes` to base64 in 32 KiB chunks because spreading a large
+// `Uint8Array` into `String.fromCharCode` can overflow the call stack.
 function base64(bytes: Uint8Array) {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x8000) {
@@ -418,21 +423,21 @@ function base64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-// A JSON body, with each Uint8Array in it as base64, as AWS's JSON protocol
-// sends a blob.
+// Serializes a JSON body with `Uint8Array` values encoded as base64, matching
+// how binary fields are transmitted in JSON payloads.
 const json = (body: unknown) =>
   JSON.stringify(body, (_, value) =>
     value instanceof Uint8Array ? base64(value) : value,
   );
 
-// The multipart body of `parts`.
 function formData(parts: Record<string, unknown>) {
   const form = new FormData();
   for (const [name, value] of Object.entries(parts)) {
     if (value === undefined) continue;
     if (value instanceof Blob) form.append(name, value);
     else if (value instanceof Uint8Array) {
-      // A copy, whose buffer TypeScript knows is not shared, as Blob needs.
+      // Copy into a fresh Uint8Array so TypeScript narrows its buffer to
+      // ArrayBuffer (not SharedArrayBuffer) for Blob.
       form.append(name, new Blob([value.slice()]));
     } else if (typeof value === "string") form.append(name, value);
     else if (typeof value === "number" || typeof value === "boolean") {
@@ -442,8 +447,8 @@ function formData(parts: Record<string, unknown>) {
   return form;
 }
 
-// The body of a request. A multipart body is made for each try, so that the
-// request can be sent again after a 429.
+// Builds a fresh request body for each attempt so multipart FormData bodies
+// can be retried after a 429 response.
 function bodyOf(request: CallRequest): BodyInit | undefined {
   if (request.raw !== undefined) return request.raw;
   if (request.part !== undefined) return formData(request.part);
@@ -514,29 +519,26 @@ async function send(
   }
 }
 
-/** Cloudflare's answer to a call, as {@link exchange} gives it. */
+/** Raw HTTP response returned by {@link exchange}. */
 export interface Exchange {
   status: number;
   headers: Headers;
-  /** The whole body of the answer. */
   bytes: Uint8Array;
 }
 
-/** The options of {@link exchange}. */
 export interface ExchangeOptions extends CallOptions {
   /**
-   * What a successful answer's body is. `json`, by default, is Cloudflare's
-   * JSON envelope, and an answer whose `success` is false fails. `bytes` is
-   * any bytes, such as a stored value, which aren't read, so a value whose
-   * text is `{"success":false}` doesn't fail. A failed answer is read as JSON
-   * in both cases.
+   * How to interpret a 2xx response body. Defaults to `"json"`, which parses
+   * Cloudflare's JSON envelope and throws if `success` is `false`. Set to
+   * `"bytes"` to return raw bytes without parsing JSON (so a stored value
+   * containing `{"success":false}` is not treated as an error). Non-2xx
+   * responses are always parsed as JSON errors.
    */
   answer?: "json" | "bytes";
 }
 
 const decoder = new TextDecoder();
 
-// The JSON of an answer's body, or its text when it isn't JSON.
 function parse(bytes: Uint8Array): unknown {
   const text = decoder.decode(bytes);
   try {
@@ -547,9 +549,10 @@ function parse(bytes: Uint8Array): unknown {
 }
 
 /**
- * Makes a call to Cloudflare's API, as {@link call} does, and returns the
- * status, headers and bytes of the answer. It fails as `call` does, except
- * that with `answer: "bytes"` a 2xx answer always succeeds.
+ * Sends a request to Cloudflare's API like {@link call} and returns the HTTP
+ * status, headers, and raw body bytes. Error handling matches {@link call},
+ * except that when `options.answer` is `"bytes"`, any 2xx response succeeds
+ * without checking for a JSON error envelope.
  */
 export async function exchange(
   name: string,
@@ -605,10 +608,10 @@ export async function exchange(
  * {@link CloudflareNetworkError} when a request fails before the answer
  * arrives, and a {@link CloudflareTimeoutError} when a request takes longer
  * than `requestTimeout`. In both cases the request may have reached
- * Cloudflare. Throws a {@link CloudflareInvalidInputError} before the request
- * when a path value is missing, empty, `.` or `..`, or an entry of a
- * comma-separated query list has a comma, and a
- * {@link CloudflarePermissionError} when there is no token. When
+ * Cloudflare. Throws a {@link CloudflareInvalidInputError} before sending the
+ * request when a path parameter is missing, empty, `.`, or `..`, or when an
+ * element of a comma-separated query parameter contains a comma. Throws a
+ * {@link CloudflarePermissionError} when no API token is configured. When
  * `abortSignal` aborts, it throws a {@link CloudflareCancelledError}, with the
  * signal's reason as its `cause`.
  *

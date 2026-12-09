@@ -111,9 +111,8 @@ export const unmappedMembersFit: Check = ({ blueprint }) =>
     ),
   );
 
-// A field whose `required` names a call is required in the call's request, so
-// an unmapped container in the call's `sends` that the field is mapped inside
-// can't be left out either. The container says so with its own `required`.
+// Verifies that when a mapped field is required for a call and sits inside an
+// unmapped container in `sends`, that container is also marked `required: true`.
 export const containerAgreesWithMembers: Check = ({ blueprint }) => {
   const fields = new Map(
     nestedFields(blueprint.fields).map(({ path, field }) => [path, field]),
@@ -139,9 +138,8 @@ export const containerAgreesWithMembers: Check = ({ blueprint }) => {
   );
 };
 
-// A call's whole body, headers in its response, multipart body, list with
-// one resource in each entry, consts and map segments fit, as `callProblems`
-// says. The client generator throws for the same problems.
+// Reports call-level payload and mapping errors via `callProblems`. The client
+// generator enforces the same rules and throws on the first violation.
 export const callNamesFit: Check = ({ blueprint }) =>
   blueprint.calls.flatMap((call) =>
     callProblems(blueprint, call).map(

@@ -10,11 +10,10 @@ import {
   servicePath,
 } from "../files/services.ts";
 
-// `unlisted` names the calls with `unlisted`, which the blueprint says the
-// provider's model doesn't list.
 export type BlueprintCalls = {
   id: string;
   operations: string[];
+  /** Call names marked `unlisted` because they are absent from the provider's API model. */
   unlisted: string[];
 };
 
@@ -77,10 +76,13 @@ async function serviceCoverage(
   };
 }
 
-// Each operation is accounted for by a blueprint's calls or by the service's
-// exclusions. Each called or excluded operation must be in the provider's
-// model, unless it is a call with `unlisted`, which must not be. An operation
-// can be excluded only once and only when no blueprint calls it.
+/**
+ * Computes coverage for a service by matching provider API operations against
+ * blueprint calls and service exclusions. Reports problems when a call or
+ * exclusion is missing from the provider model (unless marked `unlisted`), when
+ * an `unlisted` call is present in the model, or when an operation is excluded
+ * more than once or also called by a blueprint.
+ */
 export function account(
   operations: string[],
   blueprints: BlueprintCalls[],

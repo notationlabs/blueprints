@@ -15,8 +15,8 @@ import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
 
-// The calls of a store of values, each of which is keyed by its account,
-// namespace and key name, as a Workers KV value is.
+// Fixture for a key-value store modeled after Workers KV (keyed by account,
+// namespace, and key).
 const VALUE = "/accounts/{account_id}/ns/{namespace_id}/values/{key_name}";
 const BULK = "/accounts/{account_id}/ns/{namespace_id}/bulk";
 const SERVICE = "blueprints/cloudflare/fixture.ts";
@@ -46,7 +46,7 @@ const store = (calls: Call[], parts: Partial<Blueprint> = {}) =>
     ...parts,
   });
 
-// The problems that `pok check` and the client generator find in `calls`.
+// Runs both `pok check` rules and client generation to collect validation errors.
 async function problems(calls: Call[], parts: Partial<Blueprint> = {}) {
   const b = store(calls, parts);
   const subject = toSubject(file(b));
@@ -60,7 +60,7 @@ async function problems(calls: Call[], parts: Partial<Blueprint> = {}) {
   };
 }
 
-// The client of `calls`, with each run of white space as one space.
+// Generates the Cloudflare client source with whitespace collapsed for assertion matching.
 async function source(calls: Call[], parts: Partial<Blueprint> = {}) {
   const b = store(calls, parts);
   const subject = toSubject(file(b));
@@ -199,7 +199,7 @@ test("a call with parts has a method, whose binary parts take a Blob too, and is
   ]);
 });
 
-// A bulk write: each entry of the body is one value.
+// Bulk write where each array element in the body represents a resource.
 const bulk = (extra: (Mapping | Unmapped)[] = []) =>
   call(`PUT ${BULK}`, {
     function: "putValues",
@@ -375,7 +375,7 @@ test("$, {field} and in are refused in an AWS SDK call", async () => {
   ]);
 });
 
-// The fields of a store whose values have metadata, which is any JSON value.
+// Fields for a key-value store with arbitrary JSON metadata.
 const withMetadata = {
   fields: [
     field("account_id"),

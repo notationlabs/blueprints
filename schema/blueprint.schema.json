@@ -116,13 +116,13 @@
           },
           "description": {
             "type": "string",
-            "description": "What a program makes the call for, such as making short-lived credentials to push images to a registry."
+            "description": "Purpose of the call (for example, generating short-lived credentials to push images to a registry)."
           }
         },
         "required": ["call", "description"],
         "additionalProperties": false
       },
-      "description": "The calls in `calls` that a program makes about the resource and that are not steps of its operations, such as a call that makes credentials for it. Such a call stores nothing, no field's `createCall`, `changeCall`, `unsetCall` or `readCall` names it, and its returns map no field. A secret that it returns is an unmapped name with `sensitive`. Its `sends` may map the fields that address the resource."
+      "description": "Non-lifecycle calls in `calls` associated with the resource that are not steps of any operation (for example, generating short-lived credentials). These calls do not persist resource state, cannot appear in any field's `createCall`, `changeCall`, `unsetCall`, or `readCall`, and cannot map fields in `returns`. Returned secrets use unmapped entries with `sensitive: true`, and `sends` may map the fields that identify the resource."
     },
     "errors": { "type": "array", "items": { "$ref": "#/$defs/error" } },
     "limits": { "type": "array", "items": { "$ref": "#/$defs/limit" } }
@@ -380,7 +380,7 @@
         "type": {
           "type": "string",
           "pattern": "^(string|integer|long|number|boolean|enum|timestamp|object|binary|json|list<(string|integer|long|number|boolean|enum|timestamp|object|binary|json)>|map<string, (string|integer|long|number|boolean|enum|timestamp|object|binary|json)>)$",
-          "description": "The type of the field's value. `integer` and `long` are whole numbers, and `number` is a number that can have a fraction, such as `1.5`. `timestamp` is a point in time, which an AWS SDK takes and returns as a `Date` and a REST API sends as a string, such as `2024-05-01T12:00:00Z`. `json` is any JSON value, which is sent as its JSON text in a part, a query, a header or a path, so that a string goes as `\"hello\"`."
+          "description": "The type of the field's value. `integer` and `long` are whole numbers, while `number` allows fractions (such as `1.5`). `timestamp` represents a point in time, typed as `Date` in AWS SDK calls and as a string (such as `2024-05-01T12:00:00Z`) in REST API calls. `json` represents any JSON value. Outside a JSON body (in a multipart part, query, header, or path), it is encoded as JSON text so strings are quoted (for example, `\"hello\"`)."
         },
         "fields": {
           "type": "array",
@@ -478,7 +478,7 @@
             "properties": {
               "call": {
                 "type": "string",
-                "description": "The call that refuses the request. Its `sends` map the field, a field that the field is inside, or a field inside the field. When its `sends` list the unmapped object that the field is mapped inside, that object has `required` too."
+                "description": "The call that rejects requests omitting this field. Its `sends` must map this field, an enclosing field, or a nested field. If this field is mapped inside an unmapped container listed in `sends`, that container must also set `required: true`."
               },
               "error": {
                 "description": "The error that the call returns when the request leaves out the field.",
@@ -813,7 +813,7 @@
         "unlisted": {
           "type": "boolean",
           "const": true,
-          "description": "The provider's API model doesn't list the call, such as a call that the provider's own tools make."
+          "description": "The call is absent from the provider's API model (for example, an internal endpoint used by the provider's own CLI)."
         },
         "sends": {
           "type": "array",
@@ -916,7 +916,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `$` is the whole body, and `$[]` steps into a body that is a list: `$` with a `binary` field is the body as raw bytes, and `$[].key` is the `key` of each entry of the body. `$` is only on its own or followed by `[`. In a response, `[]` means every entry of a list, each of which is one resource. In a request, `[]` on a name that maps a field also means that each entry of the list is one resource, so the request carries many resources: `$[].key` sends the key of each. A call's names that map a field with `[]` share one list. `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`. A segment `{field}`, such as `result.values.{key_name}.value`, is the entry of a map whose key is the value of `field`, which the call sends; only a REST call's response has it. In a request, a field that is an object or a list of objects is sent with the fields inside it, except for those with the role `output`. When a call does send such a field, its `sends` list it as a name inside the name of the outer field. That name maps the field at the same place inside the outer field, in the same part of the request, as `policies[].id` maps the field `policies[].id` inside `policies`."
+          "description": "The path to the property in the request or response (for example, `logGroups[].arn` or `result.id`). Use `$` for the whole body, or `$[]` when the body is a list (for example, `$` with a `binary` field for raw bytes, or `$[].key` for each element's `key`). `$` may only appear alone or followed by `[`. In responses, `[]` represents every resource element in a list. In requests, `[]` on a field mapping indicates a batch list where each element represents a resource, and all such mappings in the call must use the same list path. Use `[n]` for a specific list index (for example, `logGroupIdentifiers[0]`). In REST responses, `{field}` represents a dynamic map key whose value comes from a field sent in the request (for example, `result.values.{key_name}.value`). In requests, object and list-of-object fields automatically include their nested fields except those with `role: \"output\"`. To include a nested `output` field in a request, add an entry inside the outer mapping's path in the same request part (for example, `policies[].id` inside `policies`)."
         },
         "field": {
           "description": "The field that the path maps to.",
@@ -933,7 +933,7 @@
         "commaSeparated": {
           "type": "boolean",
           "const": true,
-          "description": "The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`."
+          "description": "Join list elements with commas into a single query parameter (for example, `scopes=a,b`). Elements in a comma-separated list cannot contain commas. Without this flag, query lists repeat the parameter for each element (for example, `scopes=a&scopes=b`). Valid only on list parameters with `in: \"query\"` in `sends`."
         }
       },
       "required": ["path", "field"],
@@ -960,7 +960,7 @@
         {
           "type": "string",
           "const": "part",
-          "description": "A part of a multipart body. A binary is sent as a file, an object, a list or a `json` value as JSON, and any other value as text."
+          "description": "A part of a multipart body. Binary values are sent as files. Objects, lists, and `json` values are serialized as JSON. All other values are sent as text."
         }
       ]
     },
@@ -969,11 +969,11 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. A member may map a field, as `Attributes.DelaySeconds` does inside `Attributes`. A `list` of a type without members, such as `list<string>`, has one member, the path with `[]`: `QueueUrls[]` is each entry of `QueueUrls`. A request lists the unmapped name of each object that its unmapped members are in, other than `$`, the whole body, and may list the object that a field is in. `$`, `$[]` and `{field}` are as in a mapping's path."
+          "description": "The path to the property in the request or response (for example, `logGroups[].arn` or `result.id`). Use `[]` for every element of a list. A path extending another unmapped `object` or `list<object>` defines a member of that container (for example, `dataSources[].name` inside `dataSources`), and members may also map fields (for example, `Attributes.DelaySeconds` inside `Attributes`). A list of a non-object type (such as `list<string>`) supports only the element path `<container>[]` (for example, `QueueUrls[]`). In requests, every container with unmapped members must also be declared as its own entry, except for the whole-body path `$`. `$`, `$[]`, and `{field}` follow the same rules as in `Mapping.path`."
         },
         "type": {
           "type": "string",
-          "description": "The type of the value. `integer` and `long` are whole numbers, and `number` is a number that can have a fraction, such as `1.5`. `timestamp` is a point in time, which an AWS SDK takes and returns as a `Date` and a REST API sends as a string, such as `2024-05-01T12:00:00Z`."
+          "description": "The type of the value. `integer` and `long` are whole numbers, while `number` allows fractions (such as `1.5`). `timestamp` represents a point in time, typed as `Date` in AWS SDK calls and as a string (such as `2024-05-01T12:00:00Z`) in REST API calls."
         },
         "text": {
           "type": "string",
@@ -992,10 +992,10 @@
         "required": {
           "type": "boolean",
           "const": true,
-          "description": "The call refuses a request that leaves out the name. On a name whose value has members, `required` covers only the name: each member's own `required`, or its field's, says whether the value can leave the member out. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call."
+          "description": "The provider rejects requests that omit this property. On a container with nested members, `required` applies only to the container itself, while each nested member's own `required` (or its mapped field's `required`) controls whether the container can omit that member. Valid only in `sends`. Mapped properties derive their requirement from the field's `required` entries instead."
         },
         "const": {
-          "description": "The value that every request sends, which the caller doesn't give. It fits `type` and `values`. A `const` is a name of the request, or a member of the entries of a list that the request sends. Only a name in `sends` has `const`.",
+          "description": "A fixed value sent in every request without caller input. Must match `type` and `values`. Valid only in `sends`, at the top level or as a direct property of a list element.",
           "type": ["string", "number", "boolean"]
         },
         "in": {
@@ -1005,7 +1005,7 @@
         "commaSeparated": {
           "type": "boolean",
           "const": true,
-          "description": "The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`."
+          "description": "Join list elements with commas into a single query parameter (for example, `scopes=a,b`). Elements in a comma-separated list cannot contain commas. Without this flag, query lists repeat the parameter for each element (for example, `scopes=a&scopes=b`). Valid only on list parameters with `in: \"query\"` in `sends`."
         }
       },
       "required": ["path", "type"],
@@ -1017,7 +1017,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `$` is the whole body, and `$[]` steps into a body that is a list: `$` with a `binary` field is the body as raw bytes, and `$[].key` is the `key` of each entry of the body. `$` is only on its own or followed by `[`. In a response, `[]` means every entry of a list, each of which is one resource. In a request, `[]` on a name that maps a field also means that each entry of the list is one resource, so the request carries many resources: `$[].key` sends the key of each. A call's names that map a field with `[]` share one list. `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`. A segment `{field}`, such as `result.values.{key_name}.value`, is the entry of a map whose key is the value of `field`, which the call sends; only a REST call's response has it. In a request, a field that is an object or a list of objects is sent with the fields inside it, except for those with the role `output`. When a call does send such a field, its `sends` list it as a name inside the name of the outer field. That name maps the field at the same place inside the outer field, in the same part of the request, as `policies[].id` maps the field `policies[].id` inside `policies`."
+          "description": "The path to the property in the request or response (for example, `logGroups[].arn` or `result.id`). Use `$` for the whole body, or `$[]` when the body is a list (for example, `$` with a `binary` field for raw bytes, or `$[].key` for each element's `key`). `$` may only appear alone or followed by `[`. In responses, `[]` represents every resource element in a list. In requests, `[]` on a field mapping indicates a batch list where each element represents a resource, and all such mappings in the call must use the same list path. Use `[n]` for a specific list index (for example, `logGroupIdentifiers[0]`). In REST responses, `{field}` represents a dynamic map key whose value comes from a field sent in the request (for example, `result.values.{key_name}.value`). In requests, object and list-of-object fields automatically include their nested fields except those with `role: \"output\"`. To include a nested `output` field in a request, add an entry inside the outer mapping's path in the same request part (for example, `policies[].id` inside `policies`)."
         },
         "field": {
           "description": "The field that the path maps to.",
@@ -1030,12 +1030,12 @@
         "in": {
           "type": "string",
           "const": "header",
-          "description": "`header` when the property is an HTTP header of the answer, whose path is the header's name. Omit `in` when the property is in the body."
+          "description": "Set to `header` when the property comes from an HTTP response header (with `path` set to the header name). Omit `in` when the property is in the response body."
         },
         "commaSeparated": {
           "type": "boolean",
           "const": true,
-          "description": "The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`."
+          "description": "Join list elements with commas into a single query parameter (for example, `scopes=a,b`). Elements in a comma-separated list cannot contain commas. Without this flag, query lists repeat the parameter for each element (for example, `scopes=a&scopes=b`). Valid only on list parameters with `in: \"query\"` in `sends`."
         }
       },
       "required": ["path", "field"],
@@ -1047,11 +1047,11 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. A member may map a field, as `Attributes.DelaySeconds` does inside `Attributes`. A `list` of a type without members, such as `list<string>`, has one member, the path with `[]`: `QueueUrls[]` is each entry of `QueueUrls`. A request lists the unmapped name of each object that its unmapped members are in, other than `$`, the whole body, and may list the object that a field is in. `$`, `$[]` and `{field}` are as in a mapping's path."
+          "description": "The path to the property in the request or response (for example, `logGroups[].arn` or `result.id`). Use `[]` for every element of a list. A path extending another unmapped `object` or `list<object>` defines a member of that container (for example, `dataSources[].name` inside `dataSources`), and members may also map fields (for example, `Attributes.DelaySeconds` inside `Attributes`). A list of a non-object type (such as `list<string>`) supports only the element path `<container>[]` (for example, `QueueUrls[]`). In requests, every container with unmapped members must also be declared as its own entry, except for the whole-body path `$`. `$`, `$[]`, and `{field}` follow the same rules as in `Mapping.path`."
         },
         "type": {
           "type": "string",
-          "description": "The type of the value. `integer` and `long` are whole numbers, and `number` is a number that can have a fraction, such as `1.5`. `timestamp` is a point in time, which an AWS SDK takes and returns as a `Date` and a REST API sends as a string, such as `2024-05-01T12:00:00Z`."
+          "description": "The type of the value. `integer` and `long` are whole numbers, while `number` allows fractions (such as `1.5`). `timestamp` represents a point in time, typed as `Date` in AWS SDK calls and as a string (such as `2024-05-01T12:00:00Z`) in REST API calls."
         },
         "text": {
           "type": "string",
@@ -1070,26 +1070,26 @@
         "required": {
           "type": "boolean",
           "const": true,
-          "description": "The call refuses a request that leaves out the name. On a name whose value has members, `required` covers only the name: each member's own `required`, or its field's, says whether the value can leave the member out. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call."
+          "description": "The provider rejects requests that omit this property. On a container with nested members, `required` applies only to the container itself, while each nested member's own `required` (or its mapped field's `required`) controls whether the container can omit that member. Valid only in `sends`. Mapped properties derive their requirement from the field's `required` entries instead."
         },
         "const": {
-          "description": "The value that every request sends, which the caller doesn't give. It fits `type` and `values`. A `const` is a name of the request, or a member of the entries of a list that the request sends. Only a name in `sends` has `const`.",
+          "description": "A fixed value sent in every request without caller input. Must match `type` and `values`. Valid only in `sends`, at the top level or as a direct property of a list element.",
           "type": ["string", "number", "boolean"]
         },
         "in": {
           "type": "string",
           "const": "header",
-          "description": "`header` when the property is an HTTP header of the answer, whose path is the header's name. Omit `in` when the property is in the body."
+          "description": "Set to `header` when the property comes from an HTTP response header (with `path` set to the header name). Omit `in` when the property is in the response body."
         },
         "commaSeparated": {
           "type": "boolean",
           "const": true,
-          "description": "The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`."
+          "description": "Join list elements with commas into a single query parameter (for example, `scopes=a,b`). Elements in a comma-separated list cannot contain commas. Without this flag, query lists repeat the parameter for each element (for example, `scopes=a&scopes=b`). Valid only on list parameters with `in: \"query\"` in `sends`."
         },
         "sensitive": {
           "type": "boolean",
           "const": true,
-          "description": "The value is a secret. Only a call in `otherCalls` returns an unmapped secret: a secret that the provider stores on the resource is a field with `sensitive`."
+          "description": "Marks the returned value as a secret. Valid only on calls listed in `otherCalls`. Secrets stored on the resource should be mapped to a field with `sensitive: true` instead."
         }
       },
       "required": ["path", "type"],
@@ -1184,7 +1184,7 @@
       "type": "object",
       "properties": {
         "call": {
-          "description": "The name of the call. A list names the calls capable of the step, of which the caller makes one, such as a call that deletes one resource and a call whose request carries many, which `[]` on a name that maps a field shows. Another step's `after` may name any call of the list.",
+          "description": "The call name, or an array of alternative call names that can perform this step (for example, a single-resource delete call and a batch delete call whose `sends` map fields with `[]`). Callers invoke a single alternative, and another step's `after` may reference any call in the array.",
           "$ref": "#/$defs/calls"
         },
         "when": {

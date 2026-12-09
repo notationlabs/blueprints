@@ -12,8 +12,8 @@ import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
 
-// A registry, read by GET, from which a program also makes credentials with
-// MINT, a call that stores nothing and returns a secret.
+// Fixture for a registry read via GET, plus a non-lifecycle MINT call that
+// generates credentials.
 const GET = "GET /accounts/{account_id}/registries";
 const MINT = "POST /accounts/{account_id}/registries/{domain}/credentials";
 

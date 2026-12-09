@@ -6,7 +6,7 @@ import { callProblems } from "../../cli/lib/queries/calls.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
 
-// A blueprint that the schema accepts, with its first field's type `type`.
+// Loads a valid blueprint and overrides its first field's type for schema validation tests.
 function withType(type: string) {
   const json = JSON.parse(
     fs.readFileSync("blueprints/cloudflare/r2/bucket.json", "utf8"),
@@ -39,8 +39,7 @@ const fields = (): Field[] => [
   field("rates", { type: "list<number>", createCall: "PUT" }),
 ];
 
-// The generated modules of a blueprint with timestamp and number fields,
-// whose calls are `put` and `get`, with each run of white space as one space.
+// Generates client modules for a timestamp/number fixture with whitespace collapsed.
 async function generate(id: string, put: Call, get: Call) {
   const b = blueprint(id, {
     provider: id.startsWith("aws/") ? "AWS" : "Cloudflare",

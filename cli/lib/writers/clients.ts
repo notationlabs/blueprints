@@ -120,8 +120,6 @@ const providerOf = (serviceId: string): Provider => {
   throw new Error(`no client is generated for the provider ${provider}`);
 };
 
-// Whether a service's client has a method for the call: each REST call of a
-// Cloudflare service, and each SDK call of an AWS service.
 const hasMethod = (provider: Provider, call: Call) =>
   provider === "cloudflare" ? isRestCall(call) : !isRestCall(call);
 
@@ -180,8 +178,8 @@ function methodsOf(provider: Provider, files: BlueprintFile[]) {
 
 const PLACES = ["path", "query", "header", "part", "body"] as const;
 
-// The value of the input's member `name`, as an expression of `input`, with
-// the `const` members of its entries, when it is a list that has them.
+// Generates the expression reading `input[name]`, mapping list entries to
+// inject any `const` element properties.
 function valueSource(name: string, consts: Consts) {
   const value = member("input", name);
   const entries = consts.entries.get(name);
@@ -190,14 +188,10 @@ function valueSource(name: string, consts: Consts) {
   return `${value}?.map((entry) => ({ ...entry, ${members} }))`;
 }
 
-// The request that a REST method sends, as an expression of `input`. A call
-// with body members always sends a body, `{}` when the input sets none of
-// them, and a call without body members sends none. A `const` is sent as its
-// value. `$`, the whole body, is the input's `body`, sent as `raw` when it is
-// bytes. A member in `encoded` is sent as its JSON text outside the body.
-// `JSON.stringify` gives undefined for undefined, so a member that the input
-// leaves out isn't sent. The query lists in `commaSeparated` are named in the
-// request's `commaSeparated`.
+// Generates the `CallRequest` literal expression from `input`. Calls with body
+// properties always emit a `body` object (defaulting to `{}` when all inputs
+// are omitted). Non-body `json` fields use `JSON.stringify`, which returns
+// `undefined` for `undefined` so omitted inputs are still skipped.
 function requestSource(
   places: Map<string, RequestPlace[]>,
   consts: Consts,
@@ -229,24 +223,20 @@ function requestSource(
   return `({ ${parts.join("\n")} })`;
 }
 
-// The words that can't name a namespace import.
 const RESERVED = new Set(
   "break case catch class const continue debugger default delete do else enum export extends false finally for function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package private protected public await".split(
     " ",
   ),
 );
 
-// The namespace that a service's client imports a blueprint's module as,
-// such as `customDomain` for `CustomDomain`, or `function_` for `Function`,
-// whose name in camelCase is a reserved word.
+// Returns the camelCase namespace import identifier for a blueprint module,
+// appending `_` when the name collides with a JavaScript reserved word (such as
+// `function_` for `Function`).
 const namespaceOf = (blueprint: Blueprint) => {
   const name = uncapitalise(blueprint.name);
   return RESERVED.has(name) ? `${name}_` : name;
 };
 
-// The function of `client.ts` that makes a Cloudflare call's method:
-// `answerMethod` for a call whose answer is bytes, `pagedMethod` for one
-// whose answer has the cursor of a list's pages, and `method` for any other.
 function methodKind(
   provider: Provider,
   call: Call,

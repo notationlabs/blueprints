@@ -25,31 +25,31 @@ export const operationKey = (operation: string) =>
   operation.replace(/\{[^}]*\}/g, "{}");
 
 /**
- * The calls that a step of an operation names, of which the caller makes one,
- * such as a call that deletes one resource and a call that deletes many.
+ * Returns the candidate call names for an operation step (for example, a
+ * single-resource delete call and a batch delete call).
  */
 export const callsOfStep = (step: Step) => asArray(step.call);
 
-/** Whether a path is the whole body, `$`, or a path inside it, such as `$[].key`. */
+/** Returns true if `path` refers to the whole body (`$`) or a path inside it (such as `$[].key`). */
 export const isWholeBody = (path: string) => /^\$(\[|$)/.test(path);
 
 /**
- * The fields that key the maps on a path, such as `key_name` for
- * `result.values.{key_name}.value`.
+ * Extracts dynamic map-key field names from a path, such as `["key_name"]`
+ * from `result.values.{key_name}.value`.
  */
 export const mapKeys = (path: string) =>
   [...path.matchAll(/\{([^}]*)\}/g)].map((m) => m[1]!);
 
-/** Whether a name of a call's `sends` is a `const`, which the input doesn't take. */
+/** Returns true if an entry defines a fixed `const` value rather than a caller input. */
 export const isConst = (
   name: Mapping | Unmapped,
 ): name is Unmapped & { const: string | number | boolean } =>
   "const" in name && name.const !== undefined;
 
 /**
- * The list of a call's request that carries one resource in each entry, such
- * as `$[]`, from the first of its names that maps a field with `[]`, or
- * undefined when no name does.
+ * Returns the batch array path prefix (such as `$[]`) when a call's `sends`
+ * maps fields into a list of resources, or `undefined` if the call is not a
+ * batch request.
  */
 export function batchList(call: Call) {
   const send = call.sends.find((s) => "field" in s && s.path.includes("[]"));
@@ -57,22 +57,19 @@ export function batchList(call: Call) {
 }
 
 /**
- * What is wrong with the members of unmapped names in a call's `sends` or
- * `returns`, one sentence for each problem, starting with the side and path.
- * A name inside an unmapped name is a member of its value, so the value is an
- * object or a list of objects, and the path steps into each list with `[]`.
- * A list of a scalar, such as `list<string>`, has one member instead, the
- * path with `[]`, which gives each entry. A member may map a field. Only an
- * unmapped name has members. An unmapped member in a request needs its
- * container listed, because the container's own name says whether the
- * request can leave it out, except for a member of `$`, the whole body,
- * which a request always sends.
+ * Validates nested member paths in a call's `sends` or `returns` and returns a
+ * description for each violation.
  *
- * In a request, a name inside a name that maps a field may map the field at
- * the same place inside that field, in the same part of the request, such as
- * `policies[].id` for the field `policies[].id` inside `policies`. The request
- * then offers that member, which it leaves out of the field's value when only
- * the provider sets it.
+ * Nested members are allowed under unmapped `object` and `list<object>`
+ * containers (stepping into each list with `[]`), and a scalar list such as
+ * `list<string>` allows only the element path `<container>[]`. In `sends`,
+ * unmapped members must have their parent container declared so its `required`
+ * flag is explicit, except under the whole-body path `$`.
+ *
+ * In `sends`, a mapped entry may also appear inside another mapped entry when
+ * it maps the corresponding nested field in the same request part (for example,
+ * `policies[].id` inside `policies`), which opts that nested output field into
+ * the request type.
  */
 export function memberProblems(
   side: "sends" | "returns",
@@ -126,10 +123,9 @@ export function memberProblems(
 }
 
 /**
- * Whether a name of a call's `sends` maps the field at the same place inside
- * the field of `outer`, a name that it is inside, and is sent in the same
- * part of the request: `policies[].id` for the field `policies[].id` inside
- * `policies`, which maps `policies`.
+ * Returns true if `name` is in the same request part as `outer` and maps the
+ * nested field at the matching relative path (for example, `policies[].id`
+ * inside `policies`).
  */
 export function isFieldMember(name: Mapping | Unmapped, outer: Mapping) {
   if (!("field" in name) || name.in !== outer.in) return false;
@@ -146,7 +142,7 @@ const SCALARS = new Set([
   "enum",
 ]);
 
-// Whether a value fits the type and values of an unmapped name.
+// Returns true if a `const` value matches the entry's declared type and enum values.
 function fits(value: string | number | boolean, name: Unmapped) {
   switch (name.type) {
     case "string":
@@ -166,31 +162,28 @@ function fits(value: string | number | boolean, name: Unmapped) {
 }
 
 /**
- * What is wrong with a call's use of the whole body, `$`, of headers in its
- * response, of a multipart body, of a list that carries one resource in each
- * entry, of `const` and of map segments such as `{key_name}`, one sentence
- * for each problem, starting with the side and path when the problem has
- * one.
+ * Validates a call's payload structure, headers, batch lists, `const` values,
+ * and dynamic map segments, returning a description for each violation.
  *
- * - `$` is only on its own or followed by `[`. A request with `$` has no
- *   other body names and no parts, and none of its other names is `body`,
- *   which is the input's member for `$`. Only a binary `$` is in a response,
- *   which is the answer as bytes, beside nothing but headers.
- * - A header in a response maps a scalar, and is read beside a binary `$`.
- * - A request with parts has no body names.
- * - A list or map of `json` is only in the body or a part. The query sends
- *   each entry of a list as its text, and a `json` value is sent as its JSON
- *   text only on its own.
- * - `commaSeparated` is only on a list that a request sends in the query.
- * - The names that map a field with `[]` share one list, and each field of
- *   the resource's key is sent either outside the list, once for every
- *   entry, or in each entry, never both.
- * - A `const` is only in a request, as a name of the request or a member of
- *   the entries of a list that it sends, and fits its `type` and `values`.
- * - A segment `{field}` is only in a REST call's response, and names a
- *   string field that the call sends.
- * - `$`, `{field}` and `in` are only in a REST call, since an AWS SDK call
- *   takes one input object.
+ * Enforced rules:
+ * - `$` (whole body) must appear alone or followed by `[`. Requests using `$`
+ *   cannot also declare body properties, multipart parts, or another parameter
+ *   named `body`. In responses, `$` must be `binary` and may appear only
+ *   alongside response headers.
+ * - Response headers must be scalar types and are only supported alongside a
+ *   binary `$` response.
+ * - Multipart requests (`in: "part"`) cannot also declare JSON body entries.
+ * - Lists and maps of `json` are only allowed in the body or multipart parts.
+ * - `commaSeparated` is only valid on list parameters in a request query.
+ * - All `sends` mappings using `[]` must belong to the same batch list, and
+ *   each identity key field must be sent either inside that list or outside it,
+ *   not both.
+ * - `const` values are only valid in `sends` at the top level or directly on
+ *   list elements, and must match the entry's declared type and enum values.
+ * - Dynamic `{field}` map segments are only valid in REST responses and must
+ *   reference a string or enum field sent by the call.
+ * - `$`, `{field}`, and `in` are only valid on REST calls because AWS SDK calls
+ *   accept an input object directly.
  */
 export function callProblems(blueprint: Blueprint, call: Call): string[] {
   const problems: string[] = [];
@@ -227,7 +220,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
   const typeOf = (name: Mapping | Unmapped) =>
     "field" in name ? fields.get(name.field)?.type : name.type;
 
-  // The request's body.
+  // Request body, multipart parts, and query encoding
   const whole = call.sends.filter((s) => isWholeBody(s.path));
   const body = call.sends.filter(
     (s) => s.in === undefined && !s.path.startsWith("$"),
@@ -277,7 +270,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
     );
   }
 
-  // The response.
+  // Raw binary responses and response headers
   const answer = call.returns.find((r) => r.path === "$");
   for (const ret of call.returns) {
     if (
@@ -311,7 +304,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
     }
   }
 
-  // A list with one resource in each entry.
+  // Batch lists (multiple resources per request)
   const list = batchList(call);
   if (list) {
     const mapped = call.sends.filter(
@@ -337,7 +330,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
     }
   }
 
-  // Values that every request sends.
+  // Fixed const values
   for (const ret of call.returns) {
     if (isConst(ret)) {
       problems.push(
@@ -358,7 +351,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
     }
   }
 
-  // Maps keyed by a field that the call sends.
+  // Dynamic response map keys ({field})
   for (const { side, name } of both) {
     for (const key of mapKeys(name.path)) {
       if (side === "sends") {

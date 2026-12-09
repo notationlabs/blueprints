@@ -13,8 +13,8 @@ import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { callErrors } from "../../cli/lib/queries/errors.ts";
 import { blueprint, call, file } from "./fixtures.ts";
 
-// A thing that is deleted one at a time or many at a time, as a Secrets Store
-// secret is.
+// Fixture modeled on Secrets Store, which supports both single-item and batch
+// deletes.
 const DELETE = "DELETE /things/{id}";
 const DELETE_MANY = "DELETE /things";
 const TAG = "POST /things/{id}/tag";

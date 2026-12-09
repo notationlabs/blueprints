@@ -62,7 +62,6 @@ export class CloudflareClient {
   }
 }
 
-// The transport's options for one call of a client's method.
 function transportOptions(
   client: CloudflareClient,
   options: CallOptions | undefined,
@@ -124,21 +123,21 @@ export const pagedMethod = methodOf((answer) => ({
 }));
 
 /**
- * What the method of a call whose answer is bytes returns besides them: the
- * headers of the answer, by name, with the type that each header's value is
- * read as.
+ * Response headers to return alongside a raw binary body. Each key is a header
+ * name, and its value specifies how to parse the header text.
  */
 export interface Answer {
   headers: Record<string, "string" | "number" | "boolean">;
 }
 
 /**
- * Makes a method of a client as {@link method} does, for a call whose answer
- * is bytes, such as a stored value, rather than Cloudflare's JSON envelope.
- * The method returns `{ body, ...headers }`: the bytes of the answer, and the
- * value of each header that `answer` names and the answer has. A number is
- * read with `Number`, and a boolean is true when the header is `true`. A
- * failed answer is read as JSON, as {@link method} reads it.
+ * Creates a client method like {@link method}, but for endpoints that return
+ * raw bytes (such as a stored value) instead of Cloudflare's JSON envelope.
+ * The returned object contains `body` as a `Uint8Array`, plus any response
+ * headers configured in `answer` that are present on the response. Numeric
+ * headers are parsed as numbers, and boolean headers are `true` only when the
+ * header value is `"true"`. Non-2xx responses are still parsed as JSON errors,
+ * matching {@link method}.
  */
 export const answerMethod = <Input, Output, Errors extends ErrorEntry>(
   client: CloudflareClient,

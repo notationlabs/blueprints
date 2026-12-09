@@ -4,8 +4,7 @@ import { account } from "../../cli/lib/reports/coverage.ts";
 import { schemaErrors } from "../../cli/lib/checks/schema.ts";
 import { blueprint, call, field } from "./fixtures.ts";
 
-// A service whose model lists GET and DELETE. ME is a call that the model
-// doesn't list.
+// Fixture service whose API model includes GET and DELETE, while ME is unlisted.
 const GET = "GET /accounts/{account_id}/registries";
 const DELETE = "DELETE /accounts/{account_id}/registries/{domain}";
 const ME = "GET /accounts/{account_id}/me";

@@ -528,7 +528,7 @@ test("an AWS call sends a top-level member whose field has requiredWhen, and tha
   expect(source).toContain(
     "(input) => new CreateThingCommand({ size: undefined, ...input }),",
   );
-  // A call whose request needs the member sends the input as it is.
+  // Calls that require the field pass input directly without an undefined default.
   expect(source).toContain("(input) => new UpdateThingCommand(input),");
 });
 
@@ -729,8 +729,7 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
 
 const AWS_SERVICE = "blueprints/aws/fixture/index.ts";
 
-// What `pok check` and the client generator say about a DescribeThings call
-// with these sends and returns, in a blueprint with these fields.
+// Returns validation errors from `pok check` and client generation for DescribeThings.
 async function describeThings(parts: Partial<Call>, fields?: Field[]) {
   const a = awsFixture("aws/fixture/a", {
     ...(fields && { fields }),
@@ -782,8 +781,7 @@ test("an unmapped object given twice fails to generate", async () => {
   }
 });
 
-// The input and output types of DescribeThings with these sends and
-// returns, which `pok check` accepts, in a blueprint with these fields.
+// Generates DescribeThings and extracts its collapsed input and output type definitions.
 async function describeThingsTypes(parts: Partial<Call>, fields?: Field[]) {
   const { checked, failed } = await describeThings(parts, fields);
   expect(checked).toEqual([]);
@@ -810,7 +808,7 @@ test("a request's unmapped object may have members that map fields, and its requ
     const { input } = await describeThingsTypes({ sends });
     expect(input).toBe("{ spec: { size?: number } }");
   }
-  // Left implicit, the object is optional when each of its members is.
+  // Without an explicit container entry, the object is optional when all members are optional.
   const { input } = await describeThingsTypes({ sends: [member] });
   expect(input).toBe("{ spec?: { size?: number } }");
 });
@@ -822,7 +820,7 @@ test("a response's unmapped list of a scalar has one member, its entries, which 
     omittedWhen: "No thing matches.",
   };
   const member = { path: "sizes[]", field: "size" };
-  // The read always returns a field that only the provider sets.
+  // Output-only fields are always present in read responses.
   const fields = [
     field("id"),
     field("size", { type: "integer", role: "output" }),
@@ -834,7 +832,7 @@ test("a response's unmapped list of a scalar has one member, its entries, which 
     const { output } = await describeThingsTypes({ returns }, fields);
     expect(output).toBe("{ sizes?: Array<number> }");
   }
-  // Left implicit, the list is optional when its entry is.
+  // Without an explicit container entry, the list inherits its element's optionality.
   const { output } = await describeThingsTypes({ returns: [member] }, fields);
   expect(output).toBe("{ sizes: Array<number> }");
 });
@@ -894,8 +892,7 @@ test("a name inside a name that maps a field is refused", async () => {
   expect(failed).toBe(checked[0]!.replace(/^call /, ""));
 });
 
-// A thing's rules, each with an id that only the provider sets, and groups
-// whose names only the provider sets. DescribeThings reads each of them.
+// Fixture fields with nested output-only properties (`rules[].id` and `rules[].groups[].name`).
 const ruleFields = () => {
   const read = { readCall: "DescribeThings" };
   return [
