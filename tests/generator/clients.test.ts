@@ -491,6 +491,47 @@ test("a request member is required when the field's required names the call, eve
   );
 });
 
+test("an AWS call sends a top-level member whose field has requiredWhen, and that its request can leave out, as undefined before the input, so that an SDK type that always requires it still checks the input", async () => {
+  const a = awsFixture("aws/fixture/a", {
+    fields: [
+      field("id"),
+      field("kind"),
+      field("size", {
+        type: "integer",
+        required: [{ call: "UpdateThing" }],
+        requiredWhen: { field: "kind", is: ["big"] },
+      }),
+    ],
+    calls: [
+      call("CreateThing", {
+        sends: [
+          { path: "kind", field: "kind" },
+          { path: "size", field: "size" },
+        ],
+      }),
+      call("UpdateThing", {
+        sends: [
+          { path: "thingId", field: "id" },
+          { path: "size", field: "size" },
+        ],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)], fixtureSdk);
+  expect(failed).toEqual(new Map());
+  const source = generated
+    .get("blueprints/aws/fixture/index.ts")!
+    .replace(/\s+/g, " ");
+  expect(source).toContain(
+    "type CreateThingInput = { kind?: string; size?: number };",
+  );
+  expect(source).toContain(
+    "(input) => new CreateThingCommand({ size: undefined, ...input }),",
+  );
+  // A call whose request needs the member sends the input as it is.
+  expect(source).toContain("(input) => new UpdateThingCommand(input),");
+});
+
 test("a REST call's body or query member is required when the field's required names the call, or when an unmapped name has required", async () => {
   const source = await putSource({
     sends: [

@@ -570,6 +570,27 @@ export function sdkRequestOf(
 }
 
 /**
+ * The top-level members of an AWS SDK call's input that map a field with
+ * `requiredWhen` and that the call's request can leave out. The SDK's types
+ * can't say that a member is required only under a condition, so they may
+ * require it of every request. The SDK's input types let a required member
+ * be `undefined`, and the SDK sends a request without the members that are
+ * `undefined`, so the client can set these members to `undefined` before the
+ * caller's input and keep the rest of the input checked against the SDK's
+ * type.
+ */
+export function conditionalMembers(blueprint: Blueprint, call: Call) {
+  const mode: Mode = { kind: "request", call: call.name };
+  return call.sends.flatMap((send) => {
+    if (!("field" in send) || !isIdentifier(send.path)) return [];
+    const field = blueprint.fields.find((f) => f.name === send.field);
+    return field?.requiredWhen && isOptional(field, false, mode)
+      ? [send.path]
+      : [];
+  });
+}
+
+/**
  * The type of a call's response, from its `returns`. A member that maps a
  * field is optional when the read can leave it out, as `readMayOmit` says. A
  * member that maps no field is optional when it has `omittedWhen`.

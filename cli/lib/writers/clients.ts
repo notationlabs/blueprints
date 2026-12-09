@@ -13,6 +13,7 @@ import {
 } from "../queries/calls.ts";
 import { callErrors } from "../queries/errors.ts";
 import {
+  conditionalMembers,
   key,
   member,
   requestOf,
@@ -242,12 +243,16 @@ function methodSource(provider: Provider, method: Method) {
       member: `${head}(input) => ${requestSource(places)});`,
     };
   }
+  const unset = conditionalMembers(owner, call).map(
+    (name) => `${key(name)}: undefined,`,
+  );
+  const sent = unset.length > 0 ? `{ ${unset.join(" ")} ...input }` : "input";
   return {
     types: [
       `${inputDoc}\nexport type ${type}Input = ${sdkRequestOf(owner, call, values)};`,
       output,
     ],
-    member: `${head}(input) => new ${commandName(call)}(input));`,
+    member: `${head}(input) => new ${commandName(call)}(${sent}));`,
   };
 }
 
