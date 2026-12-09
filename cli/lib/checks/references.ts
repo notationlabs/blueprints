@@ -1,5 +1,6 @@
 import type { ErrorRef } from "../../../schema/index.d.ts";
 import { asArray } from "../../utils/array.ts";
+import { callsOfStep } from "../queries/calls.ts";
 import { type Check, errorKey, type Subject } from "./subject.ts";
 
 // A name in one part of a blueprint of a call, field or error in another part.
@@ -89,7 +90,7 @@ const fromOperations = ({ blueprint }: Subject) =>
       error(`operation ${op.name}.whenExists.error`, ref),
     ),
     ...op.steps.flatMap((step) => [
-      call(`operation ${op.name}`, step.call),
+      ...callsOfStep(step).map((c) => call(`operation ${op.name}`, c)),
       ...asArray(step.wait).flatMap((wait) => [
         call(`operation ${op.name} wait`, wait.call),
         field(`operation ${op.name} wait`, wait.field),

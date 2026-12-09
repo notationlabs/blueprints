@@ -2,6 +2,7 @@ import type {
   Blueprint,
   Call,
   Mapping,
+  Step,
   Unmapped,
 } from "../../../schema/index.d.ts";
 import { asArray } from "../../utils/array.ts";
@@ -22,6 +23,12 @@ export function isRestCall(call: Call) {
 // the same parameter different names.
 export const operationKey = (operation: string) =>
   operation.replace(/\{[^}]*\}/g, "{}");
+
+/**
+ * The calls that a step of an operation names, of which the caller makes one,
+ * such as a call that deletes one resource and a call that deletes many.
+ */
+export const callsOfStep = (step: Step) => asArray(step.call);
 
 /** Whether a path is the whole body, `$`, or a path inside it, such as `$[].key`. */
 export const isWholeBody = (path: string) => /^\$(\[|$)/.test(path);

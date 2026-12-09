@@ -696,9 +696,9 @@ export interface Operation {
  */
 export interface Step {
   /**
-   * The name of one call.
+   * The name of the call. A list names the calls capable of the step, of which the caller makes one, such as a call that deletes one resource and a call whose request carries many, which `[]` on a name that maps a field shows. Another step's `after` may name any call of the list.
    */
-  call: string;
+  call: Calls;
   /**
    * The condition under which the call is made, such as `tags are removed`. Omit `when` when the call is always made.
    */
