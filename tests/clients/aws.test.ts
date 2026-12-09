@@ -30,6 +30,28 @@ import type {
   DescribeResourcePoliciesCommandInput,
   DeleteResourcePolicyCommandInput,
 } from "@aws-sdk/client-cloudwatch-logs";
+import type {
+  CreateQueueCommandInput as SqsCreateQueueCommandInput,
+  GetQueueUrlCommandInput as SqsGetQueueUrlCommandInput,
+  GetQueueAttributesCommandInput as SqsGetQueueAttributesCommandInput,
+  SetQueueAttributesCommandInput as SqsSetQueueAttributesCommandInput,
+  DeleteQueueCommandInput as SqsDeleteQueueCommandInput,
+  ListQueuesCommandInput as SqsListQueuesCommandInput,
+  TagQueueCommandInput as SqsTagQueueCommandInput,
+  UntagQueueCommandInput as SqsUntagQueueCommandInput,
+  ListQueueTagsCommandInput as SqsListQueueTagsCommandInput,
+} from "@aws-sdk/client-sqs";
+import type {
+  CreateQueueInput as SqsCreateQueueInput,
+  GetQueueUrlInput as SqsGetQueueUrlInput,
+  GetQueueAttributesInput as SqsGetQueueAttributesInput,
+  SetQueueAttributesInput as SqsSetQueueAttributesInput,
+  DeleteQueueInput as SqsDeleteQueueInput,
+  ListQueuesInput as SqsListQueuesInput,
+  TagQueueInput as SqsTagQueueInput,
+  UntagQueueInput as SqsUntagQueueInput,
+  ListQueueTagsInput as SqsListQueueTagsInput,
+} from "../../blueprints/aws/sqs/index.ts";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { errorMetadata, matchError } from "@notation/blueprints-core";
 import {
@@ -168,6 +190,18 @@ test("each method's input is an input of the SDK's command", () => {
   expectTypeOf<PutResourcePolicyInput>().toExtend<PutResourcePolicyCommandInput>();
   expectTypeOf<DescribeResourcePoliciesInput>().toExtend<DescribeResourcePoliciesCommandInput>();
   expectTypeOf<DeleteResourcePolicyInput>().toExtend<DeleteResourcePolicyCommandInput>();
+});
+
+test("each SQS method's input is an input of the SDK's command", () => {
+  expectTypeOf<SqsCreateQueueInput>().toExtend<SqsCreateQueueCommandInput>();
+  expectTypeOf<SqsGetQueueUrlInput>().toExtend<SqsGetQueueUrlCommandInput>();
+  expectTypeOf<SqsGetQueueAttributesInput>().toExtend<SqsGetQueueAttributesCommandInput>();
+  expectTypeOf<SqsSetQueueAttributesInput>().toExtend<SqsSetQueueAttributesCommandInput>();
+  expectTypeOf<SqsDeleteQueueInput>().toExtend<SqsDeleteQueueCommandInput>();
+  expectTypeOf<SqsListQueuesInput>().toExtend<SqsListQueuesCommandInput>();
+  expectTypeOf<SqsTagQueueInput>().toExtend<SqsTagQueueCommandInput>();
+  expectTypeOf<SqsUntagQueueInput>().toExtend<SqsUntagQueueCommandInput>();
+  expectTypeOf<SqsListQueueTagsInput>().toExtend<SqsListQueueTagsCommandInput>();
 });
 
 test("each IAM method's input is an input of the SDK's command", () => {
