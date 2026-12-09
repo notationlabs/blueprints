@@ -834,10 +834,20 @@ const unmapped = z
       "A path in a call's request or response that maps to no field.",
   });
 
-const answerUnmapped = unmapped.extend({ in: inAnswer.optional() }).meta({
-  id: "answerUnmapped",
-  description: "A path in a call's response that maps to no field.",
-});
+const answerUnmapped = unmapped
+  .extend({
+    in: inAnswer.optional(),
+    sensitive: z
+      .literal(true)
+      .describe(
+        "The value is a secret. Only a call in `otherCalls` returns an unmapped secret: a secret that the provider stores on the resource is a field with `sensitive`.",
+      )
+      .optional(),
+  })
+  .meta({
+    id: "answerUnmapped",
+    description: "A path in a call's response that maps to no field.",
+  });
 
 const call = withRules(
   z.strictObject({
@@ -990,6 +1000,21 @@ export const blueprint = z
         "The API calls to create, read, change or delete the resource.",
       ),
     operations: z.array(operation),
+    otherCalls: z
+      .array(
+        z.strictObject({
+          call: z.string().describe("The name of a call in `calls`."),
+          description: z
+            .string()
+            .describe(
+              "What a program makes the call for, such as making short-lived credentials to push images to a registry.",
+            ),
+        }),
+      )
+      .describe(
+        "The calls in `calls` that a program makes about the resource and that are not steps of its operations, such as a call that makes credentials for it. Such a call stores nothing, no field's `createCall`, `changeCall`, `unsetCall` or `readCall` names it, and its returns map no field. A secret that it returns is an unmapped name with `sensitive`. Its `sends` may map the fields that address the resource.",
+      )
+      .optional(),
     errors: z.array(error),
     limits: z.array(limit),
   })

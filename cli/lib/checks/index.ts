@@ -22,9 +22,11 @@ import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
 import {
   callsAreUsed,
+  otherCallsStandApart,
   referencedFieldsExist,
   referencesResolve,
   relatedResources,
+  sensitiveIsInOtherCalls,
 } from "./references.ts";
 import { type Check, toSubject } from "./subject.ts";
 
@@ -36,6 +38,8 @@ const CHECKS: Check[] = [
   uniqueErrors,
   referencesResolve,
   callsAreUsed,
+  otherCallsStandApart,
+  sensitiveIsInOtherCalls,
   relatedResources,
   requiredCallsSend,
   uniqueByFieldsExist,

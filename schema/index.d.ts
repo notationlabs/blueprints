@@ -76,6 +76,19 @@ export interface Blueprint {
    */
   calls: Call[];
   operations: Operation[];
+  /**
+   * The calls in `calls` that a program makes about the resource and that are not steps of its operations, such as a call that makes credentials for it. Such a call stores nothing, no field's `createCall`, `changeCall`, `unsetCall` or `readCall` names it, and its returns map no field. A secret that it returns is an unmapped name with `sensitive`. Its `sends` may map the fields that address the resource.
+   */
+  otherCalls?: {
+    /**
+     * The name of a call in `calls`.
+     */
+    call: string;
+    /**
+     * What a program makes the call for, such as making short-lived credentials to push images to a registry.
+     */
+    description: string;
+  }[];
   errors: Error[];
   limits: Limit[];
 }
@@ -649,6 +662,10 @@ export interface AnswerUnmapped {
    * `header` when the property is an HTTP header of the answer, whose path is the header's name. Omit `in` when the property is in the body.
    */
   in?: "header";
+  /**
+   * The value is a secret. Only a call in `otherCalls` returns an unmapped secret: a secret that the provider stores on the resource is a field with `sensitive`.
+   */
+  sensitive?: true;
 }
 
 export interface Operation {

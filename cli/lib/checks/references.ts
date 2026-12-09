@@ -1,5 +1,5 @@
 import type { ErrorRef } from "../../../schema/index.d.ts";
-import { asArray } from "../../utils/array.ts";
+import { asArray, repeats } from "../../utils/array.ts";
 import { callsOfStep } from "../queries/calls.ts";
 import { type Check, errorKey, type Subject } from "./subject.ts";
 
@@ -98,6 +98,11 @@ const fromOperations = ({ blueprint }: Subject) =>
     ]),
   ]);
 
+const fromOtherCalls = ({ blueprint }: Subject) =>
+  asArray(blueprint.otherCalls).map((other, i) =>
+    call(`otherCalls[${i}].call`, other.call),
+  );
+
 const fromCalls = ({ blueprint }: Subject) =>
   blueprint.calls.flatMap((c) => [
     ...asArray(c.notFound?.error).map((ref) =>
@@ -130,6 +135,7 @@ export const referencesResolve: Check = (subject) => {
     ...fromIdentity(subject),
     ...fromFields(subject),
     ...fromOperations(subject),
+    ...fromOtherCalls(subject),
     ...fromCalls(subject),
     ...fromErrors(subject),
     ...fromLimits(subject),
@@ -138,11 +144,15 @@ export const referencesResolve: Check = (subject) => {
     .map((ref) => `${ref.from} references unknown ${ref.to}: ${ref.name}`);
 };
 
-// A call is used when a field or an operation names it. An error that names a
-// call does not use it.
+// A call is used when a field, an operation or `otherCalls` names it. An
+// error that names a call does not use it.
 export const callsAreUsed: Check = (subject) => {
   const used = new Set(
-    [...fromFields(subject), ...fromOperations(subject)]
+    [
+      ...fromFields(subject),
+      ...fromOperations(subject),
+      ...fromOtherCalls(subject),
+    ]
       .filter((ref) => ref.to === "call")
       .map((ref) => ref.key),
   );
@@ -182,3 +192,70 @@ export const referencedFieldsExist: Check = ({ fields }, all) =>
     if (!other || other.fieldPaths.has(name)) return [];
     return [`field ${path}.references names no field of ${resource}: ${name}`];
   });
+
+// A call in `otherCalls` is not part of how the resource is created, read,
+// changed or deleted: no operation or field's create, change, unset or read
+// call names it, and its returns map no field. `otherCalls` names it once.
+export const otherCallsStandApart: Check = ({ blueprint, fields }) => {
+  const others = asArray(blueprint.otherCalls).map((o) => o.call);
+  const managing = new Map<string, string>();
+  for (const op of blueprint.operations) {
+    for (const step of op.steps) {
+      for (const c of callsOfStep(step)) {
+        managing.set(c, `a step of the operation ${op.name}`);
+      }
+    }
+  }
+  for (const { path, field: f } of fields) {
+    for (const prop of [
+      "createCall",
+      "changeCall",
+      "unsetCall",
+      "readCall",
+    ] as const) {
+      for (const c of asArray(f[prop])) {
+        managing.set(c, `the ${prop} of the field ${path}`);
+      }
+    }
+  }
+  return [
+    ...repeats(others).map(
+      (name) => `otherCalls names the call more than once: ${name}`,
+    ),
+    ...[...new Set(others)].flatMap((name) => {
+      const errors: string[] = [];
+      const role = managing.get(name);
+      if (role) {
+        errors.push(
+          `otherCalls names ${name}, which is ${role}. A call in otherCalls is not part of an operation or a field.`,
+        );
+      }
+      const found = blueprint.calls.find((c) => c.name === name);
+      for (const ret of found?.returns ?? []) {
+        if ("field" in ret) {
+          errors.push(
+            `otherCalls names ${name}, whose returns map ${ret.path} to the field ${ret.field}. A call in otherCalls returns no field.`,
+          );
+        }
+      }
+      return errors;
+    }),
+  ];
+};
+
+// A secret that a call returns and that maps no field is a value that the
+// call makes, which only a call in `otherCalls` returns. A secret that the
+// resource stores is a field with `sensitive`.
+export const sensitiveIsInOtherCalls: Check = ({ blueprint }) => {
+  const others = new Set(asArray(blueprint.otherCalls).map((o) => o.call));
+  return blueprint.calls
+    .filter((c) => !others.has(c.name))
+    .flatMap((c) =>
+      c.returns
+        .filter((ret) => "sensitive" in ret && ret.sensitive)
+        .map(
+          (ret) =>
+            `call ${c.name} returns ${ret.path} with sensitive, which only a call in otherCalls has. Map a secret that the resource stores to a field with sensitive.`,
+        ),
+    );
+};

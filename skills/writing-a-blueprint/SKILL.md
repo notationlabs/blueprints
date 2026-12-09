@@ -39,6 +39,8 @@ Give the members of an unmapped `object` or `list<object>` in a call's `sends` o
 
 When the test account refuses a value that the account may not have access to (such as a government or enterprise feature), keep it in `values` if the API model or the docs list it, because a refusal on one account doesn't show that every account is refused.
 
+When a program makes a call about the resource that is not part of creating, reading, changing or deleting it, such as a call that makes short-lived credentials for it, list the call in `calls` and name it in `otherCalls`, with what a program makes it for. Such a call stores nothing and its returns map no field. Give a secret that it returns `sensitive` on the unmapped name. A secret that the provider stores on the resource is a field with `sensitive`, not an unmapped name. `pok check` refuses a call in `otherCalls` that an operation or a field's create, change, unset or read call names, or whose returns map a field, and `sensitive` on an unmapped name of any other call.
+
 List a call in only one blueprint of a service. `pok generate` and `pok check` refuse a call that two blueprints of a service list.
 
 ## 3. Version
