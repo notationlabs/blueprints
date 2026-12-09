@@ -4,6 +4,7 @@ import {
   answerMethod,
   CloudflareClient,
 } from "../../blueprints/cloudflare/client.ts";
+import { KV } from "../../blueprints/cloudflare/kv.ts";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
 import {
   CloudflareAlreadyExistsError,
@@ -462,4 +463,22 @@ test("a method whose answer is bytes returns them with the headers that it reads
     code: "10009",
     status: 404,
   });
+});
+
+test("a json member is sent as its JSON text in a part, so KV's putValue sends a string's metadata with its quotes", async () => {
+  const sent: FormData[] = [];
+  vi.stubGlobal("fetch", async (_href: string, init: RequestInit) => {
+    sent.push(init.body as FormData);
+    return new Response(JSON.stringify({ success: true, result: null }));
+  });
+  const kv = new KV({ token: "t" });
+  const at = { account_id: "a", namespace_id: "n", key_name: "k" };
+  await kv.putValue({ ...at, value: new Uint8Array([1]), metadata: "hello" });
+  await kv.putValue({ ...at, value: new Uint8Array([1]), metadata: { a: 1 } });
+  await kv.putValue({ ...at, value: new Uint8Array([1]) });
+  expect(sent.map((form) => form.get("metadata"))).toEqual([
+    '"hello"',
+    '{"a":1}',
+    null,
+  ]);
 });
