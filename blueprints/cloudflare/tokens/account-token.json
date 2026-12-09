@@ -1,0 +1,3380 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/tokens/account-token",
+  "version": "2.1.0",
+  "provider": "Cloudflare",
+  "service": "Tokens",
+  "name": "AccountToken",
+  "title": "Account API token",
+  "summary": "An API token that the account owns, with policies that grant permission groups on resources, and a secret value that authenticates calls to Cloudflare's API.",
+  "identity": {
+    "key": ["account_id", "id"],
+    "notes": [
+      {
+        "behaviour": "Cloudflare assigns `id`. A token's name isn't unique: a create with the name of a token that exists makes another token with its own `id`. A create whose outcome is unknown can't be checked by its name alone, and a retried create can make a second token.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+              "name": "names aren't unique: a second token with the name of another is created, with its own id",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "related": [
+    {
+      "id": "cloudflare/tokens/permission-group",
+      "name": "PermissionGroup"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account that owns the token. It is a path parameter of every call.",
+      "type": "string",
+      "role": "input",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/tokens"
+        },
+        {
+          "call": "GET /accounts/{account_id}/tokens"
+        },
+        {
+          "call": "GET /accounts/{account_id}/tokens/{token_id}"
+        },
+        {
+          "call": "PUT /accounts/{account_id}/tokens/{token_id}"
+        },
+        {
+          "call": "PUT /accounts/{account_id}/tokens/{token_id}/value"
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/tokens/{token_id}"
+        }
+      ],
+      "createCall": "POST /accounts/{account_id}/tokens",
+      "changeCall": null,
+      "notes": []
+    },
+    {
+      "name": "id",
+      "description": "The token's identifier, which Cloudflare assigns. It is the `{token_id}` path parameter of the calls that address one token.",
+      "type": "string",
+      "role": "output",
+      "required": [
+        {
+          "call": "GET /accounts/{account_id}/tokens/{token_id}"
+        },
+        {
+          "call": "PUT /accounts/{account_id}/tokens/{token_id}"
+        },
+        {
+          "call": "PUT /accounts/{account_id}/tokens/{token_id}/value"
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/tokens/{token_id}"
+        }
+      ],
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}",
+        "DELETE /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [],
+      "constraint": "32 characters. A GET of a `{token_id}` of another length gets no route: it fails with 400 and code 7003."
+    },
+    {
+      "name": "name",
+      "description": "The token's name.",
+      "type": "string",
+      "role": "input",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/tokens",
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+                "name": "a create without a name, or with a name that isn't a string, is refused with 400 and code 400, and creates no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+                "name": "the rules of the request's members are reported together in one error, one line each",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "createCall": "POST /accounts/{account_id}/tokens",
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "Cloudflare removes whitespace at the start and end of the name. The POST and the reads return the name without it.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+                "name": "whitespace around a name is trimmed: the POST and GET return the name without it",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A name of only whitespace is accepted, and the POST, GET and the list then return `name` as `null`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+                "name": "a name of only whitespace is accepted, and the token is returned by the POST, GET and the list with the name null",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A name with non-ASCII characters and emoji is stored and returned as sent.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+                "name": "a name with non-ASCII characters and an emoji is stored and returned as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "constraint": "1 to 120 characters.",
+      "refuses": [
+        {
+          "input": "a value that isn't a string, including `null` in a PUT",
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+                "name": "a create without a name, or with a name that isn't a string, is refused with 400 and code 400, and creates no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                "name": "a PUT with null for name, policies or status fails with 400, code 400, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "an empty string, or a string of more than 120 characters",
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+                "name": "a name of 1 to 120 characters is accepted, and an empty name or one of 121 characters is refused with 400 and code 400, and creates no token",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          },
+          "calls": ["POST /accounts/{account_id}/tokens"]
+        }
+      ]
+    },
+    {
+      "name": "policies",
+      "description": "The access policies of the token. Each one allows or denies the permission groups on the resources.",
+      "type": "list<object>",
+      "role": "input",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/tokens",
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+                "name": "a create without policies is refused with 400 and code 400, and creates no token",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "createCall": "POST /accounts/{account_id}/tokens",
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A create with `policies: []` makes a token with no policies. A PUT with `policies: []` changes nothing: the token keeps its policies.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                "name": "an empty list of policies is accepted, and the token is returned with no policies",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                "name": "a PUT with an empty policies list succeeds and keeps the token's policies",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The POST returns the policies in the order sent. GET and the list return them in the reverse order.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                "name": "the POST returns policies in the order sent, and GET and the list return them in reverse order; each policy's permission groups come back in one order whatever order they were sent in",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "id",
+          "description": "The policy's identifier, which Cloudflare assigns.",
+          "type": "string",
+          "role": "output",
+          "readCall": [
+            "POST /accounts/{account_id}/tokens",
+            "GET /accounts/{account_id}/tokens/{token_id}",
+            "GET /accounts/{account_id}/tokens",
+            "PUT /accounts/{account_id}/tokens/{token_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "In a PUT, a policy with the `id` of one of the token's policies keeps that `id` and is changed in place, and a policy without an `id` gets a new one, even when it is the same as a policy that the token has.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                    "name": "a PUT's policy with the id of one of the token's policies keeps that id and updates the policy",
+                    "verifiedAt": "2026-12-09"
+                  },
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                    "name": "a PUT's policy without an id gets a new id, even when it is the same as the token's policy",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "refuses": [
+            {
+              "input": "any value",
+              "calls": ["POST /accounts/{account_id}/tokens"],
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "Reusing existing policies is not supported by token creation"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a policy with an id is refused with 400 and code 1001, and creates no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "input": "the `id` of a policy that isn't one of the token's, such as a policy of another token",
+              "calls": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "Policy {id} does not exist"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                    "name": "a PUT's policy with an id that isn't one of the token's policies fails with 400, code 1001, Policy {id} does not exist",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "effect",
+          "description": "Whether the policy allows or denies the permission groups on the resources.",
+          "type": "enum",
+          "values": ["allow", "deny"],
+          "role": "input",
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/tokens",
+              "error": {
+                "code": "400",
+                "kind": "invalid input",
+                "message": "- {rules}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "createCall": "POST /accounts/{account_id}/tokens",
+          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+          "readCall": [
+            "POST /accounts/{account_id}/tokens",
+            "GET /accounts/{account_id}/tokens/{token_id}",
+            "GET /accounts/{account_id}/tokens",
+            "PUT /accounts/{account_id}/tokens/{token_id}"
+          ],
+          "notes": [],
+          "refuses": [
+            {
+              "input": "any other value",
+              "error": {
+                "code": "400",
+                "kind": "invalid input",
+                "message": "- {rules}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+                    "verifiedAt": "2026-12-09"
+                  },
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                    "name": "a PUT refuses an invalid effect and an unknown permission group with the same errors as a create",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "permission_groups",
+          "description": "The permission groups that the policy allows or denies.",
+          "type": "list<object>",
+          "role": "input",
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/tokens",
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "Should specify either \"permissions\" or \"permission_groups\" in a policy"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a policy without permission_groups, or with a permission group that doesn't exist, is refused with 400 and code 1001, and creates no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "createCall": "POST /accounts/{account_id}/tokens",
+          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+          "readCall": [
+            "POST /accounts/{account_id}/tokens",
+            "GET /accounts/{account_id}/tokens/{token_id}",
+            "GET /accounts/{account_id}/tokens",
+            "PUT /accounts/{account_id}/tokens/{token_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "A permission group listed twice in a policy is kept once.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a permission group listed twice in a policy is kept once",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "The reads return each policy's permission groups in one order, whatever order they were sent in.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "the POST returns policies in the order sent, and GET and the list return them in reverse order; each policy's permission groups come back in one order whatever order they were sent in",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "A permission group scoped to zones, such as Zone Read, is accepted on the account's resource.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a permission group scoped to zones is accepted on the account's resource",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "fields": [
+            {
+              "name": "id",
+              "description": "The permission group's identifier.",
+              "type": "string",
+              "role": "input",
+              "references": {
+                "resource": "cloudflare/tokens/permission-group",
+                "field": "id",
+                "whenMissing": {
+                  "result": "refused",
+                  "error": {
+                    "code": "1001",
+                    "kind": "invalid input",
+                    "message": "Permission group \"{id}\" not found"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                        "name": "a policy without permission_groups, or with a permission group that doesn't exist, is refused with 400 and code 1001, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                        "name": "a PUT refuses an invalid effect and an unknown permission group with the same errors as a create",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                {
+                  "call": "POST /accounts/{account_id}/tokens",
+                  "error": {
+                    "code": "400",
+                    "kind": "invalid input",
+                    "message": "- {rules}"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                        "name": "a permission group without an id, or with an id that isn't 32 characters, is refused with 400 and code 400 and a message that shows the group, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "createCall": "POST /accounts/{account_id}/tokens",
+              "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+              "readCall": [
+                "POST /accounts/{account_id}/tokens",
+                "GET /accounts/{account_id}/tokens/{token_id}",
+                "GET /accounts/{account_id}/tokens",
+                "PUT /accounts/{account_id}/tokens/{token_id}"
+              ],
+              "notes": [],
+              "constraint": "32 characters.",
+              "refuses": [
+                {
+                  "input": "a string that isn't 32 characters",
+                  "error": {
+                    "code": "400",
+                    "kind": "invalid input",
+                    "message": "- {rules}"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                        "name": "a permission group without an id, or with an id that isn't 32 characters, is refused with 400 and code 400 and a message that shows the group, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "input": "the id of Account API Tokens Write, when the caller is a token created through the API",
+                  "calls": ["POST /accounts/{account_id}/tokens"],
+                  "error": {
+                    "code": "1001",
+                    "kind": "permission",
+                    "message": "sub-token is not allowed to have permissions to manage other tokens"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+                        "name": "a token created through the API can't be given Account API Tokens Write: the POST is refused with 400, code 1001, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "name",
+              "description": "The permission group's name, such as `Workers KV Storage Read`.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "POST /accounts/{account_id}/tokens",
+                "GET /accounts/{account_id}/tokens/{token_id}",
+                "GET /accounts/{account_id}/tokens",
+                "PUT /accounts/{account_id}/tokens/{token_id}"
+              ],
+              "notes": []
+            }
+          ],
+          "refuses": [
+            {
+              "input": "an empty list",
+              "error": {
+                "code": "400",
+                "kind": "invalid input",
+                "message": "- {rules}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": ["POST /accounts/{account_id}/tokens"]
+            }
+          ]
+        },
+        {
+          "name": "resources",
+          "description": "The resources that the policy applies to, keyed by resource name, such as `com.cloudflare.api.account.<account id>`. Each value is `*`, or a map of resource names below the key whose values are `*`.",
+          "type": "map<string, json>",
+          "role": "input",
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/tokens",
+              "error": {
+                "code": "400",
+                "kind": "invalid input",
+                "message": "- {rules}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "createCall": "POST /accounts/{account_id}/tokens",
+          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+          "readCall": [
+            "POST /accounts/{account_id}/tokens",
+            "GET /accounts/{account_id}/tokens/{token_id}",
+            "GET /accounts/{account_id}/tokens",
+            "PUT /accounts/{account_id}/tokens/{token_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "A value is either `*` or a map of resource names, as in `{ \"com.cloudflare.api.account.<account id>\": { \"com.cloudflare.api.account.zone.*\": \"*\" } }`, which grants the policy on every zone of the account. The POST and GET return either form as sent.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+                    "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+                    "verifiedAt": "2026-12-09"
+                  },
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "the zones of the account nested under the account's resource are accepted, and returned as sent",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "constraint": "At least one entry. Each key is a resource name, such as `com.cloudflare.api.account.<account id>` or `com.cloudflare.api.account.zone.<zone id>`, and each value is `*`, or a map of resource names below the key, such as `{ \"com.cloudflare.api.account.zone.*\": \"*\" }`, whose values are `*`.",
+          "refuses": [
+            {
+              "input": "an empty map",
+              "error": {
+                "code": "400",
+                "kind": "invalid input",
+                "message": "- {rules}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": ["POST /accounts/{account_id}/tokens"]
+            },
+            {
+              "input": "a key that isn't a resource name",
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "\"{key}\" is not a valid resource name"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": ["POST /accounts/{account_id}/tokens"]
+            },
+            {
+              "input": "a value other than `*` or a map, or a value inside a map other than `*`",
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "\"{value}\" is not a valid match-all object expression"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": ["POST /accounts/{account_id}/tokens"]
+            },
+            {
+              "input": "the name of a zone that doesn't exist",
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "Resource \"{key}\" not found"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": ["POST /accounts/{account_id}/tokens"]
+            },
+            {
+              "input": "the name of an account other than the one in the path",
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "Account tag in access policy must match tag in request uri"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": ["POST /accounts/{account_id}/tokens"]
+            },
+            {
+              "input": "`com.cloudflare.api.account.zone.*` as a key, not nested under the account",
+              "error": {
+                "code": "1001",
+                "kind": "invalid input",
+                "message": "Must specify a zone for account owned tokens, or nest zone under specific account resource"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                    "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": ["POST /accounts/{account_id}/tokens"]
+            }
+          ]
+        }
+      ],
+      "refuses": [
+        {
+          "input": "a value that isn't a list, including `null` in a PUT",
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+                "name": "policies that aren't a list are refused with 400 and code 400, with a message that shows a value of the object, and create no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                "name": "a PUT with null for name, policies or status fails with 400, code 400, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "omittedEntries": {
+        "entries": "removed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+              "name": "a PUT removes the token's policies that it leaves out, and keeps the one it sends by id",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "condition",
+      "description": "The conditions under which Cloudflare accepts the token.",
+      "type": "object",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/tokens",
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A condition of `{}` is the same as none: the POST and the reads leave the member out. A PUT with `condition: null` also removes the condition.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                "name": "a token created with condition {}, or without a condition, is returned by the POST and GET without a condition member",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+                "name": "a PUT with condition {} or condition null removes the condition, and GET then has no condition",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A PUT's condition replaces the whole condition. A `request_ip` with only `in` drops a stored `not_in`, and the other way round.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+                "name": "a PUT's condition replaces the whole condition: request_ip with only in: [] drops not_in, and GET then returns in: []",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "request_ip",
+          "description": "The client IP ranges that may or may not use the token.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/tokens",
+          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+          "readCall": [
+            "POST /accounts/{account_id}/tokens",
+            "GET /accounts/{account_id}/tokens/{token_id}",
+            "GET /accounts/{account_id}/tokens",
+            "PUT /accounts/{account_id}/tokens/{token_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "Cloudflare refuses a call made with the token's value from an address outside `in` or inside `not_in`, with 401 and code 10000, `Authentication error`.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/use-conditions.test.ts",
+                    "name": "a token whose request_ip.not_in holds the caller's address is refused with 401, code 10000, `Authentication error`",
+                    "verifiedAt": "2026-12-09"
+                  },
+                  {
+                    "path": "tests/cloudflare/tokens/account-token/use-conditions.test.ts",
+                    "name": "a token whose request_ip.in holds only 192.0.2.0/24 is refused with 401, code 10000, `Authentication error`",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "fields": [
+            {
+              "name": "in",
+              "description": "The IPv4 and IPv6 ranges, in CIDR notation, from which the token may be used.",
+              "type": "list<string>",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/tokens",
+              "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+              "readCall": [
+                "POST /accounts/{account_id}/tokens",
+                "GET /accounts/{account_id}/tokens/{token_id}",
+                "GET /accounts/{account_id}/tokens",
+                "PUT /accounts/{account_id}/tokens/{token_id}"
+              ],
+              "notes": [
+                {
+                  "behaviour": "The ranges are stored as sent. Host bits and upper-case letters are kept, so `10.1.2.3/8` isn't made `10.0.0.0/8`. An empty list is stored and returned as `[]`. A list that isn't sent isn't added.",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "a CIDR with host bits set or in upper case is stored as sent, not made canonical",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "empty in and not_in lists are accepted and returned as empty lists",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "request_ip with only in is returned with only in",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "request_ip with in and not_in lists of IPv4 and IPv6 CIDRs is returned by the POST and GET as sent",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "behaviour": "The error names only the first entry that isn't valid.",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "an entry of in or not_in that isn't a CIDR, such as an IP without a prefix length, is refused with 400 and code 1001, naming the first such entry, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "constraint": "IPv4 or IPv6 ranges in CIDR notation, with a prefix of at least 8 bits.",
+              "refuses": [
+                {
+                  "input": "an entry that isn't a range in CIDR notation, such as an address without a prefix length, or a range with a prefix shorter than 8 bits, such as `0.0.0.0/0` or `::/0`",
+                  "error": {
+                    "code": "1001",
+                    "kind": "invalid input",
+                    "message": "invalid CIDR: \"{cidr}\""
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "an entry of in or not_in that isn't a CIDR, such as an IP without a prefix length, is refused with 400 and code 1001, naming the first such entry, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/use-conditions.test.ts",
+                        "name": "a request_ip range with a prefix shorter than 8 bits, such as 0.0.0.0/0 or ::/0, is refused with 400, code 1001, `invalid CIDR`",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  },
+                  "calls": ["POST /accounts/{account_id}/tokens"]
+                }
+              ]
+            },
+            {
+              "name": "not_in",
+              "description": "The IPv4 and IPv6 ranges, in CIDR notation, from which the token may not be used.",
+              "type": "list<string>",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/tokens",
+              "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+              "readCall": [
+                "POST /accounts/{account_id}/tokens",
+                "GET /accounts/{account_id}/tokens/{token_id}",
+                "GET /accounts/{account_id}/tokens",
+                "PUT /accounts/{account_id}/tokens/{token_id}"
+              ],
+              "notes": [
+                {
+                  "behaviour": "The ranges are stored as sent. Host bits and upper-case letters are kept, so `10.1.2.3/8` isn't made `10.0.0.0/8`. An empty list is stored and returned as `[]`. A list that isn't sent isn't added.",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "a CIDR with host bits set or in upper case is stored as sent, not made canonical",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "empty in and not_in lists are accepted and returned as empty lists",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "request_ip with only in is returned with only in",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "request_ip with in and not_in lists of IPv4 and IPv6 CIDRs is returned by the POST and GET as sent",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "behaviour": "The error names only the first entry that isn't valid.",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "an entry of in or not_in that isn't a CIDR, such as an IP without a prefix length, is refused with 400 and code 1001, naming the first such entry, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "constraint": "IPv4 or IPv6 ranges in CIDR notation, with a prefix of at least 8 bits.",
+              "refuses": [
+                {
+                  "input": "an entry that isn't a range in CIDR notation, such as an address without a prefix length, or a range with a prefix shorter than 8 bits, such as `0.0.0.0/0` or `::/0`",
+                  "error": {
+                    "code": "1001",
+                    "kind": "invalid input",
+                    "message": "invalid CIDR: \"{cidr}\""
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                        "name": "an entry of in or not_in that isn't a CIDR, such as an IP without a prefix length, is refused with 400 and code 1001, naming the first such entry, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/use-conditions.test.ts",
+                        "name": "a request_ip range with a prefix shorter than 8 bits, such as 0.0.0.0/0 or ::/0, is refused with 400, code 1001, `invalid CIDR`",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  },
+                  "calls": ["POST /accounts/{account_id}/tokens"]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "unsetCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "unsetRequest": {
+        "value": "{}",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+              "name": "a PUT with condition {} or condition null removes the condition, and GET then has no condition",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+              "name": "a token created with condition {}, or without a condition, is returned by the POST and GET without a condition member",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "`request_ip` without `in` or `not_in`",
+          "error": {
+            "code": "1001",
+            "kind": "invalid input",
+            "message": "invalid \"request_ip\" expression found in condition"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                "name": "request_ip without in or not_in is refused with 400 and code 1001, and creates no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+                "name": "a PUT with condition {request_ip: {}} fails with 400, code 1001, invalid \"request_ip\" expression found in condition, and keeps the condition",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "expires_on",
+      "description": "The time from which Cloudflare refuses the token, in ISO 8601 format.",
+      "type": "timestamp",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/tokens",
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A PUT with `\"\"` also removes the time. A create with `null` is the same as none.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+                "name": "a PUT with expires_on or not_before set to null or \"\" removes it, and GET then has no such member",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "a token created without expires_on and not_before, or with both null, is returned by the POST and GET without them",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The time is returned as sent.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "expires_on and not_before are returned by the POST and GET as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A create with an `expires_on` in the past succeeds. It answers the token with `status` `expired` and a value. GET then fails with 404 and code 1003, and the list leaves the token out, also with `include_expired=true`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "a create with expires_on in the past succeeds with status expired, and the token can't then be read or listed, also with include_expired",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Within seconds after `expires_on` passes, Cloudflare refuses the value with 401 and code 10000, and GET reports `status` `expired`. The default list then leaves the token out.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/use-conditions.test.ts",
+                "name": "a token's value is refused with 401, code 10000, `Authentication error` within seconds after its expires_on, when GET reports it as expired",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "a token whose expires_on has passed is left out of the list, and listed with status expired when include_expired is true",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A `not_before` after `expires_on`, or equal to it, is accepted.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "a not_before after expires_on, or equal to it, is accepted and returned as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "constraint": "A time in UTC in the form `2005-12-30T01:02:03Z`, without fractions of a second.",
+      "unsetCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "unsetRequest": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+              "name": "a PUT with expires_on or not_before set to null or \"\" removes it, and GET then has no such member",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+              "name": "a token created without expires_on and not_before, or with both null, is returned by the POST and GET without them",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "a time in another form, such as one with milliseconds, an offset, no zone, or only a date",
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "an expires_on or not_before other than YYYY-MM-DDTHH:MM:SSZ, such as one with milliseconds, an offset, no zone, or only a date, is refused with 400 and code 400, and creates no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT with an expires_on in the past, or not in the format 2005-12-30T01:02:03Z, fails with 400 and keeps expires_on",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a time in the past",
+          "calls": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+          "error": {
+            "code": "1001",
+            "kind": "invalid input",
+            "message": "Please set \"expires_on\" to a time in the future"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT with an expires_on in the past, or not in the format 2005-12-30T01:02:03Z, fails with 400 and keeps expires_on",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "not_before",
+      "description": "The time before which Cloudflare refuses the token, in ISO 8601 format.",
+      "type": "timestamp",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/tokens",
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A PUT with `\"\"` also removes the time. A create with `null` is the same as none.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+                "name": "a PUT with expires_on or not_before set to null or \"\" removes it, and GET then has no such member",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "a token created without expires_on and not_before, or with both null, is returned by the POST and GET without them",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The time is returned as sent.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "expires_on and not_before are returned by the POST and GET as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A `not_before` in the past is accepted, and the token is active.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "a not_before in the past is accepted and returned as sent, with the token active",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Before `not_before`, GET reports `status` `active`, but Cloudflare refuses the value with 401 and code 10000.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/use-conditions.test.ts",
+                "name": "a token whose not_before is in the future is reported as active, and its value is refused with 401, code 10000, `Authentication error`",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "constraint": "A time in UTC in the form `2005-12-30T01:02:03Z`, without fractions of a second.",
+      "unsetCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "unsetRequest": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+              "name": "a PUT with expires_on or not_before set to null or \"\" removes it, and GET then has no such member",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+              "name": "a token created without expires_on and not_before, or with both null, is returned by the POST and GET without them",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "a time in another form, such as one with milliseconds, an offset, no zone, or only a date",
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/times.test.ts",
+                "name": "an expires_on or not_before other than YYYY-MM-DDTHH:MM:SSZ, such as one with milliseconds, an offset, no zone, or only a date, is refused with 400 and code 400, and creates no token",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          },
+          "calls": ["POST /accounts/{account_id}/tokens"]
+        }
+      ]
+    },
+    {
+      "name": "status",
+      "description": "Whether Cloudflare accepts the token.",
+      "type": "enum",
+      "values": ["active", "disabled", "expired"],
+      "role": "input",
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A PUT of `expired` succeeds and sets the status to `active`. Only Cloudflare sets `expired`, when `expires_on` passes.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/status.test.ts",
+                "name": "a PUT with status expired succeeds and leaves the token active: an active token stays active and a disabled token becomes active",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/use-conditions.test.ts",
+                "name": "a token's value is refused with 401, code 10000, `Authentication error` within seconds after its expires_on, when GET reports it as expired",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Within seconds of a PUT of `disabled`, Cloudflare refuses the value with 401 and code 10000, `Authentication error`, and within seconds of a PUT of `active` it accepts the value again.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/status.test.ts",
+                "name": "a disabled token's value is refused with 401, code 10000, Authentication error, within seconds, and accepted again within seconds of re-enabling it",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "default": {
+        "value": "active",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+              "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+              "name": "status disabled in the POST is ignored: the token is created active",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "any other value, including `null`",
+          "calls": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+          "error": {
+            "code": "400",
+            "kind": "invalid input",
+            "message": "- {rules}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/status.test.ts",
+                "name": "a PUT with an unknown status fails with 400, code 400, and keeps the status",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                "name": "a PUT with null for name, policies or status fails with 400, code 400, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "value",
+      "description": "The token's secret, which a caller sends as a bearer token.",
+      "type": "string",
+      "role": "output",
+      "sensitive": true,
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}/value",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}/value"
+      ],
+      "notes": [
+        {
+          "behaviour": "Only the create and the roll return the value. GET and the list never do.",
+          "proof": {
+            "source": "https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+                "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+                "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Cloudflare refuses a new value with 401 and code 10000, `Authentication error`, right after the create, and accepts it within seconds.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/value.test.ts",
+                "name": "a new token's value is refused with 401, code 10000, `Authentication error` at once, and accepted within seconds",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Within seconds of a roll, Cloudflare accepts the new value and refuses the old one.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+                "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A PUT keeps the value.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT that changes the policies keeps the token's value and token_suffix",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Within seconds of a delete, Cloudflare refuses the value with status 401.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/delete.test.ts",
+                "name": "a delete answers the token's id, after which GET and a second DELETE are refused with 404, code 1003, `token not found`, and the value is refused within seconds",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "constraint": "53 characters, starting with `cfat_`."
+    },
+    {
+      "name": "token_prefix",
+      "description": "The part of the value before its first underscore, such as `cfat`.",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": []
+    },
+    {
+      "name": "token_suffix",
+      "description": "The last 4 characters of the value.",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A roll sets it to the last 4 characters of the new value. A PUT keeps it.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+                "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT that changes the policies keeps the token's value and token_suffix",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}/value"
+    },
+    {
+      "name": "issued_on",
+      "description": "The time at which the token was created.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": []
+    },
+    {
+      "name": "modified_on",
+      "description": "The time at which the token was last changed.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "Every PUT that succeeds sets it, also one that changes nothing, such as a PUT with an empty body. A roll sets it too. The time has a resolution of one second.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "every PUT that succeeds sets modified_on, also one that sends the values the token already has",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT with an empty body, or with no body, succeeds and changes nothing but modified_on",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+                "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "changeCall": [
+        "PUT /accounts/{account_id}/tokens/{token_id}",
+        "PUT /accounts/{account_id}/tokens/{token_id}/value"
+      ]
+    },
+    {
+      "name": "last_used_on",
+      "description": "The time at which the token was last used.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A call of `GET /accounts/{account_id}/tokens/verify` with the value set it, within 4 minutes, to the time of that call. Calls with the value to another API, such as the list of KV namespaces, didn't set it in the same time.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/last-used.test.ts",
+                "name": "last_used_on is null after create, and is set to the time of a call to tokens/verify within a minute, while a token used only to list KV namespaces, as long before, still has null",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          },
+          "assumed": true
+        }
+      ],
+      "default": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+              "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/last-used.test.ts",
+              "name": "last_used_on is null after create, and is set to the time of a call to tokens/verify within a minute, while a token used only to list KV namespaces, as long before, still has null",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        },
+        "note": "The field's type, `string`, doesn't allow `null`, because the schema has no type for a value that can be `null`."
+      }
+    },
+    {
+      "name": "creator_email_at_creation",
+      "description": "The email address of the user who created the token, as it was when the token was created.",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/tokens",
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "notes": []
+    },
+    {
+      "name": "provisioner_type",
+      "description": "The type of service that provisioned the token, such as `com.cloudflare.api.oauthtoken`.",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens"
+      ],
+      "notes": [],
+      "default": {
+        "omitted": true,
+        "note": "The model says that only a token provisioned by a service, such as an OAuth client, has it.",
+        "proof": {
+          "source": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json",
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+              "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "provisioner_id",
+      "description": "The identifier of the service that provisioned the token, such as an OAuth client's identifier.",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens"
+      ],
+      "notes": [],
+      "default": {
+        "omitted": true,
+        "note": "The model says that only a token provisioned by a service, such as an OAuth client, has it.",
+        "proof": {
+          "source": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json",
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+              "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/tokens",
+      "function": "createAccountToken",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "policies",
+          "field": "policies"
+        },
+        {
+          "path": "condition",
+          "field": "condition"
+        },
+        {
+          "path": "expires_on",
+          "field": "expires_on"
+        },
+        {
+          "path": "not_before",
+          "field": "not_before"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.issued_on",
+          "field": "issued_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.last_used_on",
+          "field": "last_used_on"
+        },
+        {
+          "path": "result.not_before",
+          "field": "not_before"
+        },
+        {
+          "path": "result.expires_on",
+          "field": "expires_on"
+        },
+        {
+          "path": "result.value",
+          "field": "value"
+        },
+        {
+          "path": "result.policies[].id",
+          "field": "policies[].id"
+        },
+        {
+          "path": "result.policies[].effect",
+          "field": "policies[].effect"
+        },
+        {
+          "path": "result.policies[].resources",
+          "field": "policies[].resources"
+        },
+        {
+          "path": "result.policies[].permission_groups[].id",
+          "field": "policies[].permission_groups[].id"
+        },
+        {
+          "path": "result.policies[].permission_groups[].name",
+          "field": "policies[].permission_groups[].name"
+        },
+        {
+          "path": "result.condition",
+          "field": "condition"
+        },
+        {
+          "path": "result.token_prefix",
+          "field": "token_prefix"
+        },
+        {
+          "path": "result.token_suffix",
+          "field": "token_suffix"
+        },
+        {
+          "path": "result.creator_email_at_creation",
+          "field": "creator_email_at_creation"
+        }
+      ],
+      "permission": "Account API Tokens Write. A token created through the API can't be given Account API Tokens Write.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+            "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token created through the API can't be given Account API Tokens Write: the POST is refused with 400, code 1001, and creates no token",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Members that the call doesn't take, such as `status`, are ignored.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+                "name": "unknown members of the request are ignored: the token is created and returned without them",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+                "name": "status disabled in the POST is ignored: the token is created active",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/tokens/{token_id}",
+      "function": "getAccountToken",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "token_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.issued_on",
+          "field": "issued_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.last_used_on",
+          "field": "last_used_on"
+        },
+        {
+          "path": "result.not_before",
+          "field": "not_before"
+        },
+        {
+          "path": "result.expires_on",
+          "field": "expires_on"
+        },
+        {
+          "path": "result.policies[].id",
+          "field": "policies[].id"
+        },
+        {
+          "path": "result.policies[].effect",
+          "field": "policies[].effect"
+        },
+        {
+          "path": "result.policies[].resources",
+          "field": "policies[].resources"
+        },
+        {
+          "path": "result.policies[].permission_groups[].id",
+          "field": "policies[].permission_groups[].id"
+        },
+        {
+          "path": "result.policies[].permission_groups[].name",
+          "field": "policies[].permission_groups[].name"
+        },
+        {
+          "path": "result.condition",
+          "field": "condition"
+        },
+        {
+          "path": "result.token_prefix",
+          "field": "token_prefix"
+        },
+        {
+          "path": "result.token_suffix",
+          "field": "token_suffix"
+        },
+        {
+          "path": "result.creator_email_at_creation",
+          "field": "creator_email_at_creation"
+        },
+        {
+          "path": "result.provisioner_type",
+          "field": "provisioner_type"
+        },
+        {
+          "path": "result.provisioner_id",
+          "field": "provisioner_id"
+        }
+      ],
+      "permission": "Account API Tokens Read or Account API Tokens Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+            "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [],
+      "notFound": {
+        "error": {
+          "code": "1003",
+          "kind": "not found",
+          "message": "token not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+              "name": "GET item with a 32-character id of no token, hex or not, is 404, code 1003, 'token not found'",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/delete.test.ts",
+              "name": "a delete answers the token's id, after which GET and a second DELETE are refused with 404, code 1003, `token not found`, and the value is refused within seconds",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/tokens",
+      "function": "listAccountTokens",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page number, from 1. 0 is page 1."
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page size."
+        },
+        {
+          "path": "direction",
+          "in": "query",
+          "type": "enum",
+          "values": ["asc", "desc"],
+          "text": "Accepted and ignored."
+        },
+        {
+          "path": "include_expired",
+          "in": "query",
+          "type": "boolean",
+          "text": "Whether the list includes tokens whose `expires_on` has passed."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].name",
+          "field": "name"
+        },
+        {
+          "path": "result[].status",
+          "field": "status"
+        },
+        {
+          "path": "result[].issued_on",
+          "field": "issued_on"
+        },
+        {
+          "path": "result[].modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result[].last_used_on",
+          "field": "last_used_on"
+        },
+        {
+          "path": "result[].not_before",
+          "field": "not_before"
+        },
+        {
+          "path": "result[].expires_on",
+          "field": "expires_on"
+        },
+        {
+          "path": "result[].policies[].id",
+          "field": "policies[].id"
+        },
+        {
+          "path": "result[].policies[].effect",
+          "field": "policies[].effect"
+        },
+        {
+          "path": "result[].policies[].resources",
+          "field": "policies[].resources"
+        },
+        {
+          "path": "result[].policies[].permission_groups[].id",
+          "field": "policies[].permission_groups[].id"
+        },
+        {
+          "path": "result[].policies[].permission_groups[].name",
+          "field": "policies[].permission_groups[].name"
+        },
+        {
+          "path": "result[].condition",
+          "field": "condition"
+        },
+        {
+          "path": "result[].token_prefix",
+          "field": "token_prefix"
+        },
+        {
+          "path": "result[].token_suffix",
+          "field": "token_suffix"
+        },
+        {
+          "path": "result[].creator_email_at_creation",
+          "field": "creator_email_at_creation"
+        },
+        {
+          "path": "result[].provisioner_type",
+          "field": "provisioner_type"
+        },
+        {
+          "path": "result[].provisioner_id",
+          "field": "provisioner_id"
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_pages",
+          "type": "integer"
+        }
+      ],
+      "pages": "page",
+      "permission": "Account API Tokens Read or Account API Tokens Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+            "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+            "name": "a list without page or per_page answers page 1 of 20 tokens, with result_info giving page, per_page, count, total_count and total_pages",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+            "name": "the list gives each token the members that GET item gives, condition, expires_on and not_before included",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "`per_page` accepts 1 to 1000, though the API model gives 5 to 50. A `per_page` of 0, or one that isn't a number, gives the default of 20. A `per_page` below 1 or above 1000 is refused with 400 and code 6008.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/list-page-size.test.ts",
+                "name": "per_page above 50 is honoured: 51 answers 51 tokens, and 1000 answers every token on one page",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/list-page-size.test.ts",
+                "name": "per_page below 5 is honoured: 4 answers pages of 4 tokens, and 1 pages of 1",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/list-page-size.test.ts",
+                "name": "per_page 0, or a value that isn't a number, answers the default 20 tokens",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/list-page-size.test.ts",
+                "name": "per_page below 1 or above 1000, such as -1 and 1001, is refused with 400, code 6008, 'Invalid request parameters', for per_page between 1 and 1000",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json"
+          }
+        },
+        {
+          "behaviour": "A `page` of 0 gives page 1, a page past the last gives no tokens, and a negative page is refused with 400 and code 6008.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "page 0 answers page 1, and a page past the last answers no tokens",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "a negative page is refused with 400, code 6008, 'Invalid request parameters'",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json"
+          }
+        },
+        {
+          "behaviour": "The tokens are in the order of their names, ignoring case. `direction` doesn't change the order. Tokens with the same name have no fixed order.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "the list is in the order of the tokens' names, ignoring case, and direction asc and desc don't change it",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "paging by 5 tokens visits each token once, in the order of a single page",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Disabled tokens are listed.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "a disabled token is listed, with status disabled",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The list leaves out tokens whose `expires_on` has passed. With `include_expired=true` it lists them, with `status` `expired`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "a token whose expires_on has passed is left out of the list, and listed with status expired when include_expired is true",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/"
+          }
+        },
+        {
+          "behaviour": "The model says that a caller with only the `list_self` permission gets only the tokens it created.",
+          "proof": {
+            "source": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /accounts/{account_id}/tokens/{token_id}",
+      "function": "updateAccountToken",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "token_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "policies",
+          "field": "policies"
+        },
+        {
+          "path": "policies[].id",
+          "field": "policies[].id"
+        },
+        {
+          "path": "condition",
+          "field": "condition"
+        },
+        {
+          "path": "expires_on",
+          "field": "expires_on"
+        },
+        {
+          "path": "not_before",
+          "field": "not_before"
+        },
+        {
+          "path": "status",
+          "field": "status"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.issued_on",
+          "field": "issued_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.last_used_on",
+          "field": "last_used_on"
+        },
+        {
+          "path": "result.not_before",
+          "field": "not_before"
+        },
+        {
+          "path": "result.expires_on",
+          "field": "expires_on"
+        },
+        {
+          "path": "result.policies[].id",
+          "field": "policies[].id"
+        },
+        {
+          "path": "result.policies[].effect",
+          "field": "policies[].effect"
+        },
+        {
+          "path": "result.policies[].resources",
+          "field": "policies[].resources"
+        },
+        {
+          "path": "result.policies[].permission_groups[].id",
+          "field": "policies[].permission_groups[].id"
+        },
+        {
+          "path": "result.policies[].permission_groups[].name",
+          "field": "policies[].permission_groups[].name"
+        },
+        {
+          "path": "result.condition",
+          "field": "condition"
+        },
+        {
+          "path": "result.token_prefix",
+          "field": "token_prefix"
+        },
+        {
+          "path": "result.token_suffix",
+          "field": "token_suffix"
+        },
+        {
+          "path": "result.creator_email_at_creation",
+          "field": "creator_email_at_creation"
+        }
+      ],
+      "permission": "Account API Tokens Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+            "name": "a PUT with only a name renames the token and keeps its policies, condition, expires_on, not_before and status",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Every member of the body is optional, though the API model requires `name` and `policies`. A PUT with `{}`, or with no body, succeeds and changes nothing but `modified_on`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT with only a name renames the token and keeps its policies, condition, expires_on, not_before and status",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT with an empty body, or with no body, succeeds and changes nothing but modified_on",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json"
+          }
+        },
+        {
+          "behaviour": "Unknown members and the read-only members `id`, `issued_on`, `modified_on` and `token_suffix` are ignored.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "a PUT ignores unknown members and the read-only members id, issued_on, modified_on and token_suffix",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The same body sent twice gives the same token, except for `modified_on` and the ids of policies sent without an id.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+                "name": "the same full PUT twice gives the same token, but for modified_on and new policy ids",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "omitted": "kept",
+      "notFound": {
+        "error": {
+          "code": "1003",
+          "kind": "not found",
+          "message": "Token not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+              "name": "a PUT on a token id that doesn't exist, or on a deleted token, fails with 404, code 1003, Token not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PUT /accounts/{account_id}/tokens/{token_id}/value",
+      "function": "rollAccountToken",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "token_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "field": "value"
+        }
+      ],
+      "permission": "Account API Tokens Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+            "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+            "name": "a roll with no body returns the new value",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The call takes no body. A body of `{}` is accepted too.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+                "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+                "name": "a roll with no body returns the new value",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The roll changes only the value, `token_suffix` and `modified_on`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+                "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "1003",
+          "kind": "not found",
+          "message": "token not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+              "name": "a roll of a token that does not exist is refused with 404, code 1003, `token not found`",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/tokens/{token_id}",
+      "function": "deleteAccountToken",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "token_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        }
+      ],
+      "permission": "Account API Tokens Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/delete.test.ts",
+            "name": "a delete answers the token's id, after which GET and a second DELETE are refused with 404, code 1003, `token not found`, and the value is refused within seconds",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [],
+      "notFound": {
+        "error": {
+          "code": "1003",
+          "kind": "not found",
+          "message": "token not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/delete.test.ts",
+              "name": "a delete answers the token's id, after which GET and a second DELETE are refused with 404, code 1003, `token not found`, and the value is refused within seconds",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "POST /accounts/{account_id}/tokens"
+        }
+      ],
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+              "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/tokens/{token_id}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "call": "PUT /accounts/{account_id}/tokens/{token_id}",
+          "when": "name, policies, condition, expires_on, not_before or status change"
+        },
+        {
+          "call": "PUT /accounts/{account_id}/tokens/{token_id}/value",
+          "when": "the value is rolled"
+        }
+      ],
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+              "name": "a GET right after a PUT returns what the PUT set",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "DELETE /accounts/{account_id}/tokens/{token_id}"
+        }
+      ],
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/delete.test.ts",
+              "name": "a delete answers the token's id, after which GET and a second DELETE are refused with 404, code 1003, `token not found`, and the value is refused within seconds",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/tokens"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "400",
+      "kind": "invalid input",
+      "message": "- {rules}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+            "name": "a create without a name, or with a name that isn't a string, is refused with 400 and code 400, and creates no token",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+            "name": "the rules of the request's members are reported together in one error, one line each",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+            "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+            "name": "a PUT with null for name, policies or status fails with 400, code 400, and changes nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/status.test.ts",
+            "name": "a PUT with an unknown status fails with 400, code 400, and keeps the status",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+              "name": "a create without a name, or with a name that isn't a string, is refused with 400 and code 400, and creates no token",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+              "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+              "name": "a PUT with null for name, policies or status fails with 400, code 400, and changes nothing",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/status.test.ts",
+              "name": "a PUT with an unknown status fails with 400, code 400, and keeps the status",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The message lists the rules that the request breaks, one line each, after the value that broke them, such as ``- These rules must pass for `{ \"name\": \"x\" }`\\n  - policies must be present``. The first line begins `- These rules must pass for` or `- All of the required rules must pass for`. For a rule of a policy or a permission group, the value is the policy or the group.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+                "name": "the rules of the request's members are reported together in one error, one line each",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                "name": "a policy without effect, permission_groups or resources, or with an effect other than allow and deny, or with empty permission_groups or resources, is refused with 400 and code 400 and a message that shows the policy, and creates no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                "name": "a permission group without an id, or with an id that isn't 32 characters, is refused with 400 and code 400 and a message that shows the group, and creates no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                "name": "a PUT with null for name, policies or status fails with 400, code 400, and changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A request's own members are checked before its policies. When a member such as `name` breaks a rule, the error gives only that member's rules.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/create-validation.test.ts",
+                "name": "the request's own members are checked before its policies: a bad name and a bad effect give only the name's rule",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "1001",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/tokens",
+        "PUT /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+            "name": "a policy without permission_groups, or with a permission group that doesn't exist, is refused with 400 and code 1001, and creates no token",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+            "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+            "name": "a policy with an id is refused with 400 and code 1001, and creates no token",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+            "name": "an entry of in or not_in that isn't a CIDR, such as an IP without a prefix length, is refused with 400 and code 1001, naming the first such entry, and creates no token",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+            "name": "request_ip without in or not_in is refused with 400 and code 1001, and creates no token",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+            "name": "a PUT with an expires_on in the past, or not in the format 2005-12-30T01:02:03Z, fails with 400 and keeps expires_on",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+            "name": "a PUT's policy with an id that isn't one of the token's policies fails with 400, code 1001, Policy {id} does not exist",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+              "name": "a policy without permission_groups, or with a permission group that doesn't exist, is refused with 400 and code 1001, and creates no token",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+              "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+              "name": "a policy with an id is refused with 400 and code 1001, and creates no token",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+              "name": "an entry of in or not_in that isn't a CIDR, such as an IP without a prefix length, is refused with 400 and code 1001, naming the first such entry, and creates no token",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/update-unset.test.ts",
+              "name": "a PUT with condition {request_ip: {}} fails with 400, code 1001, invalid \"request_ip\" expression found in condition, and keeps the condition",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+              "name": "a PUT's policy with an id that isn't one of the token's policies fails with 400, code 1001, Policy {id} does not exist",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The message depends on the value refused. The `refuses` of each field give them.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                "name": "a policy without permission_groups, or with a permission group that doesn't exist, is refused with 400 and code 1001, and creates no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                "name": "a resource key that isn't a resource name, a value other than * or an object, a zone that doesn't exist, another account, or the zones of an account not nested under it, are refused with 400 and code 1001, and create no token",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/condition.test.ts",
+                "name": "an entry of in or not_in that isn't a CIDR, such as an IP without a prefix length, is refused with 400 and code 1001, naming the first such entry, and creates no token",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "1001",
+      "kind": "permission",
+      "message": "sub-token is not allowed to have permissions to manage other tokens",
+      "status": 400,
+      "calls": ["POST /accounts/{account_id}/tokens"],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token created through the API can't be given Account API Tokens Write: the POST is refused with 400, code 1001, and creates no token",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+              "name": "a token created through the API can't be given Account API Tokens Write: the POST is refused with 400, code 1001, and creates no token",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "1003",
+      "kind": "not found",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "PUT /accounts/{account_id}/tokens/{token_id}",
+        "PUT /accounts/{account_id}/tokens/{token_id}/value",
+        "DELETE /accounts/{account_id}/tokens/{token_id}"
+      ],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+            "name": "GET item with a 32-character id of no token, hex or not, is 404, code 1003, 'token not found'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+            "name": "a PUT on a token id that doesn't exist, or on a deleted token, fails with 404, code 1003, Token not found",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+            "name": "a roll of a token that does not exist is refused with 404, code 1003, `token not found`",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/delete.test.ts",
+            "name": "a delete answers the token's id, after which GET and a second DELETE are refused with 404, code 1003, `token not found`, and the value is refused within seconds",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9109",
+      "kind": "permission",
+      "status": 403,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+            "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+            "name": "a bearer token that isn't a token is refused GET item, list and POST with 403, code 9109, 'Invalid access token'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+            "name": "a valid token on an account id that isn't its account is refused GET item, list and POST with 403, code 9109, 'Invalid account identifier'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+              "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+              "name": "a token without Account API Tokens permissions is refused every call, GET item and list included, with 403, code 9109, which change nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The message is `Unauthorized to access requested resource` for a token without the permission, `Invalid access token` for a bearer token that isn't a token, and `Invalid account identifier` for an account that isn't the token's.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
+                "name": "a token with only Account API Tokens Read reads a token and the list, and is refused POST, PUT, roll and DELETE with 403, code 9109, which change nothing",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+                "name": "a bearer token that isn't a token is refused GET item, list and POST with 403, code 9109, 'Invalid access token'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+                "name": "a valid token on an account id that isn't its account is refused GET item, list and POST with 403, code 9109, 'Invalid account identifier'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "9106",
+      "kind": "permission",
+      "message": "Missing X-Auth-Email header",
+      "status": 403,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+            "name": "a call without an Authorization header is refused with 403, codes 9106 and 9107, for the missing X-Auth-Email and X-Auth-Key headers",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "A call without an `Authorization` header gets two errors: this one, and code 9107, `Missing X-Auth-Key header`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+                "name": "a call without an Authorization header is refused with 403, codes 9106 and 9107, for the missing X-Auth-Email and X-Auth-Key headers",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "7003",
+      "kind": "invalid input",
+      "message": "Could not route to {path}, perhaps your object identifier is invalid?",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/tokens/{token_id}"],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+            "name": "GET item with a token id that isn't 32 characters has no route: 400, code 7003, 'Could not route to …, perhaps your object identifier is invalid?'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "A `{token_id}` that isn't 32 characters gets this error, followed by code 7000, `No route for that URI`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+                "name": "GET item with a token id that isn't 32 characters has no route: 400, code 7003, 'Could not route to …, perhaps your object identifier is invalid?'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "6008",
+      "kind": "invalid input",
+      "message": "Invalid request parameters",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/tokens"],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+            "name": "a negative page is refused with 400, code 6008, 'Invalid request parameters'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/list-page-size.test.ts",
+            "name": "per_page below 1 or above 1000, such as -1 and 1001, is refused with 400, code 6008, 'Invalid request parameters', for per_page between 1 and 1000",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The error has an `error_chain` with the cause, such as code 11000, `per_page variable must be a number between 1 and 1000`, or code 11001, `page variable must be a number greater than 0`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/list.test.ts",
+                "name": "a negative page is refused with 400, code 6008, 'Invalid request parameters'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/list-page-size.test.ts",
+                "name": "per_page below 1 or above 1000, such as -1 and 1001, is refused with 400, code 6008, 'Invalid request parameters', for per_page between 1 and 1000",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "kind": "resource",
+      "what": "account API tokens per account",
+      "max": "500",
+      "adjustable": true,
+      "proof": {
+        "source": "https://developers.cloudflare.com/fundamentals/api/reference/limits/"
+      }
+    },
+    {
+      "kind": "call",
+      "what": "calls to Cloudflare's API per token",
+      "max": "1,200 per 5 minutes",
+      "proof": {
+        "source": "https://developers.cloudflare.com/fundamentals/api/reference/limits/"
+      }
+    }
+  ]
+}
