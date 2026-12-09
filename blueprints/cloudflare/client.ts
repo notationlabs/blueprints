@@ -4,7 +4,12 @@
 
 import type { ClientOptions, ErrorEntry } from "@notation/blueprints-core";
 import { clientMethod } from "@notation/blueprints-core/internal";
-import { call, type CallRequest, type Envelope } from "./transport.ts";
+import {
+  call,
+  type CallRequest,
+  type Envelope,
+  exchange,
+} from "./transport.ts";
 
 /** The options of a Cloudflare client. */
 export interface CloudflareClientOptions extends ClientOptions {
@@ -57,6 +62,21 @@ export class CloudflareClient {
   }
 }
 
+function transportOptions(
+  client: CloudflareClient,
+  options: CallOptions | undefined,
+  errors: readonly ErrorEntry[],
+) {
+  const { token, baseUrl, requestTimeout } = optionsOf(client);
+  return {
+    token: typeof token === "function" ? token() : token,
+    baseUrl,
+    requestTimeout: options?.requestTimeout ?? requestTimeout,
+    abortSignal: options?.abortSignal,
+    errors,
+  };
+}
+
 // Makes the methods of a client, which return what `returned` gives of
 // Cloudflare's answer.
 const methodOf =
@@ -71,14 +91,11 @@ const methodOf =
     clientMethod<Input, Output, Errors, CallOptions>(
       `cloudflare ${name}`,
       async (input, options) => {
-        const { token, baseUrl, requestTimeout } = optionsOf(client);
-        const answer = await call<Envelope | undefined>(name, request(input), {
-          token: typeof token === "function" ? token() : token,
-          baseUrl,
-          requestTimeout: options?.requestTimeout ?? requestTimeout,
-          abortSignal: options?.abortSignal,
-          errors,
-        });
+        const answer = await call<Envelope | undefined>(
+          name,
+          request(input),
+          transportOptions(client, options, errors),
+        );
         return returned(answer) as Output;
       },
     );
@@ -104,3 +121,49 @@ export const pagedMethod = methodOf((answer) => ({
   result: answer?.result,
   result_info: answer?.result_info,
 }));
+
+/**
+ * Response headers to return alongside a raw binary body. Each key is a header
+ * name, and its value specifies how to parse the header text.
+ */
+export interface Answer {
+  headers: Record<string, "string" | "number" | "boolean">;
+}
+
+/**
+ * Creates a client method like {@link method}, but for endpoints that return
+ * raw bytes (such as a stored value) instead of Cloudflare's JSON envelope.
+ * The returned object contains `body` as a `Uint8Array`, plus any response
+ * headers configured in `answer` that are present on the response. Numeric
+ * headers are parsed as numbers, and boolean headers are `true` only when the
+ * header value is `"true"`. Non-2xx responses are still parsed as JSON errors,
+ * matching {@link method}.
+ */
+export const answerMethod = <Input, Output, Errors extends ErrorEntry>(
+  client: CloudflareClient,
+  name: string,
+  errors: readonly Errors[],
+  request: (input: Input) => CallRequest,
+  answer: Answer,
+) =>
+  clientMethod<Input, Output, Errors, CallOptions>(
+    `cloudflare ${name}`,
+    async (input, options) => {
+      const { headers, bytes } = await exchange(name, request(input), {
+        ...transportOptions(client, options, errors),
+        answer: "bytes",
+      });
+      const output: Record<string, unknown> = { body: bytes };
+      for (const [header, type] of Object.entries(answer.headers)) {
+        const value = headers.get(header);
+        if (value === null) continue;
+        output[header] =
+          type === "number"
+            ? Number(value)
+            : type === "boolean"
+              ? value === "true"
+              : value;
+      }
+      return output as Output;
+    },
+  );

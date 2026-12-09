@@ -105,12 +105,31 @@
     "calls": {
       "type": "array",
       "items": { "$ref": "#/$defs/call" },
-      "description": "API calls to create, read, update, delete, or list the resource."
+      "description": "API calls used to manage or interact with the resource."
     },
     "operations": {
       "type": "array",
       "items": { "$ref": "#/$defs/operation" },
       "description": "Lifecycle operations for the resource."
+    },
+    "otherCalls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "string",
+            "description": "Name of a call in `calls`."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the call is for."
+          }
+        },
+        "required": ["call", "description"],
+        "additionalProperties": false
+      },
+      "description": "Calls in `calls` outside `operations`, such as generating short-lived credentials."
     },
     "errors": {
       "type": "array",
@@ -378,7 +397,7 @@
         },
         "type": {
           "type": "string",
-          "pattern": "^(string|integer|long|boolean|enum|object|binary|list<(string|integer|long|boolean|enum|object|binary)>|map<string, (string|integer|long|boolean|enum|object|binary)>)$",
+          "pattern": "^(string|integer|long|number|boolean|enum|timestamp|object|binary|json|list<(string|integer|long|number|boolean|enum|timestamp|object|binary|json)>|map<string, (string|integer|long|number|boolean|enum|timestamp|object|binary|json)>)$",
           "description": "The type of the field's value."
         },
         "fields": {
@@ -812,6 +831,11 @@
           "pattern": "^[a-z][A-Za-z0-9]*$",
           "description": "Generated function name for a REST call, such as `getCustomDomain`. Must be unique within the service."
         },
+        "unlisted": {
+          "type": "boolean",
+          "const": true,
+          "description": "The provider's API model doesn't list the call."
+        },
         "sends": {
           "type": "array",
           "items": {
@@ -826,8 +850,8 @@
           "type": "array",
           "items": {
             "anyOf": [
-              { "$ref": "#/$defs/mapping" },
-              { "$ref": "#/$defs/unmapped" }
+              { "$ref": "#/$defs/answerMapping" },
+              { "$ref": "#/$defs/answerUnmapped" }
             ]
           },
           "description": "Properties returned in the call's response."
@@ -913,7 +937,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `[]` for list items in responses and `[n]` for a list index in requests."
+          "description": "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field."
         },
         "field": {
           "description": "The field that this path maps to.",
@@ -926,6 +950,11 @@
         "in": {
           "description": "Part of the HTTP request containing this property. Omit when the property is in the body.",
           "$ref": "#/$defs/requestPart"
+        },
+        "commaSeparated": {
+          "type": "boolean",
+          "const": true,
+          "description": "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`."
         }
       },
       "required": ["path", "field"],
@@ -961,7 +990,7 @@
       "properties": {
         "path": {
           "type": "string",
-          "description": "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Extend an unmapped object or list path to describe its members, such as `dataSources[].name`."
+          "description": "Path to the property in the request or response, using the same syntax as a mapping path. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`."
         },
         "type": { "type": "string", "description": "The type of the value." },
         "text": {
@@ -983,14 +1012,104 @@
           "const": true,
           "description": "The call rejects requests that omit this property. On a nested member, the parent object or list must include the member. Only used in `sends`."
         },
+        "const": {
+          "description": "Fixed value sent in every request without caller input. Only used in `sends`.",
+          "type": ["string", "number", "boolean"]
+        },
         "in": {
           "description": "Part of the HTTP request containing this property. Omit when the property is in the body.",
           "$ref": "#/$defs/requestPart"
+        },
+        "commaSeparated": {
+          "type": "boolean",
+          "const": true,
+          "description": "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`."
         }
       },
       "required": ["path", "type"],
       "additionalProperties": false,
       "description": "A property in a call's request or response that doesn't map to a field."
+    },
+    "answerMapping": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field."
+        },
+        "field": {
+          "description": "The field that this path maps to.",
+          "$ref": "#/$defs/fieldPath"
+        },
+        "text": {
+          "type": "string",
+          "description": "Description of what is sent or returned at this path."
+        },
+        "in": {
+          "type": "string",
+          "const": "header",
+          "description": "Part of the HTTP response containing this property. Omit when the property is in the body."
+        },
+        "commaSeparated": {
+          "type": "boolean",
+          "const": true,
+          "description": "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`."
+        }
+      },
+      "required": ["path", "field"],
+      "additionalProperties": false,
+      "description": "A mapping between a call's response and a field."
+    },
+    "answerUnmapped": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path to the property in the request or response, using the same syntax as a mapping path. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`."
+        },
+        "type": { "type": "string", "description": "The type of the value." },
+        "text": {
+          "type": "string",
+          "description": "Description of what is sent or returned at this path."
+        },
+        "values": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Allowed values when `type` is `enum`."
+        },
+        "omittedWhen": {
+          "type": "string",
+          "description": "When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`."
+        },
+        "required": {
+          "type": "boolean",
+          "const": true,
+          "description": "The call rejects requests that omit this property. On a nested member, the parent object or list must include the member. Only used in `sends`."
+        },
+        "const": {
+          "description": "Fixed value sent in every request without caller input. Only used in `sends`.",
+          "type": ["string", "number", "boolean"]
+        },
+        "in": {
+          "type": "string",
+          "const": "header",
+          "description": "Part of the HTTP response containing this property. Omit when the property is in the body."
+        },
+        "commaSeparated": {
+          "type": "boolean",
+          "const": true,
+          "description": "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`."
+        },
+        "sensitive": {
+          "type": "boolean",
+          "const": true,
+          "description": "The value is a secret. Only used on calls in `otherCalls`."
+        }
+      },
+      "required": ["path", "type"],
+      "additionalProperties": false,
+      "description": "A property in a call's response that doesn't map to a field."
     },
     "operation": {
       "type": "object",
@@ -1082,7 +1201,10 @@
     "step": {
       "type": "object",
       "properties": {
-        "call": { "type": "string", "description": "Name of the call." },
+        "call": {
+          "description": "Name of the call, or a list of alternative calls that can perform this step.",
+          "$ref": "#/$defs/calls"
+        },
         "when": {
           "type": "string",
           "description": "Condition under which this step runs, such as `tags are removed`. Omit if the step always runs."

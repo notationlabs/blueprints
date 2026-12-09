@@ -10,7 +10,9 @@ import {
 } from "./fields.ts";
 import { idIsUnique, idMatchesPath, versionIsBumped } from "./file.ts";
 import {
+  callNamesFit,
   callsHaveOneBlueprint,
+  containerAgreesWithMembers,
   omittedWhenIsInReturns,
   pathParamsAreSent,
   requiredIsInSends,
@@ -20,9 +22,11 @@ import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
 import {
   callsAreUsed,
+  otherCallsStandApart,
   referencedFieldsExist,
   referencesResolve,
   relatedResources,
+  sensitiveIsInOtherCalls,
 } from "./references.ts";
 import { type Check, toSubject } from "./subject.ts";
 
@@ -34,6 +38,8 @@ const CHECKS: Check[] = [
   uniqueErrors,
   referencesResolve,
   callsAreUsed,
+  otherCallsStandApart,
+  sensitiveIsInOtherCalls,
   relatedResources,
   requiredCallsSend,
   uniqueByFieldsExist,
@@ -45,11 +51,13 @@ const CHECKS: Check[] = [
   testsAreCited,
   idIsUnique,
   referencedFieldsExist,
+  callNamesFit,
   callsHaveOneBlueprint,
   pathParamsAreSent,
   omittedWhenIsInReturns,
   requiredIsInSends,
   unmappedMembersFit,
+  containerAgreesWithMembers,
 ];
 
 /**

@@ -40,15 +40,38 @@ type Scalar = string | number | boolean;
 /** The values of a request, by the place that the call's `sends` gives them. */
 export interface CallRequest {
   path?: Record<string, Scalar | undefined>;
+  /**
+   * Query string parameters. Array values repeat the parameter for each element
+   * (for example, `scopes=a&scopes=b`), unless the parameter name is listed in
+   * `commaSeparated`. Empty arrays are omitted from the query string.
+   */
   query?: Record<string, Scalar | readonly Scalar[] | undefined>;
+  /**
+   * Names of array parameters in `query` to join with commas into a single
+   * parameter (for example, `scopes=a,b`). Elements in these arrays must not
+   * contain commas.
+   */
+  commaSeparated?: readonly string[];
   header?: Record<string, Scalar | undefined>;
-  /** Sent as JSON. */
+  /**
+   * Fields for a multipart form-data body, used instead of `body`. `Uint8Array`
+   * and `Blob` values are appended as files, and `File` values keep their
+   * filename and MIME type. Strings are sent unchanged, numbers and booleans
+   * are converted to strings, and all other values are serialized as JSON.
+   * Entries with `undefined` values are skipped.
+   */
+  part?: Record<string, unknown>;
+  /**
+   * Request body serialized as JSON. Any `Uint8Array` values inside it are
+   * encoded as base64 strings.
+   */
   body?: unknown;
   /**
-   * Sent as it is, in place of `body`. The `Content-Type` comes from `header`,
-   * or from fetch for a `FormData` or `Blob`. It can't be a stream, because a
-   * stream can be sent only once, and the call sends the request again after
-   * a 429.
+   * Raw request body sent unchanged instead of `body`. Uses the `Content-Type`
+   * from `header` if provided, defaults to `application/octet-stream` for
+   * `ArrayBuffer` and typed-array views, and otherwise lets `fetch` set it (for
+   * example, for `FormData` or `Blob`). Streams are disallowed because requests
+   * may be retried after a 429 response.
    */
   raw?: Exclude<BodyInit, ReadableStream>;
 }
@@ -232,8 +255,9 @@ export class CloudflareQuotaExceededError extends CloudflareError {
 }
 
 /**
- * An answer that matched a blueprint error of kind `invalid input`, or a call
- * whose path values can't be sent, which throws before the request.
+ * Error thrown when a response matches a blueprint error of kind
+ * `invalid input`, or before sending the request when a path parameter or
+ * comma-separated query value is invalid.
  */
 export class CloudflareInvalidInputError extends CloudflareError {
   override name = "CloudflareInvalidInputError";
@@ -338,30 +362,97 @@ function url(name: string, request: CallRequest, options: CallOptions) {
     }
     return encodeURIComponent(text);
   });
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(request.query ?? {})) {
+  // Each value is percent-encoded, while the commas separating elements of a
+  // comma-separated list are left literal because the API splits on them.
+  // Entries containing commas would be split unexpectedly, so they are rejected
+  // before sending.
+  const query: string[] = [];
+  for (const [param, value] of Object.entries(request.query ?? {})) {
     if (value === undefined) continue;
-    for (const item of Array.isArray(value) ? value : [value]) {
-      query.append(name, String(item));
+    const key = encodeURIComponent(param);
+    const items = (Array.isArray(value) ? value : [value]).map(String);
+    if (!Array.isArray(value) || !request.commaSeparated?.includes(param)) {
+      for (const item of items) {
+        query.push(`${key}=${encodeURIComponent(item)}`);
+      }
+      continue;
     }
+    if (items.length === 0) continue;
+    if (items.some((item) => item.includes(","))) {
+      const message = `${name} can't send a ${param} item with a comma, because the list is sent as one comma-separated value.`;
+      throw new CloudflareInvalidInputError({
+        call: name,
+        path: template,
+        message,
+      });
+    }
+    query.push(`${key}=${items.map(encodeURIComponent).join(",")}`);
   }
-  const search = query.size > 0 ? `?${query}` : "";
+  const search = query.length > 0 ? `?${query.join("&")}` : "";
   const href = `${options.baseUrl ?? BASE_URL}${path}${search}`;
   return { method: parts[1]!, template, path, href };
 }
 
-// The caller's headers replace the defaults. Header names ignore case, so a
-// caller's `content-type` replaces the default `Content-Type`.
+// Caller headers override the defaults. Because `Headers` matches names
+// case-insensitively, a caller's `content-type` replaces the default
+// `Content-Type`. Multipart bodies omit `Content-Type` so `fetch` generates it
+// with the multipart boundary.
 function headers(request: CallRequest, token: string | undefined) {
   const result = new Headers();
   if (token) result.set("Authorization", `Bearer ${token}`);
-  if (request.raw === undefined && request.body !== undefined) {
+  if (request.raw !== undefined) {
+    if (ArrayBuffer.isView(request.raw) || request.raw instanceof ArrayBuffer) {
+      result.set("Content-Type", "application/octet-stream");
+    }
+  } else if (request.part === undefined && request.body !== undefined) {
     result.set("Content-Type", "application/json");
   }
   for (const [name, value] of Object.entries(request.header ?? {})) {
     if (value !== undefined) result.set(name, String(value));
   }
   return result;
+}
+
+// Converts `bytes` to base64 in 32 KiB chunks because spreading a large
+// `Uint8Array` into `String.fromCharCode` can overflow the call stack.
+function base64(bytes: Uint8Array) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+// Serializes a JSON body with `Uint8Array` values encoded as base64, matching
+// how binary fields are transmitted in JSON payloads.
+const json = (body: unknown) =>
+  JSON.stringify(body, (_, value) =>
+    value instanceof Uint8Array ? base64(value) : value,
+  );
+
+function formData(parts: Record<string, unknown>) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(parts)) {
+    if (value === undefined) continue;
+    if (value instanceof Blob) form.append(name, value);
+    else if (value instanceof Uint8Array) {
+      // Copy into a fresh Uint8Array so TypeScript narrows its buffer to
+      // ArrayBuffer (not SharedArrayBuffer) for Blob.
+      form.append(name, new Blob([value.slice()]));
+    } else if (typeof value === "string") form.append(name, value);
+    else if (typeof value === "number" || typeof value === "boolean") {
+      form.append(name, String(value));
+    } else form.append(name, JSON.stringify(value));
+  }
+  return form;
+}
+
+// Builds a fresh request body for each attempt so multipart FormData bodies
+// can be retried after a 429 response.
+function bodyOf(request: CallRequest): BodyInit | undefined {
+  if (request.raw !== undefined) return request.raw;
+  if (request.part !== undefined) return formData(request.part);
+  return request.body === undefined ? undefined : json(request.body);
 }
 
 function retryAfter(header: string | null) {
@@ -406,7 +497,7 @@ async function send(
     : timeout;
   try {
     const response = await fetch(href, { ...init, signal });
-    return { response, text: await response.text() };
+    return { response, bytes: new Uint8Array(await response.arrayBuffer()) };
   } catch (error) {
     if (options.abortSignal?.aborted) {
       throw cancelled(name, path, options.abortSignal);
@@ -428,6 +519,81 @@ async function send(
   }
 }
 
+/** Raw HTTP response returned by {@link exchange}. */
+export interface Exchange {
+  status: number;
+  headers: Headers;
+  bytes: Uint8Array;
+}
+
+export interface ExchangeOptions extends CallOptions {
+  /**
+   * How to interpret a 2xx response body. Defaults to `"json"`, which parses
+   * Cloudflare's JSON envelope and throws if `success` is `false`. Set to
+   * `"bytes"` to return raw bytes without parsing JSON (so a stored value
+   * containing `{"success":false}` is not treated as an error). Non-2xx
+   * responses are always parsed as JSON errors.
+   */
+  answer?: "json" | "bytes";
+}
+
+const decoder = new TextDecoder();
+
+function parse(bytes: Uint8Array): unknown {
+  const text = decoder.decode(bytes);
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Sends a request to Cloudflare's API like {@link call} and returns the HTTP
+ * status, headers, and raw body bytes. Error handling matches {@link call},
+ * except that when `options.answer` is `"bytes"`, any 2xx response succeeds
+ * without checking for a JSON error envelope.
+ */
+export async function exchange(
+  name: string,
+  request: CallRequest = {},
+  options: ExchangeOptions = {},
+): Promise<Exchange> {
+  const { method, template, path, href } = url(name, request, options);
+  if (options.abortSignal?.aborted) {
+    throw cancelled(name, template, options.abortSignal);
+  }
+  const head = headers(request, token(name, template, options));
+  for (let tries = 1; ; tries++) {
+    const init: RequestInit = { method, headers: head, body: bodyOf(request) };
+    const { response, bytes } = await send(name, path, href, init, options);
+    if (response.status === 429 && tries < MAX_TRIES) {
+      const seconds = retryAfter(response.headers.get("retry-after"));
+      await sleep(Math.min(seconds, 60) * 1000, options.abortSignal, () =>
+        cancelled(name, path, options.abortSignal!),
+      );
+      continue;
+    }
+    const { status } = response;
+    const answer = { status, headers: response.headers, bytes };
+    if (response.ok && options.answer === "bytes") return answer;
+    const body = parse(bytes);
+    const refused =
+      typeof body === "object" &&
+      body !== null &&
+      (body as { success?: unknown }).success === false;
+    if (response.ok && !refused) return answer;
+    const { code, message } = answerOf(status, body);
+    const matched = findErrorEntry(options.errors ?? [], {
+      code,
+      status,
+      message,
+    });
+    const Class = kindClasses[matched?.kind ?? "unknown"];
+    throw new Class({ call: name, path, status, code, body, message, matched });
+  }
+}
+
 /**
  * Makes a call to Cloudflare's API. `name` is the call's name as a blueprint
  * writes it, such as `GET /accounts/{account_id}/r2/buckets`. Returns the JSON
@@ -442,9 +608,10 @@ async function send(
  * {@link CloudflareNetworkError} when a request fails before the answer
  * arrives, and a {@link CloudflareTimeoutError} when a request takes longer
  * than `requestTimeout`. In both cases the request may have reached
- * Cloudflare. Throws a {@link CloudflareInvalidInputError} before the request
- * when a path value is missing, empty, `.` or `..`, and a
- * {@link CloudflarePermissionError} when there is no token. When
+ * Cloudflare. Throws a {@link CloudflareInvalidInputError} before sending the
+ * request when a path parameter is missing, empty, `.`, or `..`, or when an
+ * element of a comma-separated query parameter contains a comma. Throws a
+ * {@link CloudflarePermissionError} when no API token is configured. When
  * `abortSignal` aborts, it throws a {@link CloudflareCancelledError}, with the
  * signal's reason as its `cause`.
  *
@@ -457,55 +624,6 @@ export async function call<Output = Envelope>(
   request: CallRequest = {},
   options: CallOptions = {},
 ): Promise<Output> {
-  const { method, template, path, href } = url(name, request, options);
-  if (options.abortSignal?.aborted) {
-    throw cancelled(name, template, options.abortSignal);
-  }
-  const init: RequestInit = {
-    method,
-    headers: headers(request, token(name, template, options)),
-    body:
-      request.raw ??
-      (request.body === undefined ? undefined : JSON.stringify(request.body)),
-  };
-  for (let tries = 1; ; tries++) {
-    const { response, text } = await send(name, path, href, init, options);
-    if (response.status === 429 && tries < MAX_TRIES) {
-      const seconds = retryAfter(response.headers.get("retry-after"));
-      await sleep(Math.min(seconds, 60) * 1000, options.abortSignal, () =>
-        cancelled(name, path, options.abortSignal!),
-      );
-      continue;
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      body = text;
-    }
-    const refused =
-      typeof body === "object" &&
-      body !== null &&
-      (body as { success?: unknown }).success === false;
-    if (!response.ok || refused) {
-      const { status } = response;
-      const { code, message } = answerOf(status, body);
-      const matched = findErrorEntry(options.errors ?? [], {
-        code,
-        status,
-        message,
-      });
-      const Class = kindClasses[matched?.kind ?? "unknown"];
-      throw new Class({
-        call: name,
-        path,
-        status,
-        code,
-        body,
-        message,
-        matched,
-      });
-    }
-    return (text === "" ? undefined : body) as Output;
-  }
+  const { bytes } = await exchange(name, request, options);
+  return (bytes.length === 0 ? undefined : parse(bytes)) as Output;
 }

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import type { Blueprint, Call } from "../../schema/index.d.ts";
+import type { Blueprint, Call, Field } from "../../schema/index.d.ts";
 import {
   callsHaveOneBlueprint,
+  containerAgreesWithMembers,
   omittedWhenIsInReturns,
   requiredIsInSends,
   unmappedMembersFit,
@@ -202,6 +203,17 @@ test("a field with values inside a list of lists of objects has its value type",
   );
 });
 
+test("a blueprint whose name in camelCase is a reserved word is imported as a namespace with an underscore", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    name: "Function",
+    fields: [...fields(), field("mode", { type: "enum", values: ["on"] })],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  const client = generated.get(SERVICE)!;
+  expect(client).toContain('import type * as function_ from "./fixture/a.ts";');
+});
+
 test("a value type's name starts with the resource's name, so that it doesn't hide a global", async () => {
   const a = fixture("cloudflare/fixture/a", {
     name: "Bucket",
@@ -299,6 +311,27 @@ test("an unmapped enum with values is typed as their union", async () => {
   });
   expect(source).toContain(
     'type PutThingInput = { account_id: string; id: string; scope?: "ACCOUNT" | "RESOURCE"; };',
+  );
+});
+
+test("an unmapped list of enums with values is typed as a list of their union", async () => {
+  const source = await putSource({
+    sends: [
+      ...getThing().sends,
+      { path: "scopes", type: "list<enum>", values: ["ACCOUNT", "RESOURCE"] },
+    ],
+  });
+  expect(source).toContain(
+    'type PutThingInput = { account_id: string; id: string; scopes?: Array<"ACCOUNT" | "RESOURCE">; };',
+  );
+});
+
+test("a binary name is typed as bytes", async () => {
+  const source = await putSource({
+    sends: [...getThing().sends, { path: "zip", type: "binary" }],
+  });
+  expect(source).toContain(
+    "type PutThingInput = { account_id: string; id: string; zip?: Uint8Array; };",
   );
 });
 
@@ -456,6 +489,47 @@ test("a request member is required when the field's required names the call, eve
   expect(source).toContain(
     "type DescribeThingsInput = { ids?: Array<string> };",
   );
+});
+
+test("an AWS call sends a top-level member whose field has requiredWhen, and that its request can leave out, as undefined before the input, so that an SDK type that always requires it still checks the input", async () => {
+  const a = awsFixture("aws/fixture/a", {
+    fields: [
+      field("id"),
+      field("kind"),
+      field("size", {
+        type: "integer",
+        required: [{ call: "UpdateThing" }],
+        requiredWhen: { field: "kind", is: ["big"] },
+      }),
+    ],
+    calls: [
+      call("CreateThing", {
+        sends: [
+          { path: "kind", field: "kind" },
+          { path: "size", field: "size" },
+        ],
+      }),
+      call("UpdateThing", {
+        sends: [
+          { path: "thingId", field: "id" },
+          { path: "size", field: "size" },
+        ],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)], fixtureSdk);
+  expect(failed).toEqual(new Map());
+  const source = generated
+    .get("blueprints/aws/fixture/index.ts")!
+    .replace(/\s+/g, " ");
+  expect(source).toContain(
+    "type CreateThingInput = { kind?: string; size?: number };",
+  );
+  expect(source).toContain(
+    "(input) => new CreateThingCommand({ size: undefined, ...input }),",
+  );
+  // Calls that require the field pass input directly without an undefined default.
+  expect(source).toContain("(input) => new UpdateThingCommand(input),");
 });
 
 test("a REST call's body or query member is required when the field's required names the call, or when an unmapped name has required", async () => {
@@ -636,7 +710,6 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
           { path: "filters.name", type: "string" },
           { path: "note", type: "string" },
           { path: "note.text", type: "string" },
-          { path: "sizes[]", field: "size" },
         ],
         returns: [
           { path: "things[].size", field: "size" },
@@ -651,16 +724,15 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
     "call DescribeThings sends filters[0].value inside filters, a list<object>. Its members' paths start with filters[].",
     "call DescribeThings sends filters.name inside filters, a list<object>. Its members' paths start with filters[].",
     "call DescribeThings sends note.text inside note, whose type string has no members. Give note the type object or list<object>.",
-    "call DescribeThings sends sizes[], which maps a field with []. A request gives the field's position in a list, such as [0].",
   ]);
 });
 
 const AWS_SERVICE = "blueprints/aws/fixture/index.ts";
 
-// What `pok check` and the client generator say about a DescribeThings call
-// with these sends and returns.
-async function describeThings(parts: Partial<Call>) {
+// Returns validation errors from `pok check` and client generation for DescribeThings.
+async function describeThings(parts: Partial<Call>, fields?: Field[]) {
   const a = awsFixture("aws/fixture/a", {
+    ...(fields && { fields }),
     calls: [
       call("DescribeThings", {
         sends: [],
@@ -709,17 +781,102 @@ test("an unmapped object given twice fails to generate", async () => {
   }
 });
 
-test("a name that maps a field inside an unmapped name is refused", async () => {
+// Generates DescribeThings and extracts its collapsed input and output type definitions.
+async function describeThingsTypes(parts: Partial<Call>, fields?: Field[]) {
+  const { checked, failed } = await describeThings(parts, fields);
+  expect(checked).toEqual([]);
+  expect(failed).toBeUndefined();
+  const a = awsFixture("aws/fixture/a", {
+    ...(fields && { fields }),
+    calls: [call("DescribeThings", { sends: [], returns: [], ...parts })],
+  });
+  const { generated } = await clients([file(a)], fixtureSdk);
+  const source = generated.get(AWS_SERVICE)!.replace(/\s+/g, " ");
+  return {
+    input: /type DescribeThingsInput = (\{.*?\});/.exec(source)?.[1],
+    output: /type DescribeThingsOutput = (\{.*?\});/.exec(source)?.[1],
+  };
+}
+
+test("a request's unmapped object may have members that map fields, and its required says whether the request can leave it out", async () => {
+  const container = { path: "spec", type: "object", required: true as const };
+  const member = { path: "spec.size", field: "size" };
+  for (const sends of [
+    [container, member],
+    [member, container],
+  ]) {
+    const { input } = await describeThingsTypes({ sends });
+    expect(input).toBe("{ spec: { size?: number } }");
+  }
+  // Without an explicit container entry, the object is optional when all members are optional.
+  const { input } = await describeThingsTypes({ sends: [member] });
+  expect(input).toBe("{ spec?: { size?: number } }");
+});
+
+test("a response's unmapped list of a scalar has one member, its entries, which may map a field, and its omittedWhen says whether the answer can leave it out", async () => {
+  const container = {
+    path: "sizes",
+    type: "list<integer>",
+    omittedWhen: "No thing matches.",
+  };
+  const member = { path: "sizes[]", field: "size" };
+  // Output-only fields are always present in read responses.
+  const fields = [
+    field("id"),
+    field("size", { type: "integer", role: "output" }),
+  ];
+  for (const returns of [
+    [container, member],
+    [member, container],
+  ]) {
+    const { output } = await describeThingsTypes({ returns }, fields);
+    expect(output).toBe("{ sizes?: Array<number> }");
+  }
+  // Without an explicit container entry, the list inherits its element's optionality.
+  const { output } = await describeThingsTypes({ returns: [member] }, fields);
+  expect(output).toBe("{ sizes: Array<number> }");
+});
+
+test("an unmapped list of a scalar is refused with a member other than its entries", async () => {
   const { checked, failed } = await describeThings({
     returns: [
-      { path: "page", type: "object" },
-      { path: "page.size", field: "size" },
+      { path: "sizes", type: "list<integer>" },
+      { path: "sizes[]", field: "size" },
+      { path: "sizes[].unit", type: "string" },
     ],
   });
   expect(checked).toEqual([
-    "call DescribeThings returns page.size, which maps a field, inside the unmapped page. A member of an unmapped name maps no field: give page.size a type instead.",
+    "call DescribeThings returns sizes[] inside sizes, a list<integer>. Its only member is sizes[].",
+    "call DescribeThings returns sizes[].unit inside sizes[], which maps a field. Only an unmapped object or list<object> has members.",
   ]);
   expect(failed).toBe(checked[0]!.replace(/^call /, ""));
+});
+
+test("a request's unmapped object without required is refused when a field mapped inside it is required by the call", () => {
+  const a = awsFixture("aws/fixture/a", {
+    fields: [
+      field("id"),
+      field("size", {
+        type: "integer",
+        required: [{ call: "DescribeThings" }],
+      }),
+    ],
+    calls: [
+      call("DescribeThings", {
+        sends: [
+          { path: "spec", type: "object" },
+          { path: "spec.size", field: "size" },
+          { path: "page", type: "object", required: true },
+          { path: "page.size", field: "size" },
+        ],
+        returns: [{ path: "things[].size", field: "size" }],
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  expect(containerAgreesWithMembers(subject, [subject])).toEqual([
+    "call DescribeThings sends spec without required, but its member spec.size maps size, whose required names the call. Give spec required: true.",
+  ]);
 });
 
 test("a name inside a name that maps a field is refused", async () => {
@@ -735,17 +892,84 @@ test("a name inside a name that maps a field is refused", async () => {
   expect(failed).toBe(checked[0]!.replace(/^call /, ""));
 });
 
-test("a REST call that maps a field with [] in its request fails to generate", async () => {
+// Fixture fields with nested output-only properties (`rules[].id` and `rules[].groups[].name`).
+const ruleFields = () => {
+  const read = { readCall: "DescribeThings" };
+  return [
+    field("id"),
+    field("size", { type: "integer" }),
+    field("rules", {
+      type: "list<object>",
+      fields: [
+        field("id", { role: "output", ...read }),
+        field("effect", read),
+        field("groups", {
+          type: "list<object>",
+          ...read,
+          fields: [
+            field("id", read),
+            field("name", { role: "output", ...read }),
+          ],
+        }),
+      ],
+    }),
+  ];
+};
+
+test("a request leaves out the fields inside a sent field that only the provider sets, and a response keeps them", async () => {
+  const { input, output } = await describeThingsTypes(
+    {
+      sends: [{ path: "rules", field: "rules" }],
+      returns: [{ path: "rules", field: "rules" }],
+    },
+    ruleFields(),
+  );
+  expect(input).toBe(
+    "{ rules?: Array<{ effect?: string; groups?: Array<{ id?: string }> }>; }",
+  );
+  expect(output).toBe(
+    "{ rules?: Array<{ id: string; effect?: string; groups?: Array<{ id?: string; name: string }>; }>; }",
+  );
+});
+
+test("a request offers a field inside a sent field that only the provider sets when the call's sends name it, before or after the outer field", async () => {
+  const rules = { path: "rules", field: "rules" };
+  const id = { path: "rules[].id", field: "rules[].id" };
+  const name = {
+    path: "rules[].groups[].name",
+    field: "rules[].groups[].name",
+  };
+  for (const sends of [
+    [rules, id, name],
+    [name, id, rules],
+  ]) {
+    const { input } = await describeThingsTypes({ sends }, ruleFields());
+    expect(input).toBe(
+      "{ rules?: Array<{ id?: string; effect?: string; groups?: Array<{ id?: string; name?: string }>; }>; }",
+    );
+  }
+});
+
+test("a name in a request inside a name that maps a field may map the field at the same place inside it, in the same part of the request", () => {
   const a = fixture("cloudflare/fixture/a", {
+    fields: ruleFields(),
     calls: [
       call(PUT, {
         function: "putThing",
-        sends: [...getThing().sends, { path: "sizes[]", field: "size" }],
+        sends: [
+          { path: "rules", field: "rules" },
+          { path: "rules[].id", field: "rules[].id" },
+          { path: "rules[].effect", field: "size" },
+          { path: "rules[].groups", field: "rules[].groups", in: "query" },
+          { path: "rules[].note", type: "string" },
+        ],
       }),
     ],
   });
-  const { failed } = await clients([file(a)]);
-  expect(failed.get(SERVICE)).toBe(
-    `${PUT} sends sizes[], which maps a field with []. A request gives the field's position in a list, such as [0].`,
-  );
+  const subject = toSubject(file(a));
+  expect(unmappedMembersFit(subject, [subject])).toEqual([
+    `call ${PUT} sends rules[].effect inside rules, which maps a field. Only an unmapped object or list<object> has members.`,
+    `call ${PUT} sends rules[].groups inside rules, which maps a field. Only an unmapped object or list<object> has members.`,
+    `call ${PUT} sends rules[].note inside rules, which maps a field. Only an unmapped object or list<object> has members.`,
+  ]);
 });

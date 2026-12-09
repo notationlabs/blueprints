@@ -10,7 +10,12 @@ import {
   servicePath,
 } from "../files/services.ts";
 
-type BlueprintCalls = { id: string; operations: string[] };
+export type BlueprintCalls = {
+  id: string;
+  operations: string[];
+  /** Call names marked `unlisted` because they are absent from the provider's API model. */
+  unlisted: string[];
+};
 
 export type Coverage = {
   /** The service id, such as `aws/cloudwatch-logs`. */
@@ -48,6 +53,7 @@ async function serviceCoverage(
   const calls = blueprints.map((bp) => ({
     id: bp.id,
     operations: bp.calls.map((call) => call.name),
+    unlisted: bp.calls.filter((call) => call.unlisted).map((call) => call.name),
   }));
   const service = readService(id);
   if (!service) {
@@ -70,11 +76,14 @@ async function serviceCoverage(
   };
 }
 
-// Each operation is accounted for by a blueprint's calls or by the service's
-// exclusions. Each called or excluded operation must be in the provider's
-// model, and an operation can be excluded only once and only when no blueprint
-// calls it.
-function account(
+/**
+ * Computes coverage for a service by matching provider API operations against
+ * blueprint calls and service exclusions. Reports problems when a call or
+ * exclusion is missing from the provider model (unless marked `unlisted`), when
+ * an `unlisted` call is present in the model, or when an operation is excluded
+ * more than once or also called by a blueprint.
+ */
+export function account(
   operations: string[],
   blueprints: BlueprintCalls[],
   exclusions: Exclusion[],
@@ -86,14 +95,23 @@ function account(
   const excluded = exclusions.flatMap((e) => e.operations);
 
   const problems = [
-    ...blueprints.flatMap((bp) =>
-      bp.operations
-        .filter((operation) => !inModel.has(operationKey(operation)))
-        .map(
-          (operation) =>
+    ...blueprints.flatMap((bp) => {
+      const unlisted = new Set(bp.unlisted.map(operationKey));
+      return bp.operations.flatMap((operation) => {
+        const key = operationKey(operation);
+        if (unlisted.has(key) && inModel.has(key)) {
+          return [
+            `${bp.id} marks a call unlisted that the provider's list has: ${operation}`,
+          ];
+        }
+        if (!unlisted.has(key) && !inModel.has(key)) {
+          return [
             `${bp.id} calls an operation that the provider's list doesn't have: ${operation}`,
-        ),
-    ),
+          ];
+        }
+        return [];
+      });
+    }),
     ...excluded.flatMap((operation, index) => {
       const key = operationKey(operation);
       const excludedBefore = excluded

@@ -1,5 +1,6 @@
 import type { ErrorEntry } from "../../../core/match.ts";
 import { repeats } from "../../utils/array.ts";
+import { callsOfStep } from "../queries/calls.ts";
 import { callEntries } from "../queries/errors.ts";
 import { type Check, errorKey } from "./subject.ts";
 
@@ -18,10 +19,11 @@ export const uniqueNames: Check = ({ blueprint, fields }) => [
   ),
 ];
 
-// `after` names calls, so a call can be a step of an operation only once.
+// Step `after` entries reference calls by name, so a call can appear in an
+// operation only once, even when a step lists multiple alternative calls.
 export const uniqueSteps: Check = ({ blueprint }) =>
   blueprint.operations.flatMap((op) =>
-    repeats(op.steps.map((step) => step.call)).map(
+    repeats(op.steps.flatMap(callsOfStep)).map(
       (call) => `operation ${op.name} has more than one step for call: ${call}`,
     ),
   );

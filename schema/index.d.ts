@@ -75,13 +75,26 @@ export interface Blueprint {
    */
   fields: Field[];
   /**
-   * API calls to create, read, update, delete, or list the resource.
+   * API calls used to manage or interact with the resource.
    */
   calls: Call[];
   /**
    * Lifecycle operations for the resource.
    */
   operations: Operation[];
+  /**
+   * Calls in `calls` outside `operations`, such as generating short-lived credentials.
+   */
+  otherCalls?: {
+    /**
+     * Name of a call in `calls`.
+     */
+    call: string;
+    /**
+     * What the call is for.
+     */
+    description: string;
+  }[];
   /**
    * Errors the provider can return for this resource's calls.
    */
@@ -497,13 +510,17 @@ export interface Call {
    */
   function?: string;
   /**
+   * The provider's API model doesn't list the call.
+   */
+  unlisted?: true;
+  /**
    * Properties sent in the call's request.
    */
   sends: (Mapping | Unmapped)[];
   /**
    * Properties returned in the call's response.
    */
-  returns: (Mapping | Unmapped)[];
+  returns: (AnswerMapping | AnswerUnmapped)[];
   /**
    * Request property that accepts the pagination token for the next page.
    */
@@ -549,7 +566,7 @@ export interface Call {
  */
 export interface Mapping {
   /**
-   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `[]` for list items in responses and `[n]` for a list index in requests.
+   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field.
    */
   path: string;
   /**
@@ -564,6 +581,10 @@ export interface Mapping {
    * Part of the HTTP request containing this property. Omit when the property is in the body.
    */
   in?: RequestPart;
+  /**
+   * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
+   */
+  commaSeparated?: true;
 }
 
 export type RequestPart = "path" | "query" | "header" | "part";
@@ -573,7 +594,7 @@ export type RequestPart = "path" | "query" | "header" | "part";
  */
 export interface Unmapped {
   /**
-   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Extend an unmapped object or list path to describe its members, such as `dataSources[].name`.
+   * Path to the property in the request or response, using the same syntax as a mapping path. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.
    */
   path: string;
   /**
@@ -597,9 +618,89 @@ export interface Unmapped {
    */
   required?: true;
   /**
+   * Fixed value sent in every request without caller input. Only used in `sends`.
+   */
+  const?: string | number | boolean;
+  /**
    * Part of the HTTP request containing this property. Omit when the property is in the body.
    */
   in?: RequestPart;
+  /**
+   * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
+   */
+  commaSeparated?: true;
+}
+
+/**
+ * A mapping between a call's response and a field.
+ */
+export interface AnswerMapping {
+  /**
+   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field.
+   */
+  path: string;
+  /**
+   * The field that this path maps to.
+   */
+  field: FieldPath;
+  /**
+   * Description of what is sent or returned at this path.
+   */
+  text?: string;
+  /**
+   * Part of the HTTP response containing this property. Omit when the property is in the body.
+   */
+  in?: "header";
+  /**
+   * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
+   */
+  commaSeparated?: true;
+}
+
+/**
+ * A property in a call's response that doesn't map to a field.
+ */
+export interface AnswerUnmapped {
+  /**
+   * Path to the property in the request or response, using the same syntax as a mapping path. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.
+   */
+  path: string;
+  /**
+   * The type of the value.
+   */
+  type: string;
+  /**
+   * Description of what is sent or returned at this path.
+   */
+  text?: string;
+  /**
+   * Allowed values when `type` is `enum`.
+   */
+  values?: [string, ...string[]];
+  /**
+   * When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`.
+   */
+  omittedWhen?: string;
+  /**
+   * The call rejects requests that omit this property. On a nested member, the parent object or list must include the member. Only used in `sends`.
+   */
+  required?: true;
+  /**
+   * Fixed value sent in every request without caller input. Only used in `sends`.
+   */
+  const?: string | number | boolean;
+  /**
+   * Part of the HTTP response containing this property. Omit when the property is in the body.
+   */
+  in?: "header";
+  /**
+   * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
+   */
+  commaSeparated?: true;
+  /**
+   * The value is a secret. Only used on calls in `otherCalls`.
+   */
+  sensitive?: true;
 }
 
 export interface Operation {
@@ -647,9 +748,9 @@ export interface Operation {
  */
 export interface Step {
   /**
-   * Name of the call.
+   * Name of the call, or a list of alternative calls that can perform this step.
    */
-  call: string;
+  call: Calls;
   /**
    * Condition under which this step runs, such as `tags are removed`. Omit if the step always runs.
    */

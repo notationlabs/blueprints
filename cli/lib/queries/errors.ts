@@ -7,6 +7,7 @@ import type {
 } from "../../../schema/index.d.ts";
 import type { ErrorEntry } from "../../../core/match.ts";
 import { asArray } from "../../utils/array.ts";
+import { callsOfStep } from "./calls.ts";
 
 // A reference to an error in `errors`, from another part of the blueprint.
 // `calls` is undefined when the reference applies to every call.
@@ -65,7 +66,7 @@ function placedRefs(blueprint: Blueprint): Placed[] {
     orEvery(
       blueprint.operations
         .filter((op) => op.name === name)
-        .flatMap((op) => op.steps.map((step) => step.call)),
+        .flatMap((op) => op.steps.flatMap(callsOfStep)),
     );
   return [
     ...allFieldRefs(blueprint.fields),
@@ -79,7 +80,7 @@ function placedRefs(blueprint: Blueprint): Placed[] {
         ? [
             {
               ref: op.whenExists.error,
-              calls: orEvery(op.steps.map((step) => step.call)),
+              calls: orEvery(op.steps.flatMap(callsOfStep)),
             },
           ]
         : [],

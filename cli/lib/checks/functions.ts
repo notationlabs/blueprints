@@ -1,6 +1,14 @@
-import type { Call } from "../../../schema/index.d.ts";
+import type { Call, Mapping } from "../../../schema/index.d.ts";
+import { asArray } from "../../utils/array.ts";
 import { serviceIdOf } from "../files/services.ts";
-import { isRestCall, memberProblems, operationKey } from "../queries/calls.ts";
+import {
+  callProblems,
+  isRestCall,
+  memberProblems,
+  operationKey,
+} from "../queries/calls.ts";
+import { nestedFields } from "../queries/fields.ts";
+import { isInside } from "../queries/paths.ts";
 import type { Check, Subject } from "./subject.ts";
 
 type Listing = { subject: Subject; call: Call };
@@ -100,5 +108,41 @@ export const unmappedMembersFit: Check = ({ blueprint }) =>
       memberProblems(side, call[side]).map(
         (problem) => `call ${call.name} ${problem}`,
       ),
+    ),
+  );
+
+// Verifies that when a mapped field is required for a call and sits inside an
+// unmapped container in `sends`, that container is also marked `required: true`.
+export const containerAgreesWithMembers: Check = ({ blueprint }) => {
+  const fields = new Map(
+    nestedFields(blueprint.fields).map(({ path, field }) => [path, field]),
+  );
+  return blueprint.calls.flatMap((call) =>
+    call.sends
+      .filter((send) => !("field" in send) && !send.required)
+      .flatMap((container) =>
+        call.sends
+          .filter(
+            (send): send is Mapping =>
+              "field" in send &&
+              isInside(send.path, container.path) &&
+              asArray(fields.get(send.field)?.required).some(
+                (r) => r.call === call.name,
+              ),
+          )
+          .map(
+            (send) =>
+              `call ${call.name} sends ${container.path} without required, but its member ${send.path} maps ${send.field}, whose required names the call. Give ${container.path} required: true.`,
+          ),
+      ),
+  );
+};
+
+// Reports call-level payload and mapping errors via `callProblems`. The client
+// generator enforces the same rules and throws on the first violation.
+export const callNamesFit: Check = ({ blueprint }) =>
+  blueprint.calls.flatMap((call) =>
+    callProblems(blueprint, call).map(
+      (problem) => `call ${call.name} ${problem}`,
     ),
   );

@@ -337,8 +337,9 @@ const refusal = withRules(
   ],
 );
 
-const fieldType =
-  "string|integer|long|boolean|enum|object|binary|list<(string|integer|long|boolean|enum|object|binary)>|map<string, (string|integer|long|boolean|enum|object|binary)>";
+const scalarType =
+  "string|integer|long|number|boolean|enum|timestamp|object|binary|json";
+const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>`;
 
 const field = withRules(
   z.strictObject({
@@ -597,7 +598,9 @@ const field = withRules(
 
 const step = z
   .strictObject({
-    call: z.string().describe("Name of the call."),
+    call: calls.describe(
+      "Name of the call, or a list of alternative calls that can perform this step.",
+    ),
     when: z
       .string()
       .describe(
@@ -731,32 +734,48 @@ const requestPart = choice({
 const inRequest = requestPart.describe(
   "Part of the HTTP request containing this property. Omit when the property is in the body.",
 );
+const inAnswer = z
+  .literal("header")
+  .describe(
+    "Part of the HTTP response containing this property. Omit when the property is in the body.",
+  );
 const pathText = z
   .string()
   .describe("Description of what is sent or returned at this path.");
+const commaSeparated = z
+  .literal(true)
+  .describe(
+    "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.",
+  );
 
 const mapping = z
   .strictObject({
     path: z
       .string()
       .describe(
-        "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `[]` for list items in responses and `[n]` for a list index in requests.",
+        "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field.",
       ),
     field: fieldPath.describe("The field that this path maps to."),
     text: pathText.optional(),
     in: inRequest.optional(),
+    commaSeparated: commaSeparated.optional(),
   })
   .meta({
     id: "mapping",
     description: "A mapping between a call's request or response and a field.",
   });
 
+const answerMapping = mapping.extend({ in: inAnswer.optional() }).meta({
+  id: "answerMapping",
+  description: "A mapping between a call's response and a field.",
+});
+
 const unmapped = z
   .strictObject({
     path: z
       .string()
       .describe(
-        "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Extend an unmapped object or list path to describe its members, such as `dataSources[].name`.",
+        "Path to the property in the request or response, using the same syntax as a mapping path. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.",
       ),
     type: z.string().describe("The type of the value."),
     text: pathText.optional(),
@@ -775,12 +794,32 @@ const unmapped = z
         "The call rejects requests that omit this property. On a nested member, the parent object or list must include the member. Only used in `sends`.",
       )
       .optional(),
+    const: z
+      .union([z.string(), z.number(), z.boolean()])
+      .describe(
+        "Fixed value sent in every request without caller input. Only used in `sends`.",
+      )
+      .optional(),
     in: inRequest.optional(),
+    commaSeparated: commaSeparated.optional(),
   })
   .meta({
     id: "unmapped",
     description:
       "A property in a call's request or response that doesn't map to a field.",
+  });
+
+const answerUnmapped = unmapped
+  .extend({
+    in: inAnswer.optional(),
+    sensitive: z
+      .literal(true)
+      .describe("The value is a secret. Only used on calls in `otherCalls`.")
+      .optional(),
+  })
+  .meta({
+    id: "answerUnmapped",
+    description: "A property in a call's response that doesn't map to a field.",
   });
 
 const call = withRules(
@@ -797,11 +836,15 @@ const call = withRules(
         "Generated function name for a REST call, such as `getCustomDomain`. Must be unique within the service.",
       )
       .optional(),
+    unlisted: z
+      .literal(true)
+      .describe("The provider's API model doesn't list the call.")
+      .optional(),
     sends: z
       .array(z.union([mapping, unmapped]))
       .describe("Properties sent in the call's request."),
     returns: z
-      .array(z.union([mapping, unmapped]))
+      .array(z.union([answerMapping, answerUnmapped]))
       .describe("Properties returned in the call's response."),
     pages: z
       .string()
@@ -928,12 +971,21 @@ export const blueprint = z
       .describe("Properties stored on the resource by the provider."),
     calls: z
       .array(call)
-      .describe(
-        "API calls to create, read, update, delete, or list the resource.",
-      ),
+      .describe("API calls used to manage or interact with the resource."),
     operations: z
       .array(operation)
       .describe("Lifecycle operations for the resource."),
+    otherCalls: z
+      .array(
+        z.strictObject({
+          call: z.string().describe("Name of a call in `calls`."),
+          description: z.string().describe("What the call is for."),
+        }),
+      )
+      .describe(
+        "Calls in `calls` outside `operations`, such as generating short-lived credentials.",
+      )
+      .optional(),
     errors: z
       .array(error)
       .describe("Errors the provider can return for this resource's calls."),

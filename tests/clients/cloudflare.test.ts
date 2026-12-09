@@ -1,5 +1,9 @@
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { errorMetadata, matchError } from "@notation/blueprints-core";
+import {
+  answerMethod,
+  CloudflareClient,
+} from "../../blueprints/cloudflare/client.ts";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
 import {
   CloudflareAlreadyExistsError,
@@ -415,4 +419,47 @@ test("a call that its abortSignal stops throws its own CloudflareCancelledError,
   });
   expect(errorMetadata(reason)).toBeUndefined();
   expect(fetch).not.toHaveBeenCalled();
+});
+
+test("a method whose answer is bytes returns them with the headers that it reads, each by its type, and leaves out a header that the answer doesn't have", async () => {
+  const GET = "GET /accounts/{account_id}/values/{key}";
+  class Values extends CloudflareClient {
+    readonly getValue = answerMethod<
+      { key: string },
+      { body: Uint8Array; expiration?: number; locked?: boolean; tag?: string },
+      { kind: "not found"; code: "10009"; status: 404 }
+    >(
+      this,
+      GET,
+      [{ kind: "not found", code: "10009", status: 404 }],
+      (input) => ({ path: { account_id: "a", key: input.key } }),
+      { headers: { expiration: "number", locked: "boolean", tag: "string" } },
+    );
+  }
+  const answers = [
+    new Response(new Uint8Array([0, 255]), {
+      headers: { expiration: "1796841006", locked: "true" },
+    }),
+    new Response(
+      JSON.stringify({
+        success: false,
+        errors: [{ code: 10009, message: "get: 'key not found'" }],
+      }),
+      { status: 404 },
+    ),
+  ];
+  vi.stubGlobal("fetch", async () => answers.shift());
+  const values = new Values({ token: "t" });
+  expect(await values.getValue({ key: "k" })).toEqual({
+    body: new Uint8Array([0, 255]),
+    expiration: 1796841006,
+    locked: true,
+  });
+  const error = await values.getValue({ key: "k" }).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareNotFoundError);
+  expect(matchError(error, values.getValue)).toEqual({
+    kind: "not found",
+    code: "10009",
+    status: 404,
+  });
 });
