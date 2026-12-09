@@ -1,0 +1,190 @@
+import { createHash, randomBytes } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { assertTestRepository, call } from "./guard.ts";
+import { accountId } from "../helpers.ts";
+
+// The tests' own images. Each test file builds a minimal image in memory and
+// pushes it to the account's Cloudflare registry, under a `bp-` repository,
+// through the registry's HTTP API, the OCI distribution API. No test uses an
+// image that it didn't push. The registry's API isn't Cloudflare's API, so its
+// calls are made with fetch. The guard refuses a request that changes a
+// repository other than a `bp-` one.
+
+export const REGISTRY = "registry.cloudflare.com";
+
+const CREDENTIALS =
+  "POST /accounts/{account_id}/containers/registries/{domain}/credentials";
+
+const sha256 = (bytes: Uint8Array) =>
+  `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+
+// A tar archive with one file, as `docker build` would make a layer of it.
+function tar(name: string, content: Uint8Array): Uint8Array {
+  const header = Buffer.alloc(512);
+  const field = (offset: number, length: number, value: string) =>
+    header.write(value, offset, length, "ascii");
+  const octal = (value: number, length: number) =>
+    value.toString(8).padStart(length - 1, "0") + "\0";
+  field(0, 100, name);
+  field(100, 8, octal(0o755, 8));
+  field(108, 8, octal(0, 8));
+  field(116, 8, octal(0, 8));
+  field(124, 12, octal(content.length, 12));
+  field(136, 12, octal(0, 12));
+  field(148, 8, " ".repeat(8));
+  field(156, 1, "0");
+  field(257, 6, "ustar\0");
+  field(263, 2, "00");
+  let sum = 0;
+  for (const byte of header) sum += byte;
+  field(148, 8, sum.toString(8).padStart(6, "0") + "\0 ");
+  const padding = (512 - (content.length % 512)) % 512;
+  return Buffer.concat([
+    header,
+    Buffer.from(content),
+    Buffer.alloc(padding),
+    Buffer.alloc(1024),
+  ]);
+}
+
+/** Credentials for the account's Cloudflare registry. */
+export async function registryCredentials(
+  permissions: ("push" | "pull")[] = ["push", "pull"],
+) {
+  const { result } = await call<{
+    result: { account_id: string; username: string; password: string };
+  }>(CREDENTIALS, {
+    path: { account_id: accountId, domain: REGISTRY },
+    body: { expiration_minutes: 15, permissions },
+  });
+  return result;
+}
+
+type Credentials = Awaited<ReturnType<typeof registryCredentials>>;
+
+// Wrangler sends the username `v1` on the registry's HTTP requests.
+const authorization = (credentials: Credentials) =>
+  `Basic ${Buffer.from(`v1:${credentials.password}`).toString("base64")}`;
+
+async function registry(
+  credentials: Credentials,
+  method: string,
+  url: string,
+  init: { body?: Uint8Array; headers?: Record<string, string> } = {},
+): Promise<Response> {
+  // A request that may change something names only a test repository.
+  if (method !== "GET" && method !== "HEAD") {
+    const path = new URL(url, `https://${REGISTRY}`).pathname;
+    assertTestRepository(
+      path.replace(/^\/v2\//, "").replace(/\/(blobs|manifests)\/.*$/, ""),
+    );
+  }
+  const response = await fetch(
+    url.startsWith("https://") ? url : `https://${REGISTRY}${url}`,
+    {
+      method,
+      headers: { Authorization: authorization(credentials), ...init.headers },
+      body: init.body as BodyInit | undefined,
+    },
+  );
+  if (!response.ok && response.status !== 404) {
+    throw new Error(
+      `${method} ${url} failed with ${response.status}: ${await response.text()}`,
+    );
+  }
+  return response;
+}
+
+async function pushBlob(
+  credentials: Credentials,
+  repository: string,
+  bytes: Uint8Array,
+): Promise<string> {
+  const digest = sha256(bytes);
+  const start = await registry(
+    credentials,
+    "POST",
+    `/v2/${repository}/blobs/uploads/`,
+  );
+  const location = new URL(
+    start.headers.get("Location")!,
+    `https://${REGISTRY}`,
+  );
+  location.searchParams.set("digest", digest);
+  await registry(credentials, "PUT", location.toString(), {
+    body: bytes,
+    headers: { "Content-Type": "application/octet-stream" },
+  });
+  return digest;
+}
+
+export interface TestImage {
+  /** The image pinned by its digest, as an application's `image` takes it. */
+  image: string;
+  /** The image by its tag. */
+  tagged: string;
+  repository: string;
+  digest: string;
+}
+
+/**
+ * Builds a minimal linux/amd64 image, with one layer of one small file, and
+ * pushes it to `bp-<label>-<random>` in the account's Cloudflare registry.
+ * The image can't run anything: the tests start no container.
+ */
+export async function pushTestImage(label: string): Promise<TestImage> {
+  const credentials = await registryCredentials();
+  const name = `bp-${label}-${randomBytes(4).toString("hex")}`;
+  const repository = `${credentials.account_id}/${name}`;
+  const layerTar = tar("bp", Buffer.from(`${name}\n`));
+  const layer = gzipSync(layerTar);
+  const config = Buffer.from(
+    JSON.stringify({
+      architecture: "amd64",
+      os: "linux",
+      config: { Cmd: ["/bp"] },
+      rootfs: { type: "layers", diff_ids: [sha256(layerTar)] },
+    }),
+  );
+  const configDigest = await pushBlob(credentials, repository, config);
+  const layerDigest = await pushBlob(credentials, repository, layer);
+  const manifest = Buffer.from(
+    JSON.stringify({
+      schemaVersion: 2,
+      mediaType: "application/vnd.oci.image.manifest.v1+json",
+      config: {
+        mediaType: "application/vnd.oci.image.config.v1+json",
+        digest: configDigest,
+        size: config.length,
+      },
+      layers: [
+        {
+          mediaType: "application/vnd.oci.image.layer.v1.tar+gzip",
+          digest: layerDigest,
+          size: layer.length,
+        },
+      ],
+    }),
+  );
+  await registry(credentials, "PUT", `/v2/${repository}/manifests/latest`, {
+    body: manifest,
+    headers: { "Content-Type": "application/vnd.oci.image.manifest.v1+json" },
+  });
+  const digest = sha256(manifest);
+  return {
+    image: `${REGISTRY}/${repository}@${digest}`,
+    tagged: `${REGISTRY}/${repository}:latest`,
+    repository,
+    digest,
+  };
+}
+
+/** Deletes an image that `pushTestImage` pushed. */
+export async function deleteTestImage(image: TestImage): Promise<void> {
+  const credentials = await registryCredentials();
+  await registry(
+    credentials,
+    "DELETE",
+    `/v2/${image.repository}/manifests/${image.digest}`,
+  );
+}

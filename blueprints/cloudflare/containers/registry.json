@@ -1,0 +1,984 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/containers/registry",
+  "version": "1.2.0",
+  "provider": "Cloudflare",
+  "service": "Containers",
+  "name": "ImageRegistry",
+  "title": "Containers image registry",
+  "summary": "The credentials with which Containers pulls images from a private external registry: Docker Hub, AWS ECR or Google Artifact Registry. Its `otherCalls` make short-lived credentials for the account's own registry, `registry.cloudflare.com`.",
+  "identity": {
+    "key": ["account_id", "domain"],
+    "reuseDelay": {
+      "seconds": 0,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+            "name": "a DELETE answers the domain and the secret's reference, leaves the secret, and the domain can be configured again at once",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    "notes": []
+  },
+  "related": [
+    {
+      "id": "cloudflare/secrets-store/store",
+      "name": "Store"
+    },
+    {
+      "id": "cloudflare/secrets-store/secret",
+      "name": "Secret"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account whose containers pull from the registry. It is a path parameter of every call.",
+      "type": "string",
+      "role": "input",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/containers/registries",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/containers/registries",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/containers/registries/{domain}",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/containers/registries/{domain}/credentials",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "domain",
+      "description": "The registry's hostname, without a scheme or path. Calls that address the registry send it as the path parameter `domain`.",
+      "type": "string",
+      "constraint": "`docker.io`, an AWS ECR hostname such as `<aws account>.dkr.ecr.<region>.amazonaws.com`, or a Google Artifact Registry hostname such as `<region>-docker.pkg.dev`.",
+      "role": "input",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/containers/registries",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/containers/registries/{domain}",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/containers/registries/{domain}/credentials",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "a hostname that isn't a supported registry",
+          "calls": ["POST /accounts/{account_id}/containers/registries"],
+          "error": {
+            "code": "1602",
+            "kind": "invalid input",
+            "message": "{\"error\":\"VALIDATE_INPUT\",\"details\":{details}}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/registry/validation.test.ts",
+                "name": "a POST with %s is refused with 400 1602 and configures nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "createCall": "POST /accounts/{account_id}/containers/registries",
+      "changeCall": null,
+      "readCall": [
+        "POST /accounts/{account_id}/containers/registries",
+        "GET /accounts/{account_id}/containers/registries"
+      ],
+      "notes": []
+    },
+    {
+      "name": "kind",
+      "description": "The registry's provider. It must match `domain`. The list gives `default` for the account's Cloudflare registry, `registry.cloudflare.com`, which no call configures.",
+      "type": "enum",
+      "values": ["ECR", "DockerHub", "GAR"],
+      "role": "input",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/containers/registries",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/"
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "a kind that doesn't match `domain`",
+          "calls": ["POST /accounts/{account_id}/containers/registries"],
+          "error": {
+            "code": "1602",
+            "kind": "invalid input",
+            "message": "{\"error\":\"VALIDATE_INPUT\",\"details\":{details}}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/registry/validation.test.ts",
+                "name": "a POST with %s is refused with 400 1602 and configures nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "createCall": "POST /accounts/{account_id}/containers/registries",
+      "changeCall": null,
+      "readCall": "GET /accounts/{account_id}/containers/registries",
+      "notes": [
+        {
+          "behaviour": "The POST's answer leaves out `kind`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+                "name": "a POST configures an ECR registry, and the list returns its kind, its public credential and the reference to its secret",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "auth",
+      "description": "The credential that Cloudflare uses to pull from the registry. A Secrets Store secret holds its private part.",
+      "type": "object",
+      "role": "input",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/containers/registries",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/registry/validation.test.ts",
+                "name": "a POST with %s is refused with 400 1602 and configures nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "createCall": "POST /accounts/{account_id}/containers/registries",
+      "changeCall": null,
+      "readCall": "GET /accounts/{account_id}/containers/registries",
+      "notes": [],
+      "fields": [
+        {
+          "name": "public_credential",
+          "description": "The part of the credential that isn't secret: an AWS access key ID for ECR, a username for Docker Hub, or a service account's email for Google Artifact Registry.",
+          "type": "string",
+          "role": "input",
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/containers/registries",
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+              }
+            }
+          ],
+          "createCall": "POST /accounts/{account_id}/containers/registries",
+          "changeCall": null,
+          "readCall": "GET /accounts/{account_id}/containers/registries",
+          "notes": [
+            {
+              "behaviour": "The list returns it as `public_key`.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+                    "name": "a POST configures an ECR registry, and the list returns its kind, its public credential and the reference to its secret",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "private_credential",
+          "description": "The Secrets Store secret that holds the private part of the credential. The secret must have the `containers` scope.",
+          "type": "object",
+          "role": "input",
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/containers/registries",
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+              }
+            }
+          ],
+          "createCall": "POST /accounts/{account_id}/containers/registries",
+          "changeCall": null,
+          "readCall": "GET /accounts/{account_id}/containers/registries",
+          "notes": [
+            {
+              "behaviour": "Deleting the registry leaves the secret.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+                    "name": "a DELETE answers the domain and the secret's reference, leaves the secret, and the domain can be configured again at once",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "fields": [
+            {
+              "name": "store_id",
+              "description": "The ID of the Secrets Store that holds the secret.",
+              "type": "string",
+              "role": "input",
+              "references": {
+                "resource": "cloudflare/secrets-store/store",
+                "field": "id"
+              },
+              "required": [
+                {
+                  "call": "POST /accounts/{account_id}/containers/registries",
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+                  }
+                }
+              ],
+              "createCall": "POST /accounts/{account_id}/containers/registries",
+              "changeCall": null,
+              "readCall": "GET /accounts/{account_id}/containers/registries",
+              "notes": []
+            },
+            {
+              "name": "secret_name",
+              "description": "The secret's name in the store.",
+              "type": "string",
+              "role": "input",
+              "references": {
+                "resource": "cloudflare/secrets-store/secret",
+                "field": "name",
+                "whenMissing": {
+                  "result": "accepted",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/containers/registry/validation.test.ts",
+                        "name": "a POST whose secret doesn't exist is accepted",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                {
+                  "call": "POST /accounts/{account_id}/containers/registries",
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+                  }
+                }
+              ],
+              "createCall": "POST /accounts/{account_id}/containers/registries",
+              "changeCall": null,
+              "readCall": "GET /accounts/{account_id}/containers/registries",
+              "notes": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "created_at",
+      "description": "When the registry was configured.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/containers/registries",
+        "GET /accounts/{account_id}/containers/registries"
+      ],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/containers/registries",
+      "function": "createImageRegistry",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "domain",
+          "field": "domain"
+        },
+        {
+          "path": "kind",
+          "field": "kind"
+        },
+        {
+          "path": "auth",
+          "field": "auth"
+        },
+        {
+          "path": "is_public",
+          "type": "boolean",
+          "text": "Only `false`, the default: a public registry needs no configuration."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.domain",
+          "field": "domain"
+        },
+        {
+          "path": "result.created_at",
+          "field": "created_at"
+        }
+      ],
+      "permission": "Containers Edit on the account.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+            "name": "a POST configures an ECR registry, and the list returns its kind, its public credential and the reference to its secret",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/containers/registries",
+      "function": "listImageRegistries",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result[].domain",
+          "field": "domain"
+        },
+        {
+          "path": "result[].kind",
+          "field": "kind",
+          "text": "`default` for the account's Cloudflare registry."
+        },
+        {
+          "path": "result[].public_key",
+          "field": "auth.public_credential",
+          "text": "The public credential of an external registry. For the Cloudflare registry, a base64 public key."
+        },
+        {
+          "path": "result[].private_credential",
+          "field": "auth.private_credential"
+        },
+        {
+          "path": "result[].created_at",
+          "field": "created_at"
+        }
+      ],
+      "notFound": {
+        "empty": "result",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+              "name": "a DELETE answers the domain and the secret's reference, leaves the secret, and the domain can be configured again at once",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "permission": "Containers Read or Containers Edit on the account.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+            "name": "a POST configures an ECR registry, and the list returns its kind, its public credential and the reference to its secret",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The list always has the account's Cloudflare registry, `registry.cloudflare.com`, with `kind` `default`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+                "name": "a POST configures an ECR registry, and the list returns its kind, its public credential and the reference to its secret",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/containers/registries/{domain}",
+      "function": "deleteImageRegistry",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "domain",
+          "field": "domain",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.domain",
+          "field": "domain"
+        },
+        {
+          "path": "result.secrets_store_ref",
+          "type": "string",
+          "text": "The secret of the credential, as `<store_id>:<secret_name>`. Not in the API model."
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "1701",
+          "kind": "not found",
+          "message": "{\"error\":\"IMAGE_REGISTRY_NOT_FOUND\"}"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+              "name": "a DELETE of a domain that isn't configured is refused with 404 1701",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "permission": "Containers Edit on the account.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+            "name": "a DELETE answers the domain and the secret's reference, leaves the secret, and the domain can be configured again at once",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /accounts/{account_id}/containers/registries/{domain}/credentials",
+      "function": "generateImageRegistryCredentials",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "domain",
+          "field": "domain",
+          "in": "path",
+          "text": "The registry's domain, such as `registry.cloudflare.com`, the account's own registry, whose `kind` the list gives as `default`. The tests show credentials only for it: an ECR registry whose access key AWS doesn't have gets 500 1000."
+        },
+        {
+          "path": "expiration_minutes",
+          "type": "integer",
+          "required": true,
+          "text": "The password's lifetime in minutes, exactly. A whole number of at least 1, with no upper limit."
+        },
+        {
+          "path": "permissions",
+          "type": "list<enum>",
+          "values": ["pull", "push", "list", "library_push"],
+          "required": true,
+          "text": "What the password allows. Any of the values, or none. The API model leaves out `library_push`, which the provider's validation lists."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.account_id",
+          "type": "string",
+          "text": "The account's ID."
+        },
+        {
+          "path": "result.registry_host",
+          "type": "string",
+          "text": "`registry.cloudflare.com`."
+        },
+        {
+          "path": "result.username",
+          "type": "string",
+          "text": "`v1`."
+        },
+        {
+          "path": "result.password",
+          "type": "string",
+          "sensitive": true,
+          "text": "An ES256 JWT, new on each call, whose `capabilities` are the permissions and whose `exp` is `expiration_minutes` after its `iat`."
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "1701",
+          "kind": "not found",
+          "message": "Image registry not found: Image registry {domain} has not been configured for this account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+              "name": "a POST for a domain that isn't configured is refused with 404 1701",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "a POST for registry.cloudflare.com answers the account, the host, the username v1 and an ES256 password that is new on each call, and configures nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "expiration_minutes sets the password's lifetime exactly, for 1 minute and for a value with no upper limit",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "the password carries the permissions, which can be pull, push, list, any of them, or none",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The call stores nothing: the list of registries is the same after it, and each call makes a new password.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+                "name": "a POST for registry.cloudflare.com answers the account, the host, the username v1 and an ES256 password that is new on each call, and configures nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "POST /accounts/{account_id}/containers/registries"
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+              "name": "a POST configures an ECR registry, and the list returns its kind, its public credential and the reference to its secret",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "whenExists": {
+        "sameInput": "refused",
+        "error": {
+          "code": "1000",
+          "kind": "already exists",
+          "message": "{\"error\":\"IMAGE_REGISTRY_ALREADY_EXISTS\"}"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+              "name": "a second POST for the domain is refused with 409 1000 and changes nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/containers/registries"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "No call reads one registry. A program lists the registries and finds the one with the domain.",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/containers/subresources/registries/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "DELETE /accounts/{account_id}/containers/registries/{domain}"
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+              "name": "a DELETE answers the domain and the secret's reference, leaves the secret, and the domain can be configured again at once",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/containers/registries"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "otherCalls": [
+    {
+      "call": "POST /accounts/{account_id}/containers/registries/{domain}/credentials",
+      "description": "Makes a short-lived username and password for the account's own registry, `registry.cloudflare.com`, with which a program pushes or pulls images, as `docker login` takes them."
+    }
+  ],
+  "errors": [
+    {
+      "code": "1602",
+      "kind": "invalid input",
+      "status": 400,
+      "message": "{\"error\":\"VALIDATE_INPUT\",\"details\":{details}}",
+      "calls": [
+        "POST /accounts/{account_id}/containers/registries",
+        "POST /accounts/{account_id}/containers/registries/{domain}/credentials"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/validation.test.ts",
+            "name": "a POST with %s is refused with 400 1602 and configures nothing",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "an expiration_minutes of %s is refused with 400 1602",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "an unknown permission is refused with 400 1602, and library_push with 403 1000 on the test account",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "a POST without %s is refused with 400 1602, which requires it for the managed registry",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/validation.test.ts",
+              "name": "a POST with %s is refused with 400 1602 and configures nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "1000",
+      "kind": "already exists",
+      "status": 409,
+      "message": "{\"error\":\"IMAGE_REGISTRY_ALREADY_EXISTS\"}",
+      "calls": ["POST /accounts/{account_id}/containers/registries"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+            "name": "a second POST for the domain is refused with 409 1000 and changes nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+              "name": "a second POST for the domain is refused with 409 1000 and changes nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "1701",
+      "kind": "not found",
+      "status": 404,
+      "message": "{\"error\":\"IMAGE_REGISTRY_NOT_FOUND\"}",
+      "calls": [
+        "DELETE /accounts/{account_id}/containers/registries/{domain}",
+        "POST /accounts/{account_id}/containers/registries/{domain}/credentials"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/create-delete.test.ts",
+            "name": "a DELETE of a domain that isn't configured is refused with 404 1701",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "a POST for a domain that isn't configured is refused with 404 1701",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "1000",
+      "kind": "permission",
+      "status": 403,
+      "message": "{\"error\":\"TOKEN_PERMISSIONS_NOT_ALLOWED\"}",
+      "calls": [
+        "POST /accounts/{account_id}/containers/registries/{domain}/credentials"
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "an unknown permission is refused with 400 1602, and library_push with 403 1000 on the test account",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The test account gets it for `library_push`, which the provider's validation accepts. The API model says the account isn't allowed the permissions.",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+                "name": "an unknown permission is refused with 400 1602, and library_push with 403 1000 on the test account",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "1000",
+      "kind": "refused",
+      "reason": "The registry is an external one whose stored credential its provider doesn't accept, such as an ECR access key that AWS doesn't have.",
+      "status": 500,
+      "message": "{\"error\":\"image registry configuration is in a bad state\"}",
+      "calls": [
+        "POST /accounts/{account_id}/containers/registries/{domain}/credentials"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+            "name": "a POST for a configured ECR registry whose access key AWS doesn't have is refused with 500 1000",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/registry/credentials.test.ts",
+              "name": "a POST for a configured ECR registry whose access key AWS doesn't have is refused with 500 1000",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "limits": []
+}
