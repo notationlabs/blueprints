@@ -741,6 +741,7 @@ export class SecretsStore extends CloudflareClient {
         search: input.search,
         scopes: input.scopes,
       },
+      commaSeparated: ["scopes"],
     }),
   );
 

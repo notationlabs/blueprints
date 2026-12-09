@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import { call } from "../guard.ts";
 import {
   accountId,
   expectError,
@@ -84,7 +85,8 @@ test("scopes lists only the secrets that have the scope, and gives each secret o
 });
 
 // Only `<prefix>_a` has `ai_gateway`, and all three have `workers`. The
-// client sends a list of scopes as one comma-separated value.
+// client sends a list of scopes as one comma-separated value, as the
+// blueprint's `commaSeparated` says.
 test("scopes with several scopes lists the secrets that have any of them", async () => {
   const all = [`${prefix}_a`, `${prefix}_b`, `${prefix}_c`];
   const answer = await list({
@@ -92,6 +94,27 @@ test("scopes with several scopes lists the secrets that have any of them", async
     scopes: ["ai_gateway", "workers"],
   });
   expect(namesOf(answer).sort()).toEqual(all);
+});
+
+// The transport repeats the parameter of a list that `commaSeparated` doesn't
+// name, as `scopes=ai_gateway&scopes=workers`.
+test("scopes sent as a repeated parameter filters by the first scope only", async () => {
+  const send = (scopes: string[]) =>
+    call<{ result: Array<{ name?: string }> }>(
+      "GET /accounts/{account_id}/secrets_store/stores/{store_id}/secrets",
+      {
+        path: { account_id: accountId, store_id: store },
+        query: { search: prefix, scopes },
+      },
+    );
+  expect(namesOf(await send(["ai_gateway", "workers"]))).toEqual([
+    `${prefix}_a`,
+  ]);
+  expect(namesOf(await send(["workers", "ai_gateway"])).sort()).toEqual([
+    `${prefix}_a`,
+    `${prefix}_b`,
+    `${prefix}_c`,
+  ]);
 });
 
 test("without scopes, the list gives each secret's scopes sorted", async () => {
