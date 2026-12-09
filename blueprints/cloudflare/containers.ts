@@ -151,6 +151,7 @@ const errors = {
       callMayHaveApplied: false,
     },
   ],
+  getContainerAccount: [],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
@@ -488,6 +489,18 @@ export type GenerateImageRegistryCredentialsOutput = {
   password: string;
 };
 
+/** The input of the method `getContainerAccount`. */
+export type GetContainerAccountInput = { account_id: string };
+
+/** What the method `getContainerAccount` returns. */
+export type GetContainerAccountOutput = {
+  external_account_id: string;
+  legacy_identity: string;
+  defaults: unknown;
+  limits: unknown;
+  locations: Array<unknown>;
+};
+
 /**
  * A client of Cloudflare Containers. Each method makes one call, as `call` from the
  * package's `transport` module does, and returns the `result` of
@@ -693,5 +706,17 @@ export class Containers extends CloudflareClient {
         permissions: input.permissions,
       },
     }),
+  );
+
+  /** `GET /accounts/{account_id}/containers/me` */
+  readonly getContainerAccount = method<
+    GetContainerAccountInput,
+    GetContainerAccountOutput,
+    Errors<"getContainerAccount">
+  >(
+    this,
+    "GET /accounts/{account_id}/containers/me",
+    errors.getContainerAccount,
+    (input) => ({ path: { account_id: input.account_id } }),
   );
 }

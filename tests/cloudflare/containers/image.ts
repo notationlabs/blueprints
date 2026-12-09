@@ -129,13 +129,17 @@ export interface TestImage {
 
 /**
  * Builds a minimal linux/amd64 image, with one layer of one small file, and
- * pushes it to `bp-<label>-<random>` in the account's Cloudflare registry.
- * The image can't run anything: the tests start no container.
+ * pushes it to `bp-<label>-<random>` in the account's Cloudflare registry,
+ * under `namespace`, the account's ID from the credentials by default. The
+ * image can't run anything: the tests start no container.
  */
-export async function pushTestImage(label: string): Promise<TestImage> {
+export async function pushTestImage(
+  label: string,
+  namespace?: string,
+): Promise<TestImage> {
   const credentials = await registryCredentials();
   const name = `bp-${label}-${randomBytes(4).toString("hex")}`;
-  const repository = `${credentials.account_id}/${name}`;
+  const repository = `${namespace ?? credentials.account_id}/${name}`;
   const layerTar = tar("bp", Buffer.from(`${name}\n`));
   const layer = gzipSync(layerTar);
   const config = Buffer.from(
@@ -177,6 +181,42 @@ export async function pushTestImage(label: string): Promise<TestImage> {
     repository,
     digest,
   };
+}
+
+/**
+ * The status with which the registry answers the start of a blob upload to
+ * `repository`, which a push makes first. When the registry accepts it, the
+ * upload is cancelled before it stores anything.
+ */
+export async function uploadStatus(repository: string): Promise<number> {
+  assertTestRepository(repository);
+  const credentials = await registryCredentials();
+  const response = await fetch(
+    `https://${REGISTRY}/v2/${repository}/blobs/uploads/`,
+    { method: "POST", headers: { Authorization: authorization(credentials) } },
+  );
+  const location = response.headers.get("Location");
+  if (response.ok && location) {
+    await fetch(new URL(location, `https://${REGISTRY}`), {
+      method: "DELETE",
+      headers: { Authorization: authorization(credentials) },
+    });
+  }
+  return response.status;
+}
+
+/** The status of a HEAD of the image's manifest, by its digest. */
+export async function manifestStatus(image: TestImage): Promise<number> {
+  const credentials = await registryCredentials(["pull"]);
+  const response = await registry(
+    credentials,
+    "HEAD",
+    `/v2/${image.repository}/manifests/${image.digest}`,
+    {
+      headers: { Accept: "application/vnd.oci.image.manifest.v1+json" },
+    },
+  );
+  return response.status;
 }
 
 /** Deletes an image that `pushTestImage` pushed. */
