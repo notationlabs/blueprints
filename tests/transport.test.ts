@@ -120,6 +120,38 @@ test("a path value that has dots and other text is sent", async () => {
   );
 });
 
+test("a list in the query is sent as one comma-separated value, and an empty list sends nothing", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await call(
+    "GET /s",
+    { query: { scopes: ["ai_gateway", "workers"], search: "a b&c", none: [] } },
+    { token: "t" },
+  );
+  await call("GET /s", { query: { scopes: ["a/b"], page: 2 } }, { token: "t" });
+  expect(fetch.mock.calls.map((c) => (c as unknown[])[0])).toEqual([
+    "https://api.cloudflare.com/client/v4/s?scopes=ai_gateway,workers&search=a%20b%26c",
+    "https://api.cloudflare.com/client/v4/s?scopes=a%2Fb&page=2",
+  ]);
+});
+
+test("a list item with a comma throws a CloudflareInvalidInputError before the request", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const error = await call(
+    "GET /s/{id}",
+    { path: { id: "1" }, query: { scopes: ["a", "b,c"] } },
+    { token: "t" },
+  ).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareInvalidInputError);
+  expect(error.call).toBe("GET /s/{id}");
+  expect(error.path).toBe("/s/{id}");
+  expect(error.message).toBe(
+    "GET /s/{id} can't send a scopes item with a comma, because the list is sent as one comma-separated value.",
+  );
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 test("an HTML error page or a long text gives the status as the message, and the answer stays on the error", async () => {
   const page = `<!DOCTYPE html>\n<html><head><title>502: Bad gateway</title></head></html>`;
   vi.stubGlobal("fetch", async () => new Response(page, { status: 502 }));

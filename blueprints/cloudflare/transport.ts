@@ -338,14 +338,28 @@ function url(name: string, request: CallRequest, options: CallOptions) {
     }
     return encodeURIComponent(text);
   });
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(request.query ?? {})) {
+  // A list is sent as one comma-separated value, `scopes=a,b`, which is the
+  // only list in a query of the Cloudflare blueprints. Sent as repeated
+  // parameters, `scopes=a&scopes=b`, the Secrets Store reads only the first.
+  // Its OpenAPI parameter has style form and explode false, which is this
+  // encoding. An empty list sends no parameter.
+  const query: string[] = [];
+  for (const [param, value] of Object.entries(request.query ?? {})) {
     if (value === undefined) continue;
-    for (const item of Array.isArray(value) ? value : [value]) {
-      query.append(name, String(item));
+    const items = (Array.isArray(value) ? value : [value]).map(String);
+    if (items.length === 0) continue;
+    if (Array.isArray(value) && items.some((item) => item.includes(","))) {
+      const message = `${name} can't send a ${param} item with a comma, because the list is sent as one comma-separated value.`;
+      throw new CloudflareInvalidInputError({
+        call: name,
+        path: template,
+        message,
+      });
     }
+    const text = items.map(encodeURIComponent).join(",");
+    query.push(`${encodeURIComponent(param)}=${text}`);
   }
-  const search = query.size > 0 ? `?${query}` : "";
+  const search = query.length > 0 ? `?${query.join("&")}` : "";
   const href = `${options.baseUrl ?? BASE_URL}${path}${search}`;
   return { method: parts[1]!, template, path, href };
 }
