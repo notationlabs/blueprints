@@ -863,6 +863,12 @@ const call = withRules(
         "The name of the function that calls a REST API's call, such as `getCustomDomain`. Every blueprint of a service that lists the call gives it the same name, and no other call of the service has the name.",
       )
       .optional(),
+    unlisted: z
+      .literal(true)
+      .describe(
+        "The provider's API model doesn't list the call, such as a call that the provider's own tools make.",
+      )
+      .optional(),
     sends: z
       .array(z.union([mapping, unmapped]))
       .describe(

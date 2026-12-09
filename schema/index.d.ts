@@ -495,6 +495,10 @@ export interface Call {
    */
   function?: string;
   /**
+   * The provider's API model doesn't list the call, such as a call that the provider's own tools make.
+   */
+  unlisted?: true;
+  /**
    * The names in the call's request. Each one is a mapping or an unmapped name.
    */
   sends: (Mapping | Unmapped)[];
