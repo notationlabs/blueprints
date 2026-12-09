@@ -27,8 +27,10 @@ const conflict = {
     "A conflicting operation is currently in progress against this resource. Please try again.",
   callMayHaveApplied: false,
 };
+// AWS sends it both for a group without a resource policy and for a group
+// that doesn't exist, so it is `refused` rather than `not found`.
 const noPolicy = {
-  kind: "not found",
+  kind: "refused",
   code: "ResourceNotFoundException",
   status: 400,
   message: "No policy found for ResourceArn",
@@ -270,7 +272,7 @@ test("deleting a resource policy from a log group that has none fails with Resou
         expectedRevisionId: "1",
       }),
     ),
-    AwsNotFoundError,
+    AwsPreconditionError,
     noPolicy,
   );
 });
@@ -307,7 +309,7 @@ test("on a log group that does not exist, DescribeResourcePolicies returns an em
         expectedRevisionId: "1",
       }),
     ),
-    AwsNotFoundError,
+    AwsPreconditionError,
     noPolicy,
   );
 });

@@ -735,6 +735,12 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
+    },
+    {
+      kind: "invalid input",
       code: "10051",
       status: 400,
       message: "The specified zone id is not valid.",
@@ -776,14 +782,14 @@ const errors = {
       message: "Authentication error",
       callMayHaveApplied: false,
     },
+  ],
+  getCustomDomain: [
     {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
     },
-  ],
-  getCustomDomain: [
     {
       kind: "not found",
       code: "10053",
@@ -797,26 +803,20 @@ const errors = {
       message: "Authentication error",
       callMayHaveApplied: false,
     },
+  ],
+  listCustomDomains: [
     {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
     },
-  ],
-  listCustomDomains: [
     {
       kind: "permission",
       code: "10000",
       status: 403,
       message: "Authentication error",
       callMayHaveApplied: false,
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
   ],
   updateCustomDomain: [
@@ -826,6 +826,12 @@ const errors = {
       status: 400,
       message: "The JSON you provided was not well formed.",
       callMayHaveApplied: false,
+    },
+    {
+      kind: "not found",
+      code: "10006",
+      status: 404,
+      message: "The specified bucket does not exist.",
     },
     {
       kind: "invalid input",
@@ -841,14 +847,14 @@ const errors = {
       message: "Authentication error",
       callMayHaveApplied: false,
     },
+  ],
+  deleteCustomDomain: [
     {
       kind: "not found",
       code: "10006",
       status: 404,
       message: "The specified bucket does not exist.",
     },
-  ],
-  deleteCustomDomain: [
     {
       kind: "already exists",
       code: "10052",
@@ -862,12 +868,6 @@ const errors = {
       status: 403,
       message: "Authentication error",
       callMayHaveApplied: false,
-    },
-    {
-      kind: "not found",
-      code: "10006",
-      status: 404,
-      message: "The specified bucket does not exist.",
     },
   ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;

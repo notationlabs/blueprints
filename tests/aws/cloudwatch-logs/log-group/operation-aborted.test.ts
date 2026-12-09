@@ -73,10 +73,7 @@ const conflict = {
   callMayHaveApplied: false,
 };
 
-// The error of a DeleteResourcePolicy call on a group that has no policy. AWS
-// sends the same code and message when the group doesn't exist, so the call's
-// entry for them has the kind `not found`. The groups here exist, so the test
-// checks the code and message, not the kind.
+// The error of a DeleteResourcePolicy call on a group that has no policy.
 const noPolicy = {
   code: "ResourceNotFoundException",
   status: 400,
