@@ -76,6 +76,48 @@ import type {
   DescribeResourcePoliciesInput,
   DeleteResourcePolicyInput,
 } from "../../blueprints/aws/cloudwatch-logs/index.ts";
+import type {
+  AttachRolePolicyCommandInput as IamAttachRolePolicyCommandInput,
+  DetachRolePolicyCommandInput as IamDetachRolePolicyCommandInput,
+  ListAttachedRolePoliciesCommandInput as IamListAttachedRolePoliciesCommandInput,
+  PutRolePolicyCommandInput as IamPutRolePolicyCommandInput,
+  GetRolePolicyCommandInput as IamGetRolePolicyCommandInput,
+  DeleteRolePolicyCommandInput as IamDeleteRolePolicyCommandInput,
+  ListRolePoliciesCommandInput as IamListRolePoliciesCommandInput,
+  CreateRoleCommandInput as IamCreateRoleCommandInput,
+  GetRoleCommandInput as IamGetRoleCommandInput,
+  ListRolesCommandInput as IamListRolesCommandInput,
+  UpdateRoleCommandInput as IamUpdateRoleCommandInput,
+  UpdateRoleDescriptionCommandInput as IamUpdateRoleDescriptionCommandInput,
+  UpdateAssumeRolePolicyCommandInput as IamUpdateAssumeRolePolicyCommandInput,
+  PutRolePermissionsBoundaryCommandInput as IamPutRolePermissionsBoundaryCommandInput,
+  DeleteRolePermissionsBoundaryCommandInput as IamDeleteRolePermissionsBoundaryCommandInput,
+  TagRoleCommandInput as IamTagRoleCommandInput,
+  UntagRoleCommandInput as IamUntagRoleCommandInput,
+  ListRoleTagsCommandInput as IamListRoleTagsCommandInput,
+  DeleteRoleCommandInput as IamDeleteRoleCommandInput,
+} from "@aws-sdk/client-iam";
+import type {
+  AttachRolePolicyInput as IamAttachRolePolicyInput,
+  DetachRolePolicyInput as IamDetachRolePolicyInput,
+  ListAttachedRolePoliciesInput as IamListAttachedRolePoliciesInput,
+  PutRolePolicyInput as IamPutRolePolicyInput,
+  GetRolePolicyInput as IamGetRolePolicyInput,
+  DeleteRolePolicyInput as IamDeleteRolePolicyInput,
+  ListRolePoliciesInput as IamListRolePoliciesInput,
+  CreateRoleInput as IamCreateRoleInput,
+  GetRoleInput as IamGetRoleInput,
+  ListRolesInput as IamListRolesInput,
+  UpdateRoleInput as IamUpdateRoleInput,
+  UpdateRoleDescriptionInput as IamUpdateRoleDescriptionInput,
+  UpdateAssumeRolePolicyInput as IamUpdateAssumeRolePolicyInput,
+  PutRolePermissionsBoundaryInput as IamPutRolePermissionsBoundaryInput,
+  DeleteRolePermissionsBoundaryInput as IamDeleteRolePermissionsBoundaryInput,
+  TagRoleInput as IamTagRoleInput,
+  UntagRoleInput as IamUntagRoleInput,
+  ListRoleTagsInput as IamListRoleTagsInput,
+  DeleteRoleInput as IamDeleteRoleInput,
+} from "../../blueprints/aws/iam/index.ts";
 
 // An error as the AWS SDK throws it: its code in `name`, and its status in
 // `$metadata`.
@@ -126,6 +168,28 @@ test("each method's input is an input of the SDK's command", () => {
   expectTypeOf<PutResourcePolicyInput>().toExtend<PutResourcePolicyCommandInput>();
   expectTypeOf<DescribeResourcePoliciesInput>().toExtend<DescribeResourcePoliciesCommandInput>();
   expectTypeOf<DeleteResourcePolicyInput>().toExtend<DeleteResourcePolicyCommandInput>();
+});
+
+test("each IAM method's input is an input of the SDK's command", () => {
+  expectTypeOf<IamAttachRolePolicyInput>().toExtend<IamAttachRolePolicyCommandInput>();
+  expectTypeOf<IamDetachRolePolicyInput>().toExtend<IamDetachRolePolicyCommandInput>();
+  expectTypeOf<IamListAttachedRolePoliciesInput>().toExtend<IamListAttachedRolePoliciesCommandInput>();
+  expectTypeOf<IamPutRolePolicyInput>().toExtend<IamPutRolePolicyCommandInput>();
+  expectTypeOf<IamGetRolePolicyInput>().toExtend<IamGetRolePolicyCommandInput>();
+  expectTypeOf<IamDeleteRolePolicyInput>().toExtend<IamDeleteRolePolicyCommandInput>();
+  expectTypeOf<IamListRolePoliciesInput>().toExtend<IamListRolePoliciesCommandInput>();
+  expectTypeOf<IamCreateRoleInput>().toExtend<IamCreateRoleCommandInput>();
+  expectTypeOf<IamGetRoleInput>().toExtend<IamGetRoleCommandInput>();
+  expectTypeOf<IamListRolesInput>().toExtend<IamListRolesCommandInput>();
+  expectTypeOf<IamUpdateRoleInput>().toExtend<IamUpdateRoleCommandInput>();
+  expectTypeOf<IamUpdateRoleDescriptionInput>().toExtend<IamUpdateRoleDescriptionCommandInput>();
+  expectTypeOf<IamUpdateAssumeRolePolicyInput>().toExtend<IamUpdateAssumeRolePolicyCommandInput>();
+  expectTypeOf<IamPutRolePermissionsBoundaryInput>().toExtend<IamPutRolePermissionsBoundaryCommandInput>();
+  expectTypeOf<IamDeleteRolePermissionsBoundaryInput>().toExtend<IamDeleteRolePermissionsBoundaryCommandInput>();
+  expectTypeOf<IamTagRoleInput>().toExtend<IamTagRoleCommandInput>();
+  expectTypeOf<IamUntagRoleInput>().toExtend<IamUntagRoleCommandInput>();
+  expectTypeOf<IamListRoleTagsInput>().toExtend<IamListRoleTagsCommandInput>();
+  expectTypeOf<IamDeleteRoleInput>().toExtend<IamDeleteRoleCommandInput>();
 });
 
 test("each method sends its input as the SDK's command of the same name, with its options, and returns the SDK's answer", async () => {
