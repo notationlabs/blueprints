@@ -730,9 +730,10 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
 const AWS_SERVICE = "blueprints/aws/fixture/index.ts";
 
 // What `pok check` and the client generator say about a DescribeThings call
-// with these sends and returns.
-async function describeThings(parts: Partial<Call>) {
+// with these sends and returns, in a blueprint with these fields.
+async function describeThings(parts: Partial<Call>, fields?: Field[]) {
   const a = awsFixture("aws/fixture/a", {
+    ...(fields && { fields }),
     calls: [
       call("DescribeThings", {
         sends: [],
@@ -784,7 +785,7 @@ test("an unmapped object given twice fails to generate", async () => {
 // The input and output types of DescribeThings with these sends and
 // returns, which `pok check` accepts, in a blueprint with these fields.
 async function describeThingsTypes(parts: Partial<Call>, fields?: Field[]) {
-  const { checked, failed } = await describeThings(parts);
+  const { checked, failed } = await describeThings(parts, fields);
   expect(checked).toEqual([]);
   expect(failed).toBeUndefined();
   const a = awsFixture("aws/fixture/a", {
@@ -891,4 +892,87 @@ test("a name inside a name that maps a field is refused", async () => {
     "call DescribeThings returns thing.note inside thing, which maps a field. Only an unmapped object or list<object> has members.",
   ]);
   expect(failed).toBe(checked[0]!.replace(/^call /, ""));
+});
+
+// A thing's rules, each with an id that only the provider sets, and groups
+// whose names only the provider sets. DescribeThings reads each of them.
+const ruleFields = () => {
+  const read = { readCall: "DescribeThings" };
+  return [
+    field("id"),
+    field("size", { type: "integer" }),
+    field("rules", {
+      type: "list<object>",
+      fields: [
+        field("id", { role: "output", ...read }),
+        field("effect", read),
+        field("groups", {
+          type: "list<object>",
+          ...read,
+          fields: [
+            field("id", read),
+            field("name", { role: "output", ...read }),
+          ],
+        }),
+      ],
+    }),
+  ];
+};
+
+test("a request leaves out the fields inside a sent field that only the provider sets, and a response keeps them", async () => {
+  const { input, output } = await describeThingsTypes(
+    {
+      sends: [{ path: "rules", field: "rules" }],
+      returns: [{ path: "rules", field: "rules" }],
+    },
+    ruleFields(),
+  );
+  expect(input).toBe(
+    "{ rules?: Array<{ effect?: string; groups?: Array<{ id?: string }> }>; }",
+  );
+  expect(output).toBe(
+    "{ rules?: Array<{ id: string; effect?: string; groups?: Array<{ id?: string; name: string }>; }>; }",
+  );
+});
+
+test("a request offers a field inside a sent field that only the provider sets when the call's sends name it, before or after the outer field", async () => {
+  const rules = { path: "rules", field: "rules" };
+  const id = { path: "rules[].id", field: "rules[].id" };
+  const name = {
+    path: "rules[].groups[].name",
+    field: "rules[].groups[].name",
+  };
+  for (const sends of [
+    [rules, id, name],
+    [name, id, rules],
+  ]) {
+    const { input } = await describeThingsTypes({ sends }, ruleFields());
+    expect(input).toBe(
+      "{ rules?: Array<{ id?: string; effect?: string; groups?: Array<{ id?: string; name?: string }>; }>; }",
+    );
+  }
+});
+
+test("a name in a request inside a name that maps a field may map the field at the same place inside it, in the same part of the request", () => {
+  const a = fixture("cloudflare/fixture/a", {
+    fields: ruleFields(),
+    calls: [
+      call(PUT, {
+        function: "putThing",
+        sends: [
+          { path: "rules", field: "rules" },
+          { path: "rules[].id", field: "rules[].id" },
+          { path: "rules[].effect", field: "size" },
+          { path: "rules[].groups", field: "rules[].groups", in: "query" },
+          { path: "rules[].note", type: "string" },
+        ],
+      }),
+    ],
+  });
+  const subject = toSubject(file(a));
+  expect(unmappedMembersFit(subject, [subject])).toEqual([
+    `call ${PUT} sends rules[].effect inside rules, which maps a field. Only an unmapped object or list<object> has members.`,
+    `call ${PUT} sends rules[].groups inside rules, which maps a field. Only an unmapped object or list<object> has members.`,
+    `call ${PUT} sends rules[].note inside rules, which maps a field. Only an unmapped object or list<object> has members.`,
+  ]);
 });

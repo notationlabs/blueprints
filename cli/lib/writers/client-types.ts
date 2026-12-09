@@ -11,6 +11,7 @@ import { asArray } from "../../utils/array.ts";
 import {
   callProblems,
   isConst,
+  isFieldMember,
   isWholeBody,
   memberProblems,
 } from "../queries/calls.ts";
@@ -23,10 +24,13 @@ import { isInside, objectDepth } from "../queries/paths.ts";
  * `required` names the call, or, for a name that maps no field, when the name
  * has `required`. In a response, a member is optional when the
  * read can leave the field out, as `readMayOmit` says.
+ *
+ * A request's `members` are the paths of the fields that its call's `sends`
+ * name inside a field that they send, such as `policies[].id`.
  */
 type Mode = (
   | { kind: "resource" }
-  | { kind: "request"; call: string }
+  | { kind: "request"; call: string; members: Set<string> }
   | { kind: "response"; call: string }
 ) & { timestamp: TimestampType };
 
@@ -46,7 +50,28 @@ const modeOf = (
   blueprint: Blueprint,
   kind: "request" | "response",
   call: Call,
-): Mode => ({ kind, call: call.name, timestamp: timestampOf(blueprint) });
+): Mode => {
+  const timestamp = timestampOf(blueprint);
+  if (kind === "response") return { kind, call: call.name, timestamp };
+  const members = new Set(fieldMembers(call).map((send) => send.field));
+  return { kind, call: call.name, members, timestamp };
+};
+
+// The names of a call's `sends` that map a field inside the field of another
+// name that the call sends, such as `policies[].id` inside `policies`. The
+// request's type has each of them in the value of the outer name, so they
+// aren't placed in it on their own.
+function fieldMembers(call: Call): Mapping[] {
+  return call.sends.filter((send): send is Mapping =>
+    call.sends.some(
+      (outer) =>
+        outer !== send &&
+        "field" in outer &&
+        isInside(send.path, outer.path) &&
+        isFieldMember(send, outer),
+    ),
+  );
+}
 
 /** A place in a request. A name without `in` is sent in the body. */
 export type RequestPlace = RequestPart | "body";
@@ -155,17 +180,24 @@ function sendIsOptional(
 }
 
 // The fields of an object type. A response has only the fields that its call
-// returns, which are the fields whose `readCall` names the call.
+// returns, which are the fields whose `readCall` names the call. A request
+// leaves out a field that only the provider sets, unless the call's `sends`
+// name it.
 function objectType(
   fields: Field[],
   prefix: string,
   mode: Mode,
   values: ValueTypes,
 ): string {
-  const shown =
-    mode.kind === "response"
-      ? fields.filter((field) => asArray(field.readCall).includes(mode.call))
-      : fields;
+  const shown = fields.filter((field) => {
+    if (mode.kind === "response") {
+      return asArray(field.readCall).includes(mode.call);
+    }
+    if (mode.kind === "request" && field.role === "output") {
+      return mode.members.has(prefix + field.name);
+    }
+    return true;
+  });
   const members = shown.map((field) => {
     const optional = isOptional(field, prefix !== "", mode) ? "?" : "";
     const type = typeOf(field.type, prefix + field.name, field, mode, values);
@@ -601,7 +633,10 @@ export function requestOf(
   };
   const places = new Map<string, RequestPlace[]>();
   const encoded = new Set<string>();
-  const inputs = call.sends.filter((send) => !isConst(send));
+  const members = new Set<Mapping | Unmapped>(fieldMembers(call));
+  const inputs = call.sends.filter(
+    (send) => !isConst(send) && !members.has(send),
+  );
   const byTop = Map.groupBy(
     inputs,
     (send) => inputPath(send.path).split(/[.[]/)[0]!,
@@ -696,12 +731,14 @@ export function sdkRequestOf(
     kind: "object",
     members: new Map(),
   };
+  const members = new Set<Mapping | Unmapped>(fieldMembers(call));
   for (const send of call.sends) {
     if (send.in !== undefined) {
       throw new Error(
         `${call.name} sends ${send.path} in the ${send.in}. An AWS SDK call takes its whole input as one object.`,
       );
     }
+    if (members.has(send)) continue;
     const { type, field, nested } = mappingType(blueprint, send, mode, values);
     const optional = sendIsOptional(send, field, !!nested, mode);
     const path = send.path.replace(/\[\d+\]/g, "[]");

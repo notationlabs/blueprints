@@ -67,6 +67,12 @@ export function batchList(call: Call) {
  * container listed, because the container's own name says whether the
  * request can leave it out, except for a member of `$`, the whole body,
  * which a request always sends.
+ *
+ * In a request, a name inside a name that maps a field may map the field at
+ * the same place inside that field, in the same part of the request, such as
+ * `policies[].id` for the field `policies[].id` inside `policies`. The request
+ * then offers that member, which it leaves out of the field's value when only
+ * the provider sets it.
  */
 export function memberProblems(
   side: "sends" | "returns",
@@ -79,6 +85,7 @@ export function memberProblems(
       .filter((o) => o !== name && isInside(name.path, o.path))
       .sort((a, b) => b.path.length - a.path.length)[0];
     if (outer && "field" in outer) {
+      if (side === "sends" && isFieldMember(name, outer)) return problems;
       problems.push(
         `${at} inside ${outer.path}, which maps a field. Only an unmapped object or list<object> has members.`,
       );
@@ -116,6 +123,18 @@ export function memberProblems(
     }
     return problems;
   });
+}
+
+/**
+ * Whether a name of a call's `sends` maps the field at the same place inside
+ * the field of `outer`, a name that it is inside, and is sent in the same
+ * part of the request: `policies[].id` for the field `policies[].id` inside
+ * `policies`, which maps `policies`.
+ */
+export function isFieldMember(name: Mapping | Unmapped, outer: Mapping) {
+  if (!("field" in name) || name.in !== outer.in) return false;
+  const rest = name.path.slice(outer.path.length).replace(/\[\d+\]/g, "[]");
+  return name.field === `${outer.field}${rest}`;
 }
 
 const SCALARS = new Set([
