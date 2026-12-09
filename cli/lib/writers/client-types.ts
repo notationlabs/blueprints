@@ -619,6 +619,10 @@ const sourceOf = (send: Mapping | Unmapped) =>
  * in `encoded`, because the transport sends a string in a part, a query, a
  * header or a path as it is, and a string value must go as `"hello"`. The
  * body is JSON, which encodes the value already.
+ *
+ * A query list with `commaSeparated` is in `commaSeparated`, which the
+ * transport sends as one comma-separated value rather than a parameter for
+ * each entry.
  */
 export function requestOf(
   blueprint: Blueprint,
@@ -633,6 +637,7 @@ export function requestOf(
   };
   const places = new Map<string, RequestPlace[]>();
   const encoded = new Set<string>();
+  const commaSeparated = new Set<string>();
   const members = new Set<Mapping | Unmapped>(fieldMembers(call));
   const inputs = call.sends.filter(
     (send) => !isConst(send) && !members.has(send),
@@ -652,6 +657,9 @@ export function requestOf(
       )
     ) {
       encoded.add(top);
+    }
+    if (sends.some((s) => s.path === top && s.commaSeparated)) {
+      commaSeparated.add(top);
     }
     if (inPlaces.length === 1) {
       for (const send of sends) {
@@ -711,6 +719,7 @@ export function requestOf(
     consts: constsOf(call),
     whole,
     encoded,
+    commaSeparated,
     type: render(root, mode),
   };
 }

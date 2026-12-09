@@ -40,7 +40,18 @@ type Scalar = string | number | boolean;
 /** The values of a request, by the place that the call's `sends` gives them. */
 export interface CallRequest {
   path?: Record<string, Scalar | undefined>;
+  /**
+   * The query's parameters. A list repeats its parameter for each entry, such
+   * as `scopes=a&scopes=b`, unless `commaSeparated` names it. An empty list
+   * sends no parameter.
+   */
   query?: Record<string, Scalar | readonly Scalar[] | undefined>;
+  /**
+   * The lists of `query` that are sent as one parameter whose value is the
+   * entries separated by commas, such as `scopes=a,b`. An entry of such a
+   * list can't have a comma.
+   */
+  commaSeparated?: readonly string[];
   header?: Record<string, Scalar | undefined>;
   /**
    * The parts of a multipart body, sent in place of `body`. A `Uint8Array` or
@@ -241,7 +252,8 @@ export class CloudflareQuotaExceededError extends CloudflareError {
 
 /**
  * An answer that matched a blueprint error of kind `invalid input`, or a call
- * whose path values can't be sent, which throws before the request.
+ * whose path values or comma-separated query lists can't be sent, which
+ * throws before the request.
  */
 export class CloudflareInvalidInputError extends CloudflareError {
   override name = "CloudflareInvalidInputError";
@@ -346,17 +358,22 @@ function url(name: string, request: CallRequest, options: CallOptions) {
     }
     return encodeURIComponent(text);
   });
-  // A list is sent as one comma-separated value, `scopes=a,b`, which is the
-  // only list in a query of the Cloudflare blueprints. Sent as repeated
-  // parameters, `scopes=a&scopes=b`, the Secrets Store reads only the first.
-  // Its OpenAPI parameter has style form and explode false, which is this
-  // encoding. An empty list sends no parameter.
+  // Each value is percent-encoded. The commas between the entries of a
+  // comma-separated list are not, because the API splits the value at them.
+  // A comma inside an entry would split the entry too, so it is refused.
   const query: string[] = [];
   for (const [param, value] of Object.entries(request.query ?? {})) {
     if (value === undefined) continue;
+    const key = encodeURIComponent(param);
     const items = (Array.isArray(value) ? value : [value]).map(String);
+    if (!Array.isArray(value) || !request.commaSeparated?.includes(param)) {
+      for (const item of items) {
+        query.push(`${key}=${encodeURIComponent(item)}`);
+      }
+      continue;
+    }
     if (items.length === 0) continue;
-    if (Array.isArray(value) && items.some((item) => item.includes(","))) {
+    if (items.some((item) => item.includes(","))) {
       const message = `${name} can't send a ${param} item with a comma, because the list is sent as one comma-separated value.`;
       throw new CloudflareInvalidInputError({
         call: name,
@@ -364,8 +381,7 @@ function url(name: string, request: CallRequest, options: CallOptions) {
         message,
       });
     }
-    const text = items.map(encodeURIComponent).join(",");
-    query.push(`${encodeURIComponent(param)}=${text}`);
+    query.push(`${key}=${items.map(encodeURIComponent).join(",")}`);
   }
   const search = query.length > 0 ? `?${query.join("&")}` : "";
   const href = `${options.baseUrl ?? BASE_URL}${path}${search}`;
@@ -590,7 +606,8 @@ export async function exchange(
  * arrives, and a {@link CloudflareTimeoutError} when a request takes longer
  * than `requestTimeout`. In both cases the request may have reached
  * Cloudflare. Throws a {@link CloudflareInvalidInputError} before the request
- * when a path value is missing, empty, `.` or `..`, and a
+ * when a path value is missing, empty, `.` or `..`, or an entry of a
+ * comma-separated query list has a comma, and a
  * {@link CloudflarePermissionError} when there is no token. When
  * `abortSignal` aborts, it throws a {@link CloudflareCancelledError}, with the
  * signal's reason as its `cause`.

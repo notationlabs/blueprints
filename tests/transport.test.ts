@@ -121,27 +121,54 @@ test("a path value that has dots and other text is sent", async () => {
   );
 });
 
-test("a list in the query is sent as one comma-separated value, and an empty list sends nothing", async () => {
+test("a list in the query repeats its parameter for each entry, and an empty list sends nothing", async () => {
   const fetch = vi.fn(async () => new Response('{"success":true}'));
   vi.stubGlobal("fetch", fetch);
   await call(
     "GET /s",
-    { query: { scopes: ["ai_gateway", "workers"], search: "a b&c", none: [] } },
+    {
+      query: { scopes: ["ai_gateway", "a,b/c"], search: "a b&c", none: [] },
+    },
     { token: "t" },
   );
-  await call("GET /s", { query: { scopes: ["a/b"], page: 2 } }, { token: "t" });
   expect(fetch.mock.calls.map((c) => (c as unknown[])[0])).toEqual([
-    "https://api.cloudflare.com/client/v4/s?scopes=ai_gateway,workers&search=a%20b%26c",
-    "https://api.cloudflare.com/client/v4/s?scopes=a%2Fb&page=2",
+    "https://api.cloudflare.com/client/v4/s?scopes=ai_gateway&scopes=a%2Cb%2Fc&search=a%20b%26c",
   ]);
 });
 
-test("a list item with a comma throws a CloudflareInvalidInputError before the request", async () => {
+test("a list that commaSeparated names is sent as one comma-separated value, and an empty one sends nothing", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  const commaSeparated = ["scopes", "none", "page"];
+  await call(
+    "GET /s",
+    {
+      query: { scopes: ["ai_gateway", "workers"], search: "a b&c", none: [] },
+      commaSeparated,
+    },
+    { token: "t" },
+  );
+  await call(
+    "GET /s",
+    { query: { scopes: ["a/b"], page: 2, ids: [1, 2] }, commaSeparated },
+    { token: "t" },
+  );
+  expect(fetch.mock.calls.map((c) => (c as unknown[])[0])).toEqual([
+    "https://api.cloudflare.com/client/v4/s?scopes=ai_gateway,workers&search=a%20b%26c",
+    "https://api.cloudflare.com/client/v4/s?scopes=a%2Fb&page=2&ids=1&ids=2",
+  ]);
+});
+
+test("an entry with a comma of a comma-separated list throws a CloudflareInvalidInputError before the request", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const error = await call(
     "GET /s/{id}",
-    { path: { id: "1" }, query: { scopes: ["a", "b,c"] } },
+    {
+      path: { id: "1" },
+      query: { scopes: ["a", "b,c"] },
+      commaSeparated: ["scopes"],
+    },
     { token: "t" },
   ).catch((e) => e);
   expect(error).toBeInstanceOf(CloudflareInvalidInputError);

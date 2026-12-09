@@ -43,6 +43,8 @@ When a program makes a call about the resource that is not part of creating, rea
 
 When the provider's API model doesn't list a call, such as a call that the provider's own tools make, give the call `"unlisted": true`. `pok coverage` reports a call that the model doesn't list unless it has `unlisted`, and a call with `unlisted` that the model lists.
 
+The Cloudflare client sends a list in the query as a parameter for each entry, such as `scopes=a&scopes=b`. When the provider reads only one value of a repeated parameter, give the name `"commaSeparated": true` in the call's `sends`, and the client sends the list as one value, such as `scopes=a,b`. Prove it with a test that sends several entries and that fails when the provider reads only the first. The client refuses an entry with a comma in a list with `commaSeparated`.
+
 List a call in only one blueprint of a service. `pok generate` and `pok check` refuse a call that two blueprints of a service list.
 
 ## 3. Version

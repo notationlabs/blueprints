@@ -566,6 +566,10 @@ export interface Mapping {
    * The part of the HTTP request that contains the property. Omit `in` when the property is in the body.
    */
   in?: RequestPart;
+  /**
+   * The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`.
+   */
+  commaSeparated?: true;
 }
 
 export type RequestPart = "path" | "query" | "header" | "part";
@@ -606,6 +610,10 @@ export interface Unmapped {
    * The part of the HTTP request that contains the property. Omit `in` when the property is in the body.
    */
   in?: RequestPart;
+  /**
+   * The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`.
+   */
+  commaSeparated?: true;
 }
 
 /**
@@ -628,6 +636,10 @@ export interface AnswerMapping {
    * `header` when the property is an HTTP header of the answer, whose path is the header's name. Omit `in` when the property is in the body.
    */
   in?: "header";
+  /**
+   * The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`.
+   */
+  commaSeparated?: true;
 }
 
 /**
@@ -666,6 +678,10 @@ export interface AnswerUnmapped {
    * `header` when the property is an HTTP header of the answer, whose path is the header's name. Omit `in` when the property is in the body.
    */
   in?: "header";
+  /**
+   * The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`.
+   */
+  commaSeparated?: true;
   /**
    * The value is a secret. Only a call in `otherCalls` returns an unmapped secret: a secret that the provider stores on the resource is a field with `sensitive`.
    */

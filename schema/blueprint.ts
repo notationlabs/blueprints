@@ -774,6 +774,11 @@ const inAnswer = z
 const pathText = z
   .string()
   .describe("A description of what is sent or returned under the path.");
+const commaSeparated = z
+  .literal(true)
+  .describe(
+    "The query sends the list as one parameter whose value is the entries separated by commas, such as `scopes=a,b`, which an entry with a comma can't be sent in. Without `commaSeparated`, the query repeats the parameter for each entry, such as `scopes=a&scopes=b`. Only a list in the query of `sends` has `commaSeparated`.",
+  );
 
 const mapping = z
   .strictObject({
@@ -785,6 +790,7 @@ const mapping = z
     field: fieldPath.describe("The field that the path maps to."),
     text: pathText.optional(),
     in: inRequest.optional(),
+    commaSeparated: commaSeparated.optional(),
   })
   .meta({
     id: "mapping",
@@ -827,6 +833,7 @@ const unmapped = z
       )
       .optional(),
     in: inRequest.optional(),
+    commaSeparated: commaSeparated.optional(),
   })
   .meta({
     id: "unmapped",

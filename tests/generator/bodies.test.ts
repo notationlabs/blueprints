@@ -450,3 +450,42 @@ test("a list or map of json is refused in the query or a header, as are a json h
     `call GET ${VALUE} returns x-metadata in the header, a json. A header maps only a string, integer, long, number, boolean or enum.`,
   ]);
 });
+
+test("a query list with commaSeparated is named in the request's commaSeparated, and one without it isn't", async () => {
+  const client = await source([
+    call(`GET ${BULK}`, {
+      function: "listValues",
+      sends: [
+        ...nsPath,
+        { path: "tags", field: "tags", in: "query", commaSeparated: true },
+        { path: "keys", type: "list<string>", in: "query" },
+      ],
+    }),
+    call(`GET ${BULK}/tagged`, {
+      function: "listTagged",
+      sends: [...nsPath, { path: "tags", type: "list<string>", in: "query" }],
+    }),
+  ]);
+  expect(client).toContain(
+    'query: { tags: input.tags, keys: input.keys }, commaSeparated: ["tags"], })',
+  );
+  expect(client).toContain("query: { tags: input.tags }, }),");
+});
+
+test("commaSeparated is refused on a name that isn't a list in the query, and in a response", async () => {
+  const { checked } = await problems([
+    put(
+      [
+        ...keyPath,
+        { path: "tags", field: "tags", in: "part", commaSeparated: true },
+        { path: "mode", type: "string", in: "query", commaSeparated: true },
+      ],
+      [{ path: "result.tags", type: "list<string>", commaSeparated: true }],
+    ),
+  ]);
+  expect(checked).toEqual([
+    `call PUT ${VALUE} sends tags with commaSeparated, which isn't a list in the query. Only a list in the query is sent as one comma-separated value.`,
+    `call PUT ${VALUE} sends mode with commaSeparated, which isn't a list in the query. Only a list in the query is sent as one comma-separated value.`,
+    `call PUT ${VALUE} returns result.tags with commaSeparated, which only a name in the sends has.`,
+  ]);
+});

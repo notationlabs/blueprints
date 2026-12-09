@@ -196,12 +196,14 @@ function valueSource(name: string, consts: Consts) {
 // value. `$`, the whole body, is the input's `body`, sent as `raw` when it is
 // bytes. A member in `encoded` is sent as its JSON text outside the body.
 // `JSON.stringify` gives undefined for undefined, so a member that the input
-// leaves out isn't sent.
+// leaves out isn't sent. The query lists in `commaSeparated` are named in the
+// request's `commaSeparated`.
 function requestSource(
   places: Map<string, RequestPlace[]>,
   consts: Consts,
   whole: "raw" | "json" | undefined,
   encoded: Set<string>,
+  commaSeparated: Set<string>,
 ) {
   const parts = PLACES.flatMap((place) => {
     const names = [...places]
@@ -219,6 +221,9 @@ function requestSource(
     ];
     return [`${place}: { ${members.join(" ")} },`];
   });
+  if (commaSeparated.size > 0) {
+    parts.push(`commaSeparated: ${JSON.stringify([...commaSeparated])},`);
+  }
   if (whole === "raw") parts.push("raw: input.body,");
   if (whole === "json") parts.push(`body: ${valueSource("body", consts)},`);
   return `({ ${parts.join("\n")} })`;
@@ -286,9 +291,16 @@ function methodSource(provider: Provider, method: Method) {
       consts,
       whole,
       encoded,
+      commaSeparated,
       type: input,
     } = requestOf(owner, call, values);
-    const request = requestSource(places, consts, whole, encoded);
+    const request = requestSource(
+      places,
+      consts,
+      whole,
+      encoded,
+      commaSeparated,
+    );
     const tail = answer
       ? `, { headers: ${JSON.stringify(answer.headers)} }`
       : "";
