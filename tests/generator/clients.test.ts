@@ -710,7 +710,6 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
           { path: "filters.name", type: "string" },
           { path: "note", type: "string" },
           { path: "note.text", type: "string" },
-          { path: "sizes[]", field: "size" },
         ],
         returns: [
           { path: "things[].size", field: "size" },
@@ -725,7 +724,6 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
     "call DescribeThings sends filters[0].value inside filters, a list<object>. Its members' paths start with filters[].",
     "call DescribeThings sends filters.name inside filters, a list<object>. Its members' paths start with filters[].",
     "call DescribeThings sends note.text inside note, whose type string has no members. Give note the type object or list<object>.",
-    "call DescribeThings sends sizes[], which maps a field with []. A request gives the field's position in a list, such as [0].",
   ]);
 });
 
@@ -893,19 +891,4 @@ test("a name inside a name that maps a field is refused", async () => {
     "call DescribeThings returns thing.note inside thing, which maps a field. Only an unmapped object or list<object> has members.",
   ]);
   expect(failed).toBe(checked[0]!.replace(/^call /, ""));
-});
-
-test("a REST call that maps a field with [] in its request fails to generate", async () => {
-  const a = fixture("cloudflare/fixture/a", {
-    calls: [
-      call(PUT, {
-        function: "putThing",
-        sends: [...getThing().sends, { path: "sizes[]", field: "size" }],
-      }),
-    ],
-  });
-  const { failed } = await clients([file(a)]);
-  expect(failed.get(SERVICE)).toBe(
-    `${PUT} sends sizes[], which maps a field with []. A request gives the field's position in a list, such as [0].`,
-  );
 });

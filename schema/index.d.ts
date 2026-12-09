@@ -488,7 +488,7 @@ export interface Call {
   /**
    * The names in the call's response. Each one is a mapping or an unmapped name.
    */
-  returns: (Mapping | Unmapped)[];
+  returns: (AnswerMapping | AnswerUnmapped)[];
   /**
    * The name in the request that takes the token for the next page.
    */
@@ -534,7 +534,7 @@ export interface Call {
  */
 export interface Mapping {
   /**
-   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. In a response, `[]` means every entry of a list. In a request, `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`. A request never maps a field with `[]`, which is only for the members of an unmapped list.
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `$` is the whole body, and `$[]` steps into a body that is a list: `$` with a `binary` field is the body as raw bytes, and `$[].key` is the `key` of each entry of the body. `$` is only on its own or followed by `[`. In a response, `[]` means every entry of a list, each of which is one resource. In a request, `[]` on a name that maps a field also means that each entry of the list is one resource, so the request carries many resources: `$[].key` sends the key of each. A call's names that map a field with `[]` share one list. `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`. A segment `{field}`, such as `result.values.{key_name}.value`, is the entry of a map whose key is the value of `field`, which the call sends; only a REST call's response has it.
    */
   path: string;
   /**
@@ -558,7 +558,7 @@ export type RequestPart = "path" | "query" | "header" | "part";
  */
 export interface Unmapped {
   /**
-   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. A member may map a field, as `Attributes.DelaySeconds` does inside `Attributes`. A `list` of a type without members, such as `list<string>`, has one member, the path with `[]`: `QueueUrls[]` is each entry of `QueueUrls`. In a request, `[]` is only for the members of an unmapped list, and a name that maps a field gives its position in a list with `[0]`. A request lists the unmapped name of each object that its unmapped members are in, and may list the object that a field is in.
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. A member may map a field, as `Attributes.DelaySeconds` does inside `Attributes`. A `list` of a type without members, such as `list<string>`, has one member, the path with `[]`: `QueueUrls[]` is each entry of `QueueUrls`. A request lists the unmapped name of each object that its unmapped members are in, other than `$`, the whole body, and may list the object that a field is in. `$`, `$[]` and `{field}` are as in a mapping's path.
    */
   path: string;
   /**
@@ -582,9 +582,73 @@ export interface Unmapped {
    */
   required?: true;
   /**
+   * The value that every request sends, which the caller doesn't give. It fits `type` and `values`. A `const` is a name of the request, or a member of the entries of a list that the request sends. Only a name in `sends` has `const`.
+   */
+  const?: string | number | boolean;
+  /**
    * The part of the HTTP request that contains the property. Omit `in` when the property is in the body.
    */
   in?: RequestPart;
+}
+
+/**
+ * A mapping between a call's response and a field.
+ */
+export interface AnswerMapping {
+  /**
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `$` is the whole body, and `$[]` steps into a body that is a list: `$` with a `binary` field is the body as raw bytes, and `$[].key` is the `key` of each entry of the body. `$` is only on its own or followed by `[`. In a response, `[]` means every entry of a list, each of which is one resource. In a request, `[]` on a name that maps a field also means that each entry of the list is one resource, so the request carries many resources: `$[].key` sends the key of each. A call's names that map a field with `[]` share one list. `[n]` is the entry at position n of a list: `logGroupIdentifiers[0]` sends the field as the only entry of `logGroupIdentifiers`. A segment `{field}`, such as `result.values.{key_name}.value`, is the entry of a map whose key is the value of `field`, which the call sends; only a REST call's response has it.
+   */
+  path: string;
+  /**
+   * The field that the path maps to.
+   */
+  field: FieldPath;
+  /**
+   * A description of what is sent or returned under the path.
+   */
+  text?: string;
+  /**
+   * `header` when the property is an HTTP header of the answer, whose path is the header's name. Omit `in` when the property is in the body.
+   */
+  in?: "header";
+}
+
+/**
+ * A path in a call's response that maps to no field.
+ */
+export interface AnswerUnmapped {
+  /**
+   * The path to the property in the request or response, such as `logGroups[].arn` or `result.id`. `[]` means every entry of a list. A path that continues the path of another unmapped name gives a member of that name's value, which is an `object` or a `list<object>`: `dataSources[].name` is the `name` of each entry of `dataSources`. A member may map a field, as `Attributes.DelaySeconds` does inside `Attributes`. A `list` of a type without members, such as `list<string>`, has one member, the path with `[]`: `QueueUrls[]` is each entry of `QueueUrls`. A request lists the unmapped name of each object that its unmapped members are in, other than `$`, the whole body, and may list the object that a field is in. `$`, `$[]` and `{field}` are as in a mapping's path.
+   */
+  path: string;
+  /**
+   * The type of the value.
+   */
+  type: string;
+  /**
+   * A description of what is sent or returned under the path.
+   */
+  text?: string;
+  /**
+   * The values the provider accepts, when the type is `enum`.
+   */
+  values?: [string, ...string[]];
+  /**
+   * The read response leaves the field out in certain cases, for example, a cursor property that is omitted on the last page.
+   */
+  omittedWhen?: string;
+  /**
+   * The call refuses a request that leaves out the name. On a name whose value has members, `required` covers only the name: each member's own `required`, or its field's, says whether the value can leave the member out. A member of another unmapped name is required in that name's value, and that name's own `required` says whether the request can leave the value out. Only a name in `sends` has `required`. A name that maps a field is required when the field's `required` names the call.
+   */
+  required?: true;
+  /**
+   * The value that every request sends, which the caller doesn't give. It fits `type` and `values`. A `const` is a name of the request, or a member of the entries of a list that the request sends. Only a name in `sends` has `const`.
+   */
+  const?: string | number | boolean;
+  /**
+   * `header` when the property is an HTTP header of the answer, whose path is the header's name. Omit `in` when the property is in the body.
+   */
+  in?: "header";
 }
 
 export interface Operation {

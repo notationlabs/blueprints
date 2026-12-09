@@ -10,6 +10,7 @@ import {
   CloudflareNotFoundError,
   CloudflarePermissionError,
   CloudflareTimeoutError,
+  exchange,
 } from "../blueprints/cloudflare/transport.ts";
 
 afterEach(() => {
@@ -506,4 +507,109 @@ test("an error of a call has the call's metadata", async () => {
   };
   expect(error.metadata).toEqual(metadata);
   expect(errorMetadata(error)).toEqual(metadata);
+});
+
+test("parts are sent as a multipart body, made again for each try, with a binary as a file, an object as JSON and other values as text", async () => {
+  const bodies: FormData[] = [];
+  const answers = [
+    new Response("", { status: 429, headers: { "retry-after": "0" } }),
+    new Response('{"success":true,"result":null}'),
+  ];
+  const fetch = vi.fn(async (_href: string, init: RequestInit) => {
+    bodies.push(init.body as FormData);
+    return answers.shift()!;
+  });
+  vi.stubGlobal("fetch", fetch);
+  const part = {
+    value: new Uint8Array([0, 255]),
+    file: new File(["x"], "a.txt", { type: "text/plain" }),
+    metadata: { a: [1] },
+    text: "plain",
+    count: 2,
+    skipped: undefined,
+  };
+  await call("PUT /", { part }, { token: "t" });
+  expect(bodies).toHaveLength(2);
+  expect(bodies[0]).not.toBe(bodies[1]);
+  for (const form of bodies) {
+    expect([...form.keys()]).toEqual([
+      "value",
+      "file",
+      "metadata",
+      "text",
+      "count",
+    ]);
+    const value = form.get("value") as File;
+    expect(new Uint8Array(await value.arrayBuffer())).toEqual(part.value);
+    expect((form.get("file") as File).name).toBe("a.txt");
+    expect(form.get("metadata")).toBe('{"a":[1]}');
+    expect(form.get("text")).toBe("plain");
+    expect(form.get("count")).toBe("2");
+  }
+  const [, init] = fetch.mock.calls[0]!;
+  expect((init.headers as Headers).get("content-type")).toBeNull();
+});
+
+test("raw bytes are sent as application/octet-stream unless the call sends its own Content-Type", async () => {
+  const fetch = vi.fn(
+    async (_href: string, _init: RequestInit) =>
+      new Response('{"success":true}'),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const bytes = new Uint8Array([1, 2]);
+  await call("PUT /", { raw: bytes }, { token: "t" });
+  await call(
+    "PUT /",
+    { raw: bytes, header: { "Content-Type": "image/png" } },
+    { token: "t" },
+  );
+  const types = fetch.mock.calls.map(([, init]) =>
+    (init.headers as Headers).get("content-type"),
+  );
+  expect(types).toEqual(["application/octet-stream", "image/png"]);
+  expect(fetch.mock.calls[0]![1].body).toBe(bytes);
+});
+
+test("bytes in a JSON body are sent as base64", async () => {
+  const fetch = vi.fn(
+    async (_href: string, _init: RequestInit) =>
+      new Response('{"success":true}'),
+  );
+  vi.stubGlobal("fetch", fetch);
+  await call(
+    "PUT /",
+    { body: [{ key: "a", value: new Uint8Array([0, 255, 1]) }] },
+    { token: "t" },
+  );
+  expect(fetch.mock.calls[0]![1].body).toBe('[{"key":"a","value":"AP8B"}]');
+});
+
+test("exchange with answer bytes returns a 2xx answer's bytes and headers without reading them, and reads a failed answer as JSON", async () => {
+  const answers = [
+    new Response('{"success":false}', { headers: { expiration: "10" } }),
+    new Response(
+      JSON.stringify({
+        success: false,
+        errors: [{ code: 10009, message: "get: 'key not found'" }],
+      }),
+      { status: 404 },
+    ),
+  ];
+  vi.stubGlobal("fetch", async () => answers.shift());
+  const answer = await exchange("GET /", {}, { token: "t", answer: "bytes" });
+  expect(answer.status).toBe(200);
+  expect(answer.headers.get("expiration")).toBe("10");
+  expect(new TextDecoder().decode(answer.bytes)).toBe('{"success":false}');
+  const error = await exchange(
+    "GET /",
+    {},
+    {
+      token: "t",
+      answer: "bytes",
+      errors: [{ kind: "not found", code: "10009", status: 404 }],
+    },
+  ).catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareNotFoundError);
+  expect(error.code).toBe("10009");
+  expect(error.message).toBe("get: 'key not found'");
 });

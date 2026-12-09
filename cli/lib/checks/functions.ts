@@ -1,7 +1,12 @@
 import type { Call, Mapping } from "../../../schema/index.d.ts";
 import { asArray } from "../../utils/array.ts";
 import { serviceIdOf } from "../files/services.ts";
-import { isRestCall, memberProblems, operationKey } from "../queries/calls.ts";
+import {
+  callProblems,
+  isRestCall,
+  memberProblems,
+  operationKey,
+} from "../queries/calls.ts";
 import { nestedFields } from "../queries/fields.ts";
 import { isInside } from "../queries/paths.ts";
 import type { Check, Subject } from "./subject.ts";
@@ -133,3 +138,13 @@ export const containerAgreesWithMembers: Check = ({ blueprint }) => {
       ),
   );
 };
+
+// A call's whole body, headers in its response, multipart body, list with
+// one resource in each entry, consts and map segments fit, as `callProblems`
+// says. The client generator throws for the same problems.
+export const callNamesFit: Check = ({ blueprint }) =>
+  blueprint.calls.flatMap((call) =>
+    callProblems(blueprint, call).map(
+      (problem) => `call ${call.name} ${problem}`,
+    ),
+  );

@@ -42,11 +42,19 @@ export interface CallRequest {
   path?: Record<string, Scalar | undefined>;
   query?: Record<string, Scalar | readonly Scalar[] | undefined>;
   header?: Record<string, Scalar | undefined>;
-  /** Sent as JSON. */
+  /**
+   * The parts of a multipart body, sent in place of `body`. A `Uint8Array` or
+   * `Blob` is sent as a file, a `File` with its name and type. A string is
+   * sent as it is, a number or boolean as text, and any other value as JSON.
+   * A part whose value is undefined isn't sent.
+   */
+  part?: Record<string, unknown>;
+  /** Sent as JSON. A `Uint8Array` in it is sent as a base64 string. */
   body?: unknown;
   /**
    * Sent as it is, in place of `body`. The `Content-Type` comes from `header`,
-   * or from fetch for a `FormData` or `Blob`. It can't be a stream, because a
+   * or from fetch for a `FormData` or `Blob`, and is
+   * `application/octet-stream` for bytes. It can't be a stream, because a
    * stream can be sent only once, and the call sends the request again after
    * a 429.
    */
@@ -365,17 +373,65 @@ function url(name: string, request: CallRequest, options: CallOptions) {
 }
 
 // The caller's headers replace the defaults. Header names ignore case, so a
-// caller's `content-type` replaces the default `Content-Type`.
+// caller's `content-type` replaces the default `Content-Type`. fetch gives a
+// multipart body its own, with the boundary between its parts.
 function headers(request: CallRequest, token: string | undefined) {
   const result = new Headers();
   if (token) result.set("Authorization", `Bearer ${token}`);
-  if (request.raw === undefined && request.body !== undefined) {
+  if (request.raw !== undefined) {
+    if (ArrayBuffer.isView(request.raw) || request.raw instanceof ArrayBuffer) {
+      result.set("Content-Type", "application/octet-stream");
+    }
+  } else if (request.part === undefined && request.body !== undefined) {
     result.set("Content-Type", "application/json");
   }
   for (const [name, value] of Object.entries(request.header ?? {})) {
     if (value !== undefined) result.set(name, String(value));
   }
   return result;
+}
+
+// The base64 text of `bytes`. `btoa` takes a string of one character per
+// byte, which is built in chunks, because a spread of a large array passes
+// too many arguments.
+function base64(bytes: Uint8Array) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+// A JSON body, with each Uint8Array in it as base64, as AWS's JSON protocol
+// sends a blob.
+const json = (body: unknown) =>
+  JSON.stringify(body, (_, value) =>
+    value instanceof Uint8Array ? base64(value) : value,
+  );
+
+// The multipart body of `parts`.
+function formData(parts: Record<string, unknown>) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(parts)) {
+    if (value === undefined) continue;
+    if (value instanceof Blob) form.append(name, value);
+    else if (value instanceof Uint8Array) {
+      // A copy, whose buffer TypeScript knows is not shared, as Blob needs.
+      form.append(name, new Blob([value.slice()]));
+    } else if (typeof value === "string") form.append(name, value);
+    else if (typeof value === "number" || typeof value === "boolean") {
+      form.append(name, String(value));
+    } else form.append(name, JSON.stringify(value));
+  }
+  return form;
+}
+
+// The body of a request. A multipart body is made for each try, so that the
+// request can be sent again after a 429.
+function bodyOf(request: CallRequest): BodyInit | undefined {
+  if (request.raw !== undefined) return request.raw;
+  if (request.part !== undefined) return formData(request.part);
+  return request.body === undefined ? undefined : json(request.body);
 }
 
 function retryAfter(header: string | null) {
@@ -420,7 +476,7 @@ async function send(
     : timeout;
   try {
     const response = await fetch(href, { ...init, signal });
-    return { response, text: await response.text() };
+    return { response, bytes: new Uint8Array(await response.arrayBuffer()) };
   } catch (error) {
     if (options.abortSignal?.aborted) {
       throw cancelled(name, path, options.abortSignal);
@@ -439,6 +495,83 @@ async function send(
       { call: name, path, message },
       { cause: error },
     );
+  }
+}
+
+/** Cloudflare's answer to a call, as {@link exchange} gives it. */
+export interface Exchange {
+  status: number;
+  headers: Headers;
+  /** The whole body of the answer. */
+  bytes: Uint8Array;
+}
+
+/** The options of {@link exchange}. */
+export interface ExchangeOptions extends CallOptions {
+  /**
+   * What a successful answer's body is. `json`, by default, is Cloudflare's
+   * JSON envelope, and an answer whose `success` is false fails. `bytes` is
+   * any bytes, such as a stored value, which aren't read, so a value whose
+   * text is `{"success":false}` doesn't fail. A failed answer is read as JSON
+   * in both cases.
+   */
+  answer?: "json" | "bytes";
+}
+
+const decoder = new TextDecoder();
+
+// The JSON of an answer's body, or its text when it isn't JSON.
+function parse(bytes: Uint8Array): unknown {
+  const text = decoder.decode(bytes);
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Makes a call to Cloudflare's API, as {@link call} does, and returns the
+ * status, headers and bytes of the answer. It fails as `call` does, except
+ * that with `answer: "bytes"` a 2xx answer always succeeds.
+ */
+export async function exchange(
+  name: string,
+  request: CallRequest = {},
+  options: ExchangeOptions = {},
+): Promise<Exchange> {
+  const { method, template, path, href } = url(name, request, options);
+  if (options.abortSignal?.aborted) {
+    throw cancelled(name, template, options.abortSignal);
+  }
+  const head = headers(request, token(name, template, options));
+  for (let tries = 1; ; tries++) {
+    const init: RequestInit = { method, headers: head, body: bodyOf(request) };
+    const { response, bytes } = await send(name, path, href, init, options);
+    if (response.status === 429 && tries < MAX_TRIES) {
+      const seconds = retryAfter(response.headers.get("retry-after"));
+      await sleep(Math.min(seconds, 60) * 1000, options.abortSignal, () =>
+        cancelled(name, path, options.abortSignal!),
+      );
+      continue;
+    }
+    const { status } = response;
+    const answer = { status, headers: response.headers, bytes };
+    if (response.ok && options.answer === "bytes") return answer;
+    const body = parse(bytes);
+    const refused =
+      typeof body === "object" &&
+      body !== null &&
+      (body as { success?: unknown }).success === false;
+    if (response.ok && !refused) return answer;
+    const { code, message } = answerOf(status, body);
+    const matched = findErrorEntry(options.errors ?? [], {
+      code,
+      status,
+      message,
+    });
+    const Class = kindClasses[matched?.kind ?? "unknown"];
+    throw new Class({ call: name, path, status, code, body, message, matched });
   }
 }
 
@@ -471,55 +604,6 @@ export async function call<Output = Envelope>(
   request: CallRequest = {},
   options: CallOptions = {},
 ): Promise<Output> {
-  const { method, template, path, href } = url(name, request, options);
-  if (options.abortSignal?.aborted) {
-    throw cancelled(name, template, options.abortSignal);
-  }
-  const init: RequestInit = {
-    method,
-    headers: headers(request, token(name, template, options)),
-    body:
-      request.raw ??
-      (request.body === undefined ? undefined : JSON.stringify(request.body)),
-  };
-  for (let tries = 1; ; tries++) {
-    const { response, text } = await send(name, path, href, init, options);
-    if (response.status === 429 && tries < MAX_TRIES) {
-      const seconds = retryAfter(response.headers.get("retry-after"));
-      await sleep(Math.min(seconds, 60) * 1000, options.abortSignal, () =>
-        cancelled(name, path, options.abortSignal!),
-      );
-      continue;
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      body = text;
-    }
-    const refused =
-      typeof body === "object" &&
-      body !== null &&
-      (body as { success?: unknown }).success === false;
-    if (!response.ok || refused) {
-      const { status } = response;
-      const { code, message } = answerOf(status, body);
-      const matched = findErrorEntry(options.errors ?? [], {
-        code,
-        status,
-        message,
-      });
-      const Class = kindClasses[matched?.kind ?? "unknown"];
-      throw new Class({
-        call: name,
-        path,
-        status,
-        code,
-        body,
-        message,
-        matched,
-      });
-    }
-    return (text === "" ? undefined : body) as Output;
-  }
+  const { bytes } = await exchange(name, request, options);
+  return (bytes.length === 0 ? undefined : parse(bytes)) as Output;
 }

@@ -10,6 +10,7 @@ import {
 } from "./fields.ts";
 import { idIsUnique, idMatchesPath, versionIsBumped } from "./file.ts";
 import {
+  callNamesFit,
   callsHaveOneBlueprint,
   containerAgreesWithMembers,
   omittedWhenIsInReturns,
@@ -46,6 +47,7 @@ const CHECKS: Check[] = [
   testsAreCited,
   idIsUnique,
   referencedFieldsExist,
+  callNamesFit,
   callsHaveOneBlueprint,
   pathParamsAreSent,
   omittedWhenIsInReturns,

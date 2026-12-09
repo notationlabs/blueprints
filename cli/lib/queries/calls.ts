@@ -1,4 +1,11 @@
-import type { Call, Mapping, Unmapped } from "../../../schema/index.d.ts";
+import type {
+  Blueprint,
+  Call,
+  Mapping,
+  Unmapped,
+} from "../../../schema/index.d.ts";
+import { asArray } from "../../utils/array.ts";
+import { nestedFields } from "./fields.ts";
 import {
   isInside,
   memberContainer,
@@ -16,10 +23,30 @@ export function isRestCall(call: Call) {
 export const operationKey = (operation: string) =>
   operation.replace(/\{[^}]*\}/g, "{}");
 
-// A generated function takes the request in parts, and a multipart body is not
-// one of them. Such a call's function is written by hand.
-export function hasGeneratedFunction(call: Call) {
-  return isRestCall(call) && !call.sends.some((s) => s.in === "part");
+/** Whether a path is the whole body, `$`, or a path inside it, such as `$[].key`. */
+export const isWholeBody = (path: string) => /^\$(\[|$)/.test(path);
+
+/**
+ * The fields that key the maps on a path, such as `key_name` for
+ * `result.values.{key_name}.value`.
+ */
+export const mapKeys = (path: string) =>
+  [...path.matchAll(/\{([^}]*)\}/g)].map((m) => m[1]!);
+
+/** Whether a name of a call's `sends` is a `const`, which the input doesn't take. */
+export const isConst = (
+  name: Mapping | Unmapped,
+): name is Unmapped & { const: string | number | boolean } =>
+  "const" in name && name.const !== undefined;
+
+/**
+ * The list of a call's request that carries one resource in each entry, such
+ * as `$[]`, from the first of its names that maps a field with `[]`, or
+ * undefined when no name does.
+ */
+export function batchList(call: Call) {
+  const send = call.sends.find((s) => "field" in s && s.path.includes("[]"));
+  return send && send.path.slice(0, send.path.indexOf("[]") + 2);
 }
 
 /**
@@ -31,9 +58,8 @@ export function hasGeneratedFunction(call: Call) {
  * path with `[]`, which gives each entry. A member may map a field. Only an
  * unmapped name has members. An unmapped member in a request needs its
  * container listed, because the container's own name says whether the
- * request can leave it out. In a request, `[]` gives a member of each entry
- * of an unmapped list, and a name that maps a field gives its position in a
- * list instead, such as `[0]`.
+ * request can leave it out, except for a member of `$`, the whole body,
+ * which a request always sends.
  */
 export function memberProblems(
   side: "sends" | "returns",
@@ -74,17 +100,219 @@ export function memberProblems(
       side === "sends" &&
       !("field" in name) &&
       container &&
+      container.path !== "$" &&
       !names.some((o) => o.path === container.path)
     ) {
       problems.push(
         `${at}, a member of ${container.path}, which sends doesn't list. List ${container.path} with the type ${container.type}.`,
       );
     }
-    if (side === "sends" && "field" in name && name.path.includes("[]")) {
-      problems.push(
-        `${at}, which maps a field with []. A request gives the field's position in a list, such as [0].`,
-      );
-    }
     return problems;
   });
+}
+
+const SCALARS = new Set(["string", "integer", "long", "boolean", "enum"]);
+
+// Whether a value fits the type and values of an unmapped name.
+function fits(value: string | number | boolean, name: Unmapped) {
+  switch (name.type) {
+    case "string":
+      return typeof value === "string";
+    case "enum":
+      return typeof value === "string" && !!name.values?.includes(value);
+    case "boolean":
+      return typeof value === "boolean";
+    case "integer":
+    case "long":
+      return Number.isInteger(value);
+    default:
+      return false;
+  }
+}
+
+/**
+ * What is wrong with a call's use of the whole body, `$`, of headers in its
+ * response, of a multipart body, of a list that carries one resource in each
+ * entry, of `const` and of map segments such as `{key_name}`, one sentence
+ * for each problem, starting with the side and path when the problem has
+ * one.
+ *
+ * - `$` is only on its own or followed by `[`. A request with `$` has no
+ *   other body names and no parts, and none of its other names is `body`,
+ *   which is the input's member for `$`. Only a binary `$` is in a response,
+ *   which is the answer as bytes, beside nothing but headers.
+ * - A header in a response maps a scalar, and is read beside a binary `$`.
+ * - A request with parts has no body names.
+ * - The names that map a field with `[]` share one list, and each field of
+ *   the resource's key is sent either outside the list, once for every
+ *   entry, or in each entry, never both.
+ * - A `const` is only in a request, as a name of the request or a member of
+ *   the entries of a list that it sends, and fits its `type` and `values`.
+ * - A segment `{field}` is only in a REST call's response, and names a
+ *   string field that the call sends.
+ * - `$`, `{field}` and `in` are only in a REST call, since an AWS SDK call
+ *   takes one input object.
+ */
+export function callProblems(blueprint: Blueprint, call: Call): string[] {
+  const problems: string[] = [];
+  const both = [
+    ...call.sends.map((name) => ({ side: "sends", name })),
+    ...call.returns.map((name) => ({ side: "returns", name })),
+  ];
+  for (const { side, name } of both) {
+    if (name.path.includes("$") && !/^\$(\[[^$]*)?$/.test(name.path)) {
+      problems.push(
+        `${side} ${name.path}, whose $ isn't on its own or followed by [. $ is the whole body.`,
+      );
+    }
+  }
+
+  if (!isRestCall(call)) {
+    for (const { side, name } of both) {
+      if (isWholeBody(name.path) || mapKeys(name.path).length > 0) {
+        problems.push(
+          `${side} ${name.path}, which only a REST call has. An AWS SDK call takes one input object.`,
+        );
+      }
+      if (name.in !== undefined) {
+        problems.push(
+          `${side} ${name.path} in the ${name.in}, which only a REST call has. An AWS SDK call takes one input object.`,
+        );
+      }
+    }
+  }
+
+  const fields = new Map(
+    nestedFields(blueprint.fields).map(({ path, field }) => [path, field]),
+  );
+  const typeOf = (name: Mapping | Unmapped) =>
+    "field" in name ? fields.get(name.field)?.type : name.type;
+
+  // The request's body.
+  const whole = call.sends.filter((s) => isWholeBody(s.path));
+  const body = call.sends.filter(
+    (s) => s.in === undefined && !s.path.startsWith("$"),
+  );
+  const parts = call.sends.filter((s) => s.in === "part");
+  if (whole.length > 0) {
+    for (const send of [...body, ...parts]) {
+      problems.push(
+        `sends ${send.path}${send.in ? " in the part" : " in the body"} beside $, the whole body. A request with $ has no other body names or parts.`,
+      );
+    }
+    for (const send of call.sends) {
+      if (send.in !== undefined && send.path === "body") {
+        problems.push(
+          `sends body in the ${send.in}, the name of the input's member for $, the whole body.`,
+        );
+      }
+    }
+  } else if (parts.length > 0) {
+    for (const send of body) {
+      problems.push(
+        `sends ${send.path} in the body beside parts. A multipart body has no body names.`,
+      );
+    }
+  }
+
+  // The response.
+  const answer = call.returns.find((r) => r.path === "$");
+  for (const ret of call.returns) {
+    if (
+      isWholeBody(ret.path) &&
+      (ret.path !== "$" || typeOf(ret) !== "binary")
+    ) {
+      problems.push(
+        `returns ${ret.path}, which isn't a binary $. Only the whole answer as bytes is in a response's $.`,
+      );
+    }
+  }
+  if (answer && typeOf(answer) === "binary") {
+    for (const ret of call.returns) {
+      if (ret !== answer && ret.in === undefined) {
+        problems.push(
+          `returns ${ret.path} in the body beside $, the whole answer as bytes, which has no envelope.`,
+        );
+      }
+    }
+  }
+  for (const ret of call.returns.filter((r) => r.in === "header")) {
+    if (!SCALARS.has(typeOf(ret) ?? "")) {
+      problems.push(
+        `returns ${ret.path} in the header, a ${typeOf(ret)}. A header maps only a string, integer, long, boolean or enum.`,
+      );
+    }
+    if (!answer) {
+      problems.push(
+        `returns ${ret.path} in the header without $. A header is read only beside the whole answer as bytes.`,
+      );
+    }
+  }
+
+  // A list with one resource in each entry.
+  const list = batchList(call);
+  if (list) {
+    const mapped = call.sends.filter(
+      (s): s is Mapping => "field" in s && s.path.includes("[]"),
+    );
+    for (const send of mapped) {
+      if (!send.path.startsWith(list)) {
+        problems.push(
+          `sends ${send.path}, which maps a field with [] in another list than ${list}. A call's names that map a field with [] share one list.`,
+        );
+      }
+    }
+    for (const key of asArray(blueprint.identity.key)) {
+      const maps = call.sends.filter(
+        (s): s is Mapping => "field" in s && s.field === key,
+      );
+      const inside = maps.filter((s) => s.path.startsWith(list));
+      if (inside.length > 0 && inside.length < maps.length) {
+        problems.push(
+          `sends the key field ${key} both in each entry of ${list} and outside it. A key field is sent once for every entry or in each entry.`,
+        );
+      }
+    }
+  }
+
+  // Values that every request sends.
+  for (const ret of call.returns) {
+    if (isConst(ret)) {
+      problems.push(
+        `returns ${ret.path} with const, which only a name in sends has`,
+      );
+    }
+  }
+  for (const send of call.sends.filter(isConst)) {
+    if (!/^(\$|[^.[$]+)(\[\]\.[^.[]+)?$/.test(send.path) || send.path === "$") {
+      problems.push(
+        `sends ${send.path} with const. A const is a name of the request or a member of the entries of a list, such as type or $[].base64.`,
+      );
+    }
+    if (!fits(send.const, send)) {
+      problems.push(
+        `sends ${send.path} with const ${JSON.stringify(send.const)}, which isn't a value of its type ${send.type}${send.values ? ` and values ${send.values.join(", ")}` : ""}.`,
+      );
+    }
+  }
+
+  // Maps keyed by a field that the call sends.
+  for (const { side, name } of both) {
+    for (const key of mapKeys(name.path)) {
+      if (side === "sends") {
+        problems.push(
+          `sends ${name.path}, whose {${key}} only a response has.`,
+        );
+        continue;
+      }
+      const field = fields.get(key);
+      const sent = call.sends.some((s) => "field" in s && s.field === key);
+      if (!field || !["string", "enum"].includes(field.type) || !sent) {
+        problems.push(
+          `returns ${name.path}, whose {${key}} isn't a string field that the call sends.`,
+        );
+      }
+    }
+  }
+  return problems;
 }

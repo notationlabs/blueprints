@@ -6,16 +6,15 @@ import { formatAs } from "../../utils/prettier.ts";
 import { type BlueprintFile, readBlueprints } from "../files/blueprints.ts";
 import { type AwsSdk, awsSdk } from "../files/packages.ts";
 import { serviceIdOf } from "../files/services.ts";
-import {
-  hasGeneratedFunction,
-  isRestCall,
-  operationKey,
-} from "../queries/calls.ts";
+import { isRestCall, operationKey } from "../queries/calls.ts";
 import { callErrors } from "../queries/errors.ts";
 import {
+  answerOf,
   conditionalMembers,
+  type Consts,
   key,
   member,
+  type RequestPlace,
   requestOf,
   resourceType,
   responseOf,
@@ -121,10 +120,10 @@ const providerOf = (serviceId: string): Provider => {
   throw new Error(`no client is generated for the provider ${provider}`);
 };
 
-// Whether a service's client has a method for the call. A Cloudflare call
-// has one when the generator writes its function. Every AWS call has one.
+// Whether a service's client has a method for the call: each REST call of a
+// Cloudflare service, and each SDK call of an AWS service.
 const hasMethod = (provider: Provider, call: Call) =>
-  provider === "cloudflare" ? hasGeneratedFunction(call) : !isRestCall(call);
+  provider === "cloudflare" ? isRestCall(call) : !isRestCall(call);
 
 // A REST call's method is its `function`. An AWS call's method is its name
 // in camelCase, such as `createLogGroup` for `CreateLogGroup`.
@@ -179,20 +178,42 @@ function methodsOf(provider: Provider, files: BlueprintFile[]) {
   return methods;
 }
 
-const PLACES = ["path", "query", "header", "body"] as const;
+const PLACES = ["path", "query", "header", "part", "body"] as const;
+
+// The value of the input's member `name`, as an expression of `input`, with
+// the `const` members of its entries, when it is a list that has them.
+function valueSource(name: string, consts: Consts) {
+  const value = member("input", name);
+  const entries = consts.entries.get(name);
+  if (!entries) return value;
+  const members = entries.map(([n, v]) => `${key(n)}: ${v},`).join(" ");
+  return `${value}?.map((entry) => ({ ...entry, ${members} }))`;
+}
 
 // The request that a REST method sends, as an expression of `input`. A call
 // with body members always sends a body, `{}` when the input sets none of
-// them, and a call without body members sends none.
-function requestSource(places: Map<string, string[]>) {
+// them, and a call without body members sends none. A `const` is sent as its
+// value. `$`, the whole body, is the input's `body`, sent as `raw` when it is
+// bytes.
+function requestSource(
+  places: Map<string, RequestPlace[]>,
+  consts: Consts,
+  whole: "raw" | "json" | undefined,
+) {
   const parts = PLACES.flatMap((place) => {
     const names = [...places]
       .filter(([, inPlaces]) => inPlaces.includes(place))
       .map(([n]) => n);
-    if (names.length === 0) return [];
-    const members = names.map((n) => `${key(n)}: ${member("input", n)},`);
+    const fixed = consts.names.get(place) ?? [];
+    if (names.length === 0 && fixed.length === 0) return [];
+    const members = [
+      ...names.map((n) => `${key(n)}: ${valueSource(n, consts)},`),
+      ...fixed.map(([n, v]) => `${key(n)}: ${v},`),
+    ];
     return [`${place}: { ${members.join(" ")} },`];
   });
+  if (whole === "raw") parts.push("raw: input.body,");
+  if (whole === "json") parts.push(`body: ${valueSource("body", consts)},`);
   return `({ ${parts.join("\n")} })`;
 }
 
@@ -211,6 +232,20 @@ const namespaceOf = (blueprint: Blueprint) => {
   return RESERVED.has(name) ? `${name}_` : name;
 };
 
+// The function of `client.ts` that makes a Cloudflare call's method:
+// `answerMethod` for a call whose answer is bytes, `pagedMethod` for one
+// whose answer has the cursor of a list's pages, and `method` for any other.
+function methodKind(
+  provider: Provider,
+  call: Call,
+  values: ValueTypes,
+  owner: Blueprint,
+) {
+  if (provider !== "cloudflare") return "method";
+  if (answerOf(owner, call, values)) return "answerMethod";
+  return isPaged(call) ? "pagedMethod" : "method";
+}
+
 // The types and class member of a method. A value type is named in the
 // namespace of its blueprint's module.
 function methodSource(provider: Provider, method: Method) {
@@ -225,9 +260,11 @@ function methodSource(provider: Provider, method: Method) {
   const inputDoc = `/** The input of the method \`${name}\`. */`;
   const outputDoc = `/** What the method \`${name}\` returns. */`;
   const paged = provider === "cloudflare" && isPaged(call);
+  const answer =
+    provider === "cloudflare" ? answerOf(owner, call, values) : undefined;
   const head = [
     `/** \`${call.name}\` */`,
-    `readonly ${name} = ${paged ? "pagedMethod" : "method"}<${type}Input, ${type}Output, Errors<${JSON.stringify(name)}>>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
+    `readonly ${name} = ${methodKind(provider, call, values, owner)}<${type}Input, ${type}Output, Errors<${JSON.stringify(name)}>>(this, ${JSON.stringify(call.name)}, errors.${name}, `,
   ].join("\n");
   const keep =
     provider === "aws"
@@ -235,12 +272,21 @@ function methodSource(provider: Provider, method: Method) {
       : paged
         ? ["result", "result_info"]
         : ["result"];
-  const output = `${outputDoc}\nexport type ${type}Output = ${responseOf(owner, call, values, keep)};`;
+  const output = `${outputDoc}\nexport type ${type}Output = ${answer?.type ?? responseOf(owner, call, values, keep)};`;
   if (provider === "cloudflare") {
-    const { places, type: input } = requestOf(owner, call, values);
+    const {
+      places,
+      consts,
+      whole,
+      type: input,
+    } = requestOf(owner, call, values);
+    const request = requestSource(places, consts, whole);
+    const tail = answer
+      ? `, { headers: ${JSON.stringify(answer.headers)} }`
+      : "";
     return {
       types: [`${inputDoc}\nexport type ${type}Input = ${input};`, output],
-      member: `${head}(input) => ${requestSource(places)});`,
+      member: `${head}(input) => ${request}${tail});`,
     };
   }
   const unset = conditionalMembers(owner, call).map(
@@ -280,13 +326,16 @@ function classSource(
   title: string,
   members: string[],
   sdk: AwsSdk | undefined,
+  bytes = false,
 ) {
   if (!sdk) {
+    const answers = bytes
+      ? `\n * the cursor of a list's pages, or \`{ body, ...headers }\` when the\n * answer is bytes, such as a stored value. A failed call throws its own`
+      : `\n * the cursor of a list's pages. A failed call throws its own`;
     return `/**
  * A client of ${title}. Each method makes one call, as \`call\` from the
  * package's \`transport\` module does, and returns the \`result\` of
- * Cloudflare's answer, or \`{ result, result_info }\` when the answer has
- * the cursor of a list's pages. A failed call throws its own
+ * Cloudflare's answer, or \`{ result, result_info }\` when the answer has${answers}
  * \`CloudflareError\`, of the class of the kind of the call's blueprint
  * error that it matched, such as \`CloudflareNotFoundError\`, or a
  * \`CloudflareNetworkError\` when no answer arrived. The error has the
@@ -333,10 +382,20 @@ async function serviceSource(
       ? awsClientPath(serviceId)
       : path.join("blueprints", provider, "client.ts"),
   );
+  const kinds = new Set(
+    methods.map((m) =>
+      methodKind(provider, m.call, valueTypes(m.owner), m.owner),
+    ),
+  );
   const imports = !sdk
     ? [
         `import type { ErrorEntry } from "@notation/blueprints-core";`,
-        `import { ${["CloudflareClient", "method", ...(methods.some((m) => isPaged(m.call)) ? ["pagedMethod"] : [])].join(", ")} } from "${client}";`,
+        `import { ${[
+          "CloudflareClient",
+          ...(["answerMethod", "method", "pagedMethod"] as const).filter((k) =>
+            kinds.has(k),
+          ),
+        ].join(", ")} } from "${client}";`,
       ]
     : [
         `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,
@@ -381,6 +440,7 @@ async function serviceSource(
       title,
       written.map((w) => w.member),
       sdk,
+      kinds.has("answerMethod"),
     ),
   ].filter((s) => s !== "");
   return formatAs(target, sections.join("\n\n"));

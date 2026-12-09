@@ -62,6 +62,12 @@ function type(schema: JsonObject, indent = ""): string {
       .map((branch: JsonObject) => type(branch, indent))
       .join(" | ");
   }
+  // zod writes a union of primitive types as a list of them.
+  if (Array.isArray(schema.type)) {
+    return schema.type
+      .map((branch: string) => type({ type: branch }, indent))
+      .join(" | ");
+  }
   switch (schema.type) {
     case "string":
     case "boolean":
