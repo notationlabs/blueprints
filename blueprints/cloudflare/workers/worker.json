@@ -1,0 +1,4768 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workers/worker",
+  "version": "1.2.0",
+  "provider": "Cloudflare",
+  "service": "Workers",
+  "name": "Worker",
+  "title": "Worker",
+  "summary": "A Worker of the Workers API: the named container of a Worker's versions and deployments, which holds the settings that apply to every version, such as its workers.dev subdomain, logs and tail consumers.",
+  "identity": {
+    "key": ["account_id", "id"],
+    "notes": [
+      {
+        "behaviour": "The `worker_id` path parameter takes the Worker's `id` or its `name`. A `worker_id` with an upper-case letter is refused with error 10003, as if it were missing.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/worker-id.test.ts",
+              "name": "getWorker, editWorker and deleteWorker take the Worker's id or its name",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/workers/worker/names.test.ts",
+              "name": "a worker_id with an upper-case letter is refused as a missing path parameter",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "A PATCH with a new `name` renames the Worker. It keeps its `id`, versions and schedules; the old name is then not found, and the `/workers/scripts` calls take the new name.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/rename.test.ts",
+              "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "related": [
+    {
+      "id": "cloudflare/workers/worker",
+      "name": "Worker"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account that owns the Worker. It is a path parameter of every call.",
+      "type": "string",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": null,
+      "notes": []
+    },
+    {
+      "name": "id",
+      "description": "The Worker's immutable identifier, which Cloudflare assigns.",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "POST /accounts/{account_id}/workers/workers",
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "notes": []
+    },
+    {
+      "name": "name",
+      "description": "The name of the Worker. The `/workers/scripts` calls address the Worker by this name.",
+      "type": "string",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": [
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "notes": [
+        {
+          "behaviour": "An underscore and a trailing dash are accepted. The OpenAPI model gives no length limit.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/names.test.ts",
+                "name": "a name may have an underscore or a trailing dash",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/names.test.ts",
+                "name": "a name may be 256 characters long, and no longer",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "constraint": "Lower-case letters, digits, underscores and dashes, not starting with a dash; 1 to 256 characters. Unique in the account.",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/workers/workers",
+          "error": {
+            "code": "10016",
+            "kind": "invalid input",
+            "message": "Invalid Worker name. Use only lowercase letters, numbers, underscores and dashes (do not start with a dash)."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/names.test.ts",
+                "name": "a Worker can't be created without a name, or with an empty name",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "a name with an upper-case letter, a dot or a space, a name that starts with a dash, or a name longer than 256 characters",
+          "error": {
+            "code": "10016",
+            "kind": "invalid input",
+            "message": "Invalid Worker name. Use only lowercase letters, numbers, underscores and dashes (do not start with a dash)."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/names.test.ts",
+                "name": "a name with an upper-case letter, a dot, a space or a leading dash is refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/names.test.ts",
+                "name": "a name may be 256 characters long, and no longer",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/rename.test.ts",
+                "name": "a Worker can't be renamed to an invalid name",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          },
+          "calls": [
+            "POST /accounts/{account_id}/workers/workers",
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+          ]
+        },
+        {
+          "input": "the name of another Worker of the account",
+          "calls": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "error": {
+            "code": "10040",
+            "kind": "already exists",
+            "message": "A Worker with the name '{name}' already exists. Choose a different name."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/rename.test.ts",
+                "name": "a Worker can't be renamed to the name of another Worker",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "subdomain",
+      "description": "Subdomain settings for the Worker.",
+      "type": "object",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": [
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "fields": [
+        {
+          "name": "enabled",
+          "description": "Whether the *.workers.dev subdomain is enabled for the Worker.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": [],
+          "default": {
+            "value": "false",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers/worker/create.test.ts",
+                  "name": "a Worker created with only a name has the default settings",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "preview_url_suffix",
+          "description": "Prepend a version or preview prefix to this host suffix to form the *.workers.dev [preview URL](https://developers.cloudflare.com/workers/configuration/previews/) the Worker would serve on once previews are enabled, e.g.",
+          "type": "string",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": []
+        },
+        {
+          "name": "previews_enabled",
+          "description": "Whether [preview URLs](https://developers.cloudflare.com/workers/configuration/previews/) are enabled for the Worker.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": [
+            {
+              "behaviour": "It is set apart from `subdomain.enabled`, on create and by a PATCH.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/worker/previews.test.ts",
+                    "name": "subdomain.previews_enabled is set on create and by a PATCH, apart from subdomain.enabled",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "default": {
+            "value": "false",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers/worker/create.test.ts",
+                  "name": "a Worker created with only a name has the default settings",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "url",
+          "description": "The address the Worker would serve on once its *.workers.dev subdomain is enabled.",
+          "type": "string",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": [
+            {
+              "behaviour": "`https://<name>.<account subdomain>.workers.dev`, also while the subdomain is disabled.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/worker/create.test.ts",
+                    "name": "a Worker created with only a name has the default settings",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The legacy `GET /accounts/{account_id}/workers/scripts/{script_name}/subdomain` reads the same setting as `subdomain.enabled`, and shows a change made with the Worker's PATCH.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+                "name": "a Worker is created with its settings, which the legacy subdomain call reads",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+                "name": "a PATCH that sets only the subdomain changes no other setting",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "logpush",
+      "description": "Whether logpush is enabled for the Worker.",
+      "type": "boolean",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": [
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "notes": [],
+      "default": {
+        "value": "false",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/create.test.ts",
+              "name": "a Worker created with only a name has the default settings",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "observability",
+      "description": "Observability settings for the Worker.",
+      "type": "object",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": [
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "fields": [
+        {
+          "name": "enabled",
+          "description": "Whether observability is enabled for the Worker.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": [],
+          "default": {
+            "value": "false",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers/worker/create.test.ts",
+                  "name": "a Worker created with only a name has the default settings",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "head_sampling_rate",
+          "description": "The share of the requests that are sampled for observability, from 0 to 1.",
+          "type": "number",
+          "role": "input",
+          "constraint": "0 to 1, such as 0.1 for 10%.",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": [],
+          "default": {
+            "value": "1",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers/worker/create.test.ts",
+                  "name": "a Worker created with only a name has the default settings",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "refuses": [
+            {
+              "input": "a rate below 0 or above 1",
+              "error": {
+                "code": "100308",
+                "kind": "invalid input",
+                "message": "Sampling rate must be inclusively between 0 and 1."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/worker/observability.test.ts",
+                    "name": "a head_sampling_rate outside 0 to 1 is refused",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "issues",
+          "description": "Real-time Issues settings for the Worker.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "enabled",
+              "description": "Whether real-time Issues are enabled for the Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": [],
+          "default": {
+            "omitted": true,
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers/worker/create.test.ts",
+                  "name": "a Worker created with only a name has the default settings",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "logs",
+          "description": "Log settings for the Worker.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "destinations",
+              "description": "A list of destinations where logs will be exported to.",
+              "type": "list<string>",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "[]",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "enabled",
+              "description": "Whether logs are enabled for the Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "false",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "head_sampling_rate",
+              "description": "The share of the requests whose logs are kept, from 0 to 1.",
+              "type": "number",
+              "role": "input",
+              "constraint": "0 to 1, such as 0.1 for 10%.",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "1",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              },
+              "refuses": [
+                {
+                  "input": "a rate below 0 or above 1",
+                  "error": {
+                    "code": "100308",
+                    "kind": "invalid input",
+                    "message": "Sampling rate must be inclusively between 0 and 1."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers/worker/observability.test.ts",
+                        "name": "a head_sampling_rate outside 0 to 1 is refused",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "invocation_logs",
+              "description": "Whether [invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs) are enabled for the Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "true",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "persist",
+              "description": "Whether log persistence is enabled for the Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "true",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "redact_query_string",
+          "description": "Whether query strings are removed from request URLs in logs and traces.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": [],
+          "default": {
+            "value": "false",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers/worker/create.test.ts",
+                  "name": "a Worker created with only a name has the default settings",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "traces",
+          "description": "Trace settings for the Worker.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "destinations",
+              "description": "A list of destinations where traces will be exported to.",
+              "type": "list<string>",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "[]",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "enabled",
+              "description": "Whether traces are enabled for the Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "false",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "head_sampling_rate",
+              "description": "The share of the requests that are traced, from 0 to 1.",
+              "type": "number",
+              "role": "input",
+              "constraint": "0 to 1, such as 0.1 for 10%.",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "1",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "persist",
+              "description": "Whether trace persistence is enabled for the Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": [],
+              "default": {
+                "value": "true",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workers/worker/create.test.ts",
+                      "name": "a Worker created with only a name has the default settings",
+                      "verifiedAt": "2026-12-09"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "propagation_policy",
+              "description": "Controls how inbound trace context (traceparent/tracestate) headers on incoming requests are handled.",
+              "type": "enum",
+              "values": ["authenticated", "accept"],
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A PATCH ignores `traces` (also an out-of-range rate in it) and `logs.persist`, which only create and PUT set. A PATCH that sets `enabled: true` without `logs` turns `logs.enabled` on too.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/observability.test.ts",
+                "name": "create and PUT take the logs and traces settings, and read them back",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/observability.test.ts",
+                "name": "a PATCH ignores the traces settings and logs.persist, and takes the other logs settings",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/observability.test.ts",
+                "name": "a PATCH that enables observability without logs enables the logs",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "tail_consumers",
+      "description": "Other Workers that should consume logs from the Worker.",
+      "type": "list<object>",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": [
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "fields": [
+        {
+          "name": "name",
+          "description": "Name of the consumer Worker.",
+          "type": "string",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": [],
+          "references": {
+            "resource": "cloudflare/workers/worker",
+            "field": "name",
+            "whenMissing": {
+              "result": "refused",
+              "error": {
+                "code": "10203",
+                "kind": "invalid input",
+                "message": "Tail Worker does not exist on this account. Check the Worker name and try again."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+                    "name": "a tail consumer must name a Worker that exists",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "notes": [],
+      "default": {
+        "value": "[]",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/create.test.ts",
+              "name": "a Worker created with only a name has the default settings",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "tags",
+      "description": "Tags associated with the Worker.",
+      "type": "list<string>",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": [
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "notes": [
+        {
+          "behaviour": "Tags are read back as sent, in order and with duplicates. The model says that `tags` is a set of at most 8.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/tags.test.ts",
+                "name": "tags are set on create, read back as sent, and replaced by a PATCH",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/tags.test.ts",
+                "name": "a Worker has at most 10 tags",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        }
+      ],
+      "default": {
+        "value": "[]",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/create.test.ts",
+              "name": "a Worker created with only a name has the default settings",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "constraint": "At most 10 tags, without `,` or `&`. Duplicates and empty tags are kept.",
+      "refuses": [
+        {
+          "input": "more than 10 tags",
+          "error": {
+            "code": "100103",
+            "kind": "quota",
+            "message": "You have exceeded the limit of 10 tags per Worker. Remove a tag to add another."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/tags.test.ts",
+                "name": "a Worker has at most 10 tags",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a tag with `,` or `&`",
+          "error": {
+            "code": "100134",
+            "kind": "invalid input",
+            "message": "Tags can't contain the characters ',' or '&'. Remove these characters and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/tags.test.ts",
+                "name": "a tag can't have a comma or an ampersand",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "omittedEntries": {
+        "entries": "removed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/tags.test.ts",
+              "name": "tags are set on create, read back as sent, and replaced by a PATCH",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "previews_base_config",
+      "description": "Template configuration used when creating new Previews for this Worker.",
+      "type": "object",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/workers",
+      "changeCall": [
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "fields": [
+        {
+          "name": "cache_options",
+          "description": "Cache options used when creating new Previews.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "cross_version_cache",
+              "description": "Whether cached responses are shared across Worker version uploads.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "enabled",
+              "description": "Whether caching is enabled for this Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "env",
+          "description": "Bindings used when creating new Previews, keyed by binding name.",
+          "type": "map<string, object>",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "type",
+              "description": "The kind of resource that the binding provides.",
+              "type": "string",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "limits",
+          "description": "Resource limits enforced at runtime for newly created Previews.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "cpu_ms",
+              "description": "The amount of CPU time this Worker can use in milliseconds.",
+              "type": "integer",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "subrequests",
+              "description": "The number of subrequests this Worker can make per request.",
+              "type": "integer",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "logpush",
+          "description": "Whether logpush is enabled when creating new Previews.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "notes": []
+        },
+        {
+          "name": "observability",
+          "description": "Observability settings used when creating new Previews.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "enabled",
+              "description": "Whether observability is enabled for the Worker.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "head_sampling_rate",
+              "description": "The share of the requests that are sampled for observability, from 0 to 1.",
+              "type": "number",
+              "role": "input",
+              "constraint": "0 to 1, such as 0.1 for 10%.",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "issues",
+              "description": "Real-time Issues settings for the Worker.",
+              "type": "object",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "fields": [
+                {
+                  "name": "enabled",
+                  "description": "Whether real-time Issues are enabled for the Worker.",
+                  "type": "boolean",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                }
+              ],
+              "notes": []
+            },
+            {
+              "name": "logs",
+              "description": "Log settings for the Worker.",
+              "type": "object",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "fields": [
+                {
+                  "name": "destinations",
+                  "description": "A list of destinations where logs will be exported to.",
+                  "type": "list<string>",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "enabled",
+                  "description": "Whether logs are enabled for the Worker.",
+                  "type": "boolean",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "head_sampling_rate",
+                  "description": "The share of the requests whose logs are kept, from 0 to 1.",
+                  "type": "number",
+                  "role": "input",
+                  "constraint": "0 to 1, such as 0.1 for 10%.",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "invocation_logs",
+                  "description": "Whether [invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs) are enabled for the Worker.",
+                  "type": "boolean",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "persist",
+                  "description": "Whether log persistence is enabled for the Worker.",
+                  "type": "boolean",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                }
+              ],
+              "notes": []
+            },
+            {
+              "name": "redact_query_string",
+              "description": "Whether query strings are removed from request URLs in logs and traces.",
+              "type": "boolean",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "traces",
+              "description": "Trace settings for the Worker.",
+              "type": "object",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "fields": [
+                {
+                  "name": "destinations",
+                  "description": "A list of destinations where traces will be exported to.",
+                  "type": "list<string>",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "enabled",
+                  "description": "Whether traces are enabled for the Worker.",
+                  "type": "boolean",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "head_sampling_rate",
+                  "description": "The share of the requests that are traced, from 0 to 1.",
+                  "type": "number",
+                  "role": "input",
+                  "constraint": "0 to 1, such as 0.1 for 10%.",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "persist",
+                  "description": "Whether trace persistence is enabled for the Worker.",
+                  "type": "boolean",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "propagation_policy",
+                  "description": "Controls how inbound trace context (traceparent/tracestate) headers on incoming requests are handled.",
+                  "type": "enum",
+                  "values": ["authenticated", "accept"],
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                }
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "placement",
+          "description": "Placement configuration used when creating new Previews.",
+          "type": "object",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "mode",
+              "description": "Enables [Smart Placement](https://developers.cloudflare.com/workers/configuration/smart-placement).",
+              "type": "enum",
+              "values": ["smart", "targeted"],
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "region",
+              "description": "Cloud region for targeted placement in format 'provider:region'.",
+              "type": "string",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "hostname",
+              "description": "HTTP hostname for targeted placement.",
+              "type": "string",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "host",
+              "description": "TCP host and port for targeted placement.",
+              "type": "string",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "target",
+              "description": "Array of placement targets (currently limited to single target).",
+              "type": "list<object>",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "fields": [
+                {
+                  "name": "region",
+                  "description": "Cloud region in format 'provider:region'.",
+                  "type": "string",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "hostname",
+                  "description": "HTTP hostname for targeted placement.",
+                  "type": "string",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                },
+                {
+                  "name": "host",
+                  "description": "TCP host:port for targeted placement.",
+                  "type": "string",
+                  "role": "input",
+                  "createCall": "POST /accounts/{account_id}/workers/workers",
+                  "changeCall": [
+                    "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                    "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+                  ],
+                  "readCall": [
+                    "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                    "GET /accounts/{account_id}/workers/workers"
+                  ],
+                  "notes": []
+                }
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "tail_consumers",
+          "description": "Other Workers that should consume logs from newly created Previews.",
+          "type": "list<object>",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/workers",
+          "changeCall": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "name",
+              "description": "Name of the consumer Worker.",
+              "type": "string",
+              "role": "input",
+              "createCall": "POST /accounts/{account_id}/workers/workers",
+              "changeCall": [
+                "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        }
+      ],
+      "notes": [],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/create.test.ts",
+              "name": "a Worker created with only a name has the default settings",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "references",
+      "description": "Other resources that reference the Worker and depend on it existing.",
+      "type": "object",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "fields": [
+        {
+          "name": "dispatch_namespace_outbounds",
+          "description": "Other Workers that reference the Worker as an outbound for a dispatch namespace.",
+          "type": "list<object>",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "namespace_id",
+              "description": "ID of the dispatch namespace.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "namespace_name",
+              "description": "Name of the dispatch namespace.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "worker_id",
+              "description": "ID of the Worker using the dispatch namespace.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "worker_name",
+              "description": "Name of the Worker using the dispatch namespace.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "domains",
+          "description": "Custom domains connected to the Worker.",
+          "type": "list<object>",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "certificate_id",
+              "description": "ID of the TLS certificate issued for the custom domain.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "hostname",
+              "description": "Full hostname of the custom domain, including the zone name.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "id",
+              "description": "ID of the custom domain.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "zone_id",
+              "description": "ID of the zone.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "zone_name",
+              "description": "Name of the zone.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "durable_objects",
+          "description": "Other Workers that reference Durable Object classes implemented by the Worker.",
+          "type": "list<object>",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "namespace_id",
+              "description": "ID of the Durable Object namespace being used.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "namespace_name",
+              "description": "Name of the Durable Object namespace being used.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "worker_id",
+              "description": "ID of the Worker using the Durable Object implementation.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "worker_name",
+              "description": "Name of the Worker using the Durable Object implementation.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "queues",
+          "description": "Queues that send messages to the Worker.",
+          "type": "list<object>",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "queue_consumer_id",
+              "description": "ID of the queue consumer configuration.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "queue_id",
+              "description": "ID of the queue.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "queue_name",
+              "description": "Name of the queue.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "workers",
+          "description": "Other Workers that reference the Worker using [service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/).",
+          "type": "list<object>",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}",
+            "GET /accounts/{account_id}/workers/workers"
+          ],
+          "fields": [
+            {
+              "name": "id",
+              "description": "ID of the referencing Worker.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            },
+            {
+              "name": "name",
+              "description": "Name of the referencing Worker.",
+              "type": "string",
+              "role": "output",
+              "readCall": [
+                "GET /accounts/{account_id}/workers/workers/{worker_id}",
+                "GET /accounts/{account_id}/workers/workers"
+              ],
+              "notes": []
+            }
+          ],
+          "notes": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "created_on",
+      "description": "When the Worker was created.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "notes": []
+    },
+    {
+      "name": "updated_on",
+      "description": "When the Worker was most recently updated.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "notes": []
+    },
+    {
+      "name": "deployed_on",
+      "description": "When the Worker's most recent deployment was created.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/workers"
+      ],
+      "notes": [
+        {
+          "behaviour": "A deployed version sets it; a version that isn't deployed doesn't. `updated_on` changes with a PATCH, not with a version.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/timestamps.test.ts",
+                "name": "a deployed version sets deployed_on and leaves updated_on, which a PATCH changes",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "default": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/create.test.ts",
+              "name": "a Worker created with only a name has the default settings",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "schedules",
+      "description": "The Worker's Cron Triggers.",
+      "type": "list<object>",
+      "role": "input",
+      "changeCall": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+      "omittedEntries": {
+        "entries": "removed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+              "name": "a PUT replaces the schedules, and removes those that it leaves out",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "unsetCall": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+      "unsetRequest": {
+        "value": "[]",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+              "name": "a PUT of an empty list removes the schedules",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+        "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+      ],
+      "notes": [
+        {
+          "behaviour": "A Worker with no version can't take schedules: `updateSchedules` fails with error 10007 (404), as if the Worker didn't exist.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+                "name": "a new Worker has no schedules, and can't take any before it has a version",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A deployed version and a PUT of the Worker keep the schedules.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+                "name": "a deployed version and a PUT of the Worker keep the schedules",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "cron",
+          "description": "A cron expression.",
+          "type": "string",
+          "role": "input",
+          "required": [
+            {
+              "call": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+              "error": {
+                "code": "10100",
+                "kind": "invalid input",
+                "message": "invalid cron string: {cron}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+                    "name": "updateSchedules refuses a request without the list or a schedule without a cron",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "changeCall": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+            "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+          ],
+          "notes": [],
+          "refuses": [
+            {
+              "input": "an invalid cron expression, such as `61 * * * *`",
+              "error": {
+                "code": "10100",
+                "kind": "invalid input",
+                "message": "invalid cron string: {cron}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+                    "name": "an invalid cron is refused and the schedules stay",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              },
+              "calls": [
+                "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "created_on",
+          "type": "timestamp",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+            "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+          ],
+          "notes": []
+        },
+        {
+          "name": "modified_on",
+          "type": "timestamp",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+            "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+          ],
+          "notes": []
+        }
+      ],
+      "default": {
+        "value": "[]",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+              "name": "a new Worker has no schedules, and can't take any before it has a version",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/workers/workers",
+      "function": "createWorker",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "subdomain",
+          "field": "subdomain"
+        },
+        {
+          "path": "logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "observability",
+          "field": "observability"
+        },
+        {
+          "path": "tail_consumers",
+          "field": "tail_consumers"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
+        {
+          "path": "result.subdomain.preview_url_suffix",
+          "field": "subdomain.preview_url_suffix"
+        },
+        {
+          "path": "result.subdomain.previews_enabled",
+          "field": "subdomain.previews_enabled"
+        },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "result.observability.enabled",
+          "field": "observability.enabled"
+        },
+        {
+          "path": "result.observability.head_sampling_rate",
+          "field": "observability.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.issues.enabled",
+          "field": "observability.issues.enabled"
+        },
+        {
+          "path": "result.observability.logs.destinations",
+          "field": "observability.logs.destinations"
+        },
+        {
+          "path": "result.observability.logs.enabled",
+          "field": "observability.logs.enabled"
+        },
+        {
+          "path": "result.observability.logs.head_sampling_rate",
+          "field": "observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.logs.invocation_logs",
+          "field": "observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.observability.logs.persist",
+          "field": "observability.logs.persist"
+        },
+        {
+          "path": "result.observability.redact_query_string",
+          "field": "observability.redact_query_string"
+        },
+        {
+          "path": "result.observability.traces.destinations",
+          "field": "observability.traces.destinations"
+        },
+        {
+          "path": "result.observability.traces.enabled",
+          "field": "observability.traces.enabled"
+        },
+        {
+          "path": "result.observability.traces.head_sampling_rate",
+          "field": "observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.traces.persist",
+          "field": "observability.traces.persist"
+        },
+        {
+          "path": "result.observability.traces.propagation_policy",
+          "field": "observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.tail_consumers[].name",
+          "field": "tail_consumers[].name"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.cross_version_cache",
+          "field": "previews_base_config.cache_options.cross_version_cache"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.enabled",
+          "field": "previews_base_config.cache_options.enabled"
+        },
+        {
+          "path": "result.previews_base_config.env",
+          "field": "previews_base_config.env"
+        },
+        {
+          "path": "result.previews_base_config.limits.cpu_ms",
+          "field": "previews_base_config.limits.cpu_ms"
+        },
+        {
+          "path": "result.previews_base_config.limits.subrequests",
+          "field": "previews_base_config.limits.subrequests"
+        },
+        {
+          "path": "result.previews_base_config.logpush",
+          "field": "previews_base_config.logpush"
+        },
+        {
+          "path": "result.previews_base_config.observability.enabled",
+          "field": "previews_base_config.observability.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.head_sampling_rate",
+          "field": "previews_base_config.observability.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.issues.enabled",
+          "field": "previews_base_config.observability.issues.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.destinations",
+          "field": "previews_base_config.observability.logs.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.enabled",
+          "field": "previews_base_config.observability.logs.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.head_sampling_rate",
+          "field": "previews_base_config.observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.invocation_logs",
+          "field": "previews_base_config.observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.persist",
+          "field": "previews_base_config.observability.logs.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.redact_query_string",
+          "field": "previews_base_config.observability.redact_query_string"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.destinations",
+          "field": "previews_base_config.observability.traces.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.enabled",
+          "field": "previews_base_config.observability.traces.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.head_sampling_rate",
+          "field": "previews_base_config.observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.persist",
+          "field": "previews_base_config.observability.traces.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.propagation_policy",
+          "field": "previews_base_config.observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.previews_base_config.placement.mode",
+          "field": "previews_base_config.placement.mode"
+        },
+        {
+          "path": "result.previews_base_config.placement.region",
+          "field": "previews_base_config.placement.region"
+        },
+        {
+          "path": "result.previews_base_config.placement.hostname",
+          "field": "previews_base_config.placement.hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.host",
+          "field": "previews_base_config.placement.host"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].region",
+          "field": "previews_base_config.placement.target[].region"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].hostname",
+          "field": "previews_base_config.placement.target[].hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].host",
+          "field": "previews_base_config.placement.target[].host"
+        },
+        {
+          "path": "result.previews_base_config.tail_consumers[].name",
+          "field": "previews_base_config.tail_consumers[].name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_id",
+          "field": "references.dispatch_namespace_outbounds[].namespace_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_name",
+          "field": "references.dispatch_namespace_outbounds[].namespace_name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_id",
+          "field": "references.dispatch_namespace_outbounds[].worker_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_name",
+          "field": "references.dispatch_namespace_outbounds[].worker_name"
+        },
+        {
+          "path": "result.references.domains[].certificate_id",
+          "field": "references.domains[].certificate_id"
+        },
+        {
+          "path": "result.references.domains[].hostname",
+          "field": "references.domains[].hostname"
+        },
+        {
+          "path": "result.references.domains[].id",
+          "field": "references.domains[].id"
+        },
+        {
+          "path": "result.references.domains[].zone_id",
+          "field": "references.domains[].zone_id"
+        },
+        {
+          "path": "result.references.domains[].zone_name",
+          "field": "references.domains[].zone_name"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_id",
+          "field": "references.durable_objects[].namespace_id"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_name",
+          "field": "references.durable_objects[].namespace_name"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_id",
+          "field": "references.durable_objects[].worker_id"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_name",
+          "field": "references.durable_objects[].worker_name"
+        },
+        {
+          "path": "result.references.queues[].queue_consumer_id",
+          "field": "references.queues[].queue_consumer_id"
+        },
+        {
+          "path": "result.references.queues[].queue_id",
+          "field": "references.queues[].queue_id"
+        },
+        {
+          "path": "result.references.queues[].queue_name",
+          "field": "references.queues[].queue_name"
+        },
+        {
+          "path": "result.references.workers[].id",
+          "field": "references.workers[].id"
+        },
+        {
+          "path": "result.references.workers[].name",
+          "field": "references.workers[].name"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+            "name": "a Worker is created with its settings, which the legacy subdomain call reads",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/workers/workers/{worker_id}",
+      "function": "getWorker",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
+        {
+          "path": "result.subdomain.preview_url_suffix",
+          "field": "subdomain.preview_url_suffix"
+        },
+        {
+          "path": "result.subdomain.previews_enabled",
+          "field": "subdomain.previews_enabled"
+        },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "result.observability.enabled",
+          "field": "observability.enabled"
+        },
+        {
+          "path": "result.observability.head_sampling_rate",
+          "field": "observability.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.issues.enabled",
+          "field": "observability.issues.enabled"
+        },
+        {
+          "path": "result.observability.logs.destinations",
+          "field": "observability.logs.destinations"
+        },
+        {
+          "path": "result.observability.logs.enabled",
+          "field": "observability.logs.enabled"
+        },
+        {
+          "path": "result.observability.logs.head_sampling_rate",
+          "field": "observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.logs.invocation_logs",
+          "field": "observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.observability.logs.persist",
+          "field": "observability.logs.persist"
+        },
+        {
+          "path": "result.observability.redact_query_string",
+          "field": "observability.redact_query_string"
+        },
+        {
+          "path": "result.observability.traces.destinations",
+          "field": "observability.traces.destinations"
+        },
+        {
+          "path": "result.observability.traces.enabled",
+          "field": "observability.traces.enabled"
+        },
+        {
+          "path": "result.observability.traces.head_sampling_rate",
+          "field": "observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.traces.persist",
+          "field": "observability.traces.persist"
+        },
+        {
+          "path": "result.observability.traces.propagation_policy",
+          "field": "observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.tail_consumers[].name",
+          "field": "tail_consumers[].name"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.cross_version_cache",
+          "field": "previews_base_config.cache_options.cross_version_cache"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.enabled",
+          "field": "previews_base_config.cache_options.enabled"
+        },
+        {
+          "path": "result.previews_base_config.env",
+          "field": "previews_base_config.env"
+        },
+        {
+          "path": "result.previews_base_config.limits.cpu_ms",
+          "field": "previews_base_config.limits.cpu_ms"
+        },
+        {
+          "path": "result.previews_base_config.limits.subrequests",
+          "field": "previews_base_config.limits.subrequests"
+        },
+        {
+          "path": "result.previews_base_config.logpush",
+          "field": "previews_base_config.logpush"
+        },
+        {
+          "path": "result.previews_base_config.observability.enabled",
+          "field": "previews_base_config.observability.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.head_sampling_rate",
+          "field": "previews_base_config.observability.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.issues.enabled",
+          "field": "previews_base_config.observability.issues.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.destinations",
+          "field": "previews_base_config.observability.logs.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.enabled",
+          "field": "previews_base_config.observability.logs.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.head_sampling_rate",
+          "field": "previews_base_config.observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.invocation_logs",
+          "field": "previews_base_config.observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.persist",
+          "field": "previews_base_config.observability.logs.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.redact_query_string",
+          "field": "previews_base_config.observability.redact_query_string"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.destinations",
+          "field": "previews_base_config.observability.traces.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.enabled",
+          "field": "previews_base_config.observability.traces.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.head_sampling_rate",
+          "field": "previews_base_config.observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.persist",
+          "field": "previews_base_config.observability.traces.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.propagation_policy",
+          "field": "previews_base_config.observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.previews_base_config.placement.mode",
+          "field": "previews_base_config.placement.mode"
+        },
+        {
+          "path": "result.previews_base_config.placement.region",
+          "field": "previews_base_config.placement.region"
+        },
+        {
+          "path": "result.previews_base_config.placement.hostname",
+          "field": "previews_base_config.placement.hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.host",
+          "field": "previews_base_config.placement.host"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].region",
+          "field": "previews_base_config.placement.target[].region"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].hostname",
+          "field": "previews_base_config.placement.target[].hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].host",
+          "field": "previews_base_config.placement.target[].host"
+        },
+        {
+          "path": "result.previews_base_config.tail_consumers[].name",
+          "field": "previews_base_config.tail_consumers[].name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_id",
+          "field": "references.dispatch_namespace_outbounds[].namespace_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_name",
+          "field": "references.dispatch_namespace_outbounds[].namespace_name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_id",
+          "field": "references.dispatch_namespace_outbounds[].worker_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_name",
+          "field": "references.dispatch_namespace_outbounds[].worker_name"
+        },
+        {
+          "path": "result.references.domains[].certificate_id",
+          "field": "references.domains[].certificate_id"
+        },
+        {
+          "path": "result.references.domains[].hostname",
+          "field": "references.domains[].hostname"
+        },
+        {
+          "path": "result.references.domains[].id",
+          "field": "references.domains[].id"
+        },
+        {
+          "path": "result.references.domains[].zone_id",
+          "field": "references.domains[].zone_id"
+        },
+        {
+          "path": "result.references.domains[].zone_name",
+          "field": "references.domains[].zone_name"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_id",
+          "field": "references.durable_objects[].namespace_id"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_name",
+          "field": "references.durable_objects[].namespace_name"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_id",
+          "field": "references.durable_objects[].worker_id"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_name",
+          "field": "references.durable_objects[].worker_name"
+        },
+        {
+          "path": "result.references.queues[].queue_consumer_id",
+          "field": "references.queues[].queue_consumer_id"
+        },
+        {
+          "path": "result.references.queues[].queue_id",
+          "field": "references.queues[].queue_id"
+        },
+        {
+          "path": "result.references.queues[].queue_name",
+          "field": "references.queues[].queue_name"
+        },
+        {
+          "path": "result.references.workers[].id",
+          "field": "references.workers[].id"
+        },
+        {
+          "path": "result.references.workers[].name",
+          "field": "references.workers[].name"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10007",
+          "kind": "not found",
+          "message": "This Worker does not exist on your account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+              "name": "every call on a Worker that doesn't exist fails with not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/create.test.ts",
+            "name": "getWorker and listWorkers return the Worker as soon as it is created",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+      "function": "replaceWorker",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "subdomain",
+          "field": "subdomain"
+        },
+        {
+          "path": "logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "observability",
+          "field": "observability"
+        },
+        {
+          "path": "tail_consumers",
+          "field": "tail_consumers"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
+        {
+          "path": "result.subdomain.preview_url_suffix",
+          "field": "subdomain.preview_url_suffix"
+        },
+        {
+          "path": "result.subdomain.previews_enabled",
+          "field": "subdomain.previews_enabled"
+        },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "result.observability.enabled",
+          "field": "observability.enabled"
+        },
+        {
+          "path": "result.observability.head_sampling_rate",
+          "field": "observability.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.issues.enabled",
+          "field": "observability.issues.enabled"
+        },
+        {
+          "path": "result.observability.logs.destinations",
+          "field": "observability.logs.destinations"
+        },
+        {
+          "path": "result.observability.logs.enabled",
+          "field": "observability.logs.enabled"
+        },
+        {
+          "path": "result.observability.logs.head_sampling_rate",
+          "field": "observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.logs.invocation_logs",
+          "field": "observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.observability.logs.persist",
+          "field": "observability.logs.persist"
+        },
+        {
+          "path": "result.observability.redact_query_string",
+          "field": "observability.redact_query_string"
+        },
+        {
+          "path": "result.observability.traces.destinations",
+          "field": "observability.traces.destinations"
+        },
+        {
+          "path": "result.observability.traces.enabled",
+          "field": "observability.traces.enabled"
+        },
+        {
+          "path": "result.observability.traces.head_sampling_rate",
+          "field": "observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.traces.persist",
+          "field": "observability.traces.persist"
+        },
+        {
+          "path": "result.observability.traces.propagation_policy",
+          "field": "observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.tail_consumers[].name",
+          "field": "tail_consumers[].name"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.cross_version_cache",
+          "field": "previews_base_config.cache_options.cross_version_cache"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.enabled",
+          "field": "previews_base_config.cache_options.enabled"
+        },
+        {
+          "path": "result.previews_base_config.env",
+          "field": "previews_base_config.env"
+        },
+        {
+          "path": "result.previews_base_config.limits.cpu_ms",
+          "field": "previews_base_config.limits.cpu_ms"
+        },
+        {
+          "path": "result.previews_base_config.limits.subrequests",
+          "field": "previews_base_config.limits.subrequests"
+        },
+        {
+          "path": "result.previews_base_config.logpush",
+          "field": "previews_base_config.logpush"
+        },
+        {
+          "path": "result.previews_base_config.observability.enabled",
+          "field": "previews_base_config.observability.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.head_sampling_rate",
+          "field": "previews_base_config.observability.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.issues.enabled",
+          "field": "previews_base_config.observability.issues.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.destinations",
+          "field": "previews_base_config.observability.logs.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.enabled",
+          "field": "previews_base_config.observability.logs.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.head_sampling_rate",
+          "field": "previews_base_config.observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.invocation_logs",
+          "field": "previews_base_config.observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.persist",
+          "field": "previews_base_config.observability.logs.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.redact_query_string",
+          "field": "previews_base_config.observability.redact_query_string"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.destinations",
+          "field": "previews_base_config.observability.traces.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.enabled",
+          "field": "previews_base_config.observability.traces.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.head_sampling_rate",
+          "field": "previews_base_config.observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.persist",
+          "field": "previews_base_config.observability.traces.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.propagation_policy",
+          "field": "previews_base_config.observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.previews_base_config.placement.mode",
+          "field": "previews_base_config.placement.mode"
+        },
+        {
+          "path": "result.previews_base_config.placement.region",
+          "field": "previews_base_config.placement.region"
+        },
+        {
+          "path": "result.previews_base_config.placement.hostname",
+          "field": "previews_base_config.placement.hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.host",
+          "field": "previews_base_config.placement.host"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].region",
+          "field": "previews_base_config.placement.target[].region"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].hostname",
+          "field": "previews_base_config.placement.target[].hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].host",
+          "field": "previews_base_config.placement.target[].host"
+        },
+        {
+          "path": "result.previews_base_config.tail_consumers[].name",
+          "field": "previews_base_config.tail_consumers[].name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_id",
+          "field": "references.dispatch_namespace_outbounds[].namespace_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_name",
+          "field": "references.dispatch_namespace_outbounds[].namespace_name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_id",
+          "field": "references.dispatch_namespace_outbounds[].worker_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_name",
+          "field": "references.dispatch_namespace_outbounds[].worker_name"
+        },
+        {
+          "path": "result.references.domains[].certificate_id",
+          "field": "references.domains[].certificate_id"
+        },
+        {
+          "path": "result.references.domains[].hostname",
+          "field": "references.domains[].hostname"
+        },
+        {
+          "path": "result.references.domains[].id",
+          "field": "references.domains[].id"
+        },
+        {
+          "path": "result.references.domains[].zone_id",
+          "field": "references.domains[].zone_id"
+        },
+        {
+          "path": "result.references.domains[].zone_name",
+          "field": "references.domains[].zone_name"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_id",
+          "field": "references.durable_objects[].namespace_id"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_name",
+          "field": "references.durable_objects[].namespace_name"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_id",
+          "field": "references.durable_objects[].worker_id"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_name",
+          "field": "references.durable_objects[].worker_name"
+        },
+        {
+          "path": "result.references.queues[].queue_consumer_id",
+          "field": "references.queues[].queue_consumer_id"
+        },
+        {
+          "path": "result.references.queues[].queue_id",
+          "field": "references.queues[].queue_id"
+        },
+        {
+          "path": "result.references.queues[].queue_name",
+          "field": "references.queues[].queue_name"
+        },
+        {
+          "path": "result.references.workers[].id",
+          "field": "references.workers[].id"
+        },
+        {
+          "path": "result.references.workers[].name",
+          "field": "references.workers[].name"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
+      ],
+      "omitted": "removed",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+            "name": "a PUT resets each setting that it leaves out",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "10007",
+          "kind": "not found",
+          "message": "This Worker does not exist on your account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+              "name": "every call on a Worker that doesn't exist fails with not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+      "function": "editWorker",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "subdomain",
+          "field": "subdomain"
+        },
+        {
+          "path": "logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "observability",
+          "field": "observability"
+        },
+        {
+          "path": "tail_consumers",
+          "field": "tail_consumers"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
+        {
+          "path": "result.subdomain.preview_url_suffix",
+          "field": "subdomain.preview_url_suffix"
+        },
+        {
+          "path": "result.subdomain.previews_enabled",
+          "field": "subdomain.previews_enabled"
+        },
+        {
+          "path": "result.subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result.logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "result.observability.enabled",
+          "field": "observability.enabled"
+        },
+        {
+          "path": "result.observability.head_sampling_rate",
+          "field": "observability.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.issues.enabled",
+          "field": "observability.issues.enabled"
+        },
+        {
+          "path": "result.observability.logs.destinations",
+          "field": "observability.logs.destinations"
+        },
+        {
+          "path": "result.observability.logs.enabled",
+          "field": "observability.logs.enabled"
+        },
+        {
+          "path": "result.observability.logs.head_sampling_rate",
+          "field": "observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.logs.invocation_logs",
+          "field": "observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.observability.logs.persist",
+          "field": "observability.logs.persist"
+        },
+        {
+          "path": "result.observability.redact_query_string",
+          "field": "observability.redact_query_string"
+        },
+        {
+          "path": "result.observability.traces.destinations",
+          "field": "observability.traces.destinations"
+        },
+        {
+          "path": "result.observability.traces.enabled",
+          "field": "observability.traces.enabled"
+        },
+        {
+          "path": "result.observability.traces.head_sampling_rate",
+          "field": "observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.observability.traces.persist",
+          "field": "observability.traces.persist"
+        },
+        {
+          "path": "result.observability.traces.propagation_policy",
+          "field": "observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.tail_consumers[].name",
+          "field": "tail_consumers[].name"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.cross_version_cache",
+          "field": "previews_base_config.cache_options.cross_version_cache"
+        },
+        {
+          "path": "result.previews_base_config.cache_options.enabled",
+          "field": "previews_base_config.cache_options.enabled"
+        },
+        {
+          "path": "result.previews_base_config.env",
+          "field": "previews_base_config.env"
+        },
+        {
+          "path": "result.previews_base_config.limits.cpu_ms",
+          "field": "previews_base_config.limits.cpu_ms"
+        },
+        {
+          "path": "result.previews_base_config.limits.subrequests",
+          "field": "previews_base_config.limits.subrequests"
+        },
+        {
+          "path": "result.previews_base_config.logpush",
+          "field": "previews_base_config.logpush"
+        },
+        {
+          "path": "result.previews_base_config.observability.enabled",
+          "field": "previews_base_config.observability.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.head_sampling_rate",
+          "field": "previews_base_config.observability.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.issues.enabled",
+          "field": "previews_base_config.observability.issues.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.destinations",
+          "field": "previews_base_config.observability.logs.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.enabled",
+          "field": "previews_base_config.observability.logs.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.head_sampling_rate",
+          "field": "previews_base_config.observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.invocation_logs",
+          "field": "previews_base_config.observability.logs.invocation_logs"
+        },
+        {
+          "path": "result.previews_base_config.observability.logs.persist",
+          "field": "previews_base_config.observability.logs.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.redact_query_string",
+          "field": "previews_base_config.observability.redact_query_string"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.destinations",
+          "field": "previews_base_config.observability.traces.destinations"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.enabled",
+          "field": "previews_base_config.observability.traces.enabled"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.head_sampling_rate",
+          "field": "previews_base_config.observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.persist",
+          "field": "previews_base_config.observability.traces.persist"
+        },
+        {
+          "path": "result.previews_base_config.observability.traces.propagation_policy",
+          "field": "previews_base_config.observability.traces.propagation_policy"
+        },
+        {
+          "path": "result.previews_base_config.placement.mode",
+          "field": "previews_base_config.placement.mode"
+        },
+        {
+          "path": "result.previews_base_config.placement.region",
+          "field": "previews_base_config.placement.region"
+        },
+        {
+          "path": "result.previews_base_config.placement.hostname",
+          "field": "previews_base_config.placement.hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.host",
+          "field": "previews_base_config.placement.host"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].region",
+          "field": "previews_base_config.placement.target[].region"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].hostname",
+          "field": "previews_base_config.placement.target[].hostname"
+        },
+        {
+          "path": "result.previews_base_config.placement.target[].host",
+          "field": "previews_base_config.placement.target[].host"
+        },
+        {
+          "path": "result.previews_base_config.tail_consumers[].name",
+          "field": "previews_base_config.tail_consumers[].name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_id",
+          "field": "references.dispatch_namespace_outbounds[].namespace_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].namespace_name",
+          "field": "references.dispatch_namespace_outbounds[].namespace_name"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_id",
+          "field": "references.dispatch_namespace_outbounds[].worker_id"
+        },
+        {
+          "path": "result.references.dispatch_namespace_outbounds[].worker_name",
+          "field": "references.dispatch_namespace_outbounds[].worker_name"
+        },
+        {
+          "path": "result.references.domains[].certificate_id",
+          "field": "references.domains[].certificate_id"
+        },
+        {
+          "path": "result.references.domains[].hostname",
+          "field": "references.domains[].hostname"
+        },
+        {
+          "path": "result.references.domains[].id",
+          "field": "references.domains[].id"
+        },
+        {
+          "path": "result.references.domains[].zone_id",
+          "field": "references.domains[].zone_id"
+        },
+        {
+          "path": "result.references.domains[].zone_name",
+          "field": "references.domains[].zone_name"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_id",
+          "field": "references.durable_objects[].namespace_id"
+        },
+        {
+          "path": "result.references.durable_objects[].namespace_name",
+          "field": "references.durable_objects[].namespace_name"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_id",
+          "field": "references.durable_objects[].worker_id"
+        },
+        {
+          "path": "result.references.durable_objects[].worker_name",
+          "field": "references.durable_objects[].worker_name"
+        },
+        {
+          "path": "result.references.queues[].queue_consumer_id",
+          "field": "references.queues[].queue_consumer_id"
+        },
+        {
+          "path": "result.references.queues[].queue_id",
+          "field": "references.queues[].queue_id"
+        },
+        {
+          "path": "result.references.queues[].queue_name",
+          "field": "references.queues[].queue_name"
+        },
+        {
+          "path": "result.references.workers[].id",
+          "field": "references.workers[].id"
+        },
+        {
+          "path": "result.references.workers[].name",
+          "field": "references.workers[].name"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result.deployed_on",
+          "field": "deployed_on"
+        }
+      ],
+      "omitted": "kept",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+            "name": "a PATCH that sets only the subdomain changes no other setting",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "10007",
+          "kind": "not found",
+          "message": "This Worker does not exist on your account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+              "name": "every call on a Worker that doesn't exist fails with not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/workers/workers/{worker_id}",
+      "function": "deleteWorker",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "worker_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "force",
+          "in": "query",
+          "type": "boolean",
+          "text": "Deletes the Worker even when other Workers still refer to it."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10007",
+          "kind": "not found",
+          "message": "This Worker does not exist on your account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+              "name": "every call on a Worker that doesn't exist fails with not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/delete.test.ts",
+            "name": "a Worker that another Worker binds can be deleted only with force",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/workers/workers",
+      "function": "listWorkers",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer"
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer"
+        },
+        {
+          "path": "order_by",
+          "in": "query",
+          "type": "enum",
+          "values": ["deployed_on", "updated_on", "created_on", "name"]
+        },
+        {
+          "path": "order",
+          "in": "query",
+          "type": "enum",
+          "values": ["asc", "desc"]
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].name",
+          "field": "name"
+        },
+        {
+          "path": "result[].subdomain.enabled",
+          "field": "subdomain.enabled"
+        },
+        {
+          "path": "result[].subdomain.preview_url_suffix",
+          "field": "subdomain.preview_url_suffix"
+        },
+        {
+          "path": "result[].subdomain.previews_enabled",
+          "field": "subdomain.previews_enabled"
+        },
+        {
+          "path": "result[].subdomain.url",
+          "field": "subdomain.url"
+        },
+        {
+          "path": "result[].logpush",
+          "field": "logpush"
+        },
+        {
+          "path": "result[].observability.enabled",
+          "field": "observability.enabled"
+        },
+        {
+          "path": "result[].observability.head_sampling_rate",
+          "field": "observability.head_sampling_rate"
+        },
+        {
+          "path": "result[].observability.issues.enabled",
+          "field": "observability.issues.enabled"
+        },
+        {
+          "path": "result[].observability.logs.destinations",
+          "field": "observability.logs.destinations"
+        },
+        {
+          "path": "result[].observability.logs.enabled",
+          "field": "observability.logs.enabled"
+        },
+        {
+          "path": "result[].observability.logs.head_sampling_rate",
+          "field": "observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result[].observability.logs.invocation_logs",
+          "field": "observability.logs.invocation_logs"
+        },
+        {
+          "path": "result[].observability.logs.persist",
+          "field": "observability.logs.persist"
+        },
+        {
+          "path": "result[].observability.redact_query_string",
+          "field": "observability.redact_query_string"
+        },
+        {
+          "path": "result[].observability.traces.destinations",
+          "field": "observability.traces.destinations"
+        },
+        {
+          "path": "result[].observability.traces.enabled",
+          "field": "observability.traces.enabled"
+        },
+        {
+          "path": "result[].observability.traces.head_sampling_rate",
+          "field": "observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result[].observability.traces.persist",
+          "field": "observability.traces.persist"
+        },
+        {
+          "path": "result[].observability.traces.propagation_policy",
+          "field": "observability.traces.propagation_policy"
+        },
+        {
+          "path": "result[].tail_consumers[].name",
+          "field": "tail_consumers[].name"
+        },
+        {
+          "path": "result[].tags",
+          "field": "tags"
+        },
+        {
+          "path": "result[].previews_base_config.cache_options.cross_version_cache",
+          "field": "previews_base_config.cache_options.cross_version_cache"
+        },
+        {
+          "path": "result[].previews_base_config.cache_options.enabled",
+          "field": "previews_base_config.cache_options.enabled"
+        },
+        {
+          "path": "result[].previews_base_config.env",
+          "field": "previews_base_config.env"
+        },
+        {
+          "path": "result[].previews_base_config.limits.cpu_ms",
+          "field": "previews_base_config.limits.cpu_ms"
+        },
+        {
+          "path": "result[].previews_base_config.limits.subrequests",
+          "field": "previews_base_config.limits.subrequests"
+        },
+        {
+          "path": "result[].previews_base_config.logpush",
+          "field": "previews_base_config.logpush"
+        },
+        {
+          "path": "result[].previews_base_config.observability.enabled",
+          "field": "previews_base_config.observability.enabled"
+        },
+        {
+          "path": "result[].previews_base_config.observability.head_sampling_rate",
+          "field": "previews_base_config.observability.head_sampling_rate"
+        },
+        {
+          "path": "result[].previews_base_config.observability.issues.enabled",
+          "field": "previews_base_config.observability.issues.enabled"
+        },
+        {
+          "path": "result[].previews_base_config.observability.logs.destinations",
+          "field": "previews_base_config.observability.logs.destinations"
+        },
+        {
+          "path": "result[].previews_base_config.observability.logs.enabled",
+          "field": "previews_base_config.observability.logs.enabled"
+        },
+        {
+          "path": "result[].previews_base_config.observability.logs.head_sampling_rate",
+          "field": "previews_base_config.observability.logs.head_sampling_rate"
+        },
+        {
+          "path": "result[].previews_base_config.observability.logs.invocation_logs",
+          "field": "previews_base_config.observability.logs.invocation_logs"
+        },
+        {
+          "path": "result[].previews_base_config.observability.logs.persist",
+          "field": "previews_base_config.observability.logs.persist"
+        },
+        {
+          "path": "result[].previews_base_config.observability.redact_query_string",
+          "field": "previews_base_config.observability.redact_query_string"
+        },
+        {
+          "path": "result[].previews_base_config.observability.traces.destinations",
+          "field": "previews_base_config.observability.traces.destinations"
+        },
+        {
+          "path": "result[].previews_base_config.observability.traces.enabled",
+          "field": "previews_base_config.observability.traces.enabled"
+        },
+        {
+          "path": "result[].previews_base_config.observability.traces.head_sampling_rate",
+          "field": "previews_base_config.observability.traces.head_sampling_rate"
+        },
+        {
+          "path": "result[].previews_base_config.observability.traces.persist",
+          "field": "previews_base_config.observability.traces.persist"
+        },
+        {
+          "path": "result[].previews_base_config.observability.traces.propagation_policy",
+          "field": "previews_base_config.observability.traces.propagation_policy"
+        },
+        {
+          "path": "result[].previews_base_config.placement.mode",
+          "field": "previews_base_config.placement.mode"
+        },
+        {
+          "path": "result[].previews_base_config.placement.region",
+          "field": "previews_base_config.placement.region"
+        },
+        {
+          "path": "result[].previews_base_config.placement.hostname",
+          "field": "previews_base_config.placement.hostname"
+        },
+        {
+          "path": "result[].previews_base_config.placement.host",
+          "field": "previews_base_config.placement.host"
+        },
+        {
+          "path": "result[].previews_base_config.placement.target[].region",
+          "field": "previews_base_config.placement.target[].region"
+        },
+        {
+          "path": "result[].previews_base_config.placement.target[].hostname",
+          "field": "previews_base_config.placement.target[].hostname"
+        },
+        {
+          "path": "result[].previews_base_config.placement.target[].host",
+          "field": "previews_base_config.placement.target[].host"
+        },
+        {
+          "path": "result[].previews_base_config.tail_consumers[].name",
+          "field": "previews_base_config.tail_consumers[].name"
+        },
+        {
+          "path": "result[].references.dispatch_namespace_outbounds[].namespace_id",
+          "field": "references.dispatch_namespace_outbounds[].namespace_id"
+        },
+        {
+          "path": "result[].references.dispatch_namespace_outbounds[].namespace_name",
+          "field": "references.dispatch_namespace_outbounds[].namespace_name"
+        },
+        {
+          "path": "result[].references.dispatch_namespace_outbounds[].worker_id",
+          "field": "references.dispatch_namespace_outbounds[].worker_id"
+        },
+        {
+          "path": "result[].references.dispatch_namespace_outbounds[].worker_name",
+          "field": "references.dispatch_namespace_outbounds[].worker_name"
+        },
+        {
+          "path": "result[].references.domains[].certificate_id",
+          "field": "references.domains[].certificate_id"
+        },
+        {
+          "path": "result[].references.domains[].hostname",
+          "field": "references.domains[].hostname"
+        },
+        {
+          "path": "result[].references.domains[].id",
+          "field": "references.domains[].id"
+        },
+        {
+          "path": "result[].references.domains[].zone_id",
+          "field": "references.domains[].zone_id"
+        },
+        {
+          "path": "result[].references.domains[].zone_name",
+          "field": "references.domains[].zone_name"
+        },
+        {
+          "path": "result[].references.durable_objects[].namespace_id",
+          "field": "references.durable_objects[].namespace_id"
+        },
+        {
+          "path": "result[].references.durable_objects[].namespace_name",
+          "field": "references.durable_objects[].namespace_name"
+        },
+        {
+          "path": "result[].references.durable_objects[].worker_id",
+          "field": "references.durable_objects[].worker_id"
+        },
+        {
+          "path": "result[].references.durable_objects[].worker_name",
+          "field": "references.durable_objects[].worker_name"
+        },
+        {
+          "path": "result[].references.queues[].queue_consumer_id",
+          "field": "references.queues[].queue_consumer_id"
+        },
+        {
+          "path": "result[].references.queues[].queue_id",
+          "field": "references.queues[].queue_id"
+        },
+        {
+          "path": "result[].references.queues[].queue_name",
+          "field": "references.queues[].queue_name"
+        },
+        {
+          "path": "result[].references.workers[].id",
+          "field": "references.workers[].id"
+        },
+        {
+          "path": "result[].references.workers[].name",
+          "field": "references.workers[].name"
+        },
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].updated_on",
+          "field": "updated_on"
+        },
+        {
+          "path": "result[].deployed_on",
+          "field": "deployed_on"
+        },
+        {
+          "path": "result_info",
+          "type": "object"
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        }
+      ],
+      "pages": "page",
+      "notes": [
+        {
+          "behaviour": "`per_page` above 100 is read as 100, and 0 as 1. A page past the end returns an empty list. The answer's `result_info` has no `total_pages`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/create.test.ts",
+                "name": "listWorkers pages with page and per_page, caps per_page at 100, and reads a per_page of 0 as 1",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/create.test.ts",
+            "name": "listWorkers pages with page and per_page, caps per_page at 100, and reads a per_page of 0 as 1",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+      "function": "getSchedules",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "name"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.schedules[].cron",
+          "field": "schedules[].cron"
+        },
+        {
+          "path": "result.schedules[].created_on",
+          "field": "schedules[].created_on"
+        },
+        {
+          "path": "result.schedules[].modified_on",
+          "field": "schedules[].modified_on"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10007",
+          "kind": "not found",
+          "message": "This Worker does not exist on your account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+              "name": "every call on a Worker that doesn't exist fails with not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+            "name": "getSchedules reads the schedules that updateSchedules sets, which it returns",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+      "function": "updateSchedules",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "name"
+        },
+        {
+          "path": "$",
+          "field": "schedules"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.schedules[].cron",
+          "field": "schedules[].cron"
+        },
+        {
+          "path": "result.schedules[].created_on",
+          "field": "schedules[].created_on"
+        },
+        {
+          "path": "result.schedules[].modified_on",
+          "field": "schedules[].modified_on"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10007",
+          "kind": "not found",
+          "message": "This Worker does not exist on your account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+              "name": "every call on a Worker that doesn't exist fails with not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+            "name": "getSchedules reads the schedules that updateSchedules sets, which it returns",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "POST /accounts/{account_id}/workers/workers"
+        }
+      ],
+      "notes": [],
+      "whenExists": {
+        "sameInput": "refused",
+        "otherInput": "refused",
+        "error": {
+          "code": "10040",
+          "kind": "already exists",
+          "message": "A Worker with the name '{name}' already exists. Choose a different name."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/names.test.ts",
+              "name": "a Worker can't be created with the name of another Worker, which stays as it was",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/create.test.ts",
+              "name": "getWorker and listWorkers return the Worker as soon as it is created",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/workers/workers/{worker_id}"
+        },
+        {
+          "call": "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "call": "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+        },
+        {
+          "call": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+          "when": "schedules change"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A version, deployed or not, doesn't carry the Worker's settings (`subdomain`, `logpush`, `observability`, `tail_consumers`, `tags`), and a deployed version leaves them as they were. Only the Worker's PATCH and PUT change them.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/worker-settings.test.ts",
+                "name": "a deployed version leaves the Worker's settings as they were",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "DELETE /accounts/{account_id}/workers/workers/{worker_id}"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Deleting a Worker deletes the Durable Object namespaces that it hosts, with their objects. `force=true` deletes a Worker that other Workers bind, which the delete otherwise refuses.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/worker/delete.test.ts",
+                "name": "deleting a Worker deletes the Durable Object namespaces that it hosts",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/worker/delete.test.ts",
+                "name": "a Worker that another Worker binds can be deleted only with force",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/workers/workers"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "kind": "not found",
+      "code": "10007",
+      "status": 404,
+      "message": "This Worker does not exist on your account.",
+      "calls": [
+        "GET /accounts/{account_id}/workers/workers/{worker_id}",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}",
+        "DELETE /accounts/{account_id}/workers/workers/{worker_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+        "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/not-found.test.ts",
+            "name": "every call on a Worker that doesn't exist fails with not found",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/worker/rename.test.ts",
+            "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "already exists",
+      "code": "10040",
+      "status": 409,
+      "message": "A Worker with the name '{name}' already exists. Choose a different name.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/workers",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
+        "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/names.test.ts",
+              "name": "a Worker can't be created with the name of another Worker, which stays as it was",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/workers/worker/rename.test.ts",
+              "name": "a Worker can't be renamed to the name of another Worker",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/names.test.ts",
+            "name": "a Worker can't be created with the name of another Worker, which stays as it was",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/worker/rename.test.ts",
+            "name": "a Worker can't be renamed to the name of another Worker",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "10016",
+      "status": 400,
+      "message": "Invalid Worker name. Use only lowercase letters, numbers, underscores and dashes (do not start with a dash).",
+      "calls": [
+        "POST /accounts/{account_id}/workers/workers",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/names.test.ts",
+            "name": "a Worker can't be created without a name, or with an empty name",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/worker/names.test.ts",
+            "name": "a name with an upper-case letter, a dot, a space or a leading dash is refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/worker/names.test.ts",
+            "name": "a name may be 256 characters long, and no longer",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/worker/rename.test.ts",
+            "name": "a Worker can't be renamed to an invalid name",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "10003",
+      "status": 400,
+      "message": "Missing required url parameter '{parameter}', please check the url you are requesting is valid.",
+      "calls": ["GET /accounts/{account_id}/workers/workers/{worker_id}"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/names.test.ts",
+            "name": "a worker_id with an upper-case letter is refused as a missing path parameter",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "quota",
+      "code": "100103",
+      "status": 403,
+      "message": "You have exceeded the limit of 10 tags per Worker. Remove a tag to add another.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/workers",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/tags.test.ts",
+              "name": "a Worker has at most 10 tags",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/tags.test.ts",
+            "name": "a Worker has at most 10 tags",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "100134",
+      "status": 400,
+      "message": "Tags can't contain the characters ',' or '&'. Remove these characters and try again.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/workers",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/tags.test.ts",
+            "name": "a tag can't have a comma or an ampersand",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "10203",
+      "status": 404,
+      "message": "Tail Worker does not exist on this account. Check the Worker name and try again.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/workers",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+              "name": "a tail consumer must name a Worker that exists",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/tail-consumers.test.ts",
+            "name": "a tail consumer must name a Worker that exists",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "100308",
+      "status": 400,
+      "message": "Sampling rate must be inclusively between 0 and 1.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/workers",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/observability.test.ts",
+            "name": "a head_sampling_rate outside 0 to 1 is refused",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "refused",
+      "reason": "Other Workers bind the Worker with service bindings. `force=true` deletes it anyway.",
+      "code": "10142",
+      "status": 400,
+      "message": "Cannot delete service '{name}' because it is still referenced by service bindings in Workers '{workers}'. Please remove bindings pointing to it and try again.",
+      "calls": ["DELETE /accounts/{account_id}/workers/workers/{worker_id}"],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/delete.test.ts",
+              "name": "a Worker that another Worker binds can be deleted only with force",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/delete.test.ts",
+            "name": "a Worker that another Worker binds can be deleted only with force",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "10100",
+      "status": 400,
+      "message": "invalid cron string: {cron}",
+      "calls": [
+        "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+              "name": "an invalid cron is refused and the schedules stay",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+              "name": "updateSchedules refuses a request without the list or a schedule without a cron",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+            "name": "an invalid cron is refused and the schedules stay",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+            "name": "updateSchedules refuses a request without the list or a schedule without a cron",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "10001",
+      "status": 415,
+      "message": "Content-Type must be one of: application/json",
+      "calls": [
+        "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+              "name": "updateSchedules refuses a request without the list or a schedule without a cron",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/worker/schedules.test.ts",
+            "name": "updateSchedules refuses a request without the list or a schedule without a cron",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    }
+  ],
+  "limits": [
+    {
+      "kind": "resource",
+      "what": "Workers per account",
+      "max": "100 on the Free plan, 500 on the Paid plan",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      }
+    },
+    {
+      "kind": "resource",
+      "what": "Cron Triggers per account",
+      "max": "5 on the Free plan, 1,000 on the Paid plan",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      }
+    }
+  ]
+}
