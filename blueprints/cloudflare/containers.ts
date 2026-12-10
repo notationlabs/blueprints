@@ -40,6 +40,14 @@ const errors = {
       callMayHaveApplied: false,
     },
     {
+      kind: "invalid input",
+      code: "1000",
+      status: 500,
+      message:
+        '{"error":"there has been an error checking the application durable object"}',
+      callMayHaveApplied: false,
+    },
+    {
       kind: "refused",
       code: "1607",
       status: 400,
