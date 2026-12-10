@@ -388,8 +388,8 @@ export type UpdateAccountTokenInput = {
     resources?: Record<string, unknown>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
-  expires_on?: string;
-  not_before?: string;
+  expires_on?: string | null;
+  not_before?: string | null;
   status?: accountToken.AccountTokenStatus;
 };
 

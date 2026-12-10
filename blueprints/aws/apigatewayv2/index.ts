@@ -2030,7 +2030,8 @@ export type UpdateAuthorizerInput = {
   ApiId: string;
   AuthorizerCredentialsArn?: string;
   AuthorizerId: string;
-  AuthorizerPayloadFormatVersion?: authorizer.AuthorizerPayloadFormatVersion;
+  AuthorizerPayloadFormatVersion?:
+    authorizer.AuthorizerPayloadFormatVersion | "";
   AuthorizerResultTtlInSeconds?: number;
   AuthorizerType?: authorizer.AuthorizerType;
   AuthorizerUri?: string;
