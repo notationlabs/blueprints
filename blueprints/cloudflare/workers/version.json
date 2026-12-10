@@ -7166,6 +7166,23 @@
           "call": "POST /accounts/{account_id}/workers/workers/{worker_id}/versions"
         }
       ],
+      "readLag": {
+        "seconds": 3,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+              "name": "getVersion can be refused with 404 for seconds after createVersion",
+              "verifiedAt": "2026-12-10"
+            },
+            {
+              "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+              "name": "listDeployments can answer without the deployment of a version made with deploy=true",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
       "notes": [
         {
           "behaviour": "A refused create makes no version: the next version's `number` follows the last one made.",
@@ -7230,6 +7247,28 @@
               }
             ],
             "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        },
+        {
+          "behaviour": "Right after the create, `GET .../versions/{version_id}` can be refused with 404 10071 for a few seconds, with `deploy=true` and without, while `GET` of the Worker finds the Worker. It happens in episodes, outside which the version is read at once. The cited test passed on 2026-12-10 in soaks at 17:03–17:09 and 17:22–17:28 UTC, each of 40 new Workers and 120 versions of 10 Workers older than 30 seconds, made 10 at a time. In each soak, the lag came in a single round of versions of the older Workers, at 17:06:49 (8 of 10 refused) and 17:26:42 UTC (6 of 10), and lasted up to 2.2 seconds. The new Workers' versions weren't refused. The versions of Workers older than 30 seconds (up to 2.5 minutes) were refused only with 10071, never with 10007. Soaks of earlier forms of the test, which don't verify it, saw longer lags. From about 15:24 to 15:40 UTC, lags lasted up to 7.6 seconds, and versions of Workers up to about 16 seconds old were also refused with 10007. In the same period, from about 15:22 to 15:34 UTC, another test saw GETs of a just-created Worker alternate between finding it and 404 10007. From 16:46 to 16:49 UTC, lags lasted up to 7.0 seconds. Of the 10 soaks that day, 3 had no episode, and 3 lagged in a single round only. Reads of Workers that no call changed weren't refused.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "getVersion can be refused with 404 for seconds after createVersion",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "a Worker older than 30 seconds is found while its new versions are refused, and they are refused with 10071, not 10007",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "reads of Workers that no call changes pass at once while others lag",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
           }
         }
       ]
@@ -7974,7 +8013,8 @@
       "message": "This Worker does not exist on your account.",
       "calls": [
         "POST /accounts/{account_id}/workers/workers/{worker_id}/versions",
-        "GET /accounts/{account_id}/workers/scripts/{script_name}/secrets"
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/secrets",
+        "GET /accounts/{account_id}/workers/workers/{worker_id}/versions/{version_id}"
       ],
       "proof": {
         "tests": [
@@ -7986,6 +8026,11 @@
           {
             "path": "tests/cloudflare/workers/version/core-script-secrets.test.ts",
             "name": "listScriptSecrets on a Worker without versions says that the Worker doesn't exist",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/workers/version/core-not-found.test.ts",
+            "name": "getVersion on a Worker that doesn't exist says that the Worker doesn't exist",
             "verifiedAt": "2026-12-10"
           }
         ]
