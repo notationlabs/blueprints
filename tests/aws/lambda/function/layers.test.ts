@@ -6,6 +6,7 @@ import {
   functions,
   lambda,
   name,
+  nodeZip,
   region,
   roles,
   sdk,
@@ -46,8 +47,9 @@ const invalid = (message: string) => ({
 
 const tooMany = invalid("Cannot reference more than 5 layers.");
 
-test("a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers", async () => {
+test("a function created with a layer version reads it as Layers[].Arn with its CodeSize, every read answers Arn on each layer, and UpdateFunctionConfiguration with Layers [] removes the key Layers", async () => {
   const [arn] = await publishLayer("layer");
+  const [second] = await publishLayer("layer-two");
   const Role = await role("layers");
   const created = await createFunction("layers", Role, { Layers: [arn!] });
   expect(created.Layers).toEqual([{ Arn: arn, CodeSize: expect.any(Number) }]);
@@ -56,6 +58,36 @@ test("a function created with a layer version reads it as Layers[].Arn with its 
   expect(config.Layers).toEqual(created.Layers);
   const read = await lambda.getFunction({ FunctionName });
   expect(read.Configuration?.Layers).toEqual(created.Layers);
+
+  // Two layers, so that each read shows Arn on every entry.
+  const two = [
+    { Arn: arn, CodeSize: expect.any(Number) },
+    { Arn: second, CodeSize: expect.any(Number) },
+  ];
+  const updated = await lambda.updateFunctionConfiguration({
+    FunctionName,
+    Layers: [arn!, second!],
+  });
+  expect(updated.Layers).toEqual(two);
+  await waitReady(FunctionName);
+  const code = await lambda.updateFunctionCode({
+    FunctionName,
+    ZipFile: nodeZip("layers"),
+  });
+  expect(code.Layers).toEqual(two);
+  const ready = await waitReady(FunctionName);
+  expect(ready.Layers).toEqual(two);
+  expect(
+    (await lambda.getFunction({ FunctionName })).Configuration?.Layers,
+  ).toEqual(two);
+  let listed;
+  let Marker: string | undefined;
+  do {
+    const page = await lambda.listFunctions({ Marker });
+    listed ??= page.Functions?.find((f) => f.FunctionName === FunctionName);
+    Marker = page.NextMarker;
+  } while (Marker && !listed);
+  expect(listed?.Layers).toEqual(two);
 
   await lambda.updateFunctionConfiguration({ FunctionName, Layers: [] });
   const after = await waitReady(FunctionName);
