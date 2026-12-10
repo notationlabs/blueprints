@@ -6,6 +6,7 @@ import {
 } from "../../blueprints/cloudflare/client.ts";
 import { KV } from "../../blueprints/cloudflare/kv.ts";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
+import { Workers } from "../../blueprints/cloudflare/workers.ts";
 import {
   CloudflareAlreadyExistsError,
   CloudflareCancelledError,
@@ -480,5 +481,33 @@ test("a json member is sent as its JSON text in a part, so KV's putValue sends a
     '"hello"',
     '{"a":1}',
     null,
+  ]);
+});
+
+// The members that a binding requires depend on its type, so createVersion's
+// input requires none of them, and `pok check` type-checks this test.
+test("createVersion takes a durable_object_namespace binding and a kv_namespace binding with only their own members", async () => {
+  const sent: unknown[] = [];
+  vi.stubGlobal("fetch", async (_href: string, init: RequestInit) => {
+    sent.push(JSON.parse(init.body as string));
+    return new Response(JSON.stringify({ success: true, result: {} }));
+  });
+  await new Workers({ token: "t" }).createVersion({
+    account_id: "a",
+    worker_id: "w",
+    main_module: "index.mjs",
+    bindings: [
+      { type: "durable_object_namespace", name: "DO", class_name: "Counter" },
+      { type: "kv_namespace", name: "KV", namespace_id: "n" },
+    ],
+  });
+  expect(sent).toEqual([
+    {
+      main_module: "index.mjs",
+      bindings: [
+        { type: "durable_object_namespace", name: "DO", class_name: "Counter" },
+        { type: "kv_namespace", name: "KV", namespace_id: "n" },
+      ],
+    },
   ]);
 });

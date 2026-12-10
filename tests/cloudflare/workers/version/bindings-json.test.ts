@@ -110,6 +110,26 @@ test("a secret_key binding's algorithm or key_jwk that isn't an object is refuse
   );
 });
 
+test("a secret_key binding with format raw, pkcs8 or spki without key_base64 is refused", async () => {
+  const ecdsa = { name: "ECDSA", namedCurve: "P-256" };
+  for (const members of [
+    { format: "raw", algorithm: hmac },
+    { format: "pkcs8", algorithm: ecdsa, usages: ["sign"] },
+    { format: "spki", algorithm: ecdsa, usages: ["verify"] },
+  ]) {
+    expectError(
+      await failure(withBindings(name, [secretKey(members)])),
+      CloudflareInvalidInputError,
+      {
+        kind: "invalid input",
+        code: "10021",
+        status: 400,
+        message: "key binding K must have key_base64 or key_jwk",
+      },
+    );
+  }
+});
+
 test("a secret_key binding without algorithm is refused", async () => {
   expectError(
     await failure(
