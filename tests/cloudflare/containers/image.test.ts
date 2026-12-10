@@ -28,6 +28,8 @@ const tag = `https://registry.cloudflare.com/v2/${repository}/manifests/latest`;
 
 let fetch: ReturnType<typeof vi.fn>;
 let answers: Record<string, number>;
+// Statuses that a request answers with, one per call, before `answers`.
+let queued: Record<string, number[]>;
 // The digest that a HEAD of the tag answers with.
 let named: string | null;
 // Whether a 2xx DELETE makes the HEADs after it answer 404.
@@ -42,6 +44,7 @@ const requests = () =>
 beforeEach(() => {
   vi.stubEnv("CLOUDFLARE_API_TOKEN", "token");
   answers = {};
+  queued = {};
   named = digest;
   removes = false;
   fetch = vi.fn(async (url: string | URL, init: RequestInit) => {
@@ -50,7 +53,8 @@ beforeEach(() => {
         ok({ account_id: account, username: "v1", password: "jwt" }),
       );
     }
-    const status = answers[`${init.method} ${String(url)}`] ?? 500;
+    const key = `${init.method} ${String(url)}`;
+    const status = queued[key]?.shift() ?? answers[key] ?? 500;
     const headers: Record<string, string> =
       String(url) === tag && named ? { "Docker-Content-Digest": named } : {};
     if (removes && init.method === "DELETE" && status < 300) {
@@ -63,6 +67,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -123,19 +128,52 @@ test("deleteTestImage takes a DELETE that answers a 2xx other than 204 when the 
   await expect(deleteTestImage(image)).rejects.toThrow("failed with 503");
 });
 
-test("deleteTestImage throws when the manifest or the tag is still there after the DELETE", async () => {
+test("deleteTestImage asks again, every 5 seconds, while the tag is still there after the DELETE", async () => {
+  vi.useFakeTimers();
+  deletes();
+  // The tag answers 200 to the first two checks after the DELETE.
+  queued = { [`HEAD ${tag}`]: [200, 200, 200] };
+  const deleted = deleteTestImage(image);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(requests()).toHaveLength(6);
+  await vi.advanceTimersByTimeAsync(5_000);
+  await deleted;
+  expect(requests()).toEqual([
+    `HEAD ${tag}`,
+    `DELETE ${tag}`,
+    `HEAD ${manifest}`,
+    `HEAD ${tag}`,
+    `HEAD ${manifest}`,
+    `HEAD ${tag}`,
+    `HEAD ${manifest}`,
+    `HEAD ${tag}`,
+  ]);
+});
+
+test("deleteTestImage throws when the manifest or the tag is still there 5 minutes after the DELETE", async () => {
+  vi.useFakeTimers();
   answers = {
     [`HEAD ${tag}`]: 200,
     [`DELETE ${tag}`]: 204,
     [`HEAD ${manifest}`]: 404,
   };
-  await expect(deleteTestImage(image)).rejects.toThrow(
-    `HEAD /v2/${repository}/manifests/latest answered 200`,
+  const tagLeft = expect(deleteTestImage(image)).rejects.toThrow(
+    `wasn't deleted after 5 minutes: HEAD /v2/${repository}/manifests/latest answered 200`,
   );
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+  await tagLeft;
+  // A check at the start and one every 5 seconds until the deadline.
+  expect(
+    requests().filter((request) => request === `HEAD ${manifest}`),
+  ).toHaveLength(61);
   answers[`HEAD ${manifest}`] = 200;
-  await expect(deleteTestImage(image)).rejects.toThrow(
-    `HEAD /v2/${repository}/manifests/${digest} answered 200`,
+  answers[`HEAD ${tag}`] = 404;
+  queued = { [`HEAD ${tag}`]: [200] };
+  const manifestLeft = expect(deleteTestImage(image)).rejects.toThrow(
+    `wasn't deleted after 5 minutes: HEAD /v2/${repository}/manifests/${digest} answered 200`,
   );
+  await vi.advanceTimersByTimeAsync(5 * 60_000);
+  await manifestLeft;
 });
 
 test("deleteTestImage refuses a digest that isn't one, a tag that is a digest, and a repository that isn't a test one, without a registry request", async () => {

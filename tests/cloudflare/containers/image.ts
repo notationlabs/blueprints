@@ -236,10 +236,16 @@ export async function manifestStatus(image: TestImage): Promise<number> {
   return response.status;
 }
 
+// How long the registry may take to stop finding an image after the DELETE
+// of its tag, and how often it is asked meanwhile.
+const DELETE_TIMEOUT_MS = 5 * 60_000;
+const DELETE_POLL_MS = 5_000;
+
 /**
  * Deletes an image that `pushTestImage` pushed, and throws unless the registry
- * then has neither its manifest nor its tag. A 404 on the DELETE throws too:
- * it means the registry didn't find the tag, so the image may be left.
+ * stops finding both its manifest and its tag within 5 minutes. A 404 on the
+ * DELETE throws too: it means the registry didn't find the tag, so the image
+ * may be left.
  */
 export async function deleteTestImage(image: TestImage): Promise<void> {
   assertTestRepository(image.repository);
@@ -274,16 +280,29 @@ export async function deleteTestImage(image: TestImage): Promise<void> {
   await registry(credentials, "DELETE", tag, {
     headers: { Accept: MANIFEST_TYPES },
   });
-  for (const reference of [image.digest, image.tag]) {
-    const url = `/v2/${image.repository}/manifests/${reference}`;
-    const check = await registry(credentials, "HEAD", url, {
-      headers: { Accept: MANIFEST_TYPES },
-      allow: [404],
-    });
-    if (check.status !== 404) {
+  // The registry deletes the tag some time after the DELETE answers: a HEAD
+  // of the tag answered 200 for a while before it answered 404. So both are
+  // asked again until both answer 404.
+  const urls = [image.digest, image.tag].map(
+    (reference) => `/v2/${image.repository}/manifests/${reference}`,
+  );
+  const deadline = Date.now() + DELETE_TIMEOUT_MS;
+  for (;;) {
+    const found: string[] = [];
+    for (const url of urls) {
+      const check = await registry(credentials, "HEAD", url, {
+        headers: { Accept: MANIFEST_TYPES },
+        allow: [404],
+      });
+      if (check.status !== 404)
+        found.push(`HEAD ${url} answered ${check.status}`);
+    }
+    if (found.length === 0) return;
+    if (Date.now() >= deadline) {
       throw new Error(
-        `${image.repository}@${image.digest} wasn't deleted: HEAD ${url} answered ${check.status}`,
+        `${image.repository}@${image.digest} wasn't deleted after ${DELETE_TIMEOUT_MS / 60_000} minutes: ${found.join(", ")}`,
       );
     }
+    await new Promise((resolve) => setTimeout(resolve, DELETE_POLL_MS));
   }
 }
