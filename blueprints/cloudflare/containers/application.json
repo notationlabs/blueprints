@@ -1230,6 +1230,46 @@
           "description": "The disk of each instance, when no `instance_type` is set.",
           "type": "object",
           "role": "input",
+          "refuses": [
+            {
+              "input": "any value",
+              "calls": ["POST /accounts/{account_id}/containers/applications"],
+              "error": {
+                "code": "1602",
+                "kind": "invalid input",
+                "message": "{\"error\":\"VALIDATE_INPUT\",\"details\":{details}}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/validation.test.ts",
+                    "name": "a POST with %s is refused with 400 1602 and creates nothing",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              },
+              "when": { "field": "configuration.vcpu", "unset": true }
+            },
+            {
+              "input": "any value",
+              "calls": ["POST /accounts/{account_id}/containers/applications"],
+              "error": {
+                "code": "1602",
+                "kind": "invalid input",
+                "message": "{\"error\":\"VALIDATE_INPUT\",\"details\":{details}}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/validation.test.ts",
+                    "name": "a POST with %s is refused with 400 1602 and creates nothing",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              },
+              "when": { "field": "configuration.memory_mib", "unset": true }
+            }
+          ],
           "createCall": "POST /accounts/{account_id}/containers/applications",
           "changeCall": "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts",
           "readCall": [
@@ -1250,7 +1290,54 @@
             }
           },
           "unlisted": true,
-          "notes": [],
+          "notes": [
+            {
+              "behaviour": "A `disk` without `vcpu` or `memory_mib` makes a custom size, and the API gives the size that is left out its default, 1/16 vCPU or 256 MiB, which a custom size can't have. So the POST refuses it with 400 1602, and the error names the vCPU (`Custom instance types must have 1 vCPU or more.`) or the memory (`Must have at least 3 GiB memory for each of the first 4 vCPUs.`), not the disk. A rollout keeps the sizes that its target leaves out: of an application with the default sizes, a rollout with `disk` alone is refused in the same way and changes nothing; of an application with custom sizes, it is accepted, keeps `vcpu` and `memory_mib`, and applies the disk. A POST or a rollout with `disk` next to `vcpu` and `memory_mib` applies the disk.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/validation.test.ts",
+                    "name": "a POST with %s is refused with 400 1602 and creates nothing",
+                    "verifiedAt": "2026-12-10"
+                  },
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a POST and a rollout with disk next to vcpu and memory_mib apply the disk, and a later rollout with disk alone keeps vcpu and memory_mib and applies the disk",
+                    "verifiedAt": "2026-12-10"
+                  },
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a rollout with disk but without vcpu and memory_mib, of an application with the default sizes, is refused with 400 1602 and changes nothing",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "A rollout accepts `disk` next to `instance_type`, which the POST refuses, and ignores the disk: the application and the rollout's `target_configuration` get the type's disk.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a rollout with disk next to instance_type is accepted and ignores the disk: the application gets the type's disk",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "A PATCH accepts `configuration.disk`, which the API model doesn't list for it, and ignores it: the application keeps its disk and version.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a PATCH with configuration.disk is accepted and ignores it",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            }
+          ],
           "fields": [
             {
               "name": "size_mb",

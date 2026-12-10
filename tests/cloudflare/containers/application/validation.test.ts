@@ -121,6 +121,27 @@ test.each<[string, (b: Record<string, any>) => void, string]>([
     (b) => Object.assign(b.configuration, { vcpu: 1, memory_mib: 1024 }),
     "Must have at least 3 GiB memory for each of the first 4 vCPUs.",
   ],
+  // Without vcpu or memory_mib, a disk makes a custom size with the default
+  // 1/16 vCPU and 256 MiB.
+  [
+    "disk without vcpu and memory_mib",
+    (b) => Object.assign(b.configuration, { disk: { size_mb: 4000 } }),
+    '"vcpu":"Custom instance types must have 1 vCPU or more. For under 1 vCPU, use the pre-set instance types."',
+  ],
+  [
+    "disk and memory_mib without vcpu",
+    (b) =>
+      Object.assign(b.configuration, {
+        memory_mib: 3072,
+        disk: { size_mb: 4000 },
+      }),
+    '"vcpu":"Custom instance types must have 1 vCPU or more. For under 1 vCPU, use the pre-set instance types."',
+  ],
+  [
+    "disk and vcpu without memory_mib",
+    (b) => Object.assign(b.configuration, { vcpu: 1, disk: { size_mb: 4000 } }),
+    "Must have at least 3 GiB memory for each of the first 4 vCPUs.",
+  ],
   [
     "a disk below 512 MB",
     (b) =>
