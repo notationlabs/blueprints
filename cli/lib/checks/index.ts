@@ -7,6 +7,7 @@ import { errorsAreMatchable } from "./errors.ts";
 import {
   conditionalFieldsAreNotRequired,
   readCallsMap,
+  readOnlyValuesAreValues,
   requiredCallsSend,
   uniqueByFieldsExist,
 } from "./fields.ts";
@@ -52,6 +53,7 @@ const CHECKS: Check[] = [
   uniqueByFieldsExist,
   readCallsMap,
   conditionalFieldsAreNotRequired,
+  readOnlyValuesAreValues,
   afterNamesSteps,
   stepsAreOrdered,
   notePathsExist,

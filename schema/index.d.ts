@@ -241,6 +241,16 @@ export interface Field {
    */
   values?: [string, ...string[]];
   /**
+   * Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.
+   */
+  readOnlyValues?: {
+    /**
+     * Values in the field's `values` that requests can't send.
+     */
+    values: [string, ...string[]];
+    proof?: Proof;
+  };
+  /**
    * Validation rules on the value, such as length, pattern, range, or item count.
    */
   constraint?: string;

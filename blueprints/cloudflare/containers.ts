@@ -449,7 +449,7 @@ export type CreateApplicationRolloutOutput = {
 export type CreateImageRegistryInput = {
   account_id: string;
   domain: string;
-  kind: imageRegistry.ImageRegistryKind;
+  kind: Exclude<imageRegistry.ImageRegistryKind, "default">;
   auth: {
     public_credential: string;
     private_credential: { store_id: string; secret_name: string };

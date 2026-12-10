@@ -162,6 +162,13 @@ export function readMayOmit(field: Field, nested: boolean) {
   );
 }
 
+// The values of `field` that a value of its type can be in `mode`. A request
+// can't send the field's read-only values.
+const sendable = (field: Field, mode: Mode) =>
+  mode.kind === "request"
+    ? field.values!.filter((v) => !field.readOnlyValues?.values.includes(v))
+    : field.values!;
+
 // Whether the type of `field` takes `value`, a JSON value. A list or an
 // object is taken to fit, because its entries or members have their own types.
 function takes(field: Field, value: unknown, mode: Mode): boolean {
@@ -170,7 +177,7 @@ function takes(field: Field, value: unknown, mode: Mode): boolean {
   const type = field.type;
   if (type === "json") return true;
   const listed = (literal: string) =>
-    !hasValueType(field) || field.values!.includes(literal);
+    !hasValueType(field) || sendable(field, mode).includes(literal);
   if (typeof value === "string") {
     const isString =
       type === "string" ||
@@ -181,7 +188,8 @@ function takes(field: Field, value: unknown, mode: Mode): boolean {
   if (typeof value === "number") {
     return (
       NUMBERS.has(type) &&
-      (!hasValueType(field) || field.values!.some((v) => Number(v) === value))
+      (!hasValueType(field) ||
+        sendable(field, mode).some((v) => Number(v) === value))
     );
   }
   return type === "boolean";
@@ -271,7 +279,12 @@ function typeOf(
       ? `Array<${inner}>`
       : `Record<string, ${inner}>`;
   }
-  if (field && hasValueType(field)) return values.get(path)!.name;
+  if (field && hasValueType(field)) {
+    const { name } = values.get(path)!;
+    if (mode.kind !== "request" || !field.readOnlyValues) return name;
+    const readOnly = field.readOnlyValues.values.map((v) => JSON.stringify(v));
+    return `Exclude<${name}, ${readOnly.join(" | ")}>`;
+  }
   if (type === "object") {
     if (!field?.fields) return "Record<string, unknown>";
     const entries = entryType(field.type) ? "[]" : "";

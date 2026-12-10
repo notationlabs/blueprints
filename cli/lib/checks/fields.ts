@@ -83,3 +83,23 @@ export const conditionalFieldsAreNotRequired: Check = ({ fields }) =>
         `nested field ${path} has required and ${conditions.join(" and ")}, so the client requires it on each call that required names. Give a nested field that the provider requires only under a condition requiredWhen and no required.`,
       ];
     });
+
+// The client generator leaves a field's read-only values out of the type of
+// its values in requests, so they are values of an enum field's `values`.
+export const readOnlyValuesAreValues: Check = ({ fields }) =>
+  fields.flatMap(({ path, field }) => {
+    if (!field.readOnlyValues) return [];
+    if (!/(^|<\s*|,\s*)enum(\s*>)*$/.test(field.type)) {
+      return [
+        `field ${path} has readOnlyValues, and its type ${field.type} isn't an enum or a list or map of one`,
+      ];
+    }
+    const missing = field.readOnlyValues.values.filter(
+      (value) => !field.values?.includes(value),
+    );
+    return missing.length === 0
+      ? []
+      : [
+          `field ${path}.readOnlyValues names values that aren't in its values: ${missing.join(", ")}`,
+        ];
+  });

@@ -420,6 +420,17 @@ const field = withRules(
         .optional();
     },
     values: someStrings.describe("Allowed values for the field.").optional(),
+    readOnlyValues: z
+      .strictObject({
+        values: someStrings.describe(
+          "Values in the field's `values` that requests can't send.",
+        ),
+        proof: proof.optional(),
+      })
+      .describe(
+        "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.",
+      )
+      .optional(),
     constraint: z
       .string()
       .describe(
