@@ -36,6 +36,20 @@ test.each<[string, string, Record<string, unknown>, string]>([
     { kind: "GAR" },
     '"kind":"expected ECR, but received GAR"',
   ],
+  // The list gives `default` for registry.cloudflare.com, which the tests
+  // may not configure. The POST refuses `default` as a kind on any domain.
+  [
+    "the kind default on an ECR domain",
+    ecrDomain("ap-south-1"),
+    { kind: "default" },
+    '"kind":"invalid option: expected one of \\"ECR\\"|\\"DockerHub\\"|\\"GAR\\""',
+  ],
+  [
+    "the kind default on a domain that isn't a supported registry",
+    "registry.cloudflare.invalid",
+    { kind: "default" },
+    '"kind":"invalid option: expected one of \\"ECR\\"|\\"DockerHub\\"|\\"GAR\\""',
+  ],
   [
     "a domain that isn't a supported registry",
     "bp.invalid",

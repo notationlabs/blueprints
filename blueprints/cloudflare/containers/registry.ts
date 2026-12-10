@@ -1,7 +1,7 @@
 // Generated from registry.json by `pok generate`. Do not edit.
 
 /** The values that each field accepts, by the field's path. */
-export const values = { kind: ["ECR", "DockerHub", "GAR"] } as const;
+export const values = { kind: ["ECR", "DockerHub", "GAR", "default"] } as const;
 
 /** The values of `kind`. */
 export type ImageRegistryKind = (typeof values.kind)[number];
