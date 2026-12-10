@@ -74,6 +74,7 @@ export type Integration = {
   PayloadFormatVersion?: IntegrationPayloadFormatVersion;
   RequestParameters?: Record<string, string>;
   RequestTemplates?: Record<string, string>;
+  ResponseParameters?: Record<string, Record<string, string>>;
   TemplateSelectionExpression?: string;
   TimeoutInMillis?: number;
   TlsConfig?: { ServerNameToVerify?: string };

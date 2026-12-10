@@ -859,6 +859,26 @@ const errors = {
       code: "BadRequestException",
       status: 400,
       message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Invalid Response Actioned Parameter destination specified: {key}]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message: "Response parameters are only supported for HTTP APIs.",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
         "Currently, transformation templates are not supported for APIs with a protocol type of HTTP. Therefore, this applies to the associated TemplateSelectionExpression as well.",
     },
     {
@@ -1010,6 +1030,26 @@ const errors = {
       status: 400,
       message:
         "Currently, transformation templates are not supported for APIs with a protocol type of HTTP",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Invalid Response Actioned Parameter destination specified: {key}]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message: "Response parameters are only supported for HTTP APIs.",
     },
     {
       kind: "invalid input",
