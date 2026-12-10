@@ -314,7 +314,7 @@ export interface Field {
   /**
    * Condition under which the provider requires this field.
    */
-  requiredWhen?: Condition;
+  requiredWhen?: RequiredCondition;
   /**
    * Combinations of entry fields that must be unique across the list.
    */
@@ -440,6 +440,37 @@ export interface Field {
    * Other behaviours of the field.
    */
   notes: Note[];
+}
+
+/**
+ * A condition on the value of another field under which the provider requires this field.
+ */
+export interface RequiredCondition {
+  /**
+   * Field this condition tests.
+   */
+  field: FieldPath;
+  /**
+   * Matches when the field has one of these values.
+   */
+  is?: string[];
+  /**
+   * Matches when the field has none of these values.
+   */
+  not?: string[];
+  /**
+   * Matches when the field is set.
+   */
+  set?: true;
+  /**
+   * Matches when the field is unset.
+   */
+  unset?: true;
+  proof?: Proof;
+  /**
+   * Error returned when the field is omitted.
+   */
+  error?: ErrorRef;
 }
 
 /**

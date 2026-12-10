@@ -277,32 +277,52 @@ const error = z
       "An error the provider can return. One entry per code and kind.",
   });
 
+// A `requiredWhen` is a condition with the error of a request that leaves the
+// field out. The other conditions don't refuse a request, so they have no
+// error.
+const conditionShape = {
+  field: fieldPath.describe("Field this condition tests."),
+  is: strings
+    .describe("Matches when the field has one of these values.")
+    .optional(),
+  not: strings
+    .describe("Matches when the field has none of these values.")
+    .optional(),
+  set: z.literal(true).describe("Matches when the field is set.").optional(),
+  unset: z
+    .literal(true)
+    .describe("Matches when the field is unset.")
+    .optional(),
+  proof: proof.optional(),
+};
+
+const oneConditionKey = oneOfKeys(
+  "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
+  ["is", "not", "set", "unset"],
+);
+
 const condition = withRules(
-  z.strictObject({
-    field: fieldPath.describe("Field this condition tests."),
-    is: strings
-      .describe("Matches when the field has one of these values.")
-      .optional(),
-    not: strings
-      .describe("Matches when the field has none of these values.")
-      .optional(),
-    set: z.literal(true).describe("Matches when the field is set.").optional(),
-    unset: z
-      .literal(true)
-      .describe("Matches when the field is unset.")
-      .optional(),
-    proof: proof.optional(),
-  }),
+  z.strictObject(conditionShape),
   {
     id: "condition",
     description: "A condition on the value of another field.",
   },
-  [
-    oneOfKeys(
-      "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
-      ["is", "not", "set", "unset"],
-    ),
-  ],
+  [oneConditionKey],
+);
+
+const requiredCondition = withRules(
+  z.strictObject({
+    ...conditionShape,
+    error: errorRef
+      .describe("Error returned when the field is omitted.")
+      .optional(),
+  }),
+  {
+    id: "requiredCondition",
+    description:
+      "A condition on the value of another field under which the provider requires this field.",
+  },
+  [oneConditionKey],
 );
 
 const refusal = withRules(
@@ -417,7 +437,7 @@ const field = withRules(
         "Calls that reject requests missing this field, whether to write the field or identify the resource. Unlisted calls treat the field as optional.",
       )
       .optional(),
-    requiredWhen: condition
+    requiredWhen: requiredCondition
       .describe("Condition under which the provider requires this field.")
       .optional(),
     uniqueBy: nonEmpty(

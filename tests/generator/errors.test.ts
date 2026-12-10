@@ -1,5 +1,9 @@
+import fs from "node:fs";
 import { expect, test } from "vitest";
+import type { Blueprint } from "../../schema/index.d.ts";
 import { uniqueErrors } from "../../cli/lib/checks/duplicates.ts";
+import { referencesResolve } from "../../cli/lib/checks/references.ts";
+import { schemaErrors } from "../../cli/lib/checks/schema.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { callErrors } from "../../cli/lib/queries/errors.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
@@ -371,4 +375,64 @@ test("two entries with the same code and kind are reported once", () => {
       [],
     ),
   ).toEqual(['error 2 has more than one entry of the kind "retry"']);
+});
+
+test("a requiredWhen error applies to the calls that set the field, or to those that set the field it is inside", () => {
+  const ref = (message: string) =>
+    ({ code: "1", kind: "invalid input", message }) as const;
+  const when = { field: "f1[].kind", is: ["a"] };
+  const b = fixture([
+    { requiredWhen: { ...when, error: ref("top") }, changeCall: undefined },
+    {
+      type: "list<object>",
+      createCall: undefined,
+      fields: [
+        field("kind"),
+        field("name", { requiredWhen: { ...when, error: ref("nested") } }),
+      ],
+    },
+  ]);
+  expect(messages(b, CREATE)).toEqual(["top", invalid.message]);
+  expect(messages(b, UPDATE)).toEqual(["nested", invalid.message]);
+  expect(messages(b, GET)).toEqual([invalid.message]);
+});
+
+test("a requiredWhen error must name an entry in errors", () => {
+  const checked = (code: string) => {
+    const b = fixture([
+      { type: "object", fields: [field("kind")] },
+      {
+        requiredWhen: {
+          field: "f0.kind",
+          is: ["a"],
+          error: { code, kind: "invalid input" },
+        },
+      },
+    ]);
+    b.identity.key = "f0";
+    const subject = toSubject(file(b));
+    return referencesResolve(subject, [subject]);
+  };
+  expect(checked("1")).toEqual([]);
+  expect(checked("2")).toEqual([
+    "field f1.requiredWhen.error references unknown error: 2 invalid input",
+  ]);
+});
+
+test("the schema takes an error on requiredWhen, and not on acceptedWhen", () => {
+  const withCondition = (key: "requiredWhen" | "acceptedWhen") => {
+    const json = JSON.parse(
+      fs.readFileSync("blueprints/cloudflare/r2/bucket.json", "utf8"),
+    ) as Blueprint;
+    json.fields[0]![key] = {
+      field: json.fields[1]!.name,
+      set: true,
+      error: { code: "1", kind: "invalid input" },
+    };
+    return json;
+  };
+  expect(schemaErrors(withCondition("requiredWhen"))).toEqual([]);
+  expect(schemaErrors(withCondition("acceptedWhen"))).toEqual([
+    expect.stringMatching(/^fields\[0\]\.acceptedWhen: Unrecognized key/),
+  ]);
 });

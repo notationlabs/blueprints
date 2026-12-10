@@ -186,6 +186,13 @@ const errors = {
       kind: "invalid input",
       code: "10021",
       status: 400,
+      message: "key binding {name} must have key_base64 or key_jwk",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "10021",
+      status: 400,
       message:
         "json: cannot unmarshal string into Go struct field SecretKeyBinding.key_jwk of type map[string]interface {}",
       callMayHaveApplied: false,
@@ -780,32 +787,32 @@ export type CreateVersionInput = {
       params?: Array<{ name?: string }>;
       worker?: { entrypoint?: string; environment?: string; service?: string };
     };
-    class_name: string;
+    class_name?: string;
     dispatch_namespace?: string;
     environment?: string;
-    namespace_id: string;
+    namespace_id?: string;
     script_name?: string;
     old_name?: string;
     version_id?: string;
     certificate_id?: string;
-    text: string;
+    text?: string;
     json?: unknown;
     pipeline?: string;
     stream?: string;
     queue_name?: string;
     simple?: { limit?: number; mitigation_timeout?: number; period?: number };
-    bucket_name: string;
+    bucket_name?: string;
     jurisdiction?: version.VersionBindingsJurisdiction;
     allowed_destination_addresses?: Array<string>;
     allowed_sender_addresses?: Array<string>;
     destination_address?: string;
     entrypoint?: string;
-    service: string;
+    service?: string;
     index_name?: string;
-    secret_name: string;
-    store_id: string;
+    secret_name?: string;
+    store_id?: string;
     app_id?: string;
-    algorithm: unknown;
+    algorithm?: unknown;
     format?: version.VersionBindingsFormat;
     key_base64?: string;
     key_jwk?: unknown;
