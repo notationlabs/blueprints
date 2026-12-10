@@ -35,7 +35,7 @@ async function settings(url: string) {
 }
 
 // The update's readLag is 0 seconds, so each read follows its call at once.
-test("from high throughput, SetQueueAttributes accepts DeduplicationScope queue with FifoThroughputLimit perQueue in one call, FifoThroughputLimit perQueue alone, and then DeduplicationScope queue alone, and refuses DeduplicationScope queue alone while the limit is perMessageGroupId", async () => {
+test("from high throughput, SetQueueAttributes accepts DeduplicationScope queue with FifoThroughputLimit perQueue in one call, FifoThroughputLimit perQueue alone, and then DeduplicationScope queue alone, and refuses DeduplicationScope queue alone or with FifoThroughputLimit perMessageGroupId", async () => {
   // Both in one call.
   const together = await createHighThroughput("reset-both");
   await sqs.setQueueAttributes({
@@ -76,6 +76,18 @@ test("from high throughput, SetQueueAttributes accepts DeduplicationScope queue 
     }),
   );
   expectError(error, AwsInvalidInputError, perMessageGroupNeedsScope);
+  expect(await settings(scopeFirst)).toEqual(highThroughput);
+  // So is the scope sent with the limit at perMessageGroupId.
+  const withLimit = await failure(
+    sqs.setQueueAttributes({
+      QueueUrl: scopeFirst,
+      Attributes: {
+        DeduplicationScope: "queue",
+        FifoThroughputLimit: "perMessageGroupId",
+      },
+    }),
+  );
+  expectError(withLimit, AwsInvalidInputError, perMessageGroupNeedsScope);
   expect(await settings(scopeFirst)).toEqual(highThroughput);
   // The limit alone is then accepted, and the scope after it.
   await sqs.setQueueAttributes({
