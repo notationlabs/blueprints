@@ -629,6 +629,28 @@ export interface Unmapped {
    * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
    */
   commaSeparated?: true;
+  /**
+   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
+   */
+  template?: [Template, ...Template[]];
+}
+
+/**
+ * A form of a value that a call is sent, built from fields.
+ */
+export interface Template {
+  /**
+   * The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.
+   */
+  value: string;
+  /**
+   * The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.
+   */
+  resource?: string;
+  /**
+   * Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.
+   */
+  function: string;
 }
 
 /**
@@ -697,6 +719,10 @@ export interface AnswerUnmapped {
    * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
    */
   commaSeparated?: true;
+  /**
+   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
+   */
+  template?: [Template, ...Template[]];
   /**
    * The value is a secret. Only used on calls in `otherCalls`.
    */

@@ -8,6 +8,7 @@ import { type AwsSdk, awsSdk } from "../files/packages.ts";
 import { serviceIdOf } from "../files/services.ts";
 import { isRestCall, operationKey } from "../queries/calls.ts";
 import { callErrors } from "../queries/errors.ts";
+import { placeholderType, templateFunctions } from "../queries/templates.ts";
 import {
   answerOf,
   conditionalMembers,
@@ -109,6 +110,46 @@ function blueprintSource({ filePath, blueprint }: BlueprintFile) {
     `/** The ${blueprint.title}, with the fields of all of its calls. */\nexport type ${blueprint.name} = ${resourceType(blueprint, values)};`,
   ].filter((s) => s !== "");
   return formatAs(target, sections.join("\n\n"));
+}
+
+// The text of a template literal that is `text`.
+const literalText = (text: string) =>
+  text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+
+// The function that builds each template of the service's calls, such as
+// `apiArn({ region, ApiId })`.
+function templatesSource(files: BlueprintFile[]) {
+  const functions = templateFunctions(files.map((f) => f.blueprint));
+  return [...functions.values()]
+    .map(({ function: name, value, of, owner, calls, path: sent }) => {
+      const resource = of ?? owner;
+      const names = [...value.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]!);
+      const members = [...new Set(names)].map(
+        (n) => `${key(n)}: ${placeholderType(resource, n)};`,
+      );
+      const body = value
+        .split(/\{[^{}]+\}/)
+        .map(literalText)
+        .reduce(
+          (text, part, i) =>
+            i === 0
+              ? part
+              : `${text}\${${member("values", names[i - 1]!)}}${part}`,
+          "",
+        );
+      const takes = calls.join(", ").replace(/, ([^,]+)$/, " and $1");
+      return [
+        `/**`,
+        ` * Builds the \`${sent}\` of the ${resource.title},`,
+        ` * which ${takes} take${calls.length === 1 ? "s" : ""}:`,
+        ` * \`${value.replaceAll("*/", "*\\/")}\`.`,
+        ` */`,
+        `export function ${name}(values: { ${members.join(" ")} }): string {`,
+        `  return \`${body}\`;`,
+        `}`,
+      ].join("\n");
+    })
+    .join("\n\n");
 }
 
 /** A provider whose services have generated clients. */
@@ -444,6 +485,7 @@ async function serviceSource(
     ].join("\n"),
     "type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];",
     written.flatMap((w) => w.types).join("\n\n"),
+    templatesSource(files),
     sdk ? `const method = serviceMethod(${JSON.stringify(service)});` : "",
     classSource(
       name,

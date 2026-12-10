@@ -16,6 +16,7 @@ import {
   omittedWhenIsInReturns,
   pathParamsAreSent,
   requiredIsInSends,
+  templatesFit,
   unmappedMembersFit,
 } from "./functions.ts";
 import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
@@ -58,6 +59,7 @@ const CHECKS: Check[] = [
   requiredIsInSends,
   unmappedMembersFit,
   containerAgreesWithMembers,
+  templatesFit,
 ];
 
 /**
