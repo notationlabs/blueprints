@@ -331,7 +331,6 @@ const errors = {
       message: "EventBus can't be deleted since it has rules.",
       callMayHaveApplied: false,
     },
-    { kind: "refused" },
     { kind: "retry", code: "ConcurrentModificationException" },
     { kind: "invalid input", code: "ValidationException", status: 400 },
     {
