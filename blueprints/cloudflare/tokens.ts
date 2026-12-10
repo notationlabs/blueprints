@@ -173,6 +173,14 @@ const errors = {
       kind: "invalid input",
       code: "1001",
       status: 400,
+      message:
+        'Should specify either "permissions" or "permission_groups" in a policy',
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "1001",
+      status: 400,
       message: 'Permission group "{id}" not found',
       callMayHaveApplied: false,
     },
@@ -316,9 +324,9 @@ export type CreateAccountTokenOutput = {
   value: string;
   policies: Array<{
     id: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    resources?: Record<string, unknown>;
-    permission_groups?: Array<{ id?: string; name: string }>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    resources: Record<string, unknown>;
+    permission_groups: Array<{ id: string; name: string }>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   token_prefix: string;
@@ -341,9 +349,9 @@ export type GetAccountTokenOutput = {
   expires_on?: string;
   policies: Array<{
     id: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    resources?: Record<string, unknown>;
-    permission_groups?: Array<{ id?: string; name: string }>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    resources: Record<string, unknown>;
+    permission_groups: Array<{ id: string; name: string }>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   token_prefix: string;
@@ -375,9 +383,9 @@ export type ListAccountTokensOutput = {
     expires_on?: string;
     policies: Array<{
       id: string;
-      effect?: accountToken.AccountTokenPoliciesEffect;
-      resources?: Record<string, unknown>;
-      permission_groups?: Array<{ id?: string; name: string }>;
+      effect: accountToken.AccountTokenPoliciesEffect;
+      resources: Record<string, unknown>;
+      permission_groups: Array<{ id: string; name: string }>;
     }>;
     condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
     token_prefix: string;
@@ -402,9 +410,9 @@ export type UpdateAccountTokenInput = {
   name?: string;
   policies?: Array<{
     id?: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    permission_groups?: Array<{ id?: string }>;
-    resources?: Record<string, unknown>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    permission_groups: Array<{ id: string }>;
+    resources: Record<string, unknown>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   expires_on?: string | null;
@@ -424,9 +432,9 @@ export type UpdateAccountTokenOutput = {
   expires_on?: string;
   policies: Array<{
     id: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    resources?: Record<string, unknown>;
-    permission_groups?: Array<{ id?: string; name: string }>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    resources: Record<string, unknown>;
+    permission_groups: Array<{ id: string; name: string }>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   token_prefix: string;
