@@ -66,13 +66,15 @@ export const requiredWhenIsAccepted: Check = ({ fields }) => {
 // The client generator gives a request's object variants on its
 // discriminant only when the call requires the discriminant, and otherwise
 // types the object as one object whose conditional fields are all optional.
-// A warning, because a call can leave the discriminant out.
+// A warning, because a call can leave the discriminant out. A discriminant
+// with a `default` is left out of the warning: a call that leaves it out gets
+// the default, so the one type is correct.
 export const discriminantsAreRequired: Check = ({ blueprint, fields }) =>
   fields.flatMap(({ path, field }) => {
     if (!field.fields) return [];
     const entries = /^(list|map)</.test(field.type) ? "[]" : "";
     const discriminant = discriminantOf(field.fields, `${path}${entries}.`);
-    if (!discriminant) return [];
+    if (!discriminant || discriminant.default) return [];
     return blueprint.calls
       .filter(
         (call) =>

@@ -198,3 +198,8 @@ test("a call that sends an object without requiring its discriminant is warned a
     `call ${PUT} sends bindings and doesn't require its discriminant bindings[].type, so the client types the object as one type, without variants`,
   ]);
 });
+
+test("a call that leaves out a discriminant with a default isn't warned about", () => {
+  const defaulted = bindings({ default: { value: "ai" } });
+  expect(checked([defaulted], discriminantsAreRequired)).toEqual([]);
+});
