@@ -287,7 +287,12 @@ export type Function = {
   };
   KMSKeyArn?: string;
   TracingConfig?: { Mode?: FunctionTracingConfigMode };
-  Layers?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
+    CodeSize?: number;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
+  }>;
   FileSystemConfigs?: Array<{
     Arn?: string;
     LocalMountPath?: string;

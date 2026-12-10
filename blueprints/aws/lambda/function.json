@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/lambda/function",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "provider": "AWS",
   "service": "Lambda",
   "name": "Function",
@@ -2027,8 +2027,8 @@
     },
     {
       "name": "Layers",
-      "description": "The function's layers.",
-      "type": "list<string>",
+      "description": "The function's layers. A request sends each layer as its version's ARN, and a read answers each as an object with the ARN.",
+      "type": "list<object>",
       "constraint": "0 to 5 layer version ARNs, at most one version of each layer.",
       "role": "input",
       "createCall": "CreateFunction",
@@ -2043,7 +2043,7 @@
       ],
       "notes": [
         {
-          "behaviour": "The read returns each layer as an object with `Arn` and `CodeSize`, and with `SigningProfileVersionArn` and `SigningJobArn` for a signed layer. `Arn` is the value that the request sent. After `Layers: []` the read leaves `Layers` out.",
+          "behaviour": "CreateFunction and UpdateFunctionConfiguration send `Layers` as a list of layer version ARNs, and the reads answer each layer as an object whose `Arn` is the ARN that the request sent. After `Layers: []` the read leaves `Layers` out.",
           "proof": {
             "tests": [
               {
@@ -2055,40 +2055,6 @@
           }
         }
       ],
-      "references": {
-        "resource": "aws/lambda/layer-version",
-        "field": "LayerVersionArn",
-        "whenMissing": {
-          "result": "refused",
-          "calls": ["CreateFunction"],
-          "error": {
-            "code": "InvalidParameterValueException",
-            "kind": "invalid input",
-            "message": "Layer version {LayerVersionArn} does not exist."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/function/layers.test.ts",
-                "name": "CreateFunction refuses a layer version that doesn't exist with InvalidParameterValueException (400) 'Layer version <arn> does not exist.'",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
-        },
-        "whenDeleted": {
-          "behaviour": "A layer version that a function uses can be deleted. The function keeps the version's ARN in `Layers` and still runs.",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/function/layers.test.ts",
-                "name": "deleting a layer version that a function uses is allowed, and the function keeps the version and still runs",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
-        }
-      },
       "refuses": [
         {
           "input": "more than 5 layer versions",
@@ -2156,7 +2122,131 @@
             }
           ]
         }
-      }
+      },
+      "fields": [
+        {
+          "name": "Arn",
+          "description": "The Amazon Resource Name (ARN) of the layer version.",
+          "type": "string",
+          "role": "input",
+          "createCall": "CreateFunction",
+          "changeCall": "UpdateFunctionConfiguration",
+          "readCall": [
+            "GetFunction",
+            "GetFunctionConfiguration",
+            "CreateFunction",
+            "UpdateFunctionConfiguration",
+            "UpdateFunctionCode",
+            "ListFunctions"
+          ],
+          "references": {
+            "resource": "aws/lambda/layer-version",
+            "field": "LayerVersionArn",
+            "whenMissing": {
+              "result": "refused",
+              "calls": ["CreateFunction"],
+              "error": {
+                "code": "InvalidParameterValueException",
+                "kind": "invalid input",
+                "message": "Layer version {LayerVersionArn} does not exist."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/lambda/function/layers.test.ts",
+                    "name": "CreateFunction refuses a layer version that doesn't exist with InvalidParameterValueException (400) 'Layer version <arn> does not exist.'",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            },
+            "whenDeleted": {
+              "behaviour": "A layer version that a function uses can be deleted. The function keeps the version's ARN in `Layers` and still runs.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/lambda/function/layers.test.ts",
+                    "name": "deleting a layer version that a function uses is allowed, and the function keeps the version and still runs",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          },
+          "notes": []
+        },
+        {
+          "name": "CodeSize",
+          "description": "The size of the layer archive in bytes.",
+          "type": "long",
+          "role": "output",
+          "readCall": [
+            "GetFunction",
+            "GetFunctionConfiguration",
+            "CreateFunction",
+            "UpdateFunctionConfiguration",
+            "UpdateFunctionCode",
+            "ListFunctions"
+          ],
+          "notes": []
+        },
+        {
+          "name": "SigningProfileVersionArn",
+          "description": "The Amazon Resource Name (ARN) for a signing profile version.",
+          "type": "string",
+          "role": "output",
+          "readCall": [
+            "GetFunction",
+            "GetFunctionConfiguration",
+            "CreateFunction",
+            "UpdateFunctionConfiguration",
+            "UpdateFunctionCode",
+            "ListFunctions"
+          ],
+          "default": {
+            "omitted": true,
+            "note": "For a layer that isn't signed.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/lambda/function/layers.test.ts",
+                  "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "notes": []
+        },
+        {
+          "name": "SigningJobArn",
+          "description": "The Amazon Resource Name (ARN) of a signing job.",
+          "type": "string",
+          "role": "output",
+          "readCall": [
+            "GetFunction",
+            "GetFunctionConfiguration",
+            "CreateFunction",
+            "UpdateFunctionConfiguration",
+            "UpdateFunctionCode",
+            "ListFunctions"
+          ],
+          "default": {
+            "omitted": true,
+            "note": "For a layer that isn't signed.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/lambda/function/layers.test.ts",
+                  "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "notes": []
+        }
+      ]
     },
     {
       "name": "FileSystemConfigs",
@@ -4144,7 +4234,20 @@
               "blockedBy": "would-take-shared-capacity",
               "reason": "The test would have to reserve some of the account's executions, which the account's other workloads share."
             }
-          ]
+          ],
+          "default": {
+            "omitted": true,
+            "note": "GetFunctionConcurrency answers without ReservedConcurrentExecutions, and GetFunction without Concurrency, until a reservation is put.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/lambda/function/concurrency.test.ts",
+                  "name": "a new function has no reserved concurrency: GetFunctionConcurrency answers with no ReservedConcurrentExecutions, GetFunction with no Concurrency, and DeleteFunctionConcurrency of it succeeds",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -4965,8 +5068,8 @@
           "field": "Tags"
         },
         {
-          "path": "Layers",
-          "field": "Layers"
+          "path": "Layers[]",
+          "field": "Layers[].Arn"
         },
         {
           "path": "FileSystemConfigs",
@@ -5095,20 +5198,8 @@
           "field": "RevisionId"
         },
         {
-          "path": "Layers[].Arn",
+          "path": "Layers",
           "field": "Layers"
-        },
-        {
-          "path": "Layers[].CodeSize",
-          "type": "long"
-        },
-        {
-          "path": "Layers[].SigningProfileVersionArn",
-          "type": "string"
-        },
-        {
-          "path": "Layers[].SigningJobArn",
-          "type": "string"
         },
         {
           "path": "State",
@@ -5157,7 +5248,8 @@
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
-          "text": "The error that Lambda met when it read the image's configuration."
+          "text": "The error that Lambda met when it read the image's configuration.",
+          "omittedWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "ImageConfigResponse.Error.ErrorCode",
@@ -5350,20 +5442,8 @@
           "field": "RevisionId"
         },
         {
-          "path": "Configuration.Layers[].Arn",
+          "path": "Configuration.Layers",
           "field": "Layers"
-        },
-        {
-          "path": "Configuration.Layers[].CodeSize",
-          "type": "long"
-        },
-        {
-          "path": "Configuration.Layers[].SigningProfileVersionArn",
-          "type": "string"
-        },
-        {
-          "path": "Configuration.Layers[].SigningJobArn",
-          "type": "string"
         },
         {
           "path": "Configuration.State",
@@ -5412,7 +5492,8 @@
         {
           "path": "Configuration.ImageConfigResponse.Error",
           "type": "object",
-          "text": "The error that Lambda met when it read the image's configuration."
+          "text": "The error that Lambda met when it read the image's configuration.",
+          "omittedWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "Configuration.ImageConfigResponse.Error.ErrorCode",
@@ -5501,7 +5582,8 @@
         {
           "path": "TagsError",
           "type": "object",
-          "text": "The error that Lambda met when it read the tags."
+          "text": "The error that Lambda met when it read the tags.",
+          "omittedWhen": "Lambda met no error when it read the function's tags."
         },
         {
           "path": "TagsError.ErrorCode",
@@ -5512,8 +5594,8 @@
           "type": "string"
         },
         {
-          "path": "Concurrency.ReservedConcurrentExecutions",
-          "field": "Concurrency.ReservedConcurrentExecutions"
+          "path": "Concurrency",
+          "field": "Concurrency"
         }
       ],
       "permission": "lambda:GetFunction",
@@ -5659,20 +5741,8 @@
           "field": "RevisionId"
         },
         {
-          "path": "Layers[].Arn",
+          "path": "Layers",
           "field": "Layers"
-        },
-        {
-          "path": "Layers[].CodeSize",
-          "type": "long"
-        },
-        {
-          "path": "Layers[].SigningProfileVersionArn",
-          "type": "string"
-        },
-        {
-          "path": "Layers[].SigningJobArn",
-          "type": "string"
         },
         {
           "path": "State",
@@ -5721,7 +5791,8 @@
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
-          "text": "The error that Lambda met when it read the image's configuration."
+          "text": "The error that Lambda met when it read the image's configuration.",
+          "omittedWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "ImageConfigResponse.Error.ErrorCode",
@@ -5865,8 +5936,8 @@
           "field": "RevisionId"
         },
         {
-          "path": "Layers",
-          "field": "Layers"
+          "path": "Layers[]",
+          "field": "Layers[].Arn"
         },
         {
           "path": "FileSystemConfigs",
@@ -5983,20 +6054,8 @@
           "field": "RevisionId"
         },
         {
-          "path": "Layers[].Arn",
+          "path": "Layers",
           "field": "Layers"
-        },
-        {
-          "path": "Layers[].CodeSize",
-          "type": "long"
-        },
-        {
-          "path": "Layers[].SigningProfileVersionArn",
-          "type": "string"
-        },
-        {
-          "path": "Layers[].SigningJobArn",
-          "type": "string"
         },
         {
           "path": "State",
@@ -6045,7 +6104,8 @@
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
-          "text": "The error that Lambda met when it read the image's configuration."
+          "text": "The error that Lambda met when it read the image's configuration.",
+          "omittedWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "ImageConfigResponse.Error.ErrorCode",
@@ -6287,20 +6347,8 @@
           "field": "RevisionId"
         },
         {
-          "path": "Layers[].Arn",
+          "path": "Layers",
           "field": "Layers"
-        },
-        {
-          "path": "Layers[].CodeSize",
-          "type": "long"
-        },
-        {
-          "path": "Layers[].SigningProfileVersionArn",
-          "type": "string"
-        },
-        {
-          "path": "Layers[].SigningJobArn",
-          "type": "string"
         },
         {
           "path": "State",
@@ -6349,7 +6397,8 @@
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
-          "text": "The error that Lambda met when it read the image's configuration."
+          "text": "The error that Lambda met when it read the image's configuration.",
+          "omittedWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "ImageConfigResponse.Error.ErrorCode",
@@ -6601,20 +6650,8 @@
           "field": "RevisionId"
         },
         {
-          "path": "Functions[].Layers[].Arn",
+          "path": "Functions[].Layers",
           "field": "Layers"
-        },
-        {
-          "path": "Functions[].Layers[].CodeSize",
-          "type": "long"
-        },
-        {
-          "path": "Functions[].Layers[].SigningProfileVersionArn",
-          "type": "string"
-        },
-        {
-          "path": "Functions[].Layers[].SigningJobArn",
-          "type": "string"
         },
         {
           "path": "Functions[].State",
@@ -6663,7 +6700,8 @@
         {
           "path": "Functions[].ImageConfigResponse.Error",
           "type": "object",
-          "text": "The error that Lambda met when it read the image's configuration."
+          "text": "The error that Lambda met when it read the image's configuration.",
+          "omittedWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "Functions[].ImageConfigResponse.Error.ErrorCode",

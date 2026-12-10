@@ -2480,11 +2480,11 @@ export type CreateFunctionOutput = {
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
@@ -2508,7 +2508,7 @@ export type CreateFunctionOutput = {
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -2581,11 +2581,11 @@ export type GetFunctionOutput = {
     TracingConfig: { Mode: function_.FunctionTracingConfigMode };
     MasterArn?: string;
     RevisionId: string;
-    Layers: Array<{
-      Arn?: Array<string>;
+    Layers?: Array<{
+      Arn?: string;
       CodeSize: number;
-      SigningProfileVersionArn: string;
-      SigningJobArn: string;
+      SigningProfileVersionArn?: string;
+      SigningJobArn?: string;
     }>;
     State: function_.FunctionState;
     StateReason?: string;
@@ -2609,7 +2609,7 @@ export type GetFunctionOutput = {
         Command?: Array<string>;
         WorkingDirectory?: string;
       };
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
@@ -2662,8 +2662,8 @@ export type GetFunctionOutput = {
     Error?: { ErrorCode: string; Message: string };
   };
   Tags?: Record<string, string>;
-  TagsError: { ErrorCode: string; Message: string };
-  Concurrency: { ReservedConcurrentExecutions: number };
+  TagsError?: { ErrorCode: string; Message: string };
+  Concurrency?: { ReservedConcurrentExecutions?: number };
 };
 
 /** The input of the method `getFunctionConfiguration`. */
@@ -2701,11 +2701,11 @@ export type GetFunctionConfigurationOutput = {
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
@@ -2729,7 +2729,7 @@ export type GetFunctionConfigurationOutput = {
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -2856,11 +2856,11 @@ export type UpdateFunctionConfigurationOutput = {
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
@@ -2884,7 +2884,7 @@ export type UpdateFunctionConfigurationOutput = {
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -2970,11 +2970,11 @@ export type UpdateFunctionCodeOutput = {
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
@@ -2998,7 +2998,7 @@ export type UpdateFunctionCodeOutput = {
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -3082,11 +3082,11 @@ export type ListFunctionsOutput = {
     TracingConfig: { Mode: function_.FunctionTracingConfigMode };
     MasterArn?: string;
     RevisionId: string;
-    Layers: Array<{
-      Arn?: Array<string>;
+    Layers?: Array<{
+      Arn?: string;
       CodeSize: number;
-      SigningProfileVersionArn: string;
-      SigningJobArn: string;
+      SigningProfileVersionArn?: string;
+      SigningJobArn?: string;
     }>;
     State: function_.FunctionState;
     StateReason?: string;
@@ -3110,7 +3110,7 @@ export type ListFunctionsOutput = {
         Command?: Array<string>;
         WorkingDirectory?: string;
       };
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
@@ -3255,7 +3255,7 @@ export type PutFunctionConcurrencyInput = {
 
 /** What the method `putFunctionConcurrency` returns. */
 export type PutFunctionConcurrencyOutput = {
-  ReservedConcurrentExecutions: number;
+  ReservedConcurrentExecutions?: number;
 };
 
 /** The input of the method `getFunctionConcurrency`. */
@@ -3263,7 +3263,7 @@ export type GetFunctionConcurrencyInput = { FunctionName: string };
 
 /** What the method `getFunctionConcurrency` returns. */
 export type GetFunctionConcurrencyOutput = {
-  ReservedConcurrentExecutions: number;
+  ReservedConcurrentExecutions?: number;
 };
 
 /** The input of the method `deleteFunctionConcurrency`. */
