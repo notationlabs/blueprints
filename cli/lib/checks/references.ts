@@ -65,6 +65,9 @@ const fromFields = ({ fields }: Subject) =>
           error(at(`required[${i}].error`), ref),
         ),
       ),
+      ...asArray(f.requiredWhen?.error).map((ref) =>
+        error(at("requiredWhen.error"), ref),
+      ),
       ...asArray(f.uniqueBy).flatMap((rule, i) =>
         asArray(rule.error).map((ref) =>
           error(at(`uniqueBy[${i}].error`), ref),

@@ -16,8 +16,9 @@ type Placed = { ref: ErrorRef; calls: string[] | undefined };
 const orEvery = (calls: string[]) => (calls.length > 0 ? calls : undefined);
 
 // The schema says that a refusal or rule without `calls` applies to every call
-// that sets the field. A nested field without a `createCall` or `changeCall` is
-// set by the calls that set the field that it is inside.
+// that sets the field. `requiredWhen` names no call, so its error applies to
+// those calls too. A nested field without a `createCall` or `changeCall` is set
+// by the calls that set the field that it is inside.
 function settingCalls(field: Field, outer: string[] | undefined) {
   const own = [...asArray(field.createCall), ...asArray(field.changeCall)];
   return own.length > 0 ? own : outer;
@@ -28,6 +29,9 @@ function fieldRefs(field: Field, setters: string[] | undefined): Placed[] {
     ...asArray(field.required).flatMap((entry) =>
       entry.error ? [{ ref: entry.error, calls: [entry.call] }] : [],
     ),
+    ...(field.requiredWhen?.error
+      ? [{ ref: field.requiredWhen.error, calls: setters }]
+      : []),
     ...asArray(field.refuses).map((refusal) => ({
       ref: refusal.error,
       calls: refusal.calls ?? setters,
