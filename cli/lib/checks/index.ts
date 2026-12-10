@@ -15,6 +15,7 @@ import {
   callNamesFit,
   callsHaveOneBlueprint,
   containerAgreesWithMembers,
+  listFieldsAreMappedWhole,
   omittedWhenIsInReturns,
   pathParamsAreSent,
   requiredIsInSends,
@@ -65,6 +66,7 @@ const CHECKS: Check[] = [
   requiredIsInSends,
   unmappedMembersFit,
   containerAgreesWithMembers,
+  listFieldsAreMappedWhole,
   templatesFit,
 ];
 
