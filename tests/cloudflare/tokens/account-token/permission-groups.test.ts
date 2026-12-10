@@ -72,10 +72,13 @@ test("the list answers every permission group in one answer, without result_info
       scopes: [account],
     }),
   );
-  // Most groups have a category; some have null.
+  // Most groups have a category; some, such as Page Shield Write, have null.
   const categories = new Set(every.map((g) => g.category));
   expect(categories).toContain("developer_platform");
   expect(categories).toContain(null);
+  const pageShieldWrite = every.filter((g) => g.name === "Page Shield Write");
+  expect(pageShieldWrite.length).toBeGreaterThan(0);
+  for (const group of pageShieldWrite) expect(group.category).toBeNull();
   const known: unknown[] = [
     "developer_platform",
     "ai_and_machine_learning",

@@ -480,7 +480,8 @@ export type ListPermissionGroupsOutput = Array<{
     | "email_and_messaging"
     | "cache_and_performance"
     | "account_and_billing"
-    | "other";
+    | "other"
+    | null;
   is_selectable: boolean;
 }>;
 
