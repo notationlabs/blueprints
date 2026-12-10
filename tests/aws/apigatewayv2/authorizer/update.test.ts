@@ -137,7 +137,7 @@ test("UpdateAuthorizer changes a JWT authorizer to REQUEST and drops its JwtConf
   const jwt = withoutMetadata(
     await apigw.updateAuthorizer({
       ...toJwt,
-      AuthorizerPayloadFormatVersion: "" as never,
+      AuthorizerPayloadFormatVersion: "",
     }),
   );
   expect(jwt).toEqual({
@@ -159,7 +159,7 @@ test("a REQUEST authorizer that has EnableSimpleResponses, even false, can't be 
         ApiId,
         AuthorizerId: created.AuthorizerId!,
         AuthorizerType: "JWT",
-        AuthorizerPayloadFormatVersion: "" as never,
+        AuthorizerPayloadFormatVersion: "",
         IdentitySource: ["$request.header.Authorization"],
         JwtConfiguration: { Issuer: ISSUER, Audience: ["a"] },
       }),
