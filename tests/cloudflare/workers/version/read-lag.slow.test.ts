@@ -365,6 +365,12 @@ test("getVersion can fail with 404 10007 or 10071 for seconds after createVersio
   expect(lagged(changed, "getWorker")).toEqual([]);
   expect(codes(changed, "getVersion").has("10007")).toBe(false);
   expect(codes(changed, "getVersionAfterListed").has("10007")).toBe(false);
+  expect(
+    changed.flatMap((s) => [
+      ...s.getVersion.flaps,
+      ...(s.getVersionAfterListed?.flaps ?? []),
+    ]),
+  ).not.toContainEqual(expect.objectContaining({ code: "10007" }));
   expect([...codes(created, "getWorker")].every((c) => c === "10007")).toBe(
     true,
   );
@@ -374,12 +380,16 @@ test("getVersion can fail with 404 10007 or 10071 for seconds after createVersio
       (m) => m.code === "10007" || m.message.startsWith("stale:"),
     ),
   ).toBe(true);
-  // Once a read finds the version, the next reads find it too.
-  expect(
-    all.flatMap((s) => [
+  // A read that finds the version can be followed by one that is refused
+  // again, which the report lists in `flaps`. The refusal is the same 404.
+  for (const s of all) {
+    for (const flap of [
       ...s.getVersion.flaps,
       ...(s.getVersionAfterListed?.flaps ?? []),
-    ]),
-  ).toEqual([]);
+    ]) {
+      expect(flap.status).toBe(404);
+      expect(["10007", "10071"]).toContain(flap.code);
+    }
+  }
   for (const read of READS) expect(lagged(control, read)).toEqual([]);
 });
