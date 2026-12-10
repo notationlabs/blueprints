@@ -14,7 +14,12 @@ import {
 
 afterAll(removeWorkers);
 
-const ROUNDS = 6;
+// Rounds of new Workers, and of versions of existing Workers. The rounds of
+// existing Workers are spread over a few minutes, which costs no Worker
+// creates, so that a run is more likely to meet an episode of lag.
+const NEW_ROUNDS = 4;
+const EXISTING_ROUNDS = 12;
+const ROUND_GAP_MS = 10_000;
 const CONCURRENCY = 10;
 // Workers that get no new version, read during each round.
 const CONTROLS = 5;
@@ -24,7 +29,13 @@ const SETTLE_MS = 30_000;
 const GIVE_UP_MS = 60_000;
 const INTERVAL_MS = 100;
 
-type Miss = { status?: number; code?: string; message: string };
+type Miss = {
+  status?: number;
+  code?: string;
+  message: string;
+  /** Milliseconds from the start of the poll to the read. */
+  at: number;
+};
 
 interface Read {
   /** Milliseconds from the create's answer to the first read that passed. */
@@ -58,15 +69,15 @@ async function poll<T>(
           const again = await settle(read());
           if (!again.ok) {
             const { status, code, message } = again.error;
-            flaps.push({ status, code, message });
+            flaps.push({ status, code, message, at: Date.now() - started });
           }
         }
         return { ms, misses, flaps };
       }
-      misses.push({ message: stale });
+      misses.push({ message: stale, at: Date.now() - started });
     } else {
       const { status, code, message } = attempt.error;
-      misses.push({ status, code, message });
+      misses.push({ status, code, message, at: Date.now() - started });
     }
     if (Date.now() - started > GIVE_UP_MS) {
       throw new Error(
@@ -82,11 +93,18 @@ interface Sample {
   round: number;
   /** Milliseconds from createWorker's answer to createVersion's, for a new Worker. */
   sinceWorkerMs?: number;
+  /** Milliseconds from createWorker's answer to the start of the reads. */
+  ageMs: number;
   deploy: boolean;
   by: "id" | "name";
   getVersion: Read;
   getWorker: Read;
   listDeployments: Read;
+  /**
+   * With `deploy`, getVersion read from the moment that listDeployments first
+   * showed the version's deployment, so that its `ms` counts from then.
+   */
+  getVersionAfterListed?: Read;
 }
 
 /**
@@ -97,10 +115,13 @@ interface Sample {
 async function readBack(
   worker: { id: string; name: string },
   versionId: string,
-  sample: Pick<Sample, "worker" | "round" | "deploy" | "by" | "sinceWorkerMs">,
+  sample: Pick<
+    Sample,
+    "worker" | "round" | "deploy" | "by" | "sinceWorkerMs" | "ageMs"
+  >,
 ): Promise<Sample> {
   const workerId = sample.by === "id" ? worker.id : worker.name;
-  const [getVersion, getWorker, listDeployments] = await Promise.all([
+  const readVersion = () =>
     poll(
       () =>
         workers.getVersion({
@@ -110,7 +131,9 @@ async function readBack(
         }),
       undefined,
       { recheck: 2 },
-    ),
+    );
+  const [getVersion, getWorker, listDeployments] = await Promise.all([
+    readVersion(),
     poll(() =>
       workers.getWorker({ account_id: accountId, worker_id: workerId }),
     ),
@@ -129,28 +152,50 @@ async function readBack(
       },
     ),
   ]);
-  return { ...sample, getVersion, getWorker, listDeployments };
+  // The list has just shown the deployment, so a refusal of the version now
+  // comes after the deployment was readable.
+  const getVersionAfterListed =
+    sample.deploy && sample.worker !== "control"
+      ? await readVersion()
+      : undefined;
+  return {
+    ...sample,
+    getVersion,
+    getWorker,
+    listDeployments,
+    getVersionAfterListed,
+  };
 }
 
-function summary(samples: Sample[]) {
-  const reads = ["getVersion", "getWorker", "listDeployments"] as const;
+function summary(allSamples: Sample[]) {
   return Object.fromEntries(
-    reads.map((read) => {
-      const lagged = samples.filter((s) => s[read].misses.length > 0);
-      const ms = lagged.map((s) => s[read].ms).sort((a, b) => a - b);
+    ALL_READS.map((read) => {
+      const samples = allSamples.filter((s) => s[read] !== undefined);
+      const lagged = samples.filter((s) => s[read]!.misses.length > 0);
+      const ms = lagged.map((s) => s[read]!.ms).sort((a, b) => a - b);
       const errors: Record<string, number> = {};
+      // For each code, the youngest and oldest the Worker was when a read
+      // was refused with it.
+      const ages: Record<string, { minAgeMs: number; maxAgeMs: number }> = {};
       for (const s of lagged) {
-        for (const m of s[read].misses) {
+        for (const m of s[read]!.misses) {
           const key = `${m.status ?? ""} ${m.code ?? ""} ${m.message}`.trim();
           errors[key] = (errors[key] ?? 0) + 1;
+          if (m.code === undefined) continue;
+          const age = s.ageMs + m.at;
+          const seen = ages[m.code];
+          ages[m.code] = {
+            minAgeMs: Math.min(seen?.minAgeMs ?? age, age),
+            maxAgeMs: Math.max(seen?.maxAgeMs ?? age, age),
+          };
         }
       }
-      const all = samples.map((s) => s[read].ms).sort((a, b) => a - b);
+      const all = samples.map((s) => s[read]!.ms).sort((a, b) => a - b);
       // For a new Worker, the lag from createWorker's answer.
       const fromWorker = lagged
-        .map((s) => (s.sinceWorkerMs ?? 0) + s[read].ms)
+        .map((s) => (s.sinceWorkerMs ?? 0) + s[read]!.ms)
         .sort((a, b) => a - b);
-      const flaps = samples.flatMap((s) => s[read].flaps);
+      const flaps = samples.flatMap((s) => s[read]!.flaps);
       return [
         read,
         {
@@ -166,6 +211,7 @@ function summary(samples: Sample[]) {
           }),
           flaps,
           errors,
+          ages,
         },
       ];
     }),
@@ -187,27 +233,33 @@ const report = (label: string, samples: Sample[]) => {
   for (const s of samples)
     rounds.set(s.round, [...(rounds.get(s.round) ?? []), s]);
   for (const [round, group] of rounds) {
-    const lagged = (read: "getVersion" | "getWorker" | "listDeployments") =>
-      group.filter((s) => s[read].misses.length > 0).length;
+    const counts = ALL_READS.map(
+      (read) => `${read} ${lagged(group, read).length}`,
+    ).join(", ");
     console.log(
-      `${label} round ${round}: ${group.length} samples, lagged getVersion ${lagged("getVersion")}, getWorker ${lagged("getWorker")}, listDeployments ${lagged("listDeployments")}`,
+      `${label} round ${round} at ${startedAt.get(`${label} ${round}`)}: ${group.length} samples, lagged ${counts}`,
     );
   }
 };
 
 const READS = ["getVersion", "getWorker", "listDeployments"] as const;
-type ReadName = (typeof READS)[number];
+const ALL_READS = [...READS, "getVersionAfterListed"] as const;
+type ReadName = (typeof ALL_READS)[number];
 const lagged = (samples: Sample[], read: ReadName) =>
-  samples.filter((s) => s[read].misses.length > 0);
+  samples.filter((s) => (s[read]?.misses.length ?? 0) > 0);
 const misses = (samples: Sample[], read: ReadName) =>
-  samples.flatMap((s) => s[read].misses);
+  samples.flatMap((s) => s[read]?.misses ?? []);
+
+/** The UTC time at which each round started, by its label and number. */
+const startedAt = new Map<string, string>();
 const codes = (samples: Sample[], read: ReadName) =>
   new Set(misses(samples, read).map((m) => m.code));
 
 /** Reads right after createWorker and createVersion with deploy=true. */
 async function newWorkers(): Promise<Sample[]> {
   const samples: Sample[] = [];
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let round = 0; round < NEW_ROUNDS; round++) {
+    startedAt.set(`new Worker ${round}`, new Date().toISOString());
     samples.push(
       ...(await Promise.all(
         Array.from({ length: CONCURRENCY }, async (_, i) => {
@@ -218,6 +270,7 @@ async function newWorkers(): Promise<Sample[]> {
             worker: "new",
             round,
             sinceWorkerMs: Date.now() - workerAt,
+            ageMs: Date.now() - workerAt,
             deploy: true,
             by: i % 2 ? "name" : "id",
           });
@@ -240,18 +293,22 @@ async function existingWorkers(): Promise<{
 }> {
   const make = async () => {
     const worker = await createWorker(workerName("readlag-old"));
+    const createdAt = Date.now();
     const version = await createVersion(worker.id, modules(okCode));
-    return { worker, versionId: version.id! };
+    return { worker, createdAt, versionId: version.id! };
   };
   const existing = await Promise.all(Array.from({ length: CONCURRENCY }, make));
   const controls = await Promise.all(Array.from({ length: CONTROLS }, make));
   await sleep(SETTLE_MS);
   const samples: Sample[] = [];
   const control: Sample[] = [];
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let round = 0; round < EXISTING_ROUNDS; round++) {
+    if (round > 0) await sleep(ROUND_GAP_MS);
+    startedAt.set(`existing Worker ${round}`, new Date().toISOString());
+    startedAt.set(`control Worker ${round}`, new Date().toISOString());
     const [changed, untouched] = await Promise.all([
       Promise.all(
-        existing.map(async ({ worker }, i) => {
+        existing.map(async ({ worker, createdAt }, i) => {
           const deploy = (round + i) % 2 === 0;
           const version = await createVersion(worker.id, modules(okCode), {
             deploy,
@@ -259,16 +316,18 @@ async function existingWorkers(): Promise<{
           return readBack(worker, version.id!, {
             worker: "existing",
             round,
+            ageMs: Date.now() - createdAt,
             deploy,
             by: i % 4 < 2 ? "id" : "name",
           });
         }),
       ),
       Promise.all(
-        controls.map(({ worker, versionId }, i) =>
+        controls.map(({ worker, createdAt, versionId }, i) =>
           readBack(worker, versionId, {
             worker: "control",
             round,
+            ageMs: Date.now() - createdAt,
             deploy: false,
             by: i % 2 ? "name" : "id",
           }),
@@ -294,16 +353,18 @@ test("getVersion can fail with 404 10007 or 10071 for seconds after createVersio
 
   // Each read passed within GIVE_UP_MS, or poll threw.
   expect(lagged(all, "getVersion").length).toBeGreaterThan(0);
-  for (const miss of misses(all, "getVersion")) {
-    expect(miss.status).toBe(404);
+  // getVersionAfterListed is reported, with its refusals, but need not lag.
+  for (const read of ["getVersion", "getVersionAfterListed"] as const) {
+    for (const miss of misses(all, read)) expect(miss.status).toBe(404);
+    expect(
+      [...codes(all, read)].every((c) => c === "10007" || c === "10071"),
+    ).toBe(true);
   }
-  expect(
-    [...codes(all, "getVersion")].every((c) => c === "10007" || c === "10071"),
-  ).toBe(true);
-  // A Worker older than SETTLE_MS was found in every soak, so its versions
-  // were refused only with 10071.
+  // A Worker older than SETTLE_MS is found, and its versions are refused
+  // only with 10071, never with 10007, which says that the Worker isn't.
   expect(lagged(changed, "getWorker")).toEqual([]);
   expect(codes(changed, "getVersion").has("10007")).toBe(false);
+  expect(codes(changed, "getVersionAfterListed").has("10007")).toBe(false);
   expect([...codes(created, "getWorker")].every((c) => c === "10007")).toBe(
     true,
   );
@@ -314,6 +375,11 @@ test("getVersion can fail with 404 10007 or 10071 for seconds after createVersio
     ),
   ).toBe(true);
   // Once a read finds the version, the next reads find it too.
-  expect(all.flatMap((s) => s.getVersion.flaps)).toEqual([]);
+  expect(
+    all.flatMap((s) => [
+      ...s.getVersion.flaps,
+      ...(s.getVersionAfterListed?.flaps ?? []),
+    ]),
+  ).toEqual([]);
   for (const read of READS) expect(lagged(control, read)).toEqual([]);
 });
