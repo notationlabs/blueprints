@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/tokens/account-token",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "provider": "Cloudflare",
   "service": "Tokens",
   "name": "AccountToken",
@@ -24,12 +24,7 @@
       }
     ]
   },
-  "related": [
-    {
-      "id": "cloudflare/tokens/permission-group",
-      "name": "PermissionGroup"
-    }
-  ],
+  "related": [],
   "fields": [
     {
       "name": "account_id",
@@ -54,6 +49,9 @@
         },
         {
           "call": "DELETE /accounts/{account_id}/tokens/{token_id}"
+        },
+        {
+          "call": "GET /accounts/{account_id}/tokens/permission_groups"
         }
       ],
       "createCall": "POST /accounts/{account_id}/tokens",
@@ -473,35 +471,9 @@
           "fields": [
             {
               "name": "id",
-              "description": "The permission group's identifier.",
+              "description": "The permission group's identifier, as `GET /accounts/{account_id}/tokens/permission_groups` lists it.",
               "type": "string",
               "role": "input",
-              "references": {
-                "resource": "cloudflare/tokens/permission-group",
-                "field": "id",
-                "whenMissing": {
-                  "result": "refused",
-                  "error": {
-                    "code": "1001",
-                    "kind": "invalid input",
-                    "message": "Permission group \"{id}\" not found"
-                  },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
-                        "name": "a policy without permission_groups, or with a permission group that doesn't exist, is refused with 400 and code 1001, and creates no token",
-                        "verifiedAt": "2026-12-09"
-                      },
-                      {
-                        "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
-                        "name": "a PUT refuses an invalid effect and an unknown permission group with the same errors as a create",
-                        "verifiedAt": "2026-12-09"
-                      }
-                    ]
-                  }
-                }
-              },
               "required": [
                 {
                   "call": "POST /accounts/{account_id}/tokens",
@@ -562,6 +534,28 @@
                       {
                         "path": "tests/cloudflare/tokens/account-token/permissions.test.ts",
                         "name": "a token created through the API can't be given Account API Tokens Write: the POST is refused with 400, code 1001, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "input": "a 32-character ID of no permission group",
+                  "error": {
+                    "code": "1001",
+                    "kind": "invalid input",
+                    "message": "Permission group \"{id}\" not found"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/policies.test.ts",
+                        "name": "a policy without permission_groups, or with a permission group that doesn't exist, is refused with 400 and code 1001, and creates no token",
+                        "verifiedAt": "2026-12-09"
+                      },
+                      {
+                        "path": "tests/cloudflare/tokens/account-token/update-policies.test.ts",
+                        "name": "a PUT refuses an invalid effect and an unknown permission group with the same errors as a create",
                         "verifiedAt": "2026-12-09"
                       }
                     ]
@@ -2810,6 +2804,171 @@
           ]
         }
       }
+    },
+    {
+      "name": "GET /accounts/{account_id}/tokens/permission_groups",
+      "function": "listPermissionGroups",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "name",
+          "in": "query",
+          "type": "string",
+          "text": "A permission group's name, such as `Logs Read`. The list has only the groups with that name, matched exactly and with case: part of a name, a name in another case, or a name with a space before or after gives an empty list. A name that no group has gives an empty list. An empty `name` gives every group. A name with commas, a colon or a hyphen, such as `Access: Organizations, Identity Providers, and Groups Read`, matches as sent."
+        },
+        {
+          "path": "scope",
+          "in": "query",
+          "type": "string",
+          "text": "A scope, such as `com.cloudflare.api.account.zone`. The list has only the groups whose `scopes` include it. A scope that no group has gives an empty list. With `name`, the list has the groups that match both."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result[].id",
+          "type": "string",
+          "text": "The group's ID, 32 hex digits, which a policy's `permission_groups[].id` takes."
+        },
+        {
+          "path": "result[].name",
+          "type": "string",
+          "text": "The group's name, such as `Logs Read`. Two groups can have the same name, with different `scopes`."
+        },
+        {
+          "path": "result[].description",
+          "type": "string",
+          "text": "What the group grants, such as `Grants access to reading AI Audit`. The API model leaves it out."
+        },
+        {
+          "path": "result[].scopes",
+          "type": "list<string>",
+          "text": "The kinds of resource that the group can be granted on, such as `com.cloudflare.api.account` for the account and `com.cloudflare.api.account.zone` for its zones. Most groups have one scope. The API model lists four values; the list has more, such as `com.cloudflare.edge.worker.script`."
+        },
+        {
+          "path": "result[].category",
+          "type": "enum",
+          "values": [
+            "developer_platform",
+            "ai_and_machine_learning",
+            "dns_and_zones",
+            "app_security",
+            "rules_and_configuration",
+            "cloudflare_one_and_zero_trust",
+            "analytics_and_logs",
+            "network_services",
+            "media",
+            "email_and_messaging",
+            "cache_and_performance",
+            "account_and_billing",
+            "other"
+          ],
+          "text": "The product category of the group. `null` for some groups, such as `Page Shield Write`."
+        },
+        {
+          "path": "result[].is_selectable",
+          "type": "boolean",
+          "text": "Whether the caller can give the group to a token that it creates. `false` for `Account API Tokens Write`, which a token created through the API can't be given."
+        }
+      ],
+      "permission": "Account API Tokens Read or Account API Tokens Write",
+      "proof": {
+        "source": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "the list answers every permission group in one answer, without result_info, each with id, name, description, scopes, category and is_selectable",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "name matches a group's name exactly and with case: Logs Read answers only groups named Logs Read, and logs read, LOGS READ, Logs, and Logs Read with a space before or after answer an empty list",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "a name that no group has answers an empty list, and an empty name answers every group",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "a name with commas, a colon or a hyphen matches its group",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "scope answers the groups whose scopes include it, and with name the groups that match both; a scope that no group has answers an empty list",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "Account API Tokens Write, which a token made through the API can't be given, has is_selectable false",
+            "verifiedAt": "2026-12-10"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Two groups can have the same name and differ by `scopes`, such as the `Logs Read` that is scoped to the account and the `Logs Read` that is scoped to zones. A program that looks up a group by its name chooses among the groups with that name by their `scopes`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+                "name": "groups that share a name differ by scopes: Logs Read is a group scoped to the account and a group scoped to zones, and every name that two groups share has a different scope for each",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The list isn't paged: one answer has every group, without `result_info`, and `page` and `per_page` are ignored.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+                "name": "the list answers every permission group in one answer, without result_info, each with id, name, description, scopes, category and is_selectable",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+                "name": "page and per_page are ignored: the list is the same with them",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "operations": [
@@ -2898,6 +3057,12 @@
         }
       ],
       "notes": []
+    }
+  ],
+  "otherCalls": [
+    {
+      "call": "GET /accounts/{account_id}/tokens/permission_groups",
+      "description": "Lists the permission groups that a token's policies can grant, to find by its name the ID that a policy's `permission_groups[].id` takes."
     }
   ],
   "errors": [
@@ -3210,6 +3375,11 @@
             "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
             "name": "a valid token on an account id that isn't its account is refused GET item, list and POST with 403, code 9109, 'Invalid account identifier'",
             "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "a valid token on an account id that isn't its account is refused with 403, code 9109, 'Invalid account identifier'",
+            "verifiedAt": "2026-12-10"
           }
         ]
       },
@@ -3249,6 +3419,11 @@
                 "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
                 "name": "a valid token on an account id that isn't its account is refused GET item, list and POST with 403, code 9109, 'Invalid account identifier'",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+                "name": "a valid token on an account id that isn't its account is refused with 403, code 9109, 'Invalid account identifier'",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -3289,8 +3464,10 @@
       "code": "7003",
       "kind": "invalid input",
       "message": "Could not route to {path}, perhaps your object identifier is invalid?",
-      "status": 400,
-      "calls": ["GET /accounts/{account_id}/tokens/{token_id}"],
+      "calls": [
+        "GET /accounts/{account_id}/tokens/{token_id}",
+        "GET /accounts/{account_id}/tokens/permission_groups"
+      ],
       "unlisted": true,
       "proof": {
         "tests": [
@@ -3298,6 +3475,11 @@
             "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
             "name": "GET item with a token id that isn't 32 characters has no route: 400, code 7003, 'Could not route to …, perhaps your object identifier is invalid?'",
             "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+            "name": "an account id that isn't an id gets no route: 404, code 7003",
+            "verifiedAt": "2026-12-10"
           }
         ]
       },
@@ -3310,6 +3492,23 @@
                 "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
                 "name": "GET item with a token id that isn't 32 characters has no route: 400, code 7003, 'Could not route to …, perhaps your object identifier is invalid?'",
                 "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The status is 400 for GET item and 404 for `GET /accounts/{account_id}/tokens/permission_groups`, whose `{account_id}` isn't an account ID.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/auth.test.ts",
+                "name": "GET item with a token id that isn't 32 characters has no route: 400, code 7003, 'Could not route to …, perhaps your object identifier is invalid?'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/tokens/account-token/permission-groups.test.ts",
+                "name": "an account id that isn't an id gets no route: 404, code 7003",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }

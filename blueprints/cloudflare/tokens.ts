@@ -125,7 +125,6 @@ const errors = {
     {
       kind: "invalid input",
       code: "7003",
-      status: 400,
       message:
         "Could not route to {path}, perhaps your object identifier is invalid?",
     },
@@ -253,6 +252,26 @@ const errors = {
       message: "token not found",
     },
     { kind: "not found", code: "1003", status: 404 },
+    {
+      kind: "permission",
+      code: "9109",
+      status: 403,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 403,
+      message: "Missing X-Auth-Email header",
+    },
+  ],
+  listPermissionGroups: [
+    {
+      kind: "invalid input",
+      code: "7003",
+      message:
+        "Could not route to {path}, perhaps your object identifier is invalid?",
+    },
     {
       kind: "permission",
       code: "9109",
@@ -427,6 +446,36 @@ export type DeleteAccountTokenInput = { account_id: string; token_id: string };
 /** What the method `deleteAccountToken` returns. */
 export type DeleteAccountTokenOutput = { id: string };
 
+/** The input of the method `listPermissionGroups`. */
+export type ListPermissionGroupsInput = {
+  account_id: string;
+  name?: string;
+  scope?: string;
+};
+
+/** What the method `listPermissionGroups` returns. */
+export type ListPermissionGroupsOutput = Array<{
+  id: string;
+  name: string;
+  description: string;
+  scopes: Array<string>;
+  category:
+    | "developer_platform"
+    | "ai_and_machine_learning"
+    | "dns_and_zones"
+    | "app_security"
+    | "rules_and_configuration"
+    | "cloudflare_one_and_zero_trust"
+    | "analytics_and_logs"
+    | "network_services"
+    | "media"
+    | "email_and_messaging"
+    | "cache_and_performance"
+    | "account_and_billing"
+    | "other";
+  is_selectable: boolean;
+}>;
+
 /**
  * A client of Cloudflare Tokens. Each method makes one call, as `call` from the
  * package's `transport` module does, and returns the `result` of
@@ -543,6 +592,21 @@ export class Tokens extends CloudflareClient {
     errors.deleteAccountToken,
     (input) => ({
       path: { account_id: input.account_id, token_id: input.token_id },
+    }),
+  );
+
+  /** `GET /accounts/{account_id}/tokens/permission_groups` */
+  readonly listPermissionGroups = method<
+    ListPermissionGroupsInput,
+    ListPermissionGroupsOutput,
+    Errors<"listPermissionGroups">
+  >(
+    this,
+    "GET /accounts/{account_id}/tokens/permission_groups",
+    errors.listPermissionGroups,
+    (input) => ({
+      path: { account_id: input.account_id },
+      query: { name: input.name, scope: input.scope },
     }),
   );
 }
