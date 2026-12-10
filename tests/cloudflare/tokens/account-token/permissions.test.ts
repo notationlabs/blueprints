@@ -207,3 +207,16 @@ test("a token without Account API Tokens permissions is refused every call, GET 
   await expectUnauthorized(kvOnly.listAccountTokens({ account_id: accountId }));
   await expectChangesRefused(kvOnly);
 });
+
+test("a token with only Account API Tokens Read lists the permission groups, and a token without Account API Tokens permissions is refused the list with 403, code 9109", async () => {
+  // The same groups as the main token gets. `is_selectable` differs, as it
+  // is whether the caller can give the group.
+  const ids = (groups: { id: string }[]) => groups.map((g) => g.id).sort();
+  const groups = await readOnly.listPermissionGroups({ account_id: accountId });
+  expect(ids(groups)).toEqual(
+    ids(await tokens.listPermissionGroups({ account_id: accountId })),
+  );
+  await expectUnauthorized(
+    kvOnly.listPermissionGroups({ account_id: accountId }),
+  );
+});
