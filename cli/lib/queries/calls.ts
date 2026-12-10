@@ -252,7 +252,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
     if (
       send.in !== undefined &&
       send.in !== "part" &&
-      /^(list|map)<.*json\s*>$/.test(type)
+      /^(list|map)<.*json[\s>]*$/.test(type)
     ) {
       problems.push(
         `sends ${send.path} in the ${send.in}, a ${type}. A list or map of json is sent only in the body or a part.`,

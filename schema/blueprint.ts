@@ -339,7 +339,9 @@ const refusal = withRules(
 
 const scalarType =
   "string|integer|long|number|boolean|enum|timestamp|object|binary|json";
-const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>`;
+// A map's entries can be maps, such as an API Gateway integration's
+// `ResponseParameters`, which maps a status code to a map of mappings.
+const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>|map<string, map<string, (${scalarType})>>`;
 
 const field = withRules(
   z.strictObject({
@@ -351,12 +353,14 @@ const field = withRules(
     type: z
       .string()
       .regex(new RegExp(`^(${fieldType})$`))
-      .describe("The type of the field's value."),
+      .describe(
+        "The type of the field's value: a scalar type, such as `string`, a list or map of one, such as `list<string>` or `map<string, string>`, or a map of maps of one, such as `map<string, map<string, string>>`.",
+      ),
     get fields() {
       return z
         .array(field)
         .describe(
-          "Nested fields of an `object`, `list<object>`, or `map<string, object>`.",
+          "Nested fields of an `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`.",
         )
         .optional();
     },
@@ -573,11 +577,14 @@ const field = withRules(
     },
     {
       description:
-        "`fields` is required when `type` is `object`, `list<object>`, or `map<string, object>`, and disallowed otherwise.",
+        "`fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.",
       if: {
         required: ["type"],
         properties: {
-          type: { pattern: "^(object|list<object>|map<string, object>)$" },
+          type: {
+            pattern:
+              "^(object|list<object>|map<string, object>|map<string, map<string, object>>)$",
+          },
         },
       },
       then: { required: ["fields"] },

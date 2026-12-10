@@ -229,11 +229,11 @@ export interface Field {
    */
   description?: string;
   /**
-   * The type of the field's value.
+   * The type of the field's value: a scalar type, such as `string`, a list or map of one, such as `list<string>` or `map<string, string>`, or a map of maps of one, such as `map<string, map<string, string>>`.
    */
   type: string;
   /**
-   * Nested fields of an `object`, `list<object>`, or `map<string, object>`.
+   * Nested fields of an `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`.
    */
   fields?: Field[];
   /**
