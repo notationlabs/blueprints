@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/apigatewayv2/stage",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "provider": "AWS",
   "service": "API Gateway V2",
   "name": "Stage",
@@ -1714,16 +1714,42 @@
       "type": "map<string, string>",
       "role": "input",
       "createCall": "CreateStage",
-      "changeCall": null,
-      "readCall": ["GetStage", "CreateStage", "UpdateStage", "GetStages"],
+      "changeCall": [
+        { "blueprint": "aws/apigatewayv2/api", "call": "TagResource" },
+        { "blueprint": "aws/apigatewayv2/api", "call": "UntagResource" }
+      ],
+      "omittedEntries": {
+        "entries": "kept",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
+              "name": "TagResource of the stage's ARN adds keys, replaces values and keeps the keys it isn't given, UntagResource removes the keys it is given, and GetStage and GetTags read each change at once, five times over; the API's own tags don't change",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
+      "readCall": [
+        "GetStage",
+        "CreateStage",
+        "UpdateStage",
+        "GetStages",
+        { "blueprint": "aws/apigatewayv2/api", "call": "GetTags" }
+      ],
       "notes": [
         {
-          "behaviour": "UpdateStage doesn't take tags. TagResource and UntagResource change them, and GetTags reads them, with the stage's ARN, which the template `stageArn` of their `ResourceArn` builds. Those calls are in the aws/apigatewayv2/api blueprint, since a call can be in one blueprint of a service only.",
+          "behaviour": "UpdateStage doesn't take tags. TagResource, UntagResource and GetTags take the stage's ARN, which the template `stageArn` of their `ResourceArn` builds. They change and read the stage's tags only, not the API's.",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
-                "name": "Tags on CreateStage are in its answer, in GetStage and in GetTags of the stage's ARN; TagResource and UntagResource of the stage's ARN change them, and GetStage reads the change at once",
+                "name": "Tags on CreateStage are in its answer, in GetStage and in GetTags of the stage's ARN",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
+                "name": "TagResource of the stage's ARN adds keys, replaces values and keeps the keys it isn't given, UntagResource removes the keys it is given, and GetStage and GetTags read each change at once, five times over; the API's own tags don't change",
                 "verifiedAt": "2026-12-10"
               }
             ]
@@ -1746,7 +1772,10 @@
       "refuses": [
         {
           "input": "more than 50 tags",
-          "calls": ["CreateStage"],
+          "calls": [
+            "CreateStage",
+            { "blueprint": "aws/apigatewayv2/api", "call": "TagResource" }
+          ],
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1759,13 +1788,21 @@
                 "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
                 "name": "50 tags are accepted; 51 on CreateStage are BadRequestException 400 'The resultant tag set must not have more than 50 user tags.', and so is a key that starts with 'aws:' 'Invalid tag key. ...'",
                 "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
+                "name": "TagResource of the stage's ARN refuses a key that starts with aws:, in any case, a key of 129 characters, a value of 257 and more than 50 tags with BadRequestException 400, and adds none",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
         },
         {
           "input": "a key that starts with `aws:` in any letter case",
-          "calls": ["CreateStage"],
+          "calls": [
+            "CreateStage",
+            { "blueprint": "aws/apigatewayv2/api", "call": "TagResource" }
+          ],
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1776,6 +1813,51 @@
               {
                 "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
                 "name": "50 tags are accepted; 51 on CreateStage are BadRequestException 400 'The resultant tag set must not have more than 50 user tags.', and so is a key that starts with 'aws:' 'Invalid tag key. ...'",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
+                "name": "TagResource of the stage's ARN refuses a key that starts with aws:, in any case, a key of 129 characters, a value of 257 and more than 50 tags with BadRequestException 400, and adds none",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a key of more than 128 characters",
+          "calls": [
+            { "blueprint": "aws/apigatewayv2/api", "call": "TagResource" }
+          ],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{tags}' at 'addedTags' failed to satisfy constraint: Map keys must satisfy constraint: [Member must have length less than or equal to 128, Member must have length greater than or equal to 1]"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
+                "name": "TagResource of the stage's ARN refuses a key that starts with aws:, in any case, a key of 129 characters, a value of 257 and more than 50 tags with BadRequestException 400, and adds none",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a value of more than 256 characters",
+          "calls": [
+            { "blueprint": "aws/apigatewayv2/api", "call": "TagResource" }
+          ],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{tags}' at 'addedTags' failed to satisfy constraint: Map value must satisfy constraint: [Member must have length less than or equal to 256{rest}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/stage/tags.test.ts",
+                "name": "TagResource of the stage's ARN refuses a key that starts with aws:, in any case, a key of 129 characters, a value of 257 and more than 50 tags with BadRequestException 400, and adds none",
                 "verifiedAt": "2026-12-10"
               }
             ]
