@@ -700,7 +700,7 @@ export type CreateDeploymentInput = {
   script_name: string;
   force?: boolean;
   strategy?: deployment.DeploymentStrategy;
-  versions: Array<{ version_id?: string; percentage: number }>;
+  versions: Array<{ version_id: string; percentage: number }>;
   annotations?: { "workers/message"?: string };
   code_update_strategy?: {
     mode?: deployment.DeploymentCodeUpdateStrategyMode;
@@ -727,7 +727,7 @@ export type ListDeploymentsOutput = {
     deployments: Array<{
       id: string;
       strategy: deployment.DeploymentStrategy;
-      versions: Array<{ version_id?: string; percentage: number }>;
+      versions: Array<{ version_id: string; percentage: number }>;
       annotations: {
         "workers/message"?: string;
         "workers/triggered_by": string;
@@ -757,7 +757,7 @@ export type GetDeploymentInput = {
 export type GetDeploymentOutput = {
   id: string;
   strategy: deployment.DeploymentStrategy;
-  versions: Array<{ version_id?: string; percentage: number }>;
+  versions: Array<{ version_id: string; percentage: number }>;
   annotations: { "workers/message"?: string; "workers/triggered_by": string };
   source: string;
   author_email?: string;
