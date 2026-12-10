@@ -1406,13 +1406,16 @@
           "reason": "The test user may not create a VPC, and the tests don't put network interfaces in the account's default VPC."
         },
         {
-          "behaviour": "For some seconds after the execution role is given `ec2:CreateNetworkInterface`, CreateFunction is likely still refused with `The provided execution role does not have permissions to call CreateNetworkInterface on EC2`, so a program that has just changed the role retries with backoff, as for `sqs:SendMessage` on a dead-letter queue. Terraform's provider retries CreateFunction and UpdateFunctionConfiguration on any `InvalidParameterValueException` whose message has `The provided execution role does not have permissions`.",
-          "assumed": true,
+          "behaviour": "For some seconds after the execution role is given `ec2:CreateNetworkInterface`, UpdateFunctionConfiguration with `VpcConfig` is still refused with `The provided execution role does not have permissions to call CreateNetworkInterface on EC2` (in the test, for about 15 seconds), so a program that has just changed the role retries with backoff, as for `sqs:SendMessage` on a dead-letter queue.",
           "proof": {
-            "source": "https://github.com/hashicorp/terraform-provider-aws/blob/faf1b660823fd387ff156f7bb4d62aec18416d38/internal/service/lambda/function.go#L1612-L1660"
-          },
-          "blockedBy": "credentials-lack-permission",
-          "reason": "Once the role may create network interfaces, CreateFunction attaches the function to the VPC. The test credentials can't create a VPC, and the tests don't add network interfaces to the account's default VPC. Lambda checks a dead-letter queue, and environment variables encrypted with a missing KMS key, before the network interface, so neither can stop the call after the check."
+            "tests": [
+              {
+                "path": "tests/aws/lambda/function/permission-propagation.test.ts",
+                "name": "UpdateFunctionConfiguration's refusal of a VPC for a role that may not create network interfaces lasts some seconds after the role is given ec2:CreateNetworkInterface, and a retry with backoff gets past it",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
         }
       ],
       "default": {
@@ -1447,7 +1450,7 @@
         },
         {
           "input": "a subnet and security group, when the execution role may not create network interfaces",
-          "calls": ["CreateFunction"],
+          "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "InvalidParameterValueException",
             "kind": "invalid input",
@@ -1455,6 +1458,11 @@
           },
           "proof": {
             "tests": [
+              {
+                "path": "tests/aws/lambda/function/permission-propagation.test.ts",
+                "name": "UpdateFunctionConfiguration's refusal of a VPC for a role that may not create network interfaces lasts some seconds after the role is given ec2:CreateNetworkInterface, and a retry with backoff gets past it",
+                "verifiedAt": "2026-12-10"
+              },
               {
                 "path": "tests/aws/lambda/function/vpc-refusals.test.ts",
                 "name": "CreateFunction refuses a subnet and security group that exist, for a role that may not create network interfaces, with InvalidParameterValueException (400)",
@@ -1839,19 +1847,6 @@
               {
                 "path": "tests/aws/lambda/function/kms-key.test.ts",
                 "name": "a KMSKeyArn of a key that doesn't exist is accepted, and the function becomes Active, without environment variables, but refused with InvalidParameterValueException (400) with them",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "For some seconds after a role can be assumed, CreateFunction with a key and environment variables can be refused with `InvalidParameterValueException` and the message `Lambda was unable to configure access to your environment variables because the KMS key is invalid for CreateGrant. ... ARN does not refer to a valid principal: ...`, and succeed when it is made again.",
-          "assumed": true,
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/function/kms-key.test.ts",
-                "name": "KMSKeyArn, a customer managed key, is returned by CreateFunction and read back, the function runs, and UpdateFunctionConfiguration with KMSKeyArn '' removes the key KMSKeyArn",
                 "verifiedAt": "2026-12-09"
               }
             ]
