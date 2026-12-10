@@ -635,6 +635,21 @@ const errors = {
       kind: "invalid input",
       code: "BadRequestException",
       status: 400,
+      message: "AuthorizerPayloadFormatVersion {Version} is not supported",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
+        "AuthorizerPayloadFormatVersion is a required parameter for REQUEST authorizer",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
       message:
         "Identity source must be set if authorizer caching is enabled (TTL is greater than 0)",
       callMayHaveApplied: false,
