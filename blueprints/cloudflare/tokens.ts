@@ -328,7 +328,7 @@ export type CreateAccountTokenInput = {
 /** What the method `createAccountToken` returns. */
 export type CreateAccountTokenOutput = {
   id: string;
-  name: string;
+  name: string | null;
   status: accountToken.AccountTokenStatus;
   issued_on: string;
   modified_on: string;
@@ -354,7 +354,7 @@ export type GetAccountTokenInput = { account_id: string; token_id: string };
 /** What the method `getAccountToken` returns. */
 export type GetAccountTokenOutput = {
   id: string;
-  name: string;
+  name: string | null;
   status: accountToken.AccountTokenStatus;
   issued_on: string;
   modified_on: string;
@@ -388,7 +388,7 @@ export type ListAccountTokensInput = {
 export type ListAccountTokensOutput = {
   result: Array<{
     id: string;
-    name: string;
+    name: string | null;
     status: accountToken.AccountTokenStatus;
     issued_on: string;
     modified_on: string;

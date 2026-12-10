@@ -755,6 +755,10 @@ export interface AnswerMapping {
    * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
    */
   commaSeparated?: true;
+  /**
+   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.
+   */
+  nullWhen?: string;
 }
 
 /**
@@ -806,7 +810,7 @@ export interface AnswerUnmapped {
    */
   sensitive?: true;
   /**
-   * When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.
+   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.
    */
   nullWhen?: string;
 }

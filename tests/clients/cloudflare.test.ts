@@ -5,6 +5,11 @@ import {
   CloudflareClient,
 } from "../../blueprints/cloudflare/client.ts";
 import { KV } from "../../blueprints/cloudflare/kv.ts";
+import type {
+  CreateAccountTokenOutput,
+  GetAccountTokenOutput,
+  ListAccountTokensOutput,
+} from "../../blueprints/cloudflare/tokens.ts";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
 import type {
   GetBucketLifecycleOutput,
@@ -549,4 +554,14 @@ test("the rules that an R2 bucket's lifecycle and lock GETs read can be sent bac
   expectTypeOf<GetBucketLockOutput["rules"]>().toExtend<
     PutBucketLockInput["rules"]
   >();
+});
+
+test("an account token's name can be null in the POST, GET and list answers, which give null for a name of only whitespace", () => {
+  expectTypeOf<CreateAccountTokenOutput["name"]>().toEqualTypeOf<
+    string | null
+  >();
+  expectTypeOf<GetAccountTokenOutput["name"]>().toEqualTypeOf<string | null>();
+  expectTypeOf<
+    ListAccountTokensOutput["result"][number]["name"]
+  >().toEqualTypeOf<string | null>();
 });

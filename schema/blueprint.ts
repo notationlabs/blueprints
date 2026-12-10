@@ -870,10 +870,19 @@ const mapping = z
     description: "A mapping between a call's request or response and a field.",
   });
 
-const answerMapping = mapping.extend({ in: inAnswer.optional() }).meta({
-  id: "answerMapping",
-  description: "A mapping between a call's response and a field.",
-});
+const nullWhen = z
+  .string()
+  .describe(
+    "When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.",
+  )
+  .optional();
+
+const answerMapping = mapping
+  .extend({ in: inAnswer.optional(), nullWhen })
+  .meta({
+    id: "answerMapping",
+    description: "A mapping between a call's response and a field.",
+  });
 
 const template = z
   .strictObject({
@@ -950,12 +959,7 @@ const answerUnmapped = unmapped
       .literal(true)
       .describe("The value is a secret. Only used on calls in `otherCalls`.")
       .optional(),
-    nullWhen: z
-      .string()
-      .describe(
-        "When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.",
-      )
-      .optional(),
+    nullWhen,
   })
   .meta({
     id: "answerUnmapped",
