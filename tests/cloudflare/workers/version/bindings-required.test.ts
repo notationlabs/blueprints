@@ -1,16 +1,20 @@
 import { test, expect, beforeAll, afterAll } from "vitest";
 import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
 import {
+  accountId,
   createWorker,
   expectError,
   failure,
   removeWorkers,
   workerName,
+  workers,
 } from "../helpers.ts";
 import { readVersion, withBindings } from "./bindings-helpers.ts";
+import { eventually, versionIds } from "./core-helpers.ts";
 
-// Each kind of binding has members that it must have. A version whose binding
-// leaves one out is refused, except a json binding without `json`.
+// Each binding must have a type, and each kind of binding has members that it
+// must have. A version whose binding leaves one out is refused, except a json
+// binding without `json`.
 
 const name = workerName("bindings-required");
 const unknownStore = "0123456789abcdef0123456789abcdef";
@@ -18,6 +22,70 @@ const unknownStore = "0123456789abcdef0123456789abcdef";
 beforeAll(() => createWorker(name));
 
 afterAll(removeWorkers);
+
+const missingType = {
+  kind: "invalid input",
+  code: "100320",
+  status: 400,
+  message:
+    "Binding '{name}' is missing a type property or the type is not a string.",
+};
+
+test("createVersion refuses a binding without type, and creates no version", async () => {
+  const worker = workerName("bindings-typeless");
+  await createWorker(worker);
+  for (const binding of [
+    { name: "P", text: "x" },
+    { name: "KV", namespace_id: unknownStore },
+  ]) {
+    expectError(
+      await failure(withBindings(worker, [binding])),
+      CloudflareInvalidInputError,
+      {
+        ...missingType,
+        message: `Binding '${binding.name}' is missing a type property or the type is not a string.`,
+      },
+    );
+  }
+  expect(await versionIds(worker)).toEqual([]);
+});
+
+test("patchLatestVersion refuses a binding without type, and leaves the latest version as it is", async () => {
+  const worker = workerName("bindings-typeless-patch");
+  await createWorker(worker);
+  const base = await withBindings(worker, [
+    { type: "plain_text", name: "P", text: "1" },
+  ]);
+  await eventually(async () =>
+    expect(
+      (
+        await workers.getLatestVersion({
+          account_id: accountId,
+          worker_id: worker,
+        })
+      ).id,
+    ).toBe(base.id),
+  );
+  expectError(
+    await failure(
+      workers.patchLatestVersion({
+        account_id: accountId,
+        worker_id: worker,
+        bindings: [{ name: "P", text: "2" }],
+      } as never),
+    ),
+    CloudflareInvalidInputError,
+    {
+      ...missingType,
+      message:
+        "Binding 'P' is missing a type property or the type is not a string.",
+    },
+  );
+  expect(await versionIds(worker)).toEqual([base.id]);
+  expect((await readVersion(worker, base.id!)).bindings).toEqual([
+    { type: "plain_text", name: "P", text: "1" },
+  ]);
+});
 
 const missingMember = {
   kind: "invalid input",

@@ -314,6 +314,14 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "100320",
+      status: 400,
+      message:
+        "Binding '{name}' is missing a type property or the type is not a string.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
       code: "100400",
       status: 400,
       message:
@@ -335,6 +343,14 @@ const errors = {
     },
   ],
   patchLatestVersion: [
+    {
+      kind: "invalid input",
+      code: "100320",
+      status: 400,
+      message:
+        "Binding '{name}' is missing a type property or the type is not a string.",
+      callMayHaveApplied: false,
+    },
     {
       kind: "not found",
       code: "10222",
@@ -788,55 +804,130 @@ export type CreateVersionInput = {
     content_type?: string;
     name?: string;
   }>;
-  bindings?: Array<{
-    type?: version.VersionBindingsType;
-    name?: string;
-    instance_name?: string;
-    namespace?: string;
-    dataset?: string;
-    database_id?: string;
-    id?: string;
-    part?: string;
-    outbound?: {
-      params?: Array<{ name?: string }>;
-      worker?: { entrypoint?: string; environment?: string; service?: string };
-    };
-    class_name?: string;
-    dispatch_namespace?: string;
-    environment?: string;
-    namespace_id?: string;
-    script_name?: string;
-    old_name?: string;
-    version_id?: string;
-    certificate_id?: string;
-    text?: string;
-    json?: unknown;
-    pipeline?: string;
-    stream?: string;
-    queue_name?: string;
-    simple?: { limit?: number; mitigation_timeout?: number; period?: number };
-    bucket_name?: string;
-    jurisdiction?: version.VersionBindingsJurisdiction;
-    allowed_destination_addresses?: Array<string>;
-    allowed_sender_addresses?: Array<string>;
-    destination_address?: string;
-    entrypoint?: string;
-    service?: string;
-    index_name?: string;
-    secret_name?: string;
-    store_id?: string;
-    app_id?: string;
-    algorithm?: unknown;
-    format?: version.VersionBindingsFormat;
-    key_base64?: string;
-    key_jwk?: unknown;
-    usages?: Array<version.VersionBindingsUsages>;
-    workflow_name?: string;
-    service_id?: string;
-    identity?: version.VersionBindingsIdentity;
-    network_id?: string;
-    tunnel_id?: string;
-  }>;
+  bindings?: Array<
+    | {
+        type:
+          | "ai"
+          | "assets"
+          | "browser"
+          | "images"
+          | "media"
+          | "version_metadata"
+          | "worker_loader";
+        name?: string;
+      }
+    | {
+        type: "ai_search";
+        name?: string;
+        instance_name: string;
+        namespace?: string;
+      }
+    | {
+        type: "ai_search_namespace" | "messaging" | "artifacts";
+        name?: string;
+        namespace: string;
+      }
+    | { type: "analytics_engine"; name?: string; dataset: string }
+    | { type: "d1"; name?: string; database_id: string; id?: string }
+    | {
+        type: "data_blob" | "text_blob" | "wasm_module";
+        name?: string;
+        part: string;
+      }
+    | {
+        type: "dispatch_namespace";
+        name?: string;
+        namespace: string;
+        outbound?: {
+          params?: Array<{ name?: string }>;
+          worker?: {
+            entrypoint?: string;
+            environment?: string;
+            service?: string;
+          };
+        };
+      }
+    | {
+        type: "durable_object_namespace";
+        name?: string;
+        class_name?: string;
+        dispatch_namespace?: string;
+        environment?: string;
+        namespace_id?: string;
+        script_name?: string;
+      }
+    | { type: "hyperdrive"; name?: string; id: string }
+    | { type: "inherit"; name?: string; old_name?: string; version_id?: string }
+    | { type: "json"; name?: string; json?: unknown }
+    | { type: "kv_namespace"; name?: string; namespace_id: string }
+    | { type: "mtls_certificate"; name?: string; certificate_id: string }
+    | { type: "plain_text" | "secret_text"; name?: string; text: string }
+    | { type: "pipelines"; name?: string; pipeline: string }
+    | { type: "k2"; name?: string; stream: string }
+    | { type: "queue"; name?: string; queue_name: string }
+    | {
+        type: "ratelimit";
+        name?: string;
+        namespace_id: string;
+        simple: {
+          limit?: number;
+          mitigation_timeout?: number;
+          period?: number;
+        };
+      }
+    | {
+        type: "r2_bucket";
+        name?: string;
+        bucket_name: string;
+        jurisdiction?: version.VersionBindingsJurisdiction;
+      }
+    | {
+        type: "send_email";
+        name?: string;
+        allowed_destination_addresses?: Array<string>;
+        allowed_sender_addresses?: Array<string>;
+        destination_address?: string;
+      }
+    | {
+        type: "service";
+        name?: string;
+        environment?: string;
+        entrypoint?: string;
+        service: string;
+      }
+    | { type: "vectorize"; name?: string; index_name: string }
+    | {
+        type: "secrets_store_secret";
+        name?: string;
+        secret_name: string;
+        store_id: string;
+      }
+    | { type: "flagship"; name?: string; app_id: string }
+    | {
+        type: "secret_key";
+        name?: string;
+        algorithm: unknown;
+        format: version.VersionBindingsFormat;
+        key_base64?: string;
+        key_jwk?: unknown;
+        usages: Array<version.VersionBindingsUsages>;
+      }
+    | {
+        type: "workflow";
+        name?: string;
+        class_name?: string;
+        script_name?: string;
+        workflow_name: string;
+      }
+    | { type: "vpc_service"; name?: string; service_id: string }
+    | {
+        type: "vpc_network";
+        name?: string;
+        identity?: version.VersionBindingsIdentity;
+        network_id?: string;
+        tunnel_id?: string;
+      }
+  >;
   exports?: Record<
     string,
     {
@@ -919,7 +1010,7 @@ export type CreateVersionOutput = {
     name?: string;
   }>;
   bindings: Array<{
-    type?: version.VersionBindingsType;
+    type: version.VersionBindingsType;
     name?: string;
     instance_name?: string;
     namespace?: string;
@@ -1049,55 +1140,130 @@ export type PatchLatestVersionInput = {
     content_type?: string;
     name?: string;
   }>;
-  bindings?: Array<{
-    type?: version.VersionBindingsType;
-    name?: string;
-    instance_name?: string;
-    namespace?: string;
-    dataset?: string;
-    database_id?: string;
-    id?: string;
-    part?: string;
-    outbound?: {
-      params?: Array<{ name?: string }>;
-      worker?: { entrypoint?: string; environment?: string; service?: string };
-    };
-    class_name?: string;
-    dispatch_namespace?: string;
-    environment?: string;
-    namespace_id?: string;
-    script_name?: string;
-    old_name?: string;
-    version_id?: string;
-    certificate_id?: string;
-    text?: string;
-    json?: unknown;
-    pipeline?: string;
-    stream?: string;
-    queue_name?: string;
-    simple?: { limit?: number; mitigation_timeout?: number; period?: number };
-    bucket_name?: string;
-    jurisdiction?: version.VersionBindingsJurisdiction;
-    allowed_destination_addresses?: Array<string>;
-    allowed_sender_addresses?: Array<string>;
-    destination_address?: string;
-    entrypoint?: string;
-    service?: string;
-    index_name?: string;
-    secret_name?: string;
-    store_id?: string;
-    app_id?: string;
-    algorithm?: unknown;
-    format?: version.VersionBindingsFormat;
-    key_base64?: string;
-    key_jwk?: unknown;
-    usages?: Array<version.VersionBindingsUsages>;
-    workflow_name?: string;
-    service_id?: string;
-    identity?: version.VersionBindingsIdentity;
-    network_id?: string;
-    tunnel_id?: string;
-  }>;
+  bindings?: Array<
+    | {
+        type:
+          | "ai"
+          | "assets"
+          | "browser"
+          | "images"
+          | "media"
+          | "version_metadata"
+          | "worker_loader";
+        name?: string;
+      }
+    | {
+        type: "ai_search";
+        name?: string;
+        instance_name: string;
+        namespace?: string;
+      }
+    | {
+        type: "ai_search_namespace" | "messaging" | "artifacts";
+        name?: string;
+        namespace: string;
+      }
+    | { type: "analytics_engine"; name?: string; dataset: string }
+    | { type: "d1"; name?: string; database_id: string; id?: string }
+    | {
+        type: "data_blob" | "text_blob" | "wasm_module";
+        name?: string;
+        part: string;
+      }
+    | {
+        type: "dispatch_namespace";
+        name?: string;
+        namespace: string;
+        outbound?: {
+          params?: Array<{ name?: string }>;
+          worker?: {
+            entrypoint?: string;
+            environment?: string;
+            service?: string;
+          };
+        };
+      }
+    | {
+        type: "durable_object_namespace";
+        name?: string;
+        class_name?: string;
+        dispatch_namespace?: string;
+        environment?: string;
+        namespace_id?: string;
+        script_name?: string;
+      }
+    | { type: "hyperdrive"; name?: string; id: string }
+    | { type: "inherit"; name?: string; old_name?: string; version_id?: string }
+    | { type: "json"; name?: string; json?: unknown }
+    | { type: "kv_namespace"; name?: string; namespace_id: string }
+    | { type: "mtls_certificate"; name?: string; certificate_id: string }
+    | { type: "plain_text" | "secret_text"; name?: string; text: string }
+    | { type: "pipelines"; name?: string; pipeline: string }
+    | { type: "k2"; name?: string; stream: string }
+    | { type: "queue"; name?: string; queue_name: string }
+    | {
+        type: "ratelimit";
+        name?: string;
+        namespace_id: string;
+        simple: {
+          limit?: number;
+          mitigation_timeout?: number;
+          period?: number;
+        };
+      }
+    | {
+        type: "r2_bucket";
+        name?: string;
+        bucket_name: string;
+        jurisdiction?: version.VersionBindingsJurisdiction;
+      }
+    | {
+        type: "send_email";
+        name?: string;
+        allowed_destination_addresses?: Array<string>;
+        allowed_sender_addresses?: Array<string>;
+        destination_address?: string;
+      }
+    | {
+        type: "service";
+        name?: string;
+        environment?: string;
+        entrypoint?: string;
+        service: string;
+      }
+    | { type: "vectorize"; name?: string; index_name: string }
+    | {
+        type: "secrets_store_secret";
+        name?: string;
+        secret_name: string;
+        store_id: string;
+      }
+    | { type: "flagship"; name?: string; app_id: string }
+    | {
+        type: "secret_key";
+        name?: string;
+        algorithm: unknown;
+        format: version.VersionBindingsFormat;
+        key_base64?: string;
+        key_jwk?: unknown;
+        usages: Array<version.VersionBindingsUsages>;
+      }
+    | {
+        type: "workflow";
+        name?: string;
+        class_name?: string;
+        script_name?: string;
+        workflow_name: string;
+      }
+    | { type: "vpc_service"; name?: string; service_id: string }
+    | {
+        type: "vpc_network";
+        name?: string;
+        identity?: version.VersionBindingsIdentity;
+        network_id?: string;
+        tunnel_id?: string;
+      }
+  >;
   exports?: Record<
     string,
     {
@@ -1180,7 +1346,7 @@ export type PatchLatestVersionOutput = {
     name?: string;
   }>;
   bindings: Array<{
-    type?: version.VersionBindingsType;
+    type: version.VersionBindingsType;
     name?: string;
     instance_name?: string;
     namespace?: string;
@@ -1322,7 +1488,7 @@ export type GetVersionOutput = {
     name?: string;
   }>;
   bindings: Array<{
-    type?: version.VersionBindingsType;
+    type: version.VersionBindingsType;
     name?: string;
     instance_name?: string;
     namespace?: string;
@@ -1464,7 +1630,7 @@ export type GetLatestVersionOutput = {
     name?: string;
   }>;
   bindings: Array<{
-    type?: version.VersionBindingsType;
+    type: version.VersionBindingsType;
     name?: string;
     instance_name?: string;
     namespace?: string;
@@ -1603,7 +1769,7 @@ export type ListVersionsOutput = {
     compatibility_flags?: Array<string>;
     main_module?: string;
     bindings: Array<{
-      type?: version.VersionBindingsType;
+      type: version.VersionBindingsType;
       name?: string;
       instance_name?: string;
       namespace?: string;
@@ -1750,7 +1916,7 @@ export type ListScriptSecretsInput = {
 /** What the method `listScriptSecrets` returns. */
 export type ListScriptSecretsOutput = Array<{
   name?: string;
-  type?: version.VersionBindingsType;
+  type: version.VersionBindingsType;
 }>;
 
 /** The input of the method `editScriptSettings`. */
