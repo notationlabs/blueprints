@@ -1,12 +1,21 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { matchError } from "@notation/blueprints-core";
+import {
+  type CloudflareError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import { call } from "../guard.ts";
 import {
   accountId,
   type Application,
+  containers,
   createApplication,
   deleteTestImage,
+  expectError,
+  failure,
   getApplication,
+  missingId,
   pushTestImage,
   removeCreated,
   settle,
@@ -16,7 +25,8 @@ import {
 // What the application's GET and the rollout's own reads show while a rollout
 // is active, and what a second rollout, a DELETE and the `next` action do
 // meanwhile. The reads of a rollout and its `next` action are calls of
-// Wrangler's client that Cloudflare's API model doesn't list:
+// Wrangler's client that Cloudflare's API model doesn't list. The read of one
+// rollout is the client's `getApplicationRollout`:
 // https://github.com/cloudflare/workers-sdk/blob/main/packages/containers-shared/src/client/services/RolloutsService.ts
 
 let a: TestImage;
@@ -43,7 +53,6 @@ type Rollout = {
   kind: string;
   current_version: number;
   target_version: number;
-  steps?: { id: number; status: string; reason?: string }[];
 };
 
 const at = (id: string, rollout?: string) => ({
@@ -75,9 +84,67 @@ async function startRollout(
   return answer.result;
 }
 
-const readRollout = async (id: string, rollout: string) =>
-  (await call<{ result: Rollout }>(`GET ${ROLLOUT}`, { path: at(id, rollout) }))
-    .result;
+const readRollout = (id: string, rollout: string) =>
+  containers.getApplicationRollout({
+    account_id: accountId,
+    application_id: id,
+    rollout_id: rollout,
+  });
+
+const anInteger = expect.any(Number);
+const aString = expect.any(String);
+
+// The rollout's GET answers a rollout of one step as the blueprint's returns
+// say: each name that the answer can't leave out, with its type. A key of
+// `step` that is undefined is one that the step's answer leaves out.
+function expectRolloutShape(
+  rollout: Awaited<ReturnType<typeof readRollout>>,
+  step: Record<string, unknown> = {},
+) {
+  for (const [key, value] of Object.entries(step)) {
+    if (value === undefined) expect(rollout.steps[0]).not.toHaveProperty(key);
+  }
+  expect(rollout).toMatchObject({
+    id: aString,
+    status: aString,
+    kind: aString,
+    strategy: "rolling",
+    description: "bp",
+    current_version: anInteger,
+    target_version: anInteger,
+    current_configuration: { image: aString },
+    target_configuration: { image: aString },
+    steps: [
+      Object.fromEntries(
+        Object.entries({
+          id: 1,
+          status: aString,
+          description: aString,
+          step_size: { percentage: 100 },
+          started_at: aString,
+          ...step,
+        }).filter(([, value]) => value !== undefined),
+      ),
+    ],
+    progress: {
+      total_steps: 1,
+      current_step: anInteger,
+      updated_instances: anInteger,
+      total_instances: anInteger,
+    },
+    health: {
+      instances: {
+        active: anInteger,
+        healthy: anInteger,
+        failed: anInteger,
+        starting: anInteger,
+        scheduling: anInteger,
+      },
+    },
+    created_at: aString,
+    last_updated_at: aString,
+  });
+}
 
 const listRollouts = async (id: string) =>
   (await call<{ result: Rollout[] }>(`GET ${ROLLOUTS}`, { path: at(id) }))
@@ -304,4 +371,83 @@ test("a DELETE of an application whose full_auto rollout is progressing on an in
   expect(answer.success).toBe(true);
   const read = await settle(getApplication(made.id));
   expect(read.ok ? undefined : read.error.code).toBe("1609");
+});
+
+test("the rollout's GET answers the rollout with its versions, its steps with their status and reason, its progress and its health; a full_manual rollout's step is pending, without started_at, and once a full_auto rollout completes, its step is completed", async () => {
+  const made = await createApplication("ra-read", a.image, {
+    instances: 1,
+    max_instances: 1,
+  });
+  const rollout = await startRollout(made.id, b.image);
+  const reasons: string[] = [];
+  for (;;) {
+    const read = await readRollout(made.id, rollout.id);
+    expectRolloutShape(read);
+    expect(read).toMatchObject({
+      id: rollout.id,
+      kind: "full_auto",
+      current_version: 1,
+      target_version: 2,
+    });
+    const step = read.steps[0]!;
+    if (step.reason) reasons.push(step.reason);
+    if (read.status !== "progressing") {
+      expect(read.status).toBe("completed");
+      expectRolloutShape(read, {
+        status: "completed",
+        completed_at: aString,
+      });
+      break;
+    }
+    expect(step.status).toBe("progressing");
+    expect(step.completed_at).toBeUndefined();
+    await sleep(2000);
+  }
+  // The answer leaves a step's reason out until it has one.
+  expect(reasons.length).toBeGreaterThan(0);
+  expect(activeOf(await getApplication(made.id))).toBeUndefined();
+  const manual = await createApplication("ra-read-manual", a.image);
+  const pending = await startRollout(manual.id, b.image, "full_manual");
+  const read = await readRollout(manual.id, pending.id);
+  expect(read.status).toBe("pending");
+  expectRolloutShape(read, { status: "pending", started_at: undefined });
+});
+
+test("the rollout's GET is refused with 404 1000 for a rollout that the application doesn't have, and for an application that doesn't exist", async () => {
+  const made = await createApplication("ra-missing", a.image);
+  const rollout = await startRollout(made.id, b.image);
+  const missingRollout = await failure(readRollout(made.id, missingId));
+  expectError(missingRollout, CloudflareNotFoundError, {
+    kind: "not found",
+    code: "1000",
+    status: 404,
+    message: '{"error":"Not found"}',
+  });
+  // The entry without a message, not the application's.
+  expect(
+    matchError(
+      missingRollout as CloudflareError,
+      containers.getApplicationRollout,
+    ),
+  ).toEqual({ kind: "not found", code: "1000", status: 404 });
+  const missingApplication = await failure(readRollout(missingId, rollout.id));
+  const applicationMessage =
+    '{"success":false,"result":null,"messages":[],"errors":[{"code":1000,"message":"{\\"error\\":\\"application does not exist\\"}"}]}';
+  expectError(missingApplication, CloudflareNotFoundError, {
+    kind: "not found",
+    code: "1000",
+    status: 404,
+    message: applicationMessage,
+  });
+  expect(
+    matchError(
+      missingApplication as CloudflareError,
+      containers.getApplicationRollout,
+    ),
+  ).toEqual({
+    kind: "not found",
+    code: "1000",
+    status: 404,
+    message: applicationMessage,
+  });
 });
