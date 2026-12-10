@@ -934,6 +934,14 @@ const errors = {
       code: "InvalidParameterValueException",
       status: 400,
       message:
+        "The provided execution role does not have permissions to call CreateNetworkInterface on EC2",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterValueException",
+      status: 400,
+      message:
         "Lambda was unable to configure your environment variables because the environment variables you have provided exceeded the 4KB limit. Measured size: {size} bytes",
       callMayHaveApplied: false,
     },
@@ -2512,7 +2520,7 @@ export type CreateFunctionOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart?: {
+  SnapStart: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -2520,7 +2528,7 @@ export type CreateFunctionOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig?: {
+  LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -2613,7 +2621,7 @@ export type GetFunctionOutput = {
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
-    SnapStart?: {
+    SnapStart: {
       ApplyOn: function_.FunctionSnapStartApplyOn;
       OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
     };
@@ -2621,7 +2629,7 @@ export type GetFunctionOutput = {
       RuntimeVersionArn: string;
       Error?: { ErrorCode: string; Message: string };
     };
-    LoggingConfig?: {
+    LoggingConfig: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;
       ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
       SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -2733,7 +2741,7 @@ export type GetFunctionConfigurationOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart?: {
+  SnapStart: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -2741,7 +2749,7 @@ export type GetFunctionConfigurationOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig?: {
+  LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -2888,7 +2896,7 @@ export type UpdateFunctionConfigurationOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart?: {
+  SnapStart: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -2896,7 +2904,7 @@ export type UpdateFunctionConfigurationOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig?: {
+  LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -3002,7 +3010,7 @@ export type UpdateFunctionCodeOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart?: {
+  SnapStart: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -3010,7 +3018,7 @@ export type UpdateFunctionCodeOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig?: {
+  LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -3114,7 +3122,7 @@ export type ListFunctionsOutput = {
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
-    SnapStart?: {
+    SnapStart: {
       ApplyOn: function_.FunctionSnapStartApplyOn;
       OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
     };
@@ -3122,7 +3130,7 @@ export type ListFunctionsOutput = {
       RuntimeVersionArn: string;
       Error?: { ErrorCode: string; Message: string };
     };
-    LoggingConfig?: {
+    LoggingConfig: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;
       ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
       SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;

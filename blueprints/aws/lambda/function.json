@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/lambda/function",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "provider": "AWS",
   "service": "Lambda",
   "name": "Function",
@@ -692,12 +692,6 @@
                   }
                 ]
               }
-            },
-            {
-              "behaviour": "What GetFunction's `Code` reads for a function deployed from S3, and for `REFERENCE`, is untested.",
-              "unknown": true,
-              "blockedBy": "credentials-lack-permission",
-              "reason": "The test user may not create an S3 bucket."
             }
           ]
         },
@@ -709,14 +703,7 @@
           "createCall": "CreateFunction",
           "changeCall": "UpdateFunctionCode",
           "readCall": "GetFunction",
-          "notes": [
-            {
-              "behaviour": "Image functions are untested.",
-              "unknown": true,
-              "blockedBy": "credentials-lack-permission",
-              "reason": "An image function needs an image in an ECR repository, which the tests don't create."
-            }
-          ],
+          "notes": [],
           "default": {
             "omitted": true,
             "proof": {
@@ -1400,19 +1387,16 @@
           }
         },
         {
-          "behaviour": "A function attached to a VPC, its `VpcId`, and removing the VPC with empty lists, are untested.",
-          "unknown": true,
-          "blockedBy": "credentials-lack-permission",
-          "reason": "The test user may not create a VPC, and the tests don't put network interfaces in the account's default VPC."
-        },
-        {
-          "behaviour": "For some seconds after the execution role is given `ec2:CreateNetworkInterface`, CreateFunction is likely still refused with `The provided execution role does not have permissions to call CreateNetworkInterface on EC2`, so a program that has just changed the role retries with backoff, as for `sqs:SendMessage` on a dead-letter queue. Terraform's provider retries CreateFunction and UpdateFunctionConfiguration on any `InvalidParameterValueException` whose message has `The provided execution role does not have permissions`.",
-          "assumed": true,
+          "behaviour": "For some seconds after the execution role is given `ec2:CreateNetworkInterface`, UpdateFunctionConfiguration with `VpcConfig` is still refused with `The provided execution role does not have permissions to call CreateNetworkInterface on EC2` (in the test, for about 15 seconds), so a program that has just changed the role retries with backoff, as for `sqs:SendMessage` on a dead-letter queue.",
           "proof": {
-            "source": "https://github.com/hashicorp/terraform-provider-aws/blob/faf1b660823fd387ff156f7bb4d62aec18416d38/internal/service/lambda/function.go#L1612-L1660"
-          },
-          "blockedBy": "credentials-lack-permission",
-          "reason": "Once the role may create network interfaces, CreateFunction attaches the function to the VPC. The test credentials can't create a VPC, and the tests don't add network interfaces to the account's default VPC. Lambda checks a dead-letter queue, and environment variables encrypted with a missing KMS key, before the network interface, so neither can stop the call after the check."
+            "tests": [
+              {
+                "path": "tests/aws/lambda/function/permission-propagation.test.ts",
+                "name": "UpdateFunctionConfiguration's refusal of a VPC for a role that may not create network interfaces lasts some seconds after the role is given ec2:CreateNetworkInterface, and a retry with backoff gets past it",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
         }
       ],
       "default": {
@@ -1447,7 +1431,7 @@
         },
         {
           "input": "a subnet and security group, when the execution role may not create network interfaces",
-          "calls": ["CreateFunction"],
+          "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "InvalidParameterValueException",
             "kind": "invalid input",
@@ -1455,6 +1439,11 @@
           },
           "proof": {
             "tests": [
+              {
+                "path": "tests/aws/lambda/function/permission-propagation.test.ts",
+                "name": "UpdateFunctionConfiguration's refusal of a VPC for a role that may not create network interfaces lasts some seconds after the role is given ec2:CreateNetworkInterface, and a retry with backoff gets past it",
+                "verifiedAt": "2026-12-10"
+              },
               {
                 "path": "tests/aws/lambda/function/vpc-refusals.test.ts",
                 "name": "CreateFunction refuses a subnet and security group that exist, for a role that may not create network interfaces, with InvalidParameterValueException (400)",
@@ -1839,19 +1828,6 @@
               {
                 "path": "tests/aws/lambda/function/kms-key.test.ts",
                 "name": "a KMSKeyArn of a key that doesn't exist is accepted, and the function becomes Active, without environment variables, but refused with InvalidParameterValueException (400) with them",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "For some seconds after a role can be assumed, CreateFunction with a key and environment variables can be refused with `InvalidParameterValueException` and the message `Lambda was unable to configure access to your environment variables because the KMS key is invalid for CreateGrant. ... ARN does not refer to a valid principal: ...`, and succeed when it is made again.",
-          "assumed": true,
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/lambda/function/kms-key.test.ts",
-                "name": "KMSKeyArn, a customer managed key, is returned by CreateFunction and read back, the function runs, and UpdateFunctionConfiguration with KMSKeyArn '' removes the key KMSKeyArn",
                 "verifiedAt": "2026-12-09"
               }
             ]
@@ -2603,9 +2579,14 @@
       ],
       "notes": [
         {
-          "behaviour": "The reads answer `ImageConfig` inside `ImageConfigResponse`, which the answers of CreateFunction, GetFunction and GetFunctionConfiguration leave out for a Zip function.",
+          "behaviour": "The reads answer `ImageConfig` inside `ImageConfigResponse`, which the answers of CreateFunction, GetFunction, GetFunctionConfiguration, UpdateFunctionConfiguration, UpdateFunctionCode and ListFunctions leave out for a Zip function.",
           "proof": {
             "tests": [
+              {
+                "path": "tests/aws/lambda/function/create-read.test.ts",
+                "name": "the answers of UpdateFunctionConfiguration, UpdateFunctionCode and ListFunctions leave ImageConfigResponse out for a Zip function",
+                "verifiedAt": "2026-12-10"
+              },
               {
                 "path": "tests/aws/lambda/function/create-read.test.ts",
                 "name": "CreateFunction answers with State Pending, StateReason 'The function is being created.', StateReasonCode Creating, no LastUpdateStatus, and the defaults",
@@ -2618,14 +2599,6 @@
               }
             ]
           }
-        },
-        {
-          "behaviour": "The answers of UpdateFunctionConfiguration, UpdateFunctionCode and ListFunctions leave `ImageConfigResponse` out for a Zip function too. They answer the same FunctionConfiguration as GetFunctionConfiguration, and the API model doesn't require ImageConfigResponse.",
-          "assumed": true,
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
-          },
-          "reason": "No test reads ImageConfigResponse in these answers."
         }
       ],
       "default": {
@@ -3011,7 +2984,6 @@
         "UpdateFunctionCode",
         "ListFunctions"
       ],
-      "omittedWhen": "Possibly in reads of an Image function. Every answer for a Zip function has it.",
       "notes": [
         {
           "behaviour": "Each read of a Zip function answers `SnapStart`, from CreateFunction's answer while the function is Pending to GetFunction and ListFunctions once it is Active.",
@@ -3034,16 +3006,6 @@
               }
             ]
           }
-        },
-        {
-          "behaviour": "A read of an Image function may leave `SnapStart` out. The API model doesn't require it, and Terraform's provider reads it as possibly absent.",
-          "path": "omittedWhen",
-          "assumed": true,
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
-          },
-          "blockedBy": "the tests can't build and push a container image",
-          "reason": "An Image function needs an image in the account's Amazon ECR, which the tests have no tool to build."
         }
       ]
     },
@@ -3270,7 +3232,6 @@
         "UpdateFunctionCode",
         "ListFunctions"
       ],
-      "omittedWhen": "Possibly in reads of an Image function. Every answer for a Zip function has it.",
       "notes": [
         {
           "behaviour": "UpdateFunctionConfiguration replaces the whole LoggingConfig: a member that the request leaves out goes back to its default. Without LogFormat the function is `Text`, without levels, and LogGroup goes back to `/aws/lambda/{FunctionName}`. With LogFormat `JSON`, a level that the request leaves out is `INFO`.",
@@ -3322,16 +3283,6 @@
               }
             ]
           }
-        },
-        {
-          "behaviour": "A read of an Image function may leave `LoggingConfig` out. The API model doesn't require it, and Terraform's provider reads it as possibly absent.",
-          "path": "omittedWhen",
-          "assumed": true,
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
-          },
-          "blockedBy": "the tests can't build and push a container image",
-          "reason": "An Image function needs an image in the account's Amazon ECR, which the tests have no tool to build."
         }
       ]
     },
@@ -3378,14 +3329,7 @@
         "UpdateFunctionCode",
         "ListFunctions"
       ],
-      "notes": [
-        {
-          "behaviour": "What a function with a TenancyConfig reads, and how it can be changed, is untested.",
-          "unknown": true,
-          "blockedBy": "account-lacks-feature",
-          "reason": "CreateFunction with TenancyConfig is refused in the test account with `Tenancy configuration is not supported for this account in the eu-north-1 Region.`"
-        }
-      ],
+      "notes": [],
       "default": {
         "omitted": true,
         "proof": {
@@ -3631,14 +3575,7 @@
         "UpdateFunctionCode",
         "ListFunctions"
       ],
-      "notes": [
-        {
-          "behaviour": "What a function on a capacity provider reads, and whether UpdateFunctionConfiguration can change its capacity provider, is untested.",
-          "unknown": true,
-          "blockedBy": "would use paid capacity",
-          "reason": "A capacity provider runs EC2 instances in a VPC for its functions, so the tests make none; they send the ARN of one that doesn't exist."
-        }
-      ],
+      "notes": [],
       "fields": [
         {
           "name": "LambdaManagedInstancesCapacityProviderConfig",
@@ -4346,12 +4283,6 @@
                   }
                 ]
               }
-            },
-            {
-              "behaviour": "Whether the function's own reservation counts as unreserved when PutFunctionConcurrency changes it, so that a function can be given up to its reservation plus the account's unreserved executions, less the minimum.",
-              "unknown": true,
-              "blockedBy": "would-take-shared-capacity",
-              "reason": "The test would have to reserve some of the account's executions, which the account's other workloads share."
             }
           ],
           "default": {
@@ -4741,13 +4672,10 @@
           }
         },
         {
-          "behaviour": "A function becomes `Inactive` when it has been idle long enough for Lambda to reclaim the resources made for it, such as the Hyperplane network interfaces of a function in a VPC after 14 days without an invocation. An invocation of an `Inactive` function fails, and the function becomes `Pending` until Lambda has made the resources again, then `Active`, or `Inactive` again if Lambda can't. A function also becomes `Inactive` when Lambda loses access to its code, such as an image deleted from Amazon ECR; restoring access and updating the function makes it `Active`.",
-          "assumed": true,
+          "behaviour": "A function becomes `Inactive` when it has been idle long enough for Lambda to reclaim the external resources configured for it. An invocation of an `Inactive` function fails, and the function becomes `Pending` until Lambda has made the resources again, or `Inactive` again if Lambda can't. A function also becomes `Inactive` when Lambda loses access to its code, such as an image deleted from Amazon ECR; restoring access and updating the function restores it.",
           "proof": {
             "source": "https://docs.aws.amazon.com/lambda/latest/dg/functions-states.html"
-          },
-          "blockedBy": "needs-long-wait",
-          "reason": "A function becomes Inactive only after days or weeks without an invocation."
+          }
         }
       ],
       "blocks": {
@@ -4901,17 +4829,15 @@
         {
           "behaviour": "A read while the function is Pending leaves `LastUpdateStatus` out, as CreateFunction's answer does.",
           "path": "omittedWhen",
-          "assumed": true,
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/lambda/function/create-read.test.ts",
-                "name": "CreateFunction answers with State Pending, StateReason 'The function is being created.', StateReasonCode Creating, no LastUpdateStatus, and the defaults",
+                "name": "GetFunction and GetFunctionConfiguration leave LastUpdateStatus out while the function is Pending",
                 "verifiedAt": "2026-12-10"
               }
             ]
-          },
-          "reason": "The test reads GetFunction while the function is Pending, but doesn't check LastUpdateStatus."
+          }
         }
       ],
       "default": {

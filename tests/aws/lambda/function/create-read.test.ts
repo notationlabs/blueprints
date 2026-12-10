@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   functions,
   lambda,
+  nodeZip,
   region,
   roles,
   waitReady,
@@ -181,4 +182,65 @@ test("a new function goes from Pending to Active within a minute, and the change
   expect(config.StateReasonCode).toBeUndefined();
   expect(config.RevisionId).not.toBe(created.RevisionId);
   console.log(`Pending to Active in ${Date.now() - start}ms`);
+});
+
+test("GetFunction and GetFunctionConfiguration leave LastUpdateStatus out while the function is Pending", async () => {
+  const Role = await getRole();
+  const created = await createFunction("pending-reads", Role);
+  const name = created.FunctionName!;
+  const got = await lambda.getFunction({ FunctionName: name });
+  expect(got.Configuration!.State).toBe("Pending");
+  expect(got.Configuration).not.toHaveProperty("LastUpdateStatus");
+  let pending = 0;
+  for (;;) {
+    const config = await lambda.getFunctionConfiguration({
+      FunctionName: name,
+    });
+    if (config.State !== "Pending") {
+      expect(config.LastUpdateStatus).toBe("Successful");
+      break;
+    }
+    pending++;
+    expect(config).not.toHaveProperty("LastUpdateStatus");
+    await sleep(250);
+  }
+  // At least one GetFunctionConfiguration read the function while Pending.
+  expect(pending).toBeGreaterThan(0);
+});
+
+test("the answers of UpdateFunctionConfiguration, UpdateFunctionCode and ListFunctions leave ImageConfigResponse out for a Zip function", async () => {
+  const Role = await getRole();
+  const { FunctionName } = await createFunction("image-config", Role);
+  const name = FunctionName!;
+  await waitReady(name);
+
+  const configured = withoutMetadata(
+    await lambda.updateFunctionConfiguration({
+      FunctionName: name,
+      Description: "changed",
+    }),
+  );
+  expect(configured.FunctionName).toBe(name);
+  expect(configured).not.toHaveProperty("ImageConfigResponse");
+  await waitReady(name);
+
+  const coded = withoutMetadata(
+    await lambda.updateFunctionCode({
+      FunctionName: name,
+      ZipFile: nodeZip("changed"),
+    }),
+  );
+  expect(coded.FunctionName).toBe(name);
+  expect(coded).not.toHaveProperty("ImageConfigResponse");
+  await waitReady(name);
+
+  let listed: object | undefined;
+  let Marker: string | undefined;
+  do {
+    const page = await lambda.listFunctions({ Marker });
+    listed ??= page.Functions?.find((f) => f.FunctionName === name);
+    Marker = page.NextMarker;
+  } while (Marker && !listed);
+  expect(listed).toBeDefined();
+  expect(listed).not.toHaveProperty("ImageConfigResponse");
 });

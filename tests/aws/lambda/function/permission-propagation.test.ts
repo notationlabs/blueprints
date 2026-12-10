@@ -1,13 +1,23 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { EC2 } from "@aws-sdk/client-ec2";
 import { SQS } from "@aws-sdk/client-sqs";
 import { expect, test } from "vitest";
 import {
   AwsError,
   AwsInvalidInputError,
+  AwsPreconditionError,
 } from "../../../../blueprints/aws/lambda/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { iam } from "../../iam/helpers.ts";
-import { failure, functions, name, region, roles } from "../helpers.ts";
+import {
+  failure,
+  functions,
+  lambda,
+  name,
+  region,
+  roles,
+  waitReady,
+} from "../helpers.ts";
 import { cleanups } from "./helpers-resources.ts";
 
 const sqs = new SQS({ region });
@@ -94,4 +104,84 @@ test("CreateFunction's refusal of a dead-letter queue that the role may not send
   expect((outcome as { DeadLetterConfig?: unknown }).DeadLetterConfig).toEqual({
     TargetArn: queue,
   });
+});
+
+const NO_NETWORK_INTERFACE =
+  "The provided execution role does not have permissions to call CreateNetworkInterface on EC2";
+
+// The tests' user may not create a VPC, so this test names a subnet and the
+// security group of the account's default VPC, which it only reads. Each
+// update sends a RevisionId that isn't the function's, which Lambda checks
+// after the role's permissions: every call is refused, the function never
+// joins the VPC, and no network interface is added to the default VPC.
+test("UpdateFunctionConfiguration's refusal of a VPC for a role that may not create network interfaces lasts some seconds after the role is given ec2:CreateNetworkInterface, and a retry with backoff gets past it", async () => {
+  const ec2 = new EC2({ region });
+  const { Subnets } = await ec2.describeSubnets({
+    Filters: [{ Name: "default-for-az", Values: ["true"] }],
+  });
+  const subnet = Subnets![0]!;
+  const { SecurityGroups } = await ec2.describeSecurityGroups({
+    Filters: [
+      { Name: "vpc-id", Values: [subnet.VpcId!] },
+      { Name: "group-name", Values: ["default"] },
+    ],
+  });
+  const Role = await role("vpc-grant");
+  const { FunctionName } = await createFunction("vpc-grant", Role);
+  await waitReady(FunctionName!);
+  const update = () =>
+    lambda.updateFunctionConfiguration({
+      FunctionName: FunctionName!,
+      VpcConfig: {
+        SubnetIds: [subnet.SubnetId!],
+        SecurityGroupIds: [SecurityGroups![0]!.GroupId!],
+      },
+      RevisionId: "00000000-0000-0000-0000-000000000000",
+    });
+  expectError(
+    await failure(update()),
+    AwsInvalidInputError,
+    invalid(NO_NETWORK_INTERFACE),
+  );
+
+  await grant(Role, [
+    {
+      Effect: "Allow",
+      Action: [
+        "ec2:CreateNetworkInterface",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeSubnets",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:UnassignPrivateIpAddresses",
+      ],
+      Resource: "*",
+    },
+  ]);
+  // The first try is made at once, so a refusal that lasts any time is seen.
+  let refusals = 0;
+  const { outcome, ms } = await retryWhile(NO_NETWORK_INTERFACE, () =>
+    update().catch((error: unknown) => {
+      if (error instanceof AwsError && error.message === NO_NETWORK_INTERFACE) {
+        refusals++;
+      }
+      throw error;
+    }),
+  );
+  console.log(
+    `CreateNetworkInterface refusal cleared after ${ms}ms and ${refusals} refusals`,
+  );
+  expect(refusals).toBeGreaterThan(0);
+  // Past the check, Lambda compares the RevisionId.
+  expectError(outcome as AwsError, AwsPreconditionError, {
+    kind: "refused",
+    code: "PreconditionFailedException",
+    status: 412,
+    message:
+      "The Revision Id provided does not match the latest Revision Id. Call the GetFunction/GetAlias API to retrieve the latest Revision Id",
+  });
+  const config = await lambda.getFunctionConfiguration({
+    FunctionName: FunctionName!,
+  });
+  expect(config).not.toHaveProperty("VpcConfig.VpcId");
 });
