@@ -344,8 +344,9 @@ const segmentsOf = (path: string) =>
   path.replace(/\.\{[^}]*\}/g, "{}").split(".");
 
 // Inserts `leaf` into `root` at `path` (such as `result.domains[].domain`).
-// `optional` overrides whether intermediate containers along `path` are
-// optional. Dynamic `{field}` segments turn the preceding container into a map.
+// `optional` overrides whether the containers along `path` are optional,
+// including those that wrap `leaf`. Dynamic `{field}` segments turn the
+// preceding container into a map.
 function insert(
   root: Node & { kind: "object" },
   path: string,
@@ -398,6 +399,9 @@ function insert(
         return;
       }
       if (placed) throw new Error(`${path} is given twice`);
+      if (made.kind !== "leaf" && optional[i] !== undefined) {
+        made.optional = optional[i];
+      }
       node.members.set(name, made);
       return;
     }
@@ -563,8 +567,12 @@ function responseOptional(blueprint: Blueprint, path: string, field: string) {
 // `source.provider`, that sends a field, such as `sippy.source.provider`. The
 // path's segments match the field and the fields that it is inside, from the
 // end, as in `responseOptional`. A segment is required when its field's
-// `required` names the call. Otherwise it is left undecided, so that the
-// object is optional when each of its members is.
+// `required` names the call. A list field's segment is otherwise optional, as
+// a required entry only says what each entry must have. Any other segment is
+// left undecided, so that the object is optional when each of its members is.
+//
+// A last segment such as `Layers[]` that sends `Layers[].Arn` sends each entry
+// as the field: its list is the field that the sent field is inside.
 function requestOptional(
   blueprint: Blueprint,
   path: string,
@@ -572,11 +580,17 @@ function requestOptional(
   call: string,
 ) {
   const chain = fieldChain(blueprint, field);
+  const names = field.split(".");
   const segments = segmentsOf(path);
-  return segments.map((_, i) => {
-    const outer = chain[chain.length - (segments.length - i)];
-    const required = asArray(outer?.required).some((r) => r.call === call);
-    return i < segments.length - 1 && required ? false : undefined;
+  return segments.map((segment, i) => {
+    const last = i === segments.length - 1;
+    const j = chain.length - (segments.length - i) - (last ? 1 : 0);
+    const outer = chain[j];
+    if (!outer) return undefined;
+    const list = segment.endsWith("[]") && names[j]!.endsWith("[]");
+    if (last && !list) return undefined;
+    if (asArray(outer.required).some((r) => r.call === call)) return false;
+    return list ? true : undefined;
   });
 }
 

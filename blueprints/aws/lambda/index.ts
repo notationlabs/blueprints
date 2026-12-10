@@ -2489,7 +2489,7 @@ export type CreateFunctionOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -2590,7 +2590,7 @@ export type GetFunctionOutput = {
     MasterArn?: string;
     RevisionId: string;
     Layers?: Array<{
-      Arn?: string;
+      Arn: string;
       CodeSize: number;
       SigningProfileVersionArn?: string;
       SigningJobArn?: string;
@@ -2710,7 +2710,7 @@ export type GetFunctionConfigurationOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -2865,7 +2865,7 @@ export type UpdateFunctionConfigurationOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -2979,7 +2979,7 @@ export type UpdateFunctionCodeOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -3091,7 +3091,7 @@ export type ListFunctionsOutput = {
     MasterArn?: string;
     RevisionId: string;
     Layers?: Array<{
-      Arn?: string;
+      Arn: string;
       CodeSize: number;
       SigningProfileVersionArn?: string;
       SigningJobArn?: string;

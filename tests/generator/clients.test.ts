@@ -664,6 +664,54 @@ test("an AWS call's unmapped list of objects has the members that its sends give
   );
 });
 
+test("a request's list stays optional when its entry is required, and is required only when the list's own required names the call", async () => {
+  const entry = () => [
+    field("name", {
+      required: [
+        { call: "AddLayers" },
+        { call: "AddTags" },
+        { call: "AddOwners" },
+      ],
+    }),
+  ];
+  const a = awsFixture("aws/fixture/a", {
+    fields: [
+      field("id"),
+      // Each entry is sent as the field inside it, as Lambda's `Layers[]`
+      // sends `Layers[].Arn`.
+      field("layers", { type: "list<object>", fields: entry() }),
+      field("tags", { type: "list<object>", fields: entry() }),
+      field("owners", {
+        type: "list<object>",
+        required: [{ call: "AddOwners" }],
+        fields: entry(),
+      }),
+    ],
+    calls: [
+      call("AddLayers", {
+        sends: [{ path: "layers[]", field: "layers[].name" }],
+      }),
+      call("AddTags", {
+        sends: [{ path: "tags[].name", field: "tags[].name" }],
+      }),
+      call("AddOwners", {
+        sends: [{ path: "owners[]", field: "owners[].name" }],
+      }),
+    ],
+  });
+  expect(check(a, [a])).toEqual([]);
+  const { generated, failed } = await clients([file(a)], fixtureSdk);
+  expect(failed).toEqual(new Map());
+  const source = generated
+    .get("blueprints/aws/fixture/index.ts")!
+    .replace(/\s+/g, " ");
+  expect(source).toContain("type AddLayersInput = { layers?: Array<string> };");
+  expect(source).toContain(
+    "type AddTagsInput = { tags?: Array<{ name: string }> };",
+  );
+  expect(source).toContain("type AddOwnersInput = { owners: Array<string> };");
+});
+
 test("a REST call's unmapped object in the body or a response has the members that other names give", async () => {
   const source = await putSource({
     sends: [
