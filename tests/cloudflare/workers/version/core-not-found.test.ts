@@ -73,6 +73,20 @@ test("createVersion on a Worker that doesn't exist is not found", async () => {
   );
 });
 
+test("getVersion on a Worker that doesn't exist says that the Worker doesn't exist", async () => {
+  expectError(
+    await failure(
+      workers.getVersion({
+        account_id: accountId,
+        worker_id: missing,
+        version_id: randomUUID(),
+      }),
+    ),
+    CloudflareNotFoundError,
+    workerNotFound,
+  );
+});
+
 test("getVersion with an unknown version id is not found", async () => {
   expectError(
     await failure(workers.getVersion(onVersion(randomUUID()))),

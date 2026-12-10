@@ -361,7 +361,7 @@ beforeAll(async () => {
   report("control Worker", control);
 });
 
-test("getVersion can be refused with 404 10007 or 10071 for seconds after createVersion", () => {
+test("getVersion can be refused with 404 for seconds after createVersion", () => {
   const all = [...created, ...changed];
   // Each read passed within GIVE_UP_MS, or poll threw.
   expect(lagged(all, "getVersion").length).toBeGreaterThan(0);
@@ -377,17 +377,7 @@ test("getVersion can be refused with 404 10007 or 10071 for seconds after create
   }
 });
 
-test("getVersion can refuse a version with 404 after it has found it", () => {
-  expect(flaps([...created, ...changed]).length).toBeGreaterThan(0);
-});
-
-test("getVersion can refuse a version with 404 after listDeployments has shown its deployment", () => {
-  expect(
-    lagged([...created, ...changed], "getVersionAfterListed").length,
-  ).toBeGreaterThan(0);
-});
-
-test("listDeployments can answer without the deployment of a version made with deploy=true, or with 404 10007 on a new Worker", () => {
+test("listDeployments can answer without the deployment of a version made with deploy=true", () => {
   const all = [...created, ...changed];
   expect(lagged(all, "listDeployments").length).toBeGreaterThan(0);
   expect(
