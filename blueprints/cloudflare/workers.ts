@@ -2564,7 +2564,6 @@ export type GetScriptReferencesOutput = {
     durable_object_namespace_id: string;
     durable_object_namespace_name: string;
   }>;
-  dispatch_outbounds?: Array<Record<string, unknown>>;
 };
 
 /**
