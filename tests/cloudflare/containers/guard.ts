@@ -120,6 +120,14 @@ const rules: Record<string, Rule> = {
   [`POST ${APPLICATION}/rollouts`]: {
     check: (input) => madeHere("application", input.application_id),
   },
+  // Wrangler's client has the calls that move a rollout through its steps
+  // and that delete a rollout. They act on a rollout of the application.
+  [`POST ${APPLICATION}/rollouts/{rollout_id}`]: {
+    check: (input) => madeHere("application", input.application_id),
+  },
+  [`DELETE ${APPLICATION}/rollouts/{rollout_id}`]: {
+    check: (input) => madeHere("application", input.application_id),
+  },
   // A registry is identified by its domain. The tests configure only test
   // domains, and only one that the account doesn't have.
   [`POST ${REGISTRIES}`]: {
