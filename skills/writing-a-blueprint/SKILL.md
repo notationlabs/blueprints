@@ -47,6 +47,8 @@ The Cloudflare client sends a list in the query as a parameter for each entry, s
 
 List a call in only one blueprint of a service. `pok generate` and `pok check` refuse a call that two blueprints of a service list.
 
+When a call that another blueprint of the service lists changes or reads a field of this resource, name it by its blueprint and name in the field's `changeCall` or `readCall`, and in the `calls` of a refusal of it. For example, API Gateway's TagResource, UntagResource and GetTags are in the `aws/apigatewayv2/api` blueprint and take a stage's ARN, so the stage's `Tags` has `"changeCall": [{ "blueprint": "aws/apigatewayv2/api", "call": "TagResource" }, { "blueprint": "aws/apigatewayv2/api", "call": "UntagResource" }]`. A name alone is a call of this blueprint, and a list can mix the two forms. `pok check` refuses a call of a blueprint of another service, a blueprint or call that doesn't exist, and a call that sends no name whose `template` has a form whose `resource` is this blueprint. Give the call that form first. The error of a refusal of such a call is an entry in the `errors` of the blueprint that lists the call. Name only this blueprint's own calls in `createCall`, `unsetCall`, steps and the other properties that name calls: a call that creates the resource is a step of this blueprint's create operation, and the client adds the value of `unsetRequest` only to the request of a method whose blueprint has the field.
+
 ## 3. Version
 
 When the blueprint is updated, bump the version:

@@ -100,6 +100,34 @@ const calls = z.union([z.string(), someStrings]).meta({
   description: "API calls capable of performing an operation.",
 });
 
+const callRef = z
+  .union([
+    z.string().describe("Name of a call in `calls`."),
+    z
+      .strictObject({
+        blueprint: resourceId.describe(
+          "The `id` of another blueprint of the same service, which lists the call.",
+        ),
+        call: z
+          .string()
+          .describe("Name of a call in that blueprint's `calls`."),
+      })
+      .describe(
+        "A call that another blueprint of the service lists, made on this resource.",
+      ),
+  ])
+  .meta({
+    id: "callRef",
+    description:
+      "A call, by its name in `calls`, or by `blueprint` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `resource` is this blueprint, such as the ARN of this resource that the service's tagging calls take.",
+  });
+
+const callRefs = z.union([callRef, nonEmpty(callRef)]).meta({
+  id: "callRefs",
+  description:
+    "API calls capable of performing an operation, which may include calls that another blueprint of the service lists.",
+});
+
 const note = withRules(
   z.strictObject({
     behaviour: z.string().describe("What the provider does."),
@@ -337,9 +365,9 @@ const refusal = withRules(
         "Condition on another field under which these values are rejected.",
       )
       .optional(),
-    calls: someStrings
+    calls: nonEmpty(callRef)
       .describe(
-        "Calls that reject these values. Omit if every call that sets the field rejects them.",
+        "Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.",
       )
       .optional(),
     error: errorRef.describe("Error returned by the provider."),
@@ -474,7 +502,7 @@ const field = withRules(
       .describe("Call that sets this field when creating the resource.")
       .optional(),
     changeCall: z
-      .union([calls, z.null().describe("The field can't be changed.")])
+      .union([callRefs, z.null().describe("The field can't be changed.")])
       .describe(
         "Call that updates this field, or `null` if the field is immutable.",
       )
@@ -536,7 +564,7 @@ const field = withRules(
         ),
       ],
     ).optional(),
-    readCall: calls
+    readCall: callRefs
       .describe(
         "Call that returns this field. Omit if the provider never returns the field.",
       )

@@ -197,7 +197,11 @@ function methodsOf(provider: Provider, files: BlueprintFile[]) {
         name: methodName(call),
         owner: blueprint,
         call,
-        errors: callErrors(blueprint, call),
+        errors: callErrors(
+          blueprint,
+          call,
+          files.map((f) => f.blueprint),
+        ),
       })),
   );
   methods.forEach((method, i) => {

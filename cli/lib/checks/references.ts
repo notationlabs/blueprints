@@ -1,5 +1,6 @@
-import type { ErrorRef } from "../../../schema/index.d.ts";
+import type { CallRef, ErrorRef } from "../../../schema/index.d.ts";
 import { asArray, repeats } from "../../utils/array.ts";
+import { type CallAt, callRefProblem, ownCalls } from "../queries/call-refs.ts";
 import { callsOfStep } from "../queries/calls.ts";
 import { type Check, errorKey, type Subject } from "./subject.ts";
 
@@ -42,8 +43,8 @@ const fromFields = ({ fields }: Subject) =>
     const at = (prop: string) => `field ${path}.${prop}`;
     return [
       ...asArray(f.createCall).map((c) => call(at("createCall"), c)),
-      ...asArray(f.changeCall).map((c) => call(at("changeCall"), c)),
-      ...asArray(f.readCall).map((c) => call(at("readCall"), c)),
+      ...ownCalls(f.changeCall).map((c) => call(at("changeCall"), c)),
+      ...ownCalls(f.readCall).map((c) => call(at("readCall"), c)),
       ...asArray(f.unsetCall).map((c) => call(at("unsetCall"), c)),
       ...asArray(f.precondition?.calls).map((c) =>
         call(at("precondition.calls"), c),
@@ -53,7 +54,7 @@ const fromFields = ({ fields }: Subject) =>
         call(at("references.whenMissing.calls"), c),
       ),
       ...asArray(f.refuses).flatMap((refusal, i) =>
-        asArray(refusal.calls).map((c) => call(at(`refuses[${i}].calls`), c)),
+        ownCalls(refusal.calls).map((c) => call(at(`refuses[${i}].calls`), c)),
       ),
       ...asArray(f.required).map((entry, i) =>
         call(at(`required[${i}].call`), entry.call),
@@ -79,10 +80,13 @@ const fromFields = ({ fields }: Subject) =>
       ...asArray(f.references?.whenMissing?.error).map((ref) =>
         error(at("references.whenMissing.error"), ref),
       ),
+      // A refusal's error is an entry in the `errors` of the blueprint that
+      // lists each call, which `crossCallsResolve` checks for the calls of
+      // other blueprints.
       ...asArray(f.refuses).flatMap((refusal, i) =>
-        asArray(refusal.error).map((ref) =>
-          error(at(`refuses[${i}].error`), ref),
-        ),
+        !refusal.calls || ownCalls(refusal.calls).length > 0
+          ? [error(at(`refuses[${i}].error`), refusal.error)]
+          : [],
       ),
     ];
   });
@@ -147,18 +151,60 @@ export const referencesResolve: Check = (subject) => {
     .map((ref) => `${ref.from} references unknown ${ref.to}: ${ref.name}`);
 };
 
+// The calls of other blueprints that the fields of `subject` name, each with
+// the error of the refusal that names it, if a refusal does.
+const crossCalls = ({ fields }: Subject) =>
+  fields.flatMap(({ path, field: f }) => {
+    const at = (prop: string) => `field ${path}.${prop}`;
+    const across = (
+      from: string,
+      refs: CallRef | CallRef[] | null | undefined,
+      error?: ErrorRef,
+    ) =>
+      asArray(refs)
+        .filter((ref): ref is CallAt => typeof ref !== "string")
+        .map((ref) => ({ from, ref, error }));
+    return [
+      ...across(at("changeCall"), f.changeCall),
+      ...across(at("readCall"), f.readCall),
+      ...asArray(f.refuses).flatMap((refusal, i) =>
+        across(at(`refuses[${i}].calls`), refusal.calls, refusal.error),
+      ),
+    ];
+  });
+
+// A field names a call of another blueprint in the same service whose sends
+// take the field's resource, as `callRefProblem` says, and a refusal that
+// names such a call gives an error in that blueprint's `errors`.
+export const crossCallsResolve: Check = (subject, all) =>
+  crossCalls(subject).flatMap(({ from, ref, error: errorRef }) => {
+    const blueprints = all.map((s) => s.blueprint);
+    const problem = callRefProblem(subject.blueprint, ref, blueprints);
+    if (problem) return [`${from} ${problem}`];
+    const owner = all.find((s) => s.blueprint.id === ref.blueprint)!;
+    if (!errorRef || owner.errorKeys.has(errorKey(errorRef))) return [];
+    return [
+      `${from} names ${ref.call} of ${ref.blueprint}, whose errors have no ${errorRef.code} ${errorRef.kind} for the refusal's error`,
+    ];
+  });
+
 // Verifies that every entry in `calls` is referenced by a field, an operation,
-// or `otherCalls`. References from `errors` alone do not count as usage.
-export const callsAreUsed: Check = (subject) => {
-  const used = new Set(
-    [
+// or `otherCalls`, of the blueprint or, for a field, of another blueprint.
+// References from `errors` alone do not count as usage.
+export const callsAreUsed: Check = (subject, all) => {
+  const used = new Set([
+    ...[
       ...fromFields(subject),
       ...fromOperations(subject),
       ...fromOtherCalls(subject),
     ]
       .filter((ref) => ref.to === "call")
       .map((ref) => ref.key),
-  );
+    ...all
+      .flatMap(crossCalls)
+      .filter(({ ref }) => ref.blueprint === subject.blueprint.id)
+      .map(({ ref }) => ref.call),
+  ]);
   return subject.blueprint.calls
     .filter((c) => !used.has(c.name))
     .map((c) => `unused call in calls[]: ${c.name}`);
@@ -216,7 +262,7 @@ export const otherCallsStandApart: Check = ({ blueprint, fields }) => {
       "unsetCall",
       "readCall",
     ] as const) {
-      for (const c of asArray(f[prop])) {
+      for (const c of ownCalls(f[prop])) {
         managing.set(c, `the ${prop} of the field ${path}`);
       }
     }
