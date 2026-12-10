@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/kv/value",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "provider": "Cloudflare",
   "service": "KV",
   "name": "Value",
@@ -192,7 +192,7 @@
       "description": "The key's name, unique in the namespace.",
       "type": "string",
       "role": "input",
-      "constraint": "At most 512 bytes. The bulk calls count its UTF-8, and the other calls the key percent-encoded in the URL's path, in which a character such as `é` is 6 bytes.",
+      "constraint": "At most 512 bytes. The bulk calls count its UTF-8. The other calls count the key percent-encoded in the URL's path, as Cloudflare encodes it, not as the client sent it: 3 bytes for each UTF-8 byte of a non-ASCII character, so `é` is 6 and `😀` is 12; 3 for a space, a backtick and each of `\"`, `#`, `%`, `/`, `<`, `>`, `?`, `\\`, `^`, `{` and `}`; and 1 for every other printable ASCII character, such as `+`, `&` or `!`.",
       "required": [
         {
           "call": "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
@@ -263,6 +263,26 @@
                 "path": "tests/cloudflare/kv/value/key-name.test.ts",
                 "name": "a bulk PUT takes a key of 512 UTF-8 bytes and refuses one of 513 with 414 10030, and a key that is longer than 512 bytes percent-encoded is then read and deleted only by the bulk calls",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "PUT counts a / and a space as 3 bytes each: 509 k and a / or a space is taken, and 510 k and one is refused as 513 bytes",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "PUT counts a space and \" # % / < > ? \\ ^ ` { } as 3 bytes each and every other printable ASCII character as 1, such as + which the client sends as %2B",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "PUT counts each UTF-8 byte of a non-ASCII character as 3: a 4-byte emoji is 12, so 500 k and one emoji is taken and 501 k and one is refused as 513 bytes",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "a bulk PUT counts a / as 1 byte: it takes 511 k and a /, which GET then refuses as 514 bytes",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -318,6 +338,18 @@
                 "path": "tests/cloudflare/kv/value/key-name.test.ts",
                 "name": "a bulk PUT takes a key of 512 UTF-8 bytes and refuses one of 513 with 414 10030, and a key that is longer than 512 bytes percent-encoded is then read and deleted only by the bulk calls",
                 "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A key is stored as its bytes, without Unicode normalisation: `é` (U+00E9) and `e` with a combining acute accent (U+0065 U+0301) are two keys, and a grapheme of several code points, such as a family emoji with zero-width joiners, is read back whole.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "non-ASCII keys are stored as sent, without Unicode normalisation: é and e with a combining accent are two keys, and a family emoji with ZWJ is read back whole",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -1169,6 +1201,52 @@
                 "path": "tests/cloudflare/kv/value/replace.test.ts",
                 "name": "a DELETE answers 200 with result null; GET still reads the value for up to a minute, the key list drops it at once, and a PUT of the key succeeds at once",
                 "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The list is sorted by the UTF-8 bytes of the key names, which is Unicode code point order. It is case-sensitive, with uppercase before lowercase, and `10` comes before `9`. It isn't UTF-16 order, which JavaScript's `<` and `Array.prototype.sort` use: a key with a character above U+FFFF, such as `😀`, comes after one with a character from U+E000 to U+FFFF, such as `Ａ` (U+FF21), where UTF-16 order puts it before. A scan that stops once a key passes its target misses such a key unless it compares UTF-8 bytes or code points.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/list-order.test.ts",
+                "name": "the key list is sorted by the UTF-8 bytes of the names, which is code point order: case-sensitive with uppercase first, and 😀 after Ａ and �, unlike UTF-16 order",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/list-order.test.ts",
+                "name": "pages of a limit of 10, each from the cursor of the one before, list the keys in the same order as one page",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/list-order.test.ts",
+                "name": "a scan that stops once a key passes its target finds every key when it compares UTF-8 bytes, and misses 😀 when it compares UTF-16 code units, as JavaScript's < does",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "`prefix` matches the leading bytes of the name. It is case-sensitive and doesn't normalise, so `e` matches `e` with a combining accent and not `é` (U+00E9). The keys that it matches come in the list's order.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/list-order.test.ts",
+                "name": "a prefix matches the leading UTF-8 bytes of the name, case-sensitively and without normalisation, and lists its keys in the same order",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A `cursor` holds a position in the list, not the `prefix` of the call that answered it. Sent with a `prefix`, it lists the keys after that position that start with the prefix.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/list-order.test.ts",
+                "name": "a cursor holds a position in the list: sent with a prefix, it lists the prefix's keys after that position",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }

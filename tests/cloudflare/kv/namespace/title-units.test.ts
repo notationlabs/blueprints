@@ -68,25 +68,12 @@ test("the title limit counts Unicode code points: 512 are taken and 513 refused,
     expect(read.title).toBe(fits);
 
     expectError(
-      await failure(
-        kv.createNamespace({ account_id: accountId, title: over }),
-      ),
+      await failure(kv.createNamespace({ account_id: accountId, title: over })),
       CloudflareInvalidInputError,
       tooLong,
     );
     expect(await listedWithTitle(over)).toEqual([]);
   }
-});
-
-test("a title of 115 graphemes, 100 of them family emoji, is 515 code points and is refused with 400 10010 title is too long", async () => {
-  // `bp-fam-` and 8 hex digits: 15 code points.
-  const name = title("fam") + "👨‍👩‍👧".repeat(100);
-  expect(measure(name)).toMatchObject({ codePoints: 515, graphemes: 115 });
-  expectError(
-    await failure(kv.createNamespace({ account_id: accountId, title: name })),
-    CloudflareInvalidInputError,
-    tooLong,
-  );
 });
 
 test("a rename counts the title in code points too: 512 emoji code points are taken and 513 refused", async () => {

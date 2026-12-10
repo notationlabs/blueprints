@@ -54,9 +54,23 @@ test("PUT counts a / and a space as 3 bytes each: 509 k and a / or a space is ta
 // The printable ASCII characters that PUT counts as 3 bytes. The client
 // percent-encodes each of the others too, such as `+` as `%2B`, but PUT
 // counts it as 1.
-const escaped = [" ", '"', "#", "%", "/", "<", ">", "?", "\\", "^", "`", "{", "}"];
+const escaped = [
+  " ",
+  '"',
+  "#",
+  "%",
+  "/",
+  "<",
+  ">",
+  "?",
+  "\\",
+  "^",
+  "`",
+  "{",
+  "}",
+];
 
-test("PUT counts a space and \" # % / < > ? \\ ^ ` { } as 3 bytes each and every other printable ASCII character as 1, whatever the client's encoding", async () => {
+test('PUT counts a space and " # % / < > ? \\ ^ ` { } as 3 bytes each and every other printable ASCII character as 1, such as + which the client sends as %2B', async () => {
   const printable = Array.from({ length: 95 }, (_, i) =>
     String.fromCharCode(32 + i),
   );
@@ -73,7 +87,6 @@ test("PUT counts a space and \" # % / < > ? \\ ^ ` { } as 3 bytes each and every
     }
   }
   expect(threes).toEqual(escaped);
-  expect(encodeURIComponent("+")).toBe("%2B");
 });
 
 test("PUT counts each UTF-8 byte of a non-ASCII character as 3: a 4-byte emoji is 12, so 500 k and one emoji is taken and 501 k and one is refused as 513 bytes", async () => {
@@ -103,19 +116,14 @@ test("non-ASCII keys are stored as sent, without Unicode normalisation: é and e
   await kv.putValue({ ...at(decomposed), value: bytes("decomposed") });
   await kv.putValue({ ...at(family), value: bytes("family") });
   expect((await kv.getValue(at(composed))).body).toEqual(bytes("composed"));
-  expect((await kv.getValue(at(decomposed))).body).toEqual(
-    bytes("decomposed"),
-  );
+  expect((await kv.getValue(at(decomposed))).body).toEqual(bytes("decomposed"));
   expect((await kv.getValue(at(family))).body).toEqual(bytes("family"));
 
   const { result } = await until(
     async () => (await listedKeys(namespace_id, "n-")).map((k) => k.name),
     (names) => names.length === 3,
   );
-  expect(result).toEqual(expect.arrayContaining([composed, decomposed, family]));
-  // A prefix matches the bytes as sent: `n-e` finds the decomposed key and
-  // not the composed one.
-  expect((await listedKeys(namespace_id, "n-e")).map((k) => k.name)).toEqual([
-    decomposed,
-  ]);
+  expect(result).toEqual(
+    expect.arrayContaining([composed, decomposed, family]),
+  );
 });
