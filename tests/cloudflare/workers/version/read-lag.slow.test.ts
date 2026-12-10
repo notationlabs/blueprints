@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   accountId,
   createVersion,
@@ -341,55 +341,82 @@ async function existingWorkers(): Promise<{
   return { samples, control };
 }
 
-// The lag comes in episodes: whole rounds lag, and then none do for
-// minutes. The test fails in a run that has no episode.
-test("getVersion can fail with 404 10007 or 10071 for seconds after createVersion, getWorker with 404 10007 after createWorker, and listDeployments can miss a version made with deploy=true, while reads of Workers that no call changes pass", async () => {
-  const created = await newWorkers();
-  const { samples: changed, control } = await existingWorkers();
+const flaps = (samples: Sample[]) =>
+  samples.flatMap((s) => [
+    ...s.getVersion.flaps,
+    ...(s.getVersionAfterListed?.flaps ?? []),
+  ]);
+
+// One soak feeds every test. The lag comes in episodes: whole rounds lag, and
+// then none do for minutes. Each test needs some lag to show its behaviour, so
+// a run without an episode fails them, and a short episode can fail some.
+let created: Sample[];
+let changed: Sample[];
+let control: Sample[];
+beforeAll(async () => {
+  created = await newWorkers();
+  ({ samples: changed, control } = await existingWorkers());
   report("new Worker", created);
   report("existing Worker", changed);
   report("control Worker", control);
-  const all = [...created, ...changed];
+});
 
+test("getVersion can be refused with 404 10007 or 10071 for seconds after createVersion", () => {
+  const all = [...created, ...changed];
   // Each read passed within GIVE_UP_MS, or poll threw.
   expect(lagged(all, "getVersion").length).toBeGreaterThan(0);
-  // getVersionAfterListed is reported, with its refusals, but need not lag.
   for (const read of ["getVersion", "getVersionAfterListed"] as const) {
     for (const miss of misses(all, read)) expect(miss.status).toBe(404);
     expect(
       [...codes(all, read)].every((c) => c === "10007" || c === "10071"),
     ).toBe(true);
   }
-  // A Worker older than SETTLE_MS is found, and its versions are refused
-  // only with 10071, never with 10007, which says that the Worker isn't.
-  expect(lagged(changed, "getWorker")).toEqual([]);
-  expect(codes(changed, "getVersion").has("10007")).toBe(false);
-  expect(codes(changed, "getVersionAfterListed").has("10007")).toBe(false);
+  for (const flap of flaps(all)) {
+    expect(flap.status).toBe(404);
+    expect(["10007", "10071"]).toContain(flap.code);
+  }
+});
+
+test("getVersion can refuse a version with 404 after it has found it", () => {
+  expect(flaps([...created, ...changed]).length).toBeGreaterThan(0);
+});
+
+test("getVersion can refuse a version with 404 after listDeployments has shown its deployment", () => {
   expect(
-    changed.flatMap((s) => [
-      ...s.getVersion.flaps,
-      ...(s.getVersionAfterListed?.flaps ?? []),
-    ]),
-  ).not.toContainEqual(expect.objectContaining({ code: "10007" }));
-  expect([...codes(created, "getWorker")].every((c) => c === "10007")).toBe(
-    true,
-  );
-  // listDeployments is refused with 10007 or answers without the version.
+    lagged([...created, ...changed], "getVersionAfterListed").length,
+  ).toBeGreaterThan(0);
+});
+
+test("listDeployments can answer without the deployment of a version made with deploy=true, or with 404 10007 on a new Worker", () => {
+  const all = [...created, ...changed];
+  expect(lagged(all, "listDeployments").length).toBeGreaterThan(0);
   expect(
     misses(all, "listDeployments").every(
       (m) => m.code === "10007" || m.message.startsWith("stale:"),
     ),
   ).toBe(true);
-  // A read that finds the version can be followed by one that is refused
-  // again, which the report lists in `flaps`. The refusal is the same 404.
-  for (const s of all) {
-    for (const flap of [
-      ...s.getVersion.flaps,
-      ...(s.getVersionAfterListed?.flaps ?? []),
-    ]) {
-      expect(flap.status).toBe(404);
-      expect(["10007", "10071"]).toContain(flap.code);
-    }
-  }
+  expect(
+    misses(changed, "listDeployments").every((m) =>
+      m.message.startsWith("stale:"),
+    ),
+  ).toBe(true);
+});
+
+test("a Worker older than 30 seconds is found while its new versions are refused, and they are refused with 10071, not 10007", () => {
+  expect(lagged(changed, "getVersion").length).toBeGreaterThan(0);
+  expect(lagged(changed, "getWorker")).toEqual([]);
+  expect(codes(changed, "getVersion").has("10007")).toBe(false);
+  expect(codes(changed, "getVersionAfterListed").has("10007")).toBe(false);
+  expect(flaps(changed)).not.toContainEqual(
+    expect.objectContaining({ code: "10007" }),
+  );
+  expect([...codes(created, "getWorker")].every((c) => c === "10007")).toBe(
+    true,
+  );
+});
+
+test("reads of Workers that no call changes pass at once while others lag", () => {
+  // The controls are read in the same rounds as the existing Workers.
+  expect(lagged(changed, "getVersion").length).toBeGreaterThan(0);
   for (const read of READS) expect(lagged(control, read)).toEqual([]);
 });
