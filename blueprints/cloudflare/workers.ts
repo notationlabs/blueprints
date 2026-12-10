@@ -343,6 +343,13 @@ const errors = {
         "This Worker has no versions, which means this Worker has no content or versioned settings.",
       callMayHaveApplied: false,
     },
+    {
+      kind: "invalid input",
+      code: "10068",
+      status: 400,
+      message:
+        "The uploaded script has no registered event handlers. Please visit the following website for more information: https://developers.cloudflare.com/workers/runtime-apis/handlers/.",
+    },
   ],
   getVersion: [
     {

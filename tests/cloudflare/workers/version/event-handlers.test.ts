@@ -10,8 +10,10 @@ import {
   expectError,
   failure,
   modules,
+  okCode,
   removeWorkers,
   workerName,
+  workers,
 } from "../helpers.ts";
 
 // Notation bundles a Worker whose default export is a `WorkerEntrypoint`
@@ -165,4 +167,21 @@ test("the scripts API refuses the RPC-only default export and accepts the class 
     path: { account_id: accountId, script_name: accepted },
     query: { force: true },
   });
+});
+
+test("a PATCH of the latest version whose modules have an RPC-only default export is refused", async () => {
+  const patched = workerName("handlers-patch");
+  await createWorker(patched);
+  await createVersion(patched, modules(okCode));
+  expectError(
+    await failure(
+      workers.patchLatestVersion({
+        account_id: accountId,
+        worker_id: patched,
+        ...modules(rpcDefault),
+      } as never),
+    ),
+    CloudflareInvalidInputError,
+    noHandlers,
+  );
 });
