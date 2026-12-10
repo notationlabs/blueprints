@@ -192,7 +192,7 @@
       "description": "The key's name, unique in the namespace.",
       "type": "string",
       "role": "input",
-      "constraint": "At most 512 bytes. The bulk calls count its UTF-8. The other calls count the key percent-encoded in the URL's path, as Cloudflare encodes it, not as the client sent it: 3 bytes for each UTF-8 byte of a non-ASCII character, so `é` is 6 and `😀` is 12; 3 for a space, a backtick and each of `\"`, `#`, `%`, `/`, `<`, `>`, `?`, `\\`, `^`, `{` and `}`; and 1 for every other printable ASCII character, such as `+`, `&` or `!`.",
+      "constraint": "At most 512 bytes. The bulk calls count its UTF-8. The other calls count the key percent-encoded in the URL's path, as Cloudflare encodes it, not as the client sent it: 3 bytes for each UTF-8 byte of a non-ASCII character, so `é` is 6 and `😀` is 12; 3 for a space, a backtick and each of `\"`, `#`, `%`, `/`, `<`, `>`, `?`, `\\`, `^`, `{` and `}`; and 1 for every other printable ASCII character, such as `+`, `&` or `!`. A control character (0x01 to 0x1F, or 0x7F) counts as 1 byte in the bulk calls and as 3 in the other calls.",
       "required": [
         {
           "call": "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
@@ -283,6 +283,11 @@
                 "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
                 "name": "a bulk PUT counts a / as 1 byte: it takes 511 k and a /, which GET then refuses as 514 bytes",
                 "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "PUT, GET, GET metadata, DELETE and the key list take a key with a control character other than NUL, LF and CR, and PUT counts the character as 3 bytes: 509 k and one is taken and 510 k and one is refused as 513 bytes",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -304,6 +309,76 @@
                 "path": "tests/cloudflare/kv/value/key-name.test.ts",
                 "name": "a bulk PUT takes a key of 512 UTF-8 bytes and refuses one of 513 with 414 10030, and a key that is longer than 512 bytes percent-encoded is then read and deleted only by the bulk calls",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "a bulk PUT counts a control character as 1 byte, takes a LF or CR, which bulk/get and bulk/delete then read and delete, and refuses a NUL with 400 10029",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a NUL (0x00)",
+          "calls": [
+            "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+            "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+            "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/metadata/{key_name}",
+            "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}"
+          ],
+          "error": {
+            "kind": "invalid input",
+            "message": "{page}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "PUT, GET, GET metadata and DELETE refuse a key with a NUL with 400 and an HTML page, and a key with a LF or CR with 404 10055 'Endpoint is unknown'",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a NUL (0x00)",
+          "calls": [
+            "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/bulk"
+          ],
+          "error": {
+            "code": "10029",
+            "kind": "invalid input",
+            "message": "{reason}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "a bulk PUT counts a control character as 1 byte, takes a LF or CR, which bulk/get and bulk/delete then read and delete, and refuses a NUL with 400 10029",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a line feed (0x0A) or a carriage return (0x0D)",
+          "calls": [
+            "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+            "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+            "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/metadata/{key_name}",
+            "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}"
+          ],
+          "error": {
+            "code": "10055",
+            "kind": "invalid input",
+            "message": "Endpoint is unknown"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "PUT, GET, GET metadata and DELETE refuse a key with a NUL with 400 and an HTML page, and a key with a LF or CR with 404 10055 'Endpoint is unknown'",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -349,6 +424,18 @@
               {
                 "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
                 "name": "non-ASCII keys are stored as sent, without Unicode normalisation: é and e with a combining accent are two keys, and a family emoji with ZWJ is read back whole",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A bulk PUT takes a key with a line feed (0x0A) or a carriage return (0x0D), which GET, GET metadata and DELETE refuse, so only bulk/get and bulk/delete read and delete it. The key list answers it as stored.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "a bulk PUT counts a control character as 1 byte, takes a LF or CR, which bulk/get and bulk/delete then read and delete, and refuses a NUL with 400 10029",
                 "verifiedAt": "2026-12-10"
               }
             ]
@@ -1892,6 +1979,63 @@
       }
     },
     {
+      "code": "10055",
+      "kind": "invalid input",
+      "status": 404,
+      "message": "Endpoint is unknown",
+      "calls": [
+        "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+        "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+        "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/metadata/{key_name}",
+        "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}"
+      ],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+            "name": "PUT, GET, GET metadata and DELETE refuse a key with a NUL with 400 and an HTML page, and a key with a LF or CR with 404 10055 'Endpoint is unknown'",
+            "verifiedAt": "2026-12-10"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "status": 400,
+      "calls": [
+        "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+        "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}",
+        "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/metadata/{key_name}",
+        "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key_name}"
+      ],
+      "unlisted": true,
+      "notes": [
+        {
+          "behaviour": "A key with a NUL (0x00) is refused by Cloudflare's edge with an HTML page `400 Bad Request` and no error code. The client gives the error the message `HTTP 400`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "PUT, GET, GET metadata and DELETE refuse a key with a NUL with 400 and an HTML page, and a key with a LF or CR with 404 10055 'Endpoint is unknown'",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+            "name": "PUT, GET, GET metadata and DELETE refuse a key with a NUL with 400 and an HTML page, and a key with a LF or CR with 404 10055 'Endpoint is unknown'",
+            "verifiedAt": "2026-12-10"
+          }
+        ]
+      },
+      "message": "{page}"
+    },
+    {
       "code": "10033",
       "kind": "invalid input",
       "status": 400,
@@ -2024,9 +2168,10 @@
       "code": "10029",
       "kind": "invalid input",
       "status": 400,
-      "message": "bulk get keys: '{reason}'",
+      "message": "{reason}",
       "calls": [
-        "POST /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/bulk/get"
+        "POST /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/bulk/get",
+        "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}/bulk"
       ],
       "unlisted": true,
       "proof": {
@@ -2035,9 +2180,40 @@
             "path": "tests/cloudflare/kv/value/bulk.test.ts",
             "name": "bulk/get of no keys or of 101 keys is refused with 400 10029",
             "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+            "name": "a bulk PUT counts a control character as 1 byte, takes a LF or CR, which bulk/get and bulk/delete then read and delete, and refuses a NUL with 400 10029",
+            "verifiedAt": "2026-12-10"
           }
         ]
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "bulk/get answers the message `bulk get keys: '{reason}'`, such as `bulk get keys: 'You must request a minimum of 1 key'`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/bulk.test.ts",
+                "name": "bulk/get of no keys or of 101 keys is refused with 400 10029",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A key with a NUL (0x00) is refused with the code 10029 and an HTML page `400 Bad Request` as the message.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/kv/value/key-encoding.test.ts",
+                "name": "a bulk PUT counts a control character as 1 byte, takes a LF or CR, which bulk/get and bulk/delete then read and delete, and refuses a NUL with 400 10029",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "code": "10029",

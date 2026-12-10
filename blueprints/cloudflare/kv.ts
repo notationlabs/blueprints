@@ -285,6 +285,13 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "10055",
+      status: 404,
+      message: "Endpoint is unknown",
+    },
+    { kind: "invalid input", status: 400, message: "{page}" },
+    {
+      kind: "invalid input",
       code: "10033",
       status: 400,
       message: "{reason}",
@@ -340,6 +347,13 @@ const errors = {
       callMayHaveApplied: false,
     },
     {
+      kind: "invalid input",
+      code: "10055",
+      status: 404,
+      message: "Endpoint is unknown",
+    },
+    { kind: "invalid input", status: 400, message: "{page}" },
+    {
       kind: "not found",
       code: "10013",
       status: 404,
@@ -375,6 +389,13 @@ const errors = {
       callMayHaveApplied: false,
     },
     {
+      kind: "invalid input",
+      code: "10055",
+      status: 404,
+      message: "Endpoint is unknown",
+    },
+    { kind: "invalid input", status: 400, message: "{page}" },
+    {
       kind: "not found",
       code: "10013",
       status: 404,
@@ -397,6 +418,13 @@ const errors = {
       message: "{reason}",
       callMayHaveApplied: false,
     },
+    {
+      kind: "invalid input",
+      code: "10055",
+      status: 404,
+      message: "Endpoint is unknown",
+    },
+    { kind: "invalid input", status: 400, message: "{page}" },
     {
       kind: "not found",
       code: "10013",
@@ -459,6 +487,7 @@ const errors = {
       message: "{reason}",
       callMayHaveApplied: false,
     },
+    { kind: "invalid input", code: "10029", status: 400, message: "{reason}" },
     {
       kind: "not found",
       code: "10013",
@@ -475,12 +504,7 @@ const errors = {
     },
   ],
   getValues: [
-    {
-      kind: "invalid input",
-      code: "10029",
-      status: 400,
-      message: "bulk get keys: '{reason}'",
-    },
+    { kind: "invalid input", code: "10029", status: 400, message: "{reason}" },
     {
       kind: "refused",
       code: "10029",
