@@ -49,6 +49,19 @@ test("a function's LoggingConfig is Text with the log group /aws/lambda/<name>, 
   });
 });
 
+test("CreateFunction with a LoggingConfig without LogFormat makes the function Text", async () => {
+  const LogGroup = "/bp/lambda-text-log-group";
+  const created = await createFunction("logging-no-format", Role, {
+    LoggingConfig: { LogGroup },
+  });
+  const FunctionName = created.FunctionName!;
+  expect(created.LoggingConfig).toEqual({ LogFormat: "Text", LogGroup });
+  expect((await waitReady(FunctionName)).LoggingConfig).toEqual({
+    LogFormat: "Text",
+    LogGroup,
+  });
+});
+
 test("CreateFunction with LogFormat JSON, levels and a LogGroup reads them back, and UpdateFunctionConfiguration replaces the whole LoggingConfig, so a member that it leaves out returns to its default", async () => {
   const LogGroup = "/bp/lambda-json-log-group";
   const created = await createFunction("logging-json", Role, {

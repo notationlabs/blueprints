@@ -718,10 +718,8 @@ export type CreateDeploymentInput = {
   strategy?: deployment.DeploymentStrategy;
   versions: Array<{ version_id: string; percentage: number }>;
   annotations?: { "workers/message"?: string };
-  code_update_strategy?: {
-    mode?: deployment.DeploymentCodeUpdateStrategyMode;
-    max_delay?: number;
-  };
+  code_update_strategy?:
+    { mode: "immediate" } | { mode: "deferred"; max_delay?: number };
 };
 
 /** What the method `createDeployment` returns. */
