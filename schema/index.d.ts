@@ -762,6 +762,10 @@ export interface AnswerUnmapped {
    * The value is a secret. Only used on calls in `otherCalls`.
    */
   sensitive?: true;
+  /**
+   * When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.
+   */
+  nullWhen?: string;
 }
 
 export interface Operation {

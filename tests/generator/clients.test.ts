@@ -362,6 +362,39 @@ test("a returned path that maps no field is optional only when it has omittedWhe
   );
 });
 
+test("a returned path that maps no field can be null only when it has nullWhen, whether its value is a scalar, an enum or a list of objects", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      getThing({
+        returns: [
+          { path: "result.size", field: "size" },
+          { path: "result.label", type: "string", nullWhen: "x" },
+          {
+            path: "result.category",
+            type: "enum",
+            values: ["a", "b"],
+            nullWhen: "x",
+          },
+          { path: "result.notes", type: "list<object>", nullWhen: "x" },
+          { path: "result.notes[].code", type: "integer", nullWhen: "x" },
+          { path: "result.notes[].text", type: "string" },
+          {
+            path: "result.cursor",
+            type: "string",
+            omittedWhen: "x",
+            nullWhen: "x",
+          },
+        ],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  expect(generated.get(SERVICE)!.replace(/\s+/g, " ")).toContain(
+    'label: string | null; category: "a" | "b" | null; notes: Array<{ code: number | null; text: string }> | null; cursor?: string | null;',
+  );
+});
+
 test("omittedWhen on a path in a call's sends is refused", () => {
   const a = fixture("cloudflare/fixture/a", {
     calls: [
