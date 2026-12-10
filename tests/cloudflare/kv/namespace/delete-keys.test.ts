@@ -54,7 +54,7 @@ function getValue(namespace_id: string, key_name: string) {
   );
 }
 
-test("a namespace with keys can be deleted without emptying it, and its keys then go: reads of its values and keys answer 404 10013 'get namespace: 'namespace not found''", async () => {
+test("a namespace with keys can be deleted without emptying it, and its keys still read for some seconds, then go: reads of its values and keys answer 404 10013 'get namespace: 'namespace not found''", async () => {
   const namespace = await makeNamespace("delkeys");
   const item = { account_id: accountId, namespace_id: namespace.id };
   await putValue(namespace.id, "a", "one");
@@ -72,14 +72,18 @@ test("a namespace with keys can be deleted without emptying it, and its keys the
   const start = Date.now();
   const elapsed = () => Math.round((Date.now() - start) / 1000);
   let value, list;
+  let first: { value: boolean; keys: boolean } | undefined;
   do {
     value = await settle(getValue(namespace.id, "a"));
     list = await settle(listKeys(namespace.id));
     console.log(`${elapsed()}s: value ${value.ok}, keys ${list.ok}`);
+    first ??= { value: value.ok, keys: list.ok };
     if (!value.ok && !list.ok) break;
     await new Promise((resolve) => setTimeout(resolve, 5000));
   } while (Date.now() - start < 300_000);
 
+  // The reads just after the delete still found the value and the keys.
+  expect(first).toEqual({ value: true, keys: true });
   for (const read of [value, list]) {
     expect(read.ok).toBe(false);
     if (read.ok) continue;

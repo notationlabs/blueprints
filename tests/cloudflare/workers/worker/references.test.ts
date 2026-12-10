@@ -1,5 +1,8 @@
-import { test, expect, afterAll } from "vitest";
-import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
+import { test, expect, afterAll, vi } from "vitest";
+import {
+  call,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import {
   accountId,
   code,
@@ -16,7 +19,18 @@ import {
   workers,
 } from "../helpers.ts";
 
-afterAll(removeWorkers);
+// The Pages projects that a test creates, deleted before the Workers.
+const projects: string[] = [];
+
+afterAll(async () => {
+  for (const name of projects) {
+    if (!name.startsWith("bp-")) continue;
+    await call("DELETE /accounts/{account_id}/pages/projects/{project_name}", {
+      path: { account_id: accountId, project_name: name },
+    }).catch(() => {});
+  }
+  await removeWorkers();
+});
 
 const references = (name: string) =>
   workers.getScriptReferences({ account_id: accountId, script_name: name });
@@ -118,4 +132,58 @@ test("getScriptReferences of a Worker that doesn't exist is not found", async ()
       message: "This Worker does not exist on your account.",
     },
   );
+});
+
+test("services.pages_function is true once a Pages project's deployment binds the Worker, and is left out before", async () => {
+  const name = workerName("refs-pages");
+  await createWorker(name);
+  await createVersion(name, modules(okCode));
+  // A Pages project of the same `bp-` name, whose production config binds
+  // the Worker.
+  projects.push(name);
+  await call("POST /accounts/{account_id}/pages/projects", {
+    path: { account_id: accountId },
+    body: {
+      name,
+      production_branch: "main",
+      deployment_configs: {
+        production: { services: { SVC: { service: name } } },
+        preview: {},
+      },
+    },
+  });
+  // The binding in the project's config alone isn't a reference.
+  expect((await references(name)).services).not.toHaveProperty(
+    "pages_function",
+  );
+
+  // A deployment with a Pages Function, uploaded as `_worker.js`, with no
+  // assets.
+  await call(
+    "POST /accounts/{account_id}/pages/projects/{project_name}/deployments",
+    {
+      path: { account_id: accountId, project_name: name },
+      part: {
+        manifest: "{}",
+        branch: "main",
+        "_worker.js": new File(
+          [
+            "export default { fetch(request, env) { return env.SVC.fetch(request) } }",
+          ],
+          "_worker.js",
+          { type: "application/javascript+module" },
+        ),
+      },
+    },
+  );
+  const services = await vi.waitFor(
+    async () => {
+      const { services } = await references(name);
+      expect(services.pages_function).toBe(true);
+      return services;
+    },
+    { timeout: 120_000, interval: 3_000 },
+  );
+  // The Pages project isn't listed as an incoming service binding.
+  expect(services.incoming).toEqual([]);
 });
