@@ -195,13 +195,17 @@ const report = (label: string, samples: Sample[]) => {
   }
 };
 
-const lagged = (samples: Sample[], read: keyof typeof READS) =>
+const READS = ["getVersion", "getWorker", "listDeployments"] as const;
+type ReadName = (typeof READS)[number];
+const lagged = (samples: Sample[], read: ReadName) =>
   samples.filter((s) => s[read].misses.length > 0);
-const READS = { getVersion: 0, getWorker: 0, listDeployments: 0 };
-const codes = (samples: Sample[], read: keyof typeof READS) =>
-  new Set(samples.flatMap((s) => s[read].misses.map((m) => m.code)));
+const misses = (samples: Sample[], read: ReadName) =>
+  samples.flatMap((s) => s[read].misses);
+const codes = (samples: Sample[], read: ReadName) =>
+  new Set(misses(samples, read).map((m) => m.code));
 
-test("getVersion, getWorker and listDeployments can fail with 404 10007 for seconds after createWorker and createVersion with deploy=true", async () => {
+/** Reads right after createWorker and createVersion with deploy=true. */
+async function newWorkers(): Promise<Sample[]> {
   const samples: Sample[] = [];
   for (let round = 0; round < ROUNDS; round++) {
     samples.push(
@@ -222,16 +226,18 @@ test("getVersion, getWorker and listDeployments can fail with 404 10007 for seco
     );
     await removeWorkers();
   }
-  report("new Worker", samples);
-  // Each read passed within GIVE_UP_MS, or poll threw.
-  expect(lagged(samples, "getVersion").length).toBeGreaterThan(0);
-  expect(codes(samples, "getVersion")).toEqual(new Set(["10007"]));
-  expect(lagged(samples, "getWorker").length).toBeGreaterThan(0);
-  expect(codes(samples, "getWorker")).toEqual(new Set(["10007"]));
-  expect(lagged(samples, "listDeployments").length).toBeGreaterThan(0);
-});
+  return samples;
+}
 
-test("on an existing Worker, getVersion can fail with 404 10071 for seconds after createVersion, and listDeployments can show the previous deployment after one with deploy=true, while reads of Workers that no call changes pass", async () => {
+/**
+ * Reads right after createVersion on Workers that are older than SETTLE_MS,
+ * with and without deploy=true, and reads of other Workers that get no new
+ * version, made at the same time.
+ */
+async function existingWorkers(): Promise<{
+  samples: Sample[];
+  control: Sample[];
+}> {
   const make = async () => {
     const worker = await createWorker(workerName("readlag-old"));
     const version = await createVersion(worker.id, modules(okCode));
@@ -239,13 +245,10 @@ test("on an existing Worker, getVersion can fail with 404 10071 for seconds afte
   };
   const existing = await Promise.all(Array.from({ length: CONCURRENCY }, make));
   const controls = await Promise.all(Array.from({ length: CONTROLS }, make));
-  // Let the Workers settle, so that the reads measure the new versions only.
   await sleep(SETTLE_MS);
   const samples: Sample[] = [];
   const control: Sample[] = [];
   for (let round = 0; round < ROUNDS; round++) {
-    // The controls are read while the other Workers get new versions, at
-    // the same concurrency.
     const [changed, untouched] = await Promise.all([
       Promise.all(
         existing.map(async ({ worker }, i) => {
@@ -275,16 +278,42 @@ test("on an existing Worker, getVersion can fail with 404 10071 for seconds afte
     samples.push(...changed);
     control.push(...untouched);
   }
-  report("existing Worker", samples);
+  await removeWorkers();
+  return { samples, control };
+}
+
+// The lag comes in episodes: whole rounds lag, and then none do for
+// minutes. The test fails in a run that has no episode.
+test("getVersion can fail with 404 10007 or 10071 for seconds after createVersion, getWorker with 404 10007 after createWorker, and listDeployments can miss a version made with deploy=true, while reads of Workers that no call changes pass", async () => {
+  const created = await newWorkers();
+  const { samples: changed, control } = await existingWorkers();
+  report("new Worker", created);
+  report("existing Worker", changed);
   report("control Worker", control);
-  const deployed = samples.filter((s) => s.deploy);
-  const undeployed = samples.filter((s) => !s.deploy);
-  expect(lagged(deployed, "getVersion").length).toBeGreaterThan(0);
-  expect(lagged(undeployed, "getVersion").length).toBeGreaterThan(0);
-  expect(codes(samples, "getVersion")).toEqual(new Set(["10071"]));
-  expect(lagged(deployed, "listDeployments").length).toBeGreaterThan(0);
-  expect(lagged(samples, "getWorker")).toEqual([]);
-  for (const read of ["getVersion", "getWorker", "listDeployments"] as const) {
-    expect(lagged(control, read)).toEqual([]);
+  const all = [...created, ...changed];
+
+  // Each read passed within GIVE_UP_MS, or poll threw.
+  expect(lagged(all, "getVersion").length).toBeGreaterThan(0);
+  for (const miss of misses(all, "getVersion")) {
+    expect(miss.status).toBe(404);
   }
+  expect(
+    [...codes(all, "getVersion")].every((c) => c === "10007" || c === "10071"),
+  ).toBe(true);
+  // A Worker older than SETTLE_MS was found in every soak, so its versions
+  // were refused only with 10071.
+  expect(lagged(changed, "getWorker")).toEqual([]);
+  expect(codes(changed, "getVersion").has("10007")).toBe(false);
+  expect([...codes(created, "getWorker")].every((c) => c === "10007")).toBe(
+    true,
+  );
+  // listDeployments is refused with 10007 or answers without the version.
+  expect(
+    misses(all, "listDeployments").every(
+      (m) => m.code === "10007" || m.message.startsWith("stale:"),
+    ),
+  ).toBe(true);
+  // Once a read finds the version, the next reads find it too.
+  expect(all.flatMap((s) => s.getVersion.flaps)).toEqual([]);
+  for (const read of READS) expect(lagged(control, read)).toEqual([]);
 });

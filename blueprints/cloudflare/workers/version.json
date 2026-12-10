@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers/version",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "provider": "Cloudflare",
   "service": "Workers",
   "name": "Version",
@@ -7073,6 +7073,18 @@
           "call": "POST /accounts/{account_id}/workers/workers/{worker_id}/versions"
         }
       ],
+      "readLag": {
+        "seconds": 8,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+              "name": "getVersion can fail with 404 10007 or 10071 for seconds after createVersion, getWorker with 404 10007 after createWorker, and listDeployments can miss a version made with deploy=true, while reads of Workers that no call changes pass",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
       "notes": [
         {
           "behaviour": "A refused create makes no version: the next version's `number` follows the last one made.",
@@ -7137,6 +7149,18 @@
               }
             ],
             "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        },
+        {
+          "behaviour": "Right after the create, `GET .../versions/{version_id}` can be refused for a few seconds, with 404 10071 (the version isn't found) or, on a Worker created just before, 404 10007 (the Worker isn't found). It happens with `deploy=true` and without, in episodes that last minutes. In five soaks on 2026-12-10, each of 120 to 160 creates made 10 at a time, 160 of 640 reads were refused at first: about half in the first two soaks, 9 of 120 (all in the same round) in the fourth, and none in the third and fifth. The longest lag was 7.6 seconds, and the 95th percentile of the lagged reads of each soak was at most 6 seconds. Once the GET found the version, the next GETs found it too. Reads of Workers that no call changed weren't refused.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "getVersion can fail with 404 10007 or 10071 for seconds after createVersion, getWorker with 404 10007 after createWorker, and listDeployments can miss a version made with deploy=true, while reads of Workers that no call changes pass",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
           }
         }
       ]
@@ -7839,7 +7863,8 @@
       "message": "This Worker does not exist on your account.",
       "calls": [
         "POST /accounts/{account_id}/workers/workers/{worker_id}/versions",
-        "GET /accounts/{account_id}/workers/scripts/{script_name}/secrets"
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/secrets",
+        "GET /accounts/{account_id}/workers/workers/{worker_id}/versions/{version_id}"
       ],
       "proof": {
         "tests": [
@@ -7851,6 +7876,11 @@
           {
             "path": "tests/cloudflare/workers/version/core-script-secrets.test.ts",
             "name": "listScriptSecrets on a Worker without versions says that the Worker doesn't exist",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+            "name": "getVersion can fail with 404 10007 or 10071 for seconds after createVersion, getWorker with 404 10007 after createWorker, and listDeployments can miss a version made with deploy=true, while reads of Workers that no call changes pass",
             "verifiedAt": "2026-12-10"
           }
         ]

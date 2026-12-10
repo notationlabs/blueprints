@@ -354,6 +354,12 @@ const errors = {
   getVersion: [
     {
       kind: "not found",
+      code: "10007",
+      status: 404,
+      message: "This Worker does not exist on your account.",
+    },
+    {
+      kind: "not found",
       code: "10071",
       status: 404,
       message:
