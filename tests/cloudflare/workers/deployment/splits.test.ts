@@ -120,3 +120,31 @@ test("the same version twice is refused", async () => {
     "two different versions in a deployment cannot have the same ID.",
   );
 });
+
+test("a version without a version_id is refused as if its version_id were empty", async () => {
+  const before = await deploymentsOf(name);
+  expectError(
+    await failure(createDeployment(name, [{ percentage: 100 } as never])),
+    CloudflareInvalidInputError,
+    {
+      kind: "invalid input",
+      code: "10210",
+      status: 400,
+      message:
+        'Invalid deployment: The value "" is invalid for field "version_id" - check the request details and try again.',
+    },
+  );
+  expect(await deploymentsOf(name)).toEqual(before);
+});
+
+test("listDeployments returns each version's version_id", async () => {
+  const listed = await deploymentsOf(name);
+  // The deployment of beforeAll and those of the tests that deploy a split.
+  expect(listed.length).toBeGreaterThanOrEqual(4);
+  for (const deployment of listed) {
+    expect(deployment.versions.length).toBeGreaterThan(0);
+    for (const version of deployment.versions) {
+      expect([a, b]).toContain(version.version_id);
+    }
+  }
+});

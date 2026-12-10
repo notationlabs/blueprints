@@ -700,7 +700,7 @@ export type CreateDeploymentInput = {
   script_name: string;
   force?: boolean;
   strategy?: deployment.DeploymentStrategy;
-  versions: Array<{ version_id?: string; percentage: number }>;
+  versions: Array<{ version_id: string; percentage: number }>;
   annotations?: { "workers/message"?: string };
   code_update_strategy?: {
     mode?: deployment.DeploymentCodeUpdateStrategyMode;
@@ -727,7 +727,7 @@ export type ListDeploymentsOutput = {
     deployments: Array<{
       id: string;
       strategy: deployment.DeploymentStrategy;
-      versions: Array<{ version_id?: string; percentage: number }>;
+      versions: Array<{ version_id: string; percentage: number }>;
       annotations: {
         "workers/message"?: string;
         "workers/triggered_by": string;
@@ -757,7 +757,7 @@ export type GetDeploymentInput = {
 export type GetDeploymentOutput = {
   id: string;
   strategy: deployment.DeploymentStrategy;
-  versions: Array<{ version_id?: string; percentage: number }>;
+  versions: Array<{ version_id: string; percentage: number }>;
   annotations: { "workers/message"?: string; "workers/triggered_by": string };
   source: string;
   author_email?: string;
@@ -913,7 +913,7 @@ export type CreateVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1174,7 +1174,7 @@ export type PatchLatestVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1316,7 +1316,7 @@ export type GetVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1458,7 +1458,7 @@ export type GetLatestVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1781,6 +1781,7 @@ export type ListDurableObjectNamespacesOutput = {
     class: string;
     use_sqlite: boolean;
     use_containers?: boolean;
+    preview?: { id: string; slug: string; name: string };
   }>;
   result_info: {
     page: number;
@@ -1860,9 +1861,9 @@ export type CreateWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -1887,7 +1888,7 @@ export type CreateWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, {}>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -1962,9 +1963,9 @@ export type GetWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -1989,7 +1990,7 @@ export type GetWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, { type?: string }>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -2126,9 +2127,9 @@ export type ReplaceWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -2153,7 +2154,7 @@ export type ReplaceWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, {}>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -2290,9 +2291,9 @@ export type EditWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -2317,7 +2318,7 @@ export type EditWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, {}>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -2409,9 +2410,9 @@ export type ListWorkersOutput = {
     name: string;
     subdomain: {
       enabled: boolean;
-      preview_url_suffix: string;
+      preview_url_suffix?: string;
       previews_enabled: boolean;
-      url: string;
+      url?: string;
     };
     logpush: boolean;
     observability: {
@@ -2436,7 +2437,7 @@ export type ListWorkersOutput = {
     };
     tail_consumers: Array<{ name: string; service: string }>;
     tags: Array<string>;
-    previews_base_config: {
+    previews_base_config?: {
       cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
       env?: Record<string, { type?: string }>;
       limits?: { cpu_ms?: number; subrequests?: number };

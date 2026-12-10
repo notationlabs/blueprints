@@ -562,17 +562,24 @@ function fieldChain(blueprint: Blueprint, fieldPath: string) {
 // such as `result.source.provider`, that maps a field, such as
 // `sippy.source.provider`. The path's segments match the field and the fields
 // that it is inside, from the end: `source` is `sippy.source`, and `result` is
-// `sippy`. Only a segment that matches a nested field can be optional. The
-// other segments, such as `result`, wrap the answer or stand for the
-// top-level field, and a successful answer always has them.
+// `sippy`. A segment that matches a nested field is optional when the read can
+// leave that field out. A segment that stands for the top-level field, such as
+// `previews_base_config` in `result.previews_base_config.env`, is optional only
+// when the field says that it can be omitted, with `omittedWhen` or an omitted
+// default. The answer's first segment is always required, even when it stands
+// for the top-level field, as `result` does for `cors.rules`: a successful
+// answer always has it. So are segments that only wrap the answer.
 function responseOptional(blueprint: Blueprint, path: string, field: string) {
   const chain = fieldChain(blueprint, field);
   const segments = segmentsOf(path);
   return segments.map((_, i) => {
     const j = chain.length - (segments.length - i);
-    return i < segments.length - 1 && j > 0
-      ? readMayOmit(chain[j]!, true)
-      : false;
+    if (i === segments.length - 1 || j < 0) return false;
+    if (j > 0) return readMayOmit(chain[j]!, true);
+    const top = chain[0]!;
+    return (
+      i > 0 && (top.omittedWhen !== undefined || top.default?.omitted === true)
+    );
   });
 }
 
