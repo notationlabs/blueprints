@@ -412,6 +412,12 @@ export interface Field {
     proof?: Proof;
   };
   /**
+   * Once set, the field can't be unset: no call removes its value, so removing it needs the resource to be replaced. A field with an `unsetCall` has no `unsetReplaces`.
+   */
+  unsetReplaces?: {
+    proof?: Proof;
+  };
+  /**
    * Call that returns this field. Omit if the provider never returns the field.
    */
   readCall?: CallRefs;

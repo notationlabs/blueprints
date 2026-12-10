@@ -578,6 +578,12 @@ const field = withRules(
         ),
       ],
     ).optional(),
+    unsetReplaces: z
+      .strictObject({ proof: proof.optional() })
+      .describe(
+        "Once set, the field can't be unset: no call removes its value, so removing it needs the resource to be replaced. A field with an `unsetCall` has no `unsetReplaces`.",
+      )
+      .optional(),
     readCall: callRefs
       .describe(
         "Call that returns this field. Omit if the provider never returns the field.",
@@ -646,6 +652,11 @@ const field = withRules(
         unsetCall: ["unsetRequest"],
         unsetRequest: ["unsetCall"],
       },
+    },
+    {
+      description:
+        "`unsetReplaces` says that no call removes the field's value, so a field with it has no `unsetCall`.",
+      not: { required: ["unsetReplaces", "unsetCall"] },
     },
     {
       description:
