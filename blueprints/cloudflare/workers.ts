@@ -1861,9 +1861,9 @@ export type CreateWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -1963,9 +1963,9 @@ export type GetWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -2127,9 +2127,9 @@ export type ReplaceWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -2291,9 +2291,9 @@ export type EditWorkerOutput = {
   name: string;
   subdomain: {
     enabled: boolean;
-    preview_url_suffix: string;
+    preview_url_suffix?: string;
     previews_enabled: boolean;
-    url: string;
+    url?: string;
   };
   logpush: boolean;
   observability: {
@@ -2410,9 +2410,9 @@ export type ListWorkersOutput = {
     name: string;
     subdomain: {
       enabled: boolean;
-      preview_url_suffix: string;
+      preview_url_suffix?: string;
       previews_enabled: boolean;
-      url: string;
+      url?: string;
     };
     logpush: boolean;
     observability: {
