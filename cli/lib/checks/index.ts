@@ -4,6 +4,7 @@ import {
 } from "../files/blueprints.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
 import {
+  conditionalFieldsAreNotRequired,
   readCallsMap,
   requiredCallsSend,
   uniqueByFieldsExist,
@@ -44,6 +45,7 @@ const CHECKS: Check[] = [
   requiredCallsSend,
   uniqueByFieldsExist,
   readCallsMap,
+  conditionalFieldsAreNotRequired,
   afterNamesSteps,
   stepsAreOrdered,
   notePathsExist,
