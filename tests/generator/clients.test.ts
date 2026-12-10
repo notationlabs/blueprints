@@ -837,6 +837,44 @@ test("a response's unmapped list of a scalar has one member, its entries, which 
   expect(output).toBe("{ sizes: Array<number> }");
 });
 
+test("a response's unmapped object may hold names that map fields when its omittedWhen says the answer can leave it out, which makes it optional", async () => {
+  const envelope = {
+    path: "image",
+    type: "object",
+    omittedWhen: "The thing has no image.",
+  };
+  const member = { path: "image.size", field: "size" };
+  const error = {
+    path: "image.error",
+    type: "string",
+    omittedWhen: "The image has no error.",
+  };
+  const fields = [
+    field("id"),
+    field("size", { type: "integer", role: "output" }),
+  ];
+  for (const returns of [
+    [envelope, member, error],
+    [member, error, envelope],
+  ]) {
+    const { output } = await describeThingsTypes({ returns }, fields);
+    expect(output).toBe("{ image?: { size: number; error?: string } }");
+  }
+});
+
+test("a response's unmapped object without omittedWhen is refused with a name that maps a field", async () => {
+  const { checked, failed } = await describeThings({
+    returns: [
+      { path: "image", type: "object" },
+      { path: "image.size", field: "size" },
+    ],
+  });
+  expect(checked).toEqual([
+    "call DescribeThings returns image.size, which maps a field, inside image, an unmapped object without omittedWhen. An unmapped object holds names that map fields only when the answer can leave it out, which its omittedWhen says.",
+  ]);
+  expect(failed).toBe(checked[0]!.replace(/^call /, ""));
+});
+
 test("an unmapped list of a scalar is refused with a member other than its entries", async () => {
   const { checked, failed } = await describeThings({
     returns: [
