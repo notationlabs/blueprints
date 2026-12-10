@@ -27,6 +27,8 @@ Once a behvaiour is proved, there is no need to prove it in alternative ways.
 
 The steps of an operation have no order. When one call must complete before another, for example because the second call fails until the first has taken effect, record it in the later step's `after`, with proof. Do not add `after` for an ordering that no test or source shows.
 
+When a step's call returns before the change has taken effect, record in the step's `wait` the read call that a caller polls, the field it checks, and in `until` the values that end the wait, such as `["active"]`, with proof. When the read shows that the change has taken effect by leaving the field out, such as an ID of an active task that the read drops once the task ends, give `"until": { "absent": true }`. Give the values that mean the change failed in `fails`. The wait's call must return the field, or a field that it is inside: `pok check` refuses a wait whose call doesn't. Don't record how long to wait: that is the caller's choice. Record the durations that the tests measured in a note.
+
 When two calls can each do a step, such as a call that deletes one resource and a call that deletes many, name both in the step's `call` as a list. The caller makes one of them. A call that carries many resources maps the key field with `[]`, such as `ids[]` or `$[]`.
 
 Use subagents, working in parallel, to provide proof of any unverified claims. You may batch tasks for similar classes of test. Each subagent should follow `skills/proving-a-behaviour/SKILL.md`. Once they have completed their proof, record their findings in the blueprint.

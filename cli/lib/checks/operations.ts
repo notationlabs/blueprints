@@ -1,5 +1,6 @@
 import { findCycle } from "../../utils/graph.ts";
 import { callsOfStep } from "../queries/calls.ts";
+import { isWithin } from "../queries/fields.ts";
 import type { Check } from "./subject.ts";
 
 export const afterNamesSteps: Check = ({ blueprint }) =>
@@ -31,3 +32,22 @@ export const stepsAreOrdered: Check = ({ blueprint }) =>
       `operation ${op.name} has steps that are after each other: ${cycle.join(" -> ")}`,
     ];
   });
+
+// A wait reads its field from each poll's answer, so the wait's call returns
+// the field, or a field that the field is inside.
+export const waitCallsReturn: Check = ({ blueprint }) =>
+  blueprint.operations.flatMap((op) =>
+    op.steps.flatMap((step) => {
+      if (!step.wait) return [];
+      const { call: name, field } = step.wait;
+      const call = blueprint.calls.find((c) => c.name === name);
+      if (!call) return [];
+      const returned = call.returns.some(
+        (m) => "field" in m && isWithin(field, m.field),
+      );
+      if (returned) return [];
+      return [
+        `operation ${op.name} step ${callsOfStep(step).join(" or ")} waits on ${field}, which its wait's call ${name} doesn't return`,
+      ];
+    }),
+  );

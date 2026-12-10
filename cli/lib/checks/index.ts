@@ -28,7 +28,11 @@ import {
   templatesFit,
   unmappedMembersFit,
 } from "./functions.ts";
-import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
+import {
+  afterNamesSteps,
+  stepsAreOrdered,
+  waitCallsReturn,
+} from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
 import {
   callsAreUsed,
@@ -63,6 +67,7 @@ const CHECKS: Check[] = [
   requiredWhenIsAccepted,
   afterNamesSteps,
   stepsAreOrdered,
+  waitCallsReturn,
   notePathsExist,
   citationsExist,
   testsAreCited,
