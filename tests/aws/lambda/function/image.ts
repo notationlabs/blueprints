@@ -10,12 +10,14 @@ import { admin } from "./vpc.ts";
 // vpc.ts). The image is pushed through ECR's API, so the tests need no
 // Docker. Every Lambda call is made with the tests' user.
 //
-// No test uses it yet. CreateFunction with an image from this repository is
-// refused with AccessDeniedException 'Lambda does not have permission to
-// access the ECR image. Check the ECR permissions.': Lambda adds a repository
-// policy that lets it pull the image only when the caller may call
+// Without a repository policy, CreateFunction with an image from the
+// repository is refused with AccessDeniedException 'Lambda does not have
+// permission to access the ECR image. Check the ECR permissions.': Lambda
+// adds a policy that lets it pull the image only when the caller may call
 // ecr:GetRepositoryPolicy and ecr:SetRepositoryPolicy, which the tests' user
-// may not, and the admin keys may not set policies.
+// may not. So the admin keys set that policy themselves, which lets Lambda
+// pull the repository's images and nothing else. It is deleted with the
+// repository.
 export const ecr = new ECR(admin);
 
 /** A new ECR repository with one image, for Image functions. */
@@ -68,8 +70,8 @@ async function upload(repositoryName: string, blob: Buffer) {
 }
 
 // Pushes an x86_64 Linux image whose entry point is a shell script, which
-// is enough for Lambda to make the function Active. The tests never invoke
-// it.
+// is enough for Lambda to make the function Active. The script exits at
+// once, so an invocation fails in the function's code.
 async function pushImage(repositoryName: string, tag: string) {
   const layer = tar("bootstrap", "#!/bin/sh\nexit 1\n");
   const gzipped = gzipSync(layer);
@@ -124,6 +126,20 @@ export function repository(): Repository {
       tags: [{ Key: "Name", Value: repositoryName }],
     });
     made.repositoryName = repositoryName;
+    await ecr.setRepositoryPolicy({
+      repositoryName,
+      policyText: JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Sid: "LambdaECRImageRetrievalPolicy",
+            Effect: "Allow",
+            Principal: { Service: "lambda.amazonaws.com" },
+            Action: ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"],
+          },
+        ],
+      }),
+    });
     made.imageDigest = await pushImage(repositoryName, "v1");
     made.imageUri = `${repository!.repositoryUri!}:v1`;
   });
