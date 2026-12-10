@@ -2474,7 +2474,7 @@ export type CreateFunctionOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
@@ -2518,7 +2518,7 @@ export type CreateFunctionOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2575,7 +2575,7 @@ export type GetFunctionOutput = {
     DeadLetterConfig?: { TargetArn?: string };
     Environment?: {
       Variables?: Record<string, string>;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     KMSKeyArn?: string;
     TracingConfig: { Mode: function_.FunctionTracingConfigMode };
@@ -2619,7 +2619,7 @@ export type GetFunctionOutput = {
     };
     RuntimeVersionConfig: {
       RuntimeVersionArn: string;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     LoggingConfig: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2695,7 +2695,7 @@ export type GetFunctionConfigurationOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
@@ -2739,7 +2739,7 @@ export type GetFunctionConfigurationOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2850,7 +2850,7 @@ export type UpdateFunctionConfigurationOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
@@ -2894,7 +2894,7 @@ export type UpdateFunctionConfigurationOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2964,7 +2964,7 @@ export type UpdateFunctionCodeOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
@@ -3008,7 +3008,7 @@ export type UpdateFunctionCodeOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -3076,7 +3076,7 @@ export type ListFunctionsOutput = {
     DeadLetterConfig?: { TargetArn?: string };
     Environment?: {
       Variables?: Record<string, string>;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     KMSKeyArn?: string;
     TracingConfig: { Mode: function_.FunctionTracingConfigMode };
@@ -3120,7 +3120,7 @@ export type ListFunctionsOutput = {
     };
     RuntimeVersionConfig: {
       RuntimeVersionArn: string;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     LoggingConfig: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;

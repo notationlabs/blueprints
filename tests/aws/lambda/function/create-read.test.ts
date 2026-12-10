@@ -110,10 +110,14 @@ test("GetFunction of an Active Node.js zip function created with only the requir
     LogGroup: `/aws/lambda/${name}`,
   });
   expect(config.Version).toBe("$LATEST");
+  // RuntimeVersionConfig has no Error.
   expect(
-    (config as { RuntimeVersionConfig?: { RuntimeVersionArn?: string } })
-      .RuntimeVersionConfig!.RuntimeVersionArn,
-  ).toMatch(new RegExp(`^arn:aws:lambda:${region}::runtime:[0-9a-f]{64}$`));
+    (config as { RuntimeVersionConfig?: unknown }).RuntimeVersionConfig,
+  ).toEqual({
+    RuntimeVersionArn: expect.stringMatching(
+      new RegExp(`^arn:aws:lambda:${region}::runtime:[0-9a-f]{64}$`),
+    ),
+  });
 
   // The code is read from a presigned S3 URL.
   expect(read.Code!.RepositoryType).toBe("S3");
