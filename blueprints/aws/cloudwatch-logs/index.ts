@@ -1235,11 +1235,12 @@ const errors = {
   ],
   deleteResourcePolicy: [
     {
-      kind: "not found",
+      kind: "refused",
       code: "ResourceNotFoundException",
       status: 400,
       message: "No policy found for ResourceArn",
     },
+    { kind: "refused", code: "ResourceNotFoundException", status: 400 },
     {
       kind: "refused",
       code: "OperationAbortedException",

@@ -1,5 +1,8 @@
 import { test, expect } from "vitest";
-import { CloudflareNotFoundError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  CloudflareInvalidInputError,
+  CloudflareNotFoundError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import { expectError } from "../../../helpers.ts";
 import {
   accountId,
@@ -17,7 +20,25 @@ const noSuchBucket = {
   message: "The specified bucket does not exist.",
 };
 
-test("every custom domain call on a bucket that doesn't exist is refused with 404 and code 10006", async () => {
+test("creating a custom domain on a bucket that doesn't exist is refused with 404 and code 10006", async () => {
+  // The create names the bucket that the domain is attached to, so a missing
+  // bucket is a value in the request rather than a missing custom domain.
+  expectError(
+    await failure(
+      r2.createCustomDomain({
+        account_id: accountId,
+        bucket_name: bucketName("cdom-none"),
+        domain: domainName("none"),
+        zoneId,
+        enabled: true,
+      }),
+    ),
+    CloudflareInvalidInputError,
+    { ...noSuchBucket, kind: "invalid input" },
+  );
+});
+
+test("reading, listing, updating and deleting the custom domains of a bucket that doesn't exist are refused with 404 and code 10006", async () => {
   const bucket = {
     account_id: accountId,
     bucket_name: bucketName("cdom-none"),
@@ -26,13 +47,6 @@ test("every custom domain call on a bucket that doesn't exist is refused with 40
 
   expectError(
     await failure(r2.listCustomDomains(bucket)),
-    CloudflareNotFoundError,
-    noSuchBucket,
-  );
-  expectError(
-    await failure(
-      r2.createCustomDomain({ ...bucket, domain, zoneId, enabled: true }),
-    ),
     CloudflareNotFoundError,
     noSuchBucket,
   );

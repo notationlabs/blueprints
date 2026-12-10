@@ -30,6 +30,28 @@ import type {
   DescribeResourcePoliciesCommandInput,
   DeleteResourcePolicyCommandInput,
 } from "@aws-sdk/client-cloudwatch-logs";
+import type {
+  CreateQueueCommandInput as SqsCreateQueueCommandInput,
+  GetQueueUrlCommandInput as SqsGetQueueUrlCommandInput,
+  GetQueueAttributesCommandInput as SqsGetQueueAttributesCommandInput,
+  SetQueueAttributesCommandInput as SqsSetQueueAttributesCommandInput,
+  DeleteQueueCommandInput as SqsDeleteQueueCommandInput,
+  ListQueuesCommandInput as SqsListQueuesCommandInput,
+  TagQueueCommandInput as SqsTagQueueCommandInput,
+  UntagQueueCommandInput as SqsUntagQueueCommandInput,
+  ListQueueTagsCommandInput as SqsListQueueTagsCommandInput,
+} from "@aws-sdk/client-sqs";
+import type {
+  CreateQueueInput as SqsCreateQueueInput,
+  GetQueueUrlInput as SqsGetQueueUrlInput,
+  GetQueueAttributesInput as SqsGetQueueAttributesInput,
+  SetQueueAttributesInput as SqsSetQueueAttributesInput,
+  DeleteQueueInput as SqsDeleteQueueInput,
+  ListQueuesInput as SqsListQueuesInput,
+  TagQueueInput as SqsTagQueueInput,
+  UntagQueueInput as SqsUntagQueueInput,
+  ListQueueTagsInput as SqsListQueueTagsInput,
+} from "../../blueprints/aws/sqs/index.ts";
 import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
 import { errorMetadata, matchError } from "@notation/blueprints-core";
 import {
@@ -76,6 +98,117 @@ import type {
   DescribeResourcePoliciesInput,
   DeleteResourcePolicyInput,
 } from "../../blueprints/aws/cloudwatch-logs/index.ts";
+import type {
+  AttachRolePolicyCommandInput as IamAttachRolePolicyCommandInput,
+  DetachRolePolicyCommandInput as IamDetachRolePolicyCommandInput,
+  ListAttachedRolePoliciesCommandInput as IamListAttachedRolePoliciesCommandInput,
+  PutRolePolicyCommandInput as IamPutRolePolicyCommandInput,
+  GetRolePolicyCommandInput as IamGetRolePolicyCommandInput,
+  DeleteRolePolicyCommandInput as IamDeleteRolePolicyCommandInput,
+  ListRolePoliciesCommandInput as IamListRolePoliciesCommandInput,
+  CreateRoleCommandInput as IamCreateRoleCommandInput,
+  GetRoleCommandInput as IamGetRoleCommandInput,
+  ListRolesCommandInput as IamListRolesCommandInput,
+  UpdateRoleCommandInput as IamUpdateRoleCommandInput,
+  UpdateRoleDescriptionCommandInput as IamUpdateRoleDescriptionCommandInput,
+  UpdateAssumeRolePolicyCommandInput as IamUpdateAssumeRolePolicyCommandInput,
+  PutRolePermissionsBoundaryCommandInput as IamPutRolePermissionsBoundaryCommandInput,
+  DeleteRolePermissionsBoundaryCommandInput as IamDeleteRolePermissionsBoundaryCommandInput,
+  TagRoleCommandInput as IamTagRoleCommandInput,
+  UntagRoleCommandInput as IamUntagRoleCommandInput,
+  ListRoleTagsCommandInput as IamListRoleTagsCommandInput,
+  DeleteRoleCommandInput as IamDeleteRoleCommandInput,
+} from "@aws-sdk/client-iam";
+import type {
+  AttachRolePolicyInput as IamAttachRolePolicyInput,
+  DetachRolePolicyInput as IamDetachRolePolicyInput,
+  ListAttachedRolePoliciesInput as IamListAttachedRolePoliciesInput,
+  PutRolePolicyInput as IamPutRolePolicyInput,
+  GetRolePolicyInput as IamGetRolePolicyInput,
+  DeleteRolePolicyInput as IamDeleteRolePolicyInput,
+  ListRolePoliciesInput as IamListRolePoliciesInput,
+  CreateRoleInput as IamCreateRoleInput,
+  GetRoleInput as IamGetRoleInput,
+  ListRolesInput as IamListRolesInput,
+  UpdateRoleInput as IamUpdateRoleInput,
+  UpdateRoleDescriptionInput as IamUpdateRoleDescriptionInput,
+  UpdateAssumeRolePolicyInput as IamUpdateAssumeRolePolicyInput,
+  PutRolePermissionsBoundaryInput as IamPutRolePermissionsBoundaryInput,
+  DeleteRolePermissionsBoundaryInput as IamDeleteRolePermissionsBoundaryInput,
+  TagRoleInput as IamTagRoleInput,
+  UntagRoleInput as IamUntagRoleInput,
+  ListRoleTagsInput as IamListRoleTagsInput,
+  DeleteRoleInput as IamDeleteRoleInput,
+} from "../../blueprints/aws/iam/index.ts";
+
+import type {
+  CreateApiCommandInput as ApiGatewayV2CreateApiCommandInput,
+  GetApiCommandInput as ApiGatewayV2GetApiCommandInput,
+  UpdateApiCommandInput as ApiGatewayV2UpdateApiCommandInput,
+  DeleteApiCommandInput as ApiGatewayV2DeleteApiCommandInput,
+  GetApisCommandInput as ApiGatewayV2GetApisCommandInput,
+  DeleteCorsConfigurationCommandInput as ApiGatewayV2DeleteCorsConfigurationCommandInput,
+  TagResourceCommandInput as ApiGatewayV2TagResourceCommandInput,
+  UntagResourceCommandInput as ApiGatewayV2UntagResourceCommandInput,
+  GetTagsCommandInput as ApiGatewayV2GetTagsCommandInput,
+  CreateAuthorizerCommandInput as ApiGatewayV2CreateAuthorizerCommandInput,
+  GetAuthorizerCommandInput as ApiGatewayV2GetAuthorizerCommandInput,
+  UpdateAuthorizerCommandInput as ApiGatewayV2UpdateAuthorizerCommandInput,
+  DeleteAuthorizerCommandInput as ApiGatewayV2DeleteAuthorizerCommandInput,
+  GetAuthorizersCommandInput as ApiGatewayV2GetAuthorizersCommandInput,
+  CreateIntegrationCommandInput as ApiGatewayV2CreateIntegrationCommandInput,
+  GetIntegrationCommandInput as ApiGatewayV2GetIntegrationCommandInput,
+  UpdateIntegrationCommandInput as ApiGatewayV2UpdateIntegrationCommandInput,
+  DeleteIntegrationCommandInput as ApiGatewayV2DeleteIntegrationCommandInput,
+  GetIntegrationsCommandInput as ApiGatewayV2GetIntegrationsCommandInput,
+  CreateRouteCommandInput as ApiGatewayV2CreateRouteCommandInput,
+  GetRouteCommandInput as ApiGatewayV2GetRouteCommandInput,
+  UpdateRouteCommandInput as ApiGatewayV2UpdateRouteCommandInput,
+  DeleteRouteCommandInput as ApiGatewayV2DeleteRouteCommandInput,
+  GetRoutesCommandInput as ApiGatewayV2GetRoutesCommandInput,
+  DeleteRouteRequestParameterCommandInput as ApiGatewayV2DeleteRouteRequestParameterCommandInput,
+  CreateStageCommandInput as ApiGatewayV2CreateStageCommandInput,
+  GetStageCommandInput as ApiGatewayV2GetStageCommandInput,
+  UpdateStageCommandInput as ApiGatewayV2UpdateStageCommandInput,
+  DeleteStageCommandInput as ApiGatewayV2DeleteStageCommandInput,
+  GetStagesCommandInput as ApiGatewayV2GetStagesCommandInput,
+  DeleteAccessLogSettingsCommandInput as ApiGatewayV2DeleteAccessLogSettingsCommandInput,
+  DeleteRouteSettingsCommandInput as ApiGatewayV2DeleteRouteSettingsCommandInput,
+} from "@aws-sdk/client-apigatewayv2";
+import type {
+  CreateApiInput as ApiGatewayV2CreateApiInput,
+  GetApiInput as ApiGatewayV2GetApiInput,
+  UpdateApiInput as ApiGatewayV2UpdateApiInput,
+  DeleteApiInput as ApiGatewayV2DeleteApiInput,
+  GetApisInput as ApiGatewayV2GetApisInput,
+  DeleteCorsConfigurationInput as ApiGatewayV2DeleteCorsConfigurationInput,
+  TagResourceInput as ApiGatewayV2TagResourceInput,
+  UntagResourceInput as ApiGatewayV2UntagResourceInput,
+  GetTagsInput as ApiGatewayV2GetTagsInput,
+  CreateAuthorizerInput as ApiGatewayV2CreateAuthorizerInput,
+  GetAuthorizerInput as ApiGatewayV2GetAuthorizerInput,
+  UpdateAuthorizerInput as ApiGatewayV2UpdateAuthorizerInput,
+  DeleteAuthorizerInput as ApiGatewayV2DeleteAuthorizerInput,
+  GetAuthorizersInput as ApiGatewayV2GetAuthorizersInput,
+  CreateIntegrationInput as ApiGatewayV2CreateIntegrationInput,
+  GetIntegrationInput as ApiGatewayV2GetIntegrationInput,
+  UpdateIntegrationInput as ApiGatewayV2UpdateIntegrationInput,
+  DeleteIntegrationInput as ApiGatewayV2DeleteIntegrationInput,
+  GetIntegrationsInput as ApiGatewayV2GetIntegrationsInput,
+  CreateRouteInput as ApiGatewayV2CreateRouteInput,
+  GetRouteInput as ApiGatewayV2GetRouteInput,
+  UpdateRouteInput as ApiGatewayV2UpdateRouteInput,
+  DeleteRouteInput as ApiGatewayV2DeleteRouteInput,
+  GetRoutesInput as ApiGatewayV2GetRoutesInput,
+  DeleteRouteRequestParameterInput as ApiGatewayV2DeleteRouteRequestParameterInput,
+  CreateStageInput as ApiGatewayV2CreateStageInput,
+  GetStageInput as ApiGatewayV2GetStageInput,
+  UpdateStageInput as ApiGatewayV2UpdateStageInput,
+  DeleteStageInput as ApiGatewayV2DeleteStageInput,
+  GetStagesInput as ApiGatewayV2GetStagesInput,
+  DeleteAccessLogSettingsInput as ApiGatewayV2DeleteAccessLogSettingsInput,
+  DeleteRouteSettingsInput as ApiGatewayV2DeleteRouteSettingsInput,
+} from "../../blueprints/aws/apigatewayv2/index.ts";
 
 // An error as the AWS SDK throws it: its code in `name`, and its status in
 // `$metadata`.
@@ -99,6 +232,13 @@ function stubbed(answer: () => Promise<unknown>) {
 
 const BUSY =
   "A conflicting operation is currently in progress against this resource. Please try again.";
+
+// What a method sends for `Input` when it sets the members `K` to undefined
+// before the input, as it does for a member whose field has `requiredWhen`
+// and that its call's request can leave out.
+type Sent<Input, K extends keyof Input> = Omit<Input, K> & {
+  [P in K]-?: Input[P] | undefined;
+};
 
 test("each method's input is an input of the SDK's command", () => {
   expectTypeOf<CreateLogGroupInput>().toExtend<CreateLogGroupCommandInput>();
@@ -126,6 +266,81 @@ test("each method's input is an input of the SDK's command", () => {
   expectTypeOf<PutResourcePolicyInput>().toExtend<PutResourcePolicyCommandInput>();
   expectTypeOf<DescribeResourcePoliciesInput>().toExtend<DescribeResourcePoliciesCommandInput>();
   expectTypeOf<DeleteResourcePolicyInput>().toExtend<DeleteResourcePolicyCommandInput>();
+});
+
+test("each SQS method's input is an input of the SDK's command", () => {
+  expectTypeOf<SqsCreateQueueInput>().toExtend<SqsCreateQueueCommandInput>();
+  expectTypeOf<SqsGetQueueUrlInput>().toExtend<SqsGetQueueUrlCommandInput>();
+  expectTypeOf<SqsGetQueueAttributesInput>().toExtend<SqsGetQueueAttributesCommandInput>();
+  expectTypeOf<SqsSetQueueAttributesInput>().toExtend<SqsSetQueueAttributesCommandInput>();
+  expectTypeOf<SqsDeleteQueueInput>().toExtend<SqsDeleteQueueCommandInput>();
+  expectTypeOf<SqsListQueuesInput>().toExtend<SqsListQueuesCommandInput>();
+  expectTypeOf<SqsTagQueueInput>().toExtend<SqsTagQueueCommandInput>();
+  expectTypeOf<SqsUntagQueueInput>().toExtend<SqsUntagQueueCommandInput>();
+  expectTypeOf<SqsListQueueTagsInput>().toExtend<SqsListQueueTagsCommandInput>();
+});
+
+test("each IAM method's input is an input of the SDK's command", () => {
+  expectTypeOf<IamAttachRolePolicyInput>().toExtend<IamAttachRolePolicyCommandInput>();
+  expectTypeOf<IamDetachRolePolicyInput>().toExtend<IamDetachRolePolicyCommandInput>();
+  expectTypeOf<IamListAttachedRolePoliciesInput>().toExtend<IamListAttachedRolePoliciesCommandInput>();
+  expectTypeOf<IamPutRolePolicyInput>().toExtend<IamPutRolePolicyCommandInput>();
+  expectTypeOf<IamGetRolePolicyInput>().toExtend<IamGetRolePolicyCommandInput>();
+  expectTypeOf<IamDeleteRolePolicyInput>().toExtend<IamDeleteRolePolicyCommandInput>();
+  expectTypeOf<IamListRolePoliciesInput>().toExtend<IamListRolePoliciesCommandInput>();
+  expectTypeOf<IamCreateRoleInput>().toExtend<IamCreateRoleCommandInput>();
+  expectTypeOf<IamGetRoleInput>().toExtend<IamGetRoleCommandInput>();
+  expectTypeOf<IamListRolesInput>().toExtend<IamListRolesCommandInput>();
+  expectTypeOf<IamUpdateRoleInput>().toExtend<IamUpdateRoleCommandInput>();
+  expectTypeOf<IamUpdateRoleDescriptionInput>().toExtend<IamUpdateRoleDescriptionCommandInput>();
+  expectTypeOf<IamUpdateAssumeRolePolicyInput>().toExtend<IamUpdateAssumeRolePolicyCommandInput>();
+  expectTypeOf<IamPutRolePermissionsBoundaryInput>().toExtend<IamPutRolePermissionsBoundaryCommandInput>();
+  expectTypeOf<IamDeleteRolePermissionsBoundaryInput>().toExtend<IamDeleteRolePermissionsBoundaryCommandInput>();
+  expectTypeOf<IamTagRoleInput>().toExtend<IamTagRoleCommandInput>();
+  expectTypeOf<IamUntagRoleInput>().toExtend<IamUntagRoleCommandInput>();
+  expectTypeOf<IamListRoleTagsInput>().toExtend<IamListRoleTagsCommandInput>();
+  expectTypeOf<IamDeleteRoleInput>().toExtend<IamDeleteRoleCommandInput>();
+});
+
+test("each API Gateway V2 method's input is an input of the SDK's command", () => {
+  expectTypeOf<ApiGatewayV2CreateApiInput>().toExtend<ApiGatewayV2CreateApiCommandInput>();
+  expectTypeOf<ApiGatewayV2GetApiInput>().toExtend<ApiGatewayV2GetApiCommandInput>();
+  expectTypeOf<ApiGatewayV2UpdateApiInput>().toExtend<ApiGatewayV2UpdateApiCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteApiInput>().toExtend<ApiGatewayV2DeleteApiCommandInput>();
+  expectTypeOf<ApiGatewayV2GetApisInput>().toExtend<ApiGatewayV2GetApisCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteCorsConfigurationInput>().toExtend<ApiGatewayV2DeleteCorsConfigurationCommandInput>();
+  expectTypeOf<ApiGatewayV2TagResourceInput>().toExtend<ApiGatewayV2TagResourceCommandInput>();
+  expectTypeOf<ApiGatewayV2UntagResourceInput>().toExtend<ApiGatewayV2UntagResourceCommandInput>();
+  expectTypeOf<ApiGatewayV2GetTagsInput>().toExtend<ApiGatewayV2GetTagsCommandInput>();
+  // The SDK's type requires IdentitySource, which API Gateway requires only
+  // of a JWT authorizer. The client sends it as undefined before the input,
+  // so the SDK's command gets the input with IdentitySource made required.
+  expectTypeOf<ApiGatewayV2CreateAuthorizerInput>().not.toExtend<ApiGatewayV2CreateAuthorizerCommandInput>();
+  expectTypeOf<
+    Sent<ApiGatewayV2CreateAuthorizerInput, "IdentitySource">
+  >().toExtend<ApiGatewayV2CreateAuthorizerCommandInput>();
+  expectTypeOf<ApiGatewayV2GetAuthorizerInput>().toExtend<ApiGatewayV2GetAuthorizerCommandInput>();
+  expectTypeOf<ApiGatewayV2UpdateAuthorizerInput>().toExtend<ApiGatewayV2UpdateAuthorizerCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteAuthorizerInput>().toExtend<ApiGatewayV2DeleteAuthorizerCommandInput>();
+  expectTypeOf<ApiGatewayV2GetAuthorizersInput>().toExtend<ApiGatewayV2GetAuthorizersCommandInput>();
+  expectTypeOf<ApiGatewayV2CreateIntegrationInput>().toExtend<ApiGatewayV2CreateIntegrationCommandInput>();
+  expectTypeOf<ApiGatewayV2GetIntegrationInput>().toExtend<ApiGatewayV2GetIntegrationCommandInput>();
+  expectTypeOf<ApiGatewayV2UpdateIntegrationInput>().toExtend<ApiGatewayV2UpdateIntegrationCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteIntegrationInput>().toExtend<ApiGatewayV2DeleteIntegrationCommandInput>();
+  expectTypeOf<ApiGatewayV2GetIntegrationsInput>().toExtend<ApiGatewayV2GetIntegrationsCommandInput>();
+  expectTypeOf<ApiGatewayV2CreateRouteInput>().toExtend<ApiGatewayV2CreateRouteCommandInput>();
+  expectTypeOf<ApiGatewayV2GetRouteInput>().toExtend<ApiGatewayV2GetRouteCommandInput>();
+  expectTypeOf<ApiGatewayV2UpdateRouteInput>().toExtend<ApiGatewayV2UpdateRouteCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteRouteInput>().toExtend<ApiGatewayV2DeleteRouteCommandInput>();
+  expectTypeOf<ApiGatewayV2GetRoutesInput>().toExtend<ApiGatewayV2GetRoutesCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteRouteRequestParameterInput>().toExtend<ApiGatewayV2DeleteRouteRequestParameterCommandInput>();
+  expectTypeOf<ApiGatewayV2CreateStageInput>().toExtend<ApiGatewayV2CreateStageCommandInput>();
+  expectTypeOf<ApiGatewayV2GetStageInput>().toExtend<ApiGatewayV2GetStageCommandInput>();
+  expectTypeOf<ApiGatewayV2UpdateStageInput>().toExtend<ApiGatewayV2UpdateStageCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteStageInput>().toExtend<ApiGatewayV2DeleteStageCommandInput>();
+  expectTypeOf<ApiGatewayV2GetStagesInput>().toExtend<ApiGatewayV2GetStagesCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteAccessLogSettingsInput>().toExtend<ApiGatewayV2DeleteAccessLogSettingsCommandInput>();
+  expectTypeOf<ApiGatewayV2DeleteRouteSettingsInput>().toExtend<ApiGatewayV2DeleteRouteSettingsCommandInput>();
 });
 
 test("each method sends its input as the SDK's command of the same name, with its options, and returns the SDK's answer", async () => {

@@ -1,0 +1,1043 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "aws/iam/role-policy",
+  "version": "2.0.0",
+  "provider": "AWS",
+  "service": "IAM",
+  "name": "RolePolicy",
+  "title": "IAM role inline policy",
+  "summary": "A permissions policy that is embedded in one role, and can't outlive the role.",
+  "identity": {
+    "key": ["RoleName", "PolicyName"],
+    "notes": [
+      {
+        "behaviour": "A policy name is unique within its role, and names are compared without letter case. Putting `P1` on a role that has `p1` replaces the document of `p1`, and the role keeps the name `p1`. Two roles can each have an inline policy with the same name.",
+        "proof": {
+          "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html",
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/put-existing.test.ts",
+              "name": "policy names are case-insensitive within a role: putting P1 after p1 replaces p1's document, and ListRolePolicies still shows the name p1",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "GetRolePolicy finds the role and the policy by names in any letter case, and returns `RoleName` and `PolicyName` in the case that the request sent, not in the case that IAM stores. DeleteRolePolicy finds the policy by its name in any letter case.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/put-get.test.ts",
+              "name": "GetRolePolicy with the role name in another letter case returns the policy, with RoleName in the case that was sent",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/iam/role-policy/put-get.test.ts",
+              "name": "GetRolePolicy with the policy name in another letter case returns the policy, with PolicyName in the case that was sent",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/iam/role-policy/delete.test.ts",
+              "name": "DeleteRolePolicy with the policy name in another letter case deletes the policy",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "related": [
+    {
+      "id": "aws/iam/role",
+      "name": "Role"
+    }
+  ],
+  "fields": [
+    {
+      "name": "RoleName",
+      "description": "The name of the role that the policy is embedded in.",
+      "type": "string",
+      "role": "input",
+      "required": [
+        {
+          "call": "PutRolePolicy",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          }
+        },
+        {
+          "call": "GetRolePolicy",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          }
+        },
+        {
+          "call": "DeleteRolePolicy",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          }
+        },
+        {
+          "call": "ListRolePolicies",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          }
+        }
+      ],
+      "constraint": "1 to 64 characters of a-z, A-Z, 0-9 and _ + = , . @ -.",
+      "references": {
+        "resource": "aws/iam/role",
+        "field": "RoleName",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["PutRolePolicy"],
+          "error": {
+            "code": "NoSuchEntityException",
+            "kind": "invalid input",
+            "message": "The role with name {RoleName} cannot be found."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/not-found.test.ts",
+                "name": "PutRolePolicy on a missing role gives NoSuchEntityException 404 'The role with name {RoleName} cannot be found.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The role can't be deleted while it has an inline policy. DeleteRole is refused with `DeleteConflictException` (409) and the message `Cannot delete entity, must delete policies first.`, and the role remains. So an inline policy never outlives its role.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role/delete.test.ts",
+                "name": "DeleteRole of a role with an inline policy is refused with DeleteConflictException 409 'Cannot delete entity, must delete policies first.', and the role still exists",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      },
+      "createCall": "PutRolePolicy",
+      "changeCall": null,
+      "readCall": "GetRolePolicy",
+      "notes": []
+    },
+    {
+      "name": "PolicyName",
+      "description": "The policy's name.",
+      "type": "string",
+      "role": "input",
+      "required": [
+        {
+          "call": "PutRolePolicy",
+          "error": {
+            "code": "ValidationError",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value at 'policyName' failed to satisfy constraint: Member must not be null"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/name.test.ts",
+                "name": "a PutRolePolicy without PolicyName is sent by the SDK and refused with a ValidationError",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "call": "GetRolePolicy",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          }
+        },
+        {
+          "call": "DeleteRolePolicy",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+          }
+        }
+      ],
+      "constraint": "1 to 128 characters of a-z, A-Z, 0-9 and _ + = , . @ -.",
+      "createCall": "PutRolePolicy",
+      "changeCall": null,
+      "readCall": ["GetRolePolicy", "ListRolePolicies"],
+      "refuses": [
+        {
+          "input": "more than 128 characters",
+          "calls": ["PutRolePolicy"],
+          "error": {
+            "code": "ValidationError",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value at 'policyName' failed to satisfy constraint: Member must have length less than or equal to 128"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/name.test.ts",
+                "name": "a policy name of 128 characters is accepted, and 129 is refused with a ValidationError",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a character other than a-z, A-Z, 0-9 and _ + = , . @ -, such as a space, `/`, `*`, `?`, `!`, `#` or `:`, or an empty name",
+          "calls": ["PutRolePolicy"],
+          "error": {
+            "code": "ValidationError",
+            "kind": "invalid input",
+            "message": "The specified value for policyName is invalid. It must contain only alphanumeric characters and/or the following: +=,.@_-"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/name.test.ts",
+                "name": "a policy name with a space, /, *, ?, !, # or :, or an empty name, is refused with a ValidationError that names the allowed characters",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/iam/role-policy/name.test.ts",
+                "name": "a policy name may contain a-z A-Z 0-9 and _ + = , . @ -",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "PolicyDocument",
+      "description": "The policy, as a JSON string.",
+      "type": "string",
+      "role": "input",
+      "required": [
+        {
+          "call": "PutRolePolicy",
+          "error": {
+            "code": "ValidationError",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value at 'policyDocument' failed to satisfy constraint: Member must not be null"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a PutRolePolicy without PolicyDocument is sent by the SDK and refused with a ValidationError",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "constraint": "A JSON IAM identity policy of 1 to 131,072 characters of tab, line feed, carriage return and U+0020 to U+00FF. No statement has a `Principal`, each statement names its resources, and each `Sid` has only A-Z, a-z and 0-9.",
+      "createCall": "PutRolePolicy",
+      "changeCall": "PutRolePolicy",
+      "readCall": "GetRolePolicy",
+      "refuses": [
+        {
+          "input": "a string that isn't JSON, a document without `Statement` or with an empty `Statement` list, or a statement whose `Effect` isn't `Allow` or `Deny`",
+          "error": {
+            "code": "MalformedPolicyDocumentException",
+            "kind": "invalid input",
+            "message": "Syntax errors in policy."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a document that is not JSON, has no Statement, has an empty Statement list, or has an unknown Effect is refused with MalformedPolicyDocumentException 'Syntax errors in policy.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a statement with a `Principal`",
+          "error": {
+            "code": "MalformedPolicyDocumentException",
+            "kind": "invalid input",
+            "message": "Policy document should not specify a principal."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a statement with a Principal is refused with MalformedPolicyDocumentException 'Policy document should not specify a principal.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a statement with neither `Resource` nor `NotResource`",
+          "error": {
+            "code": "MalformedPolicyDocumentException",
+            "kind": "invalid input",
+            "message": "Policy statement must contain resources."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a statement without a Resource is refused with MalformedPolicyDocumentException 'Policy statement must contain resources.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a `Sid` with a character other than A-Z, a-z and 0-9",
+          "error": {
+            "code": "MalformedPolicyDocumentException",
+            "kind": "invalid input",
+            "message": "Statement IDs (SID) must be alpha-numeric. Check that your input satisfies the regular expression [0-9A-Za-z]*"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a Sid with a character other than A-Z, a-z and 0-9 is refused with MalformedPolicyDocumentException",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a character above U+00FF, such as U+0100 or U+20AC, a control character other than tab, line feed and carriage return, or an empty string",
+          "error": {
+            "code": "ValidationError",
+            "kind": "invalid input",
+            "message": "The specified value for policyDocument is invalid. It must contain only printable ASCII characters."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a document with U+0100, U+20AC or a control character, or an empty document, is refused with a ValidationError that asks for printable ASCII",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a document may contain tab, line feed, carriage return and U+00E9, which GetRolePolicy returns as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "more than 131,072 characters, white space included",
+          "error": {
+            "code": "ValidationError",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value at 'policyDocument' failed to satisfy constraint: Member must have length less than or equal to 131072"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+                "name": "a document of more than 131,072 characters, white space included, is refused with a ValidationError",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "GetRolePolicy returns the document URL-encoded (RFC 3986). A program decodes it before it parses it.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_GetRolePolicy.html",
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/put-get.test.ts",
+                "name": "PutRolePolicy creates the policy, and GetRolePolicy at once returns RoleName, PolicyName and the document URL-encoded exactly as sent, white space kept",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "IAM keeps a document of up to 10,240 characters, white space included, exactly as it was sent. It keeps a longer document with the white space between its tokens removed. A program compares the parsed documents, not the strings.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+                "name": "a document of up to 10,240 characters, white space included, is kept as sent, and a longer one is kept with its white space removed",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/iam/role-policy/put-get.test.ts",
+                "name": "PutRolePolicy creates the policy, and GetRolePolicy at once returns RoleName, PolicyName and the document URL-encoded exactly as sent, white space kept",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a document may contain tab, line feed, carriage return and U+00E9, which GetRolePolicy returns as sent",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "PutRolePolicy doesn't check that actions name a service: an action such as `nosuchservice:Get` is accepted and stored. A document without `Version` is accepted too.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "an action with an unknown service prefix is accepted and stored, and so is a document without a Version",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "PutRolePolicy",
+      "sends": [
+        {
+          "path": "RoleName",
+          "field": "RoleName"
+        },
+        {
+          "path": "PolicyName",
+          "field": "PolicyName"
+        },
+        {
+          "path": "PolicyDocument",
+          "field": "PolicyDocument"
+        }
+      ],
+      "returns": [],
+      "permission": "iam:PutRolePolicy",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_PutRolePolicy.html",
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/put-get.test.ts",
+            "name": "PutRolePolicy creates the policy, and GetRolePolicy at once returns RoleName, PolicyName and the document URL-encoded exactly as sent, white space kept",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/put-existing.test.ts",
+            "name": "PutRolePolicy on an existing name with another document replaces the whole document, and GetRolePolicy returns the new one at once",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The JS SDK doesn't check the request against the API model. The service checks it and returns `ValidationError`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/name.test.ts",
+                "name": "a PutRolePolicy without PolicyName is sent by the SDK and refused with a ValidationError",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/iam/role-policy/document.test.ts",
+                "name": "a PutRolePolicy without PolicyDocument is sent by the SDK and refused with a ValidationError",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GetRolePolicy",
+      "sends": [
+        {
+          "path": "RoleName",
+          "field": "RoleName"
+        },
+        {
+          "path": "PolicyName",
+          "field": "PolicyName"
+        }
+      ],
+      "returns": [
+        {
+          "path": "RoleName",
+          "field": "RoleName"
+        },
+        {
+          "path": "PolicyName",
+          "field": "PolicyName"
+        },
+        {
+          "path": "PolicyDocument",
+          "field": "PolicyDocument"
+        }
+      ],
+      "permission": "iam:GetRolePolicy",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_GetRolePolicy.html",
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/put-get.test.ts",
+            "name": "PutRolePolicy creates the policy, and GetRolePolicy at once returns RoleName, PolicyName and the document URL-encoded exactly as sent, white space kept",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NoSuchEntityException",
+          "kind": "not found",
+          "message": "The role policy with name {PolicyName} cannot be found."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/not-found.test.ts",
+              "name": "GetRolePolicy and DeleteRolePolicy of a missing policy of an existing role give NoSuchEntityException 404 'The role policy with name {PolicyName} cannot be found.'",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/iam/role-policy/delete.test.ts",
+              "name": "DeleteRolePolicy removes the policy at once: GetRolePolicy then gives NoSuchEntityException and ListRolePolicies no longer lists it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DeleteRolePolicy",
+      "sends": [
+        {
+          "path": "RoleName",
+          "field": "RoleName"
+        },
+        {
+          "path": "PolicyName",
+          "field": "PolicyName"
+        }
+      ],
+      "returns": [],
+      "permission": "iam:DeleteRolePolicy",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteRolePolicy.html",
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/delete.test.ts",
+            "name": "DeleteRolePolicy removes the policy at once: GetRolePolicy then gives NoSuchEntityException and ListRolePolicies no longer lists it",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NoSuchEntityException",
+          "kind": "not found",
+          "message": "The role policy with name {PolicyName} cannot be found."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/not-found.test.ts",
+              "name": "GetRolePolicy and DeleteRolePolicy of a missing policy of an existing role give NoSuchEntityException 404 'The role policy with name {PolicyName} cannot be found.'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ListRolePolicies",
+      "sends": [
+        {
+          "path": "RoleName",
+          "field": "RoleName"
+        },
+        {
+          "path": "Marker",
+          "type": "string"
+        },
+        {
+          "path": "MaxItems",
+          "type": "integer",
+          "text": "1 to 1,000. The default is 100."
+        }
+      ],
+      "returns": [
+        {
+          "path": "PolicyNames[]",
+          "field": "PolicyName"
+        },
+        {
+          "path": "IsTruncated",
+          "type": "boolean"
+        },
+        {
+          "path": "Marker",
+          "type": "string",
+          "omittedWhen": "No more pages remain."
+        }
+      ],
+      "pages": "Marker",
+      "permission": "iam:ListRolePolicies",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_ListRolePolicies.html",
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/list.test.ts",
+            "name": "ListRolePolicies with MaxItems 1 pages through 3 policies, with IsTruncated true and a Marker on each page but the last, which has no Marker",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/list.test.ts",
+            "name": "ListRolePolicies of a role with no inline policies gives PolicyNames [] and IsTruncated false, without a Marker",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The names are sorted alphabetically without letter case, not in the order that the policies were put.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/list.test.ts",
+                "name": "ListRolePolicies lists policy names in alphabetical order, ignoring letter case, and not in the order they were put",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "PutRolePolicy"
+        }
+      ],
+      "whenExists": {
+        "sameInput": "kept",
+        "otherInput": "changed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/put-existing.test.ts",
+              "name": "PutRolePolicy on an existing name with the same document succeeds and leaves the policy unchanged",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/iam/role-policy/put-existing.test.ts",
+              "name": "PutRolePolicy on an existing name with another document replaces the whole document, and GetRolePolicy returns the new one at once",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/put-get.test.ts",
+              "name": "PutRolePolicy creates the policy, and GetRolePolicy at once returns RoleName, PolicyName and the document URL-encoded exactly as sent, white space kept",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "IAM is eventually consistent. A policy that GetRolePolicy already returns, or a change to it, can take a few seconds to apply to the role's permissions.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_general.html#troubleshoot_general_eventual-consistency"
+          }
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "GetRolePolicy"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "call": "PutRolePolicy",
+          "when": "PolicyDocument changes"
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/put-existing.test.ts",
+              "name": "PutRolePolicy on an existing name with another document replaces the whole document, and GetRolePolicy returns the new one at once",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "DeleteRolePolicy"
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/delete.test.ts",
+              "name": "DeleteRolePolicy removes the policy at once: GetRolePolicy then gives NoSuchEntityException and ListRolePolicies no longer lists it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "ListRolePolicies"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "NoSuchEntityException",
+      "kind": "invalid input",
+      "message": "The role with name {RoleName} cannot be found.",
+      "status": 404,
+      "calls": ["PutRolePolicy"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/not-found.test.ts",
+            "name": "PutRolePolicy on a missing role gives NoSuchEntityException 404 'The role with name {RoleName} cannot be found.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "NoSuchEntityException",
+      "kind": "not found",
+      "status": 404,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/not-found.test.ts",
+            "name": "GetRolePolicy, DeleteRolePolicy and ListRolePolicies on a missing role give NoSuchEntityException 404 'The role with name {RoleName} cannot be found.'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/not-found.test.ts",
+            "name": "GetRolePolicy and DeleteRolePolicy of a missing policy of an existing role give NoSuchEntityException 404 'The role policy with name {PolicyName} cannot be found.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "IAM checks the role first: when the role is missing, a call returns the missing role's message, whatever policy name it sends.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/not-found.test.ts",
+                "name": "GetRolePolicy, DeleteRolePolicy and ListRolePolicies on a missing role give NoSuchEntityException 404 'The role with name {RoleName} cannot be found.'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/iam/role-policy/not-found.test.ts",
+                "name": "GetRolePolicy and DeleteRolePolicy of a missing policy of an existing role give NoSuchEntityException 404 'The role policy with name {PolicyName} cannot be found.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "ValidationError",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PutRolePolicy"],
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/name.test.ts",
+            "name": "a policy name of 128 characters is accepted, and 129 is refused with a ValidationError",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/name.test.ts",
+            "name": "a policy name with a space, /, *, ?, !, # or :, or an empty name, is refused with a ValidationError that names the allowed characters",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/document.test.ts",
+            "name": "a document with U+0100, U+20AC or a control character, or an empty document, is refused with a ValidationError that asks for printable ASCII",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+            "name": "a document of more than 131,072 characters, white space included, is refused with a ValidationError",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/name.test.ts",
+              "name": "a policy name of 128 characters is accepted, and 129 is refused with a ValidationError",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/iam/role-policy/document.test.ts",
+              "name": "a document with U+0100, U+20AC or a control character, or an empty document, is refused with a ValidationError that asks for printable ASCII",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "MalformedPolicyDocumentException",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["PutRolePolicy"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/document.test.ts",
+            "name": "a document that is not JSON, has no Statement, has an empty Statement list, or has an unknown Effect is refused with MalformedPolicyDocumentException 'Syntax errors in policy.'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/document.test.ts",
+            "name": "a statement with a Principal is refused with MalformedPolicyDocumentException 'Policy document should not specify a principal.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/document.test.ts",
+              "name": "a refused PutRolePolicy leaves an existing policy's document unchanged, and creates no policy when the name did not exist",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "LimitExceededException",
+      "kind": "quota",
+      "status": 409,
+      "calls": ["PutRolePolicy", "DeleteRolePolicy"],
+      "proof": {
+        "source": "https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteRolePolicy.html",
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+            "name": "a role's only inline policy may have 10,240 characters, and 10,241 is refused with LimitExceededException 409; the policy name does not count",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+            "name": "the 10,240 characters are the sum over a role's inline policies: 6,000 and 4,240 are accepted, and a second policy of 4,241 or 6,000 is refused",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+              "name": "a role's only inline policy may have 10,240 characters, and 10,241 is refused with LimitExceededException 409; the policy name does not count",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+              "name": "the 10,240 characters are the sum over a role's inline policies: 6,000 and 4,240 are accepted, and a second policy of 4,241 or 6,000 is refused",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The message of the size limit, in `limits`, says bytes, but the limit counts characters: U+00E9, two bytes in UTF-8, counts as one.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+                "name": "a role's only inline policy may have 10,240 characters, and 10,241 is refused with LimitExceededException 409; the policy name does not count",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+                "name": "U+00E9 counts as one character toward the 10,240",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "UnmodifiableEntityException",
+      "kind": "refused",
+      "reason": "The role is a service-linked role, which only its service can change.",
+      "message": "Cannot perform the operation on the protected role '{RoleName}' - this role is only modifiable by AWS",
+      "status": 400,
+      "calls": ["PutRolePolicy", "DeleteRolePolicy"],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json",
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/service-linked.test.ts",
+            "name": "PutRolePolicy and DeleteRolePolicy on a service-linked role are refused with UnmodifiableEntityException (400), and the role has no inline policy",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/service-linked.test.ts",
+              "name": "PutRolePolicy and DeleteRolePolicy on a service-linked role are refused with UnmodifiableEntityException (400), and the role has no inline policy",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "ServiceFailureException",
+      "kind": "retry",
+      "status": 500,
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/iam/service/2010-05-08/iam-2010-05-08.json"
+      }
+    },
+    {
+      "code": "AccessDenied",
+      "kind": "permission",
+      "message": "User: {principal_arn} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action. Go to {details_url} for complete details, or call the GetRequestAuthorizationDetails API with the following authorization id: {authorization_id}",
+      "status": 403,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/permission-errors.test.ts",
+            "name": "a caller with no IAM permissions is refused each inline policy call with AccessDenied (403), whose message names the resource as 'role {name}', and the role's policies are kept",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/iam/role-policy/permission-errors.test.ts",
+              "name": "a caller with no IAM permissions is refused each inline policy call with AccessDenied (403), whose message names the resource as 'role {name}', and the role's policies are kept",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "InvalidClientTokenId",
+      "kind": "permission",
+      "message": "The security token included in the request is invalid.",
+      "status": 403,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/permission-errors.test.ts",
+            "name": "a made-up access key is refused GetRolePolicy with InvalidClientTokenId (403)",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    }
+  ],
+  "limits": [
+    {
+      "kind": "resource",
+      "what": "The total size of the inline policies of one role, in characters without white space. The policy names don't count, and a document that replaces another counts in its place.",
+      "max": "10,240 characters",
+      "error": {
+        "code": "LimitExceededException",
+        "kind": "quota",
+        "message": "Maximum policy size of 10240 bytes exceeded for role {RoleName}"
+      },
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html",
+        "tests": [
+          {
+            "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+            "name": "a role's only inline policy may have 10,240 characters, and 10,241 is refused with LimitExceededException 409; the policy name does not count",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+            "name": "white space does not count toward the 10,240 characters: 10,240 non-white-space characters with 5,000 spaces are accepted, and 10,241 with 5,000 spaces are refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+            "name": "the 10,240 characters are the sum over a role's inline policies: 6,000 and 4,240 are accepted, and a second policy of 4,241 or 6,000 is refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/iam/role-policy/size-limit.test.ts",
+            "name": "replacing a policy counts its new document in place of the old one: a policy of 6,000 can be replaced by one of 10,240 when it is the role's only policy",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    }
+  ]
+}

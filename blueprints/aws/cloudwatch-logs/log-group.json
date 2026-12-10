@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudwatch-logs/log-group",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "provider": "AWS",
   "service": "CloudWatch Logs",
   "name": "LogGroup",
@@ -4755,7 +4755,7 @@
       "notFound": {
         "error": {
           "code": "ResourceNotFoundException",
-          "kind": "not found",
+          "kind": "refused",
           "message": "No policy found for ResourceArn"
         },
         "proof": {
@@ -4770,7 +4770,7 @@
       },
       "notes": [
         {
-          "behaviour": "AWS sends `No policy found for ResourceArn` both when the log group doesn't exist and when an existing log group has no resource policy, so `not found` from this call also means that the group has no policy.",
+          "behaviour": "AWS sends `No policy found for ResourceArn` both when the log group doesn't exist and when an existing log group has no resource policy, so the error is `refused`, for a group without a resource policy, which holds in both cases. `not found` would read an existing group without a policy as a missing group.",
           "path": "notFound",
           "proof": {
             "tests": [
@@ -4799,18 +4799,6 @@
               {
                 "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
                 "name": "deleting a resource policy needs the current expectedRevisionId, and a new policy after it starts at revisionId 1",
-                "verifiedAt": "2026-12-07"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "On a log group without a resource policy, and on a log group that doesn't exist, the call is refused with `ResourceNotFoundException` and the message `No policy found for ResourceArn`.",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
-                "name": "deleting a resource policy from a log group that has none fails with ResourceNotFoundException",
                 "verifiedAt": "2026-12-07"
               }
             ]
@@ -5404,15 +5392,31 @@
     {
       "code": "ResourceNotFoundException",
       "kind": "refused",
-      "reason": "The log group has no data protection policy, field index policy or transformer for the call to delete.",
+      "reason": "The log group has no data protection policy, field index policy, transformer or resource policy for the call to delete.",
       "status": 400,
       "calls": [
         "DeleteDataProtectionPolicy",
         "DeleteIndexPolicy",
-        "DeleteTransformer"
+        "DeleteTransformer",
+        "DeleteResourcePolicy"
       ],
       "proof": {
         "tests": [
+          {
+            "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
+            "name": "deleting a resource policy from a log group that has none fails with ResourceNotFoundException",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/cloudwatch-logs/log-group/resource-policy.test.ts",
+            "name": "on a log group that does not exist, DescribeResourcePolicies returns an empty list and DeleteResourcePolicy fails with ResourceNotFoundException",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/cloudwatch-logs/log-group/operation-aborted.test.ts",
+            "name": "of 5 concurrent DeleteResourcePolicy calls with the current expectedRevisionId, one succeeds and 4 fail with ResourceNotFoundException",
+            "verifiedAt": "2026-12-07"
+          },
           {
             "path": "tests/aws/cloudwatch-logs/log-group/data-protection-policy.test.ts",
             "name": "delete on a log group that never had a data protection policy is refused with ResourceNotFoundException",

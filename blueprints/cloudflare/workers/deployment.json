@@ -1,0 +1,1410 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workers/deployment",
+  "version": "1.1.0",
+  "provider": "Cloudflare",
+  "service": "Workers",
+  "name": "Deployment",
+  "title": "Worker deployment",
+  "summary": "The split of a Worker's traffic between one or two of its versions. The latest deployment serves the Worker's traffic.",
+  "identity": {
+    "key": ["account_id", "script_name", "id"],
+    "notes": []
+  },
+  "related": [
+    {
+      "id": "cloudflare/workers/worker",
+      "name": "Worker"
+    },
+    {
+      "id": "cloudflare/workers/version",
+      "name": "Version"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account that owns the Worker. It is a path parameter of every call.",
+      "type": "string",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "changeCall": null,
+      "notes": []
+    },
+    {
+      "name": "script_name",
+      "description": "The name of the Worker that the deployment belongs to.",
+      "type": "string",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "changeCall": null,
+      "references": {
+        "resource": "cloudflare/workers/worker",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "error": {
+            "code": "10007",
+            "kind": "not found",
+            "message": "This Worker does not exist on your account."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+                "name": "every deployment call on a Worker that doesn't exist is refused as not found",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "notes": []
+    },
+    {
+      "name": "strategy",
+      "description": "Strategy for routing traffic across the listed versions.",
+      "type": "enum",
+      "values": ["percentage"],
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "changeCall": null,
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "notes": [],
+      "default": {
+        "value": "percentage",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/strategy.test.ts",
+              "name": "a deployment without a strategy is accepted, and read back with the strategy percentage",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "versions",
+      "description": "Worker versions included in this deployment.",
+      "type": "list<object>",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "changeCall": null,
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "fields": [
+        {
+          "name": "version_id",
+          "description": "Identifier of the Worker Version.",
+          "type": "string",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+          "changeCall": null,
+          "readCall": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+          ],
+          "notes": [
+            {
+              "behaviour": "On a Worker that has no deployment yet, an unknown version id gets error 10013 with status 500 in place of 10210, and no deployment is made.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+                    "name": "on a Worker without deployments, an unknown version id gets a 500, and no deployment is made",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "references": {
+            "resource": "cloudflare/workers/version",
+            "field": "id",
+            "whenMissing": {
+              "result": "refused",
+              "error": {
+                "code": "10210",
+                "kind": "invalid input",
+                "message": "Invalid deployment: {details} - check the request details and try again."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+                    "name": "a version of another Worker is refused as not found, and no deployment is made",
+                    "verifiedAt": "2026-12-09"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+                    "name": "an unknown version id is refused as not found",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          },
+          "refuses": [
+            {
+              "input": "a value that isn't a UUID",
+              "error": {
+                "code": "10210",
+                "kind": "invalid input",
+                "message": "Invalid deployment: {details} - check the request details and try again."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+                    "name": "a version id that isn't a UUID is refused",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "percentage",
+          "description": "The share of the traffic that the version gets, in percent.",
+          "type": "number",
+          "role": "input",
+          "constraint": "0 to 100, with decimals, such as 33.33. The percentages of the versions total 100.",
+          "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+          "changeCall": null,
+          "readCall": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+          ],
+          "notes": [
+            {
+              "behaviour": "A split of two versions, such as 50/50 or 33.33/66.67, and a version at 0%, are read back as sent.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                    "name": "a 50/50 split of two versions is accepted and read back",
+                    "verifiedAt": "2026-12-09"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                    "name": "a split of 33.33/66.67 is accepted and read back as sent",
+                    "verifiedAt": "2026-12-09"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                    "name": "a version at 0% is accepted and read back at 0%",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+              "error": {
+                "code": "10210",
+                "kind": "invalid input",
+                "message": "Invalid deployment: {details} - check the request details and try again."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                    "name": "a version without a percentage is refused as if the percentages didn't total 100",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "notes": [],
+      "constraint": "One or two different versions of the Worker.",
+      "required": [
+        {
+          "call": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        }
+      ],
+      "uniqueBy": [
+        {
+          "fields": ["version_id"],
+          "error": {
+            "code": "10210",
+            "kind": "invalid input",
+            "message": "Invalid deployment: {details} - check the request details and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "the same version twice is refused",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "an empty list, or more than two versions",
+          "error": {
+            "code": "10210",
+            "kind": "invalid input",
+            "message": "Invalid deployment: {details} - check the request details and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "three versions are refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "an empty versions list is refused",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "percentages that don't total 100",
+          "error": {
+            "code": "10210",
+            "kind": "invalid input",
+            "message": "Invalid deployment: {details} - check the request details and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "percentages that don't total 100 are refused",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "annotations",
+      "description": "Metadata attached to the deployment.",
+      "type": "object",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "changeCall": null,
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "fields": [
+        {
+          "name": "workers/message",
+          "description": "Human-readable message about the deployment.",
+          "type": "string",
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+          "changeCall": null,
+          "readCall": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+          ],
+          "notes": []
+        },
+        {
+          "name": "workers/triggered_by",
+          "description": "Operation that triggered the creation of the deployment.",
+          "type": "string",
+          "role": "output",
+          "readCall": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+          ],
+          "notes": []
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A `workers/message` longer than 1,000 bytes is cut at a character boundary and ends with `...`, so that it fits in 1,000 bytes. A message of 1,000 bytes is kept whole.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/annotations.test.ts",
+                "name": "workers/message is stored and returned beside workers/triggered_by",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/annotations.test.ts",
+                "name": "a workers/message of 1000 bytes is kept whole",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/annotations.test.ts",
+                "name": "a workers/message over 1000 bytes is cut to 997 bytes and `...`",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/annotations.test.ts",
+                "name": "a workers/message over 1000 bytes is cut at a character, so that it may come back shorter than 1000 bytes",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A request that sends `workers/triggered_by` is refused with error 10210. Cloudflare sets it: `deployment` for a deployment made by this call or by a version created with `deploy=true`, `secret` for one made by putting a secret.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/annotations.test.ts",
+                "name": "a workers/triggered_by that the request sends is refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/deploy-on-version.test.ts",
+                "name": "createVersion with deploy=true creates a deployment of the version at 100%, triggered by `deployment`",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/force.test.ts",
+                "name": "putting a secret deploys a new version, in a deployment triggered by `secret`",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "code_update_strategy",
+      "description": "Choose whether to apply Durable Object code updates immediately or defer them.",
+      "type": "object",
+      "role": "input",
+      "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "changeCall": null,
+      "fields": [
+        {
+          "name": "mode",
+          "description": "Apply Durable Object code updates immediately.",
+          "type": "enum",
+          "values": ["immediate", "deferred"],
+          "role": "input",
+          "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+          "changeCall": null,
+          "notes": []
+        },
+        {
+          "name": "max_delay",
+          "description": "With `mode` `deferred`, the longest time in seconds to wait before forcing the update. When it is left out, the default maximum delay applies.",
+          "type": "number",
+          "role": "input",
+          "constraint": "0 to 86400, to the millisecond, such as 1.5.",
+          "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+          "changeCall": null,
+          "notes": [
+            {
+              "behaviour": "A deployment isn't read back with its `code_update_strategy`.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/code-update-strategy.test.ts",
+                    "name": "a deferred code_update_strategy with a max_delay with a fraction, such as 1.5, or of 0 or 86400, is accepted, and the deployment isn't read back with it",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "acceptedWhen": {
+            "field": "code_update_strategy.mode",
+            "is": ["deferred"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers/deployment/code-update-strategy.test.ts",
+                  "name": "a max_delay with the mode immediate is refused, and makes no deployment",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "refuses": [
+            {
+              "input": "a value below 0 or above 86400, or one finer than a millisecond, such as 0.0001",
+              "error": {
+                "code": "10210",
+                "kind": "invalid input",
+                "message": "Invalid deployment: {details} - check the request details and try again."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/code-update-strategy.test.ts",
+                    "name": "a max_delay below 0, above 86400, or finer than a millisecond is refused, and makes no deployment",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "notes": []
+    },
+    {
+      "name": "author_email",
+      "type": "string",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "notes": [],
+      "default": {
+        "omitted": true,
+        "note": "Seen for deployments made with an API token.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+              "name": "getDeployment and listDeployments read a new deployment at once, without author_email when an API token made it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "created_on",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "function": "createDeployment",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "script_name"
+        },
+        {
+          "path": "force",
+          "in": "query",
+          "type": "boolean",
+          "text": "Creates the deployment even when Cloudflare would block it, such as a rollback to a version from before a secret changed."
+        },
+        {
+          "path": "strategy",
+          "field": "strategy"
+        },
+        {
+          "path": "versions",
+          "field": "versions"
+        },
+        {
+          "path": "annotations",
+          "field": "annotations"
+        },
+        {
+          "path": "code_update_strategy",
+          "field": "code_update_strategy"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        }
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+            "name": "creating a deployment answers with only its id",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The answer's `result` has only the deployment's `id`, not the whole deployment that the model describes.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+                "name": "creating a deployment answers with only its id",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/deployments/methods/create/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+      "function": "listDeployments",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "script_name"
+        },
+        {
+          "path": "since",
+          "in": "query",
+          "type": "timestamp"
+        },
+        {
+          "path": "until",
+          "in": "query",
+          "type": "timestamp"
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer"
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.deployments[].id",
+          "field": "id"
+        },
+        {
+          "path": "result.deployments[].strategy",
+          "field": "strategy"
+        },
+        {
+          "path": "result.deployments[].versions[].version_id",
+          "field": "versions[].version_id"
+        },
+        {
+          "path": "result.deployments[].versions[].percentage",
+          "field": "versions[].percentage"
+        },
+        {
+          "path": "result.deployments[].annotations.workers/message",
+          "field": "annotations.workers/message"
+        },
+        {
+          "path": "result.deployments[].annotations.workers/triggered_by",
+          "field": "annotations.workers/triggered_by"
+        },
+        {
+          "path": "result.deployments[].source",
+          "field": "source"
+        },
+        {
+          "path": "result.deployments[].author_email",
+          "field": "author_email"
+        },
+        {
+          "path": "result.deployments[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result_info",
+          "type": "object"
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_pages",
+          "type": "integer"
+        }
+      ],
+      "pages": "page",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+            "name": "listDeployments lists the latest deployment first, and pages with page and per_page",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+            "name": "a Worker made with the Workers API has no deployments",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The list is newest first: its first deployment is the latest, which serves the Worker's traffic. A Worker that has no deployment gives an empty list.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+                "name": "listDeployments lists the latest deployment first, and pages with page and per_page",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+                "name": "a Worker made with the Workers API has no deployments",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+      "function": "getDeployment",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "script_name"
+        },
+        {
+          "path": "deployment_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.strategy",
+          "field": "strategy"
+        },
+        {
+          "path": "result.versions[].version_id",
+          "field": "versions[].version_id"
+        },
+        {
+          "path": "result.versions[].percentage",
+          "field": "versions[].percentage"
+        },
+        {
+          "path": "result.annotations.workers/message",
+          "field": "annotations.workers/message"
+        },
+        {
+          "path": "result.annotations.workers/triggered_by",
+          "field": "annotations.workers/triggered_by"
+        },
+        {
+          "path": "result.source",
+          "field": "source"
+        },
+        {
+          "path": "result.author_email",
+          "field": "author_email"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10336",
+          "kind": "not found",
+          "message": "This deployment does not exist on your Worker."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+              "name": "getDeployment and deleteDeployment of an unknown deployment id are refused as not found",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+              "name": "getDeployment of another Worker's deployment is refused as not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+            "name": "getDeployment and listDeployments read a new deployment at once, without author_email when an API token made it",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+      "function": "deleteDeployment",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_name",
+          "in": "path",
+          "field": "script_name"
+        },
+        {
+          "path": "deployment_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "10336",
+          "kind": "not found",
+          "message": "This deployment does not exist on your Worker."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+              "name": "getDeployment and deleteDeployment of an unknown deployment id are refused as not found",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+              "name": "getDeployment of another Worker's deployment is refused as not found",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/delete.test.ts",
+            "name": "deleting an older deployment removes it",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A version created with `deploy=true` also makes a deployment, of that version at 100%. A version created without it makes none.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/deploy-on-version.test.ts",
+                "name": "createVersion with deploy=true creates a deployment of the version at 100%, triggered by `deployment`",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/deploy-on-version.test.ts",
+                "name": "createVersion without deploy creates no deployment",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A deployment can't cross a Durable Object lifecycle change made with `exports`, or a deletion of a resource that the version binds.",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/"
+          }
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
+              "name": "getDeployment and listDeployments read a new deployment at once, without author_email when an API token made it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "DELETE /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Deleting the Worker deletes its deployments.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+                "name": "after a Worker is deleted, its deployments are not found",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/delete.test.ts",
+              "name": "deleting an older deployment removes it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "kind": "not found",
+      "code": "10007",
+      "status": 404,
+      "message": "This Worker does not exist on your account.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "DELETE /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+            "name": "every deployment call on a Worker that doesn't exist is refused as not found",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+            "name": "after a Worker is deleted, its deployments are not found",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "10336",
+      "status": 404,
+      "message": "This deployment does not exist on your Worker.",
+      "calls": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "DELETE /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+            "name": "getDeployment and deleteDeployment of an unknown deployment id are refused as not found",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+            "name": "getDeployment of another Worker's deployment is refused as not found",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/delete.test.ts",
+            "name": "deleting an older deployment removes it",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "10004",
+      "status": 400,
+      "message": "There is a malformed parameter in the request. Please check the url you are requesting is valid.",
+      "calls": [
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}",
+        "DELETE /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/missing.test.ts",
+            "name": "a deployment id that isn't a UUID, or is the nil UUID, is refused as a malformed parameter",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "refused",
+      "code": "10338",
+      "status": 409,
+      "message": "The latest (and currently active) deployment cannot be deleted.",
+      "calls": [
+        "DELETE /accounts/{account_id}/workers/scripts/{script_name}/deployments/{deployment_id}"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/delete.test.ts",
+              "name": "deleting the latest deployment is refused, and the deployment stays",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/delete.test.ts",
+            "name": "deleting the latest deployment is refused, and the deployment stays",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "reason": "The deployment is the latest one, which serves the Worker's traffic."
+    },
+    {
+      "kind": "refused",
+      "code": "10220",
+      "status": 400,
+      "message": "A secret has changed since this version was active. If you are sure this is ok, add a ?force=true query parameter to allow the rollback. The following secrets have changed: {secrets}",
+      "calls": [
+        "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/force.test.ts",
+              "name": "a rollback to a version from before a secret changed is refused without force, and the latest deployment stays",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/force.test.ts",
+            "name": "a rollback to a version from before a secret changed is refused without force, and the latest deployment stays",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/force.test.ts",
+            "name": "with force: true, the rollback is deployed",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "reason": "A secret has changed since the version was last deployed. `force=true` deploys it anyway."
+    },
+    {
+      "kind": "invalid input",
+      "code": "10210",
+      "status": 400,
+      "message": "Invalid deployment: {details} - check the request details and try again.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+              "name": "three versions are refused",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+              "name": "an empty versions list is refused",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+            "name": "three versions are refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+            "name": "an empty versions list is refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+            "name": "percentages that don't total 100 are refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+            "name": "a version without a percentage is refused as if the percentages didn't total 100",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+            "name": "the same version twice is refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+            "name": "a version of another Worker is refused as not found, and no deployment is made",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+            "name": "an unknown version id is refused as not found",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/strategy.test.ts",
+            "name": "an unknown strategy is refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+            "name": "a version id that isn't a UUID is refused",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/annotations.test.ts",
+            "name": "a workers/triggered_by that the request sends is refused",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The message is one of: `Invalid deployment: Invalid versions - one or two versions are required. - check the request details and try again.`; `Invalid deployment: Invalid versions - percentages must sum to 100 (with approximation error 1e-6). - check the request details and try again.`; `Invalid deployment: Invalid versions - two different versions in a deployment cannot have the same ID. - check the request details and try again.`; `Invalid deployment: Version not found: {version_id} - check the request details and try again.`; `Invalid deployment: The value \"{value}\" is invalid for field \"{field}\" - check the request details and try again.`; `Invalid deployment: Invalid annotations: \"{annotation}\" is not supported - check the request details and try again.`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "three versions are refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "an empty versions list is refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "percentages that don't total 100 are refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "a version without a percentage is refused as if the percentages didn't total 100",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                "name": "the same version twice is refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+                "name": "a version of another Worker is refused as not found, and no deployment is made",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+                "name": "an unknown version id is refused as not found",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/strategy.test.ts",
+                "name": "an unknown strategy is refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+                "name": "a version id that isn't a UUID is refused",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/workers/deployment/annotations.test.ts",
+                "name": "a workers/triggered_by that the request sends is refused",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "unknown",
+      "code": "10013",
+      "status": 500,
+      "message": "An unknown error has occurred. If this error persists, please file a report in workers-sdk (https://github.com/cloudflare/workers-sdk/issues) or reach out to your account team.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments"
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+              "name": "on a Worker without deployments, an unknown version id gets a 500, and no deployment is made",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
+            "name": "on a Worker without deployments, an unknown version id gets a 500, and no deployment is made",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    }
+  ],
+  "limits": [
+    {
+      "kind": "resource",
+      "what": "versions in one deployment",
+      "max": "2",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/configuration/versions-and-deployments/"
+      }
+    },
+    {
+      "kind": "resource",
+      "what": "versions that a deployment can use",
+      "max": "the 100 most recent versions of the Worker",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      }
+    }
+  ]
+}

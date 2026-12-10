@@ -1,0 +1,1301 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "aws/lambda/permission",
+  "version": "2.0.0",
+  "provider": "AWS",
+  "service": "Lambda",
+  "name": "Permission",
+  "title": "Lambda permission",
+  "summary": "A statement in the resource-based policy of a function, a version or an alias, that lets a principal, such as another account or an AWS service, call the function.",
+  "identity": {
+    "key": ["FunctionName", "Qualifier", "StatementId"],
+    "notes": [
+      {
+        "behaviour": "A statement ID is unique within one policy. The function's unqualified ARN, each version and each alias has a policy of its own.",
+        "proof": {
+          "source": "https://docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html",
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/qualifier.test.ts",
+              "name": "a statement with Qualifier, a version or an alias, has the qualified ARN as Resource and is only in the policy that GetPolicy reads with that qualifier; RemovePermission removes it only with the qualifier",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/lambda/permission/duplicate.test.ts",
+              "name": "AddPermission with a StatementId that the policy has is ResourceConflictException 409 'The statement id ({sid}) provided already exists. ...', with the same input and with another, and the statement is unchanged; there is no call that changes a statement",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "AddPermission and RemovePermission don't change a statement. To change one with them, a program removes it and adds it again.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/duplicate.test.ts",
+              "name": "AddPermission with a StatementId that the policy has is ResourceConflictException 409 'The statement id ({sid}) provided already exists. ...', with the same input and with another, and the statement is unchanged; there is no call that changes a statement",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "PutResourcePolicy replaces the whole policy of a function, version or alias, which overwrites the statements that AddPermission added, and DeleteResourcePolicy deletes them. This blueprint doesn't use those calls.",
+        "proof": {
+          "source": "https://docs.aws.amazon.com/lambda/latest/api/API_PutResourcePolicy.html"
+        }
+      }
+    ]
+  },
+  "related": [
+    {
+      "id": "aws/lambda/function",
+      "name": "Function"
+    }
+  ],
+  "fields": [
+    {
+      "name": "FunctionName",
+      "description": "The name or ARN of the function whose policy has the statement.",
+      "type": "string",
+      "constraint": "1 to 256 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:lambda:)?((eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:)?(\\d{12}:)?(function:)?([a-zA-Z0-9-_\\.]+)(:(\\$LATEST(\\.PUBLISHED)?|[a-zA-Z0-9-_]+))?$`.",
+      "role": "input",
+      "required": [
+        {
+          "call": "AddPermission",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        },
+        {
+          "call": "RemovePermission",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        },
+        {
+          "call": "GetPolicy",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        }
+      ],
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "On a function that doesn't exist, RemovePermission is refused with `ResourceNotFoundException` and the message `No policy found for: {FunctionArn}`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/remove.test.ts",
+                "name": "on a function that doesn't exist, AddPermission is 'Function not found: {arn}', GetPolicy 'The resource you requested does not exist.', and RemovePermission 'No policy found for: {arn}', each ResourceNotFoundException 404",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "references": {
+        "resource": "aws/lambda/function",
+        "field": "FunctionName",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["AddPermission"],
+          "error": {
+            "code": "ResourceNotFoundException",
+            "kind": "invalid input",
+            "message": "Function not found: {FunctionArn}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/remove.test.ts",
+                "name": "on a function that doesn't exist, AddPermission is 'Function not found: {arn}', GetPolicy 'The resource you requested does not exist.', and RemovePermission 'No policy found for: {arn}', each ResourceNotFoundException 404",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "Deleting the function deletes its policy and every statement in it. A function created again with the same name has no policy.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/delete-function.test.ts",
+                "name": "deleting a function deletes its policy: a new function with the same name has no policy",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Qualifier",
+      "description": "The version or alias of the function whose policy has the statement. Without it, the statement is in the policy of the unqualified function.",
+      "type": "string",
+      "constraint": "1 to 128 characters. Matches `^\\$(LATEST(\\.PUBLISHED)?)|[a-zA-Z0-9-_$]+$`.",
+      "role": "input",
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "RemovePermission removes a statement added with a Qualifier only when it is given the Qualifier: without it, the answer is `Statement {StatementId} is not found in resource policy.`",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "a statement with Qualifier, a version or an alias, has the qualified ARN as Resource and is only in the policy that GetPolicy reads with that qualifier; RemovePermission removes it only with the qualifier",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "`$LATEST`",
+          "calls": ["AddPermission"],
+          "error": {
+            "code": "InvalidParameterValueException",
+            "kind": "invalid input",
+            "message": "We currently do not support adding policies for $LATEST."
+          },
+          "proof": {
+            "source": "https://docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html",
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "AddPermission with Qualifier $LATEST is InvalidParameterValueException 400 'We currently do not support adding policies for $LATEST.'; GetPolicy with it is 'The resource you requested does not exist.' and RemovePermission 'No policy is associated with the given resource.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the name of an alias that the function doesn't have",
+          "calls": ["AddPermission"],
+          "error": {
+            "code": "ResourceNotFoundException",
+            "kind": "invalid input",
+            "message": "Cannot find alias arn: {FunctionArn}:{Qualifier}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "a qualifier that doesn't exist is ResourceNotFoundException 404: 'Cannot find alias arn: {arn}' for a name and 'Function not found: {arn}' for a version number on AddPermission, 'Cannot find alias arn: {arn}' for a name on RemovePermission, and 'The resource you requested does not exist.' on GetPolicy",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the name of an alias that the function doesn't have",
+          "calls": ["RemovePermission"],
+          "error": {
+            "code": "ResourceNotFoundException",
+            "kind": "not found",
+            "message": "Cannot find alias arn: {FunctionArn}:{Qualifier}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "a qualifier that doesn't exist is ResourceNotFoundException 404: 'Cannot find alias arn: {arn}' for a name and 'Function not found: {arn}' for a version number on AddPermission, 'Cannot find alias arn: {arn}' for a name on RemovePermission, and 'The resource you requested does not exist.' on GetPolicy",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "the number of a version that the function doesn't have",
+          "calls": ["AddPermission"],
+          "error": {
+            "code": "ResourceNotFoundException",
+            "kind": "invalid input",
+            "message": "Function not found: {FunctionArn}:{Qualifier}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "a qualifier that doesn't exist is ResourceNotFoundException 404: 'Cannot find alias arn: {arn}' for a name and 'Function not found: {arn}' for a version number on AddPermission, 'Cannot find alias arn: {arn}' for a name on RemovePermission, and 'The resource you requested does not exist.' on GetPolicy",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "StatementId",
+      "description": "A statement identifier that differentiates the statement from others in the same policy.",
+      "type": "string",
+      "constraint": "1 to 100 characters of a-z, A-Z, 0-9, - and _. RemovePermission also takes a dot.",
+      "role": "input",
+      "required": [
+        {
+          "call": "AddPermission",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        },
+        {
+          "call": "RemovePermission",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        }
+      ],
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [],
+      "refuses": [
+        {
+          "input": "more than 100 characters",
+          "calls": ["AddPermission"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{value}' at 'statementId' failed to satisfy constraint: Member must have length less than or equal to 100"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/statement-id.test.ts",
+                "name": "a StatementId of 100 characters is accepted; of 101 is ValidationException 400 'Member must have length less than or equal to 100'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a character other than a-z, A-Z, 0-9, - and _, such as a space or a dot",
+          "calls": ["AddPermission"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{value}' at 'statementId' failed to satisfy constraint: Member must satisfy regular expression pattern: ([a-zA-Z0-9-_]+)"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/statement-id.test.ts",
+                "name": "AddPermission refuses a StatementId with a space or a dot with ValidationException 400 for the pattern ([a-zA-Z0-9-_]+)",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a character other than a-z, A-Z, 0-9, -, _ and ., such as a space",
+          "calls": ["RemovePermission"],
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{value}' at 'statementId' failed to satisfy constraint: Member must satisfy regular expression pattern: ([a-zA-Z0-9-_.]+)"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/statement-id.test.ts",
+                "name": "RemovePermission takes a StatementId with a dot and answers 'Statement a.b is not found in resource policy.', and refuses a space for the pattern ([a-zA-Z0-9-_.]+)",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Action",
+      "description": "The action that the principal can use on the function.",
+      "type": "string",
+      "constraint": "Up to 10,000 characters: `lambda:` and an action name of letters, `lambda:*`, or `*`.",
+      "role": "input",
+      "required": [
+        {
+          "call": "AddPermission",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        }
+      ],
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "Lambda doesn't check that a `lambda:` action exists, or its letter case: `lambda:NotARealAction` and `lambda:invokefunction` are accepted and kept as given.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "Action 'lambda:*', '*', and a lambda: action that doesn't exist or isn't in its usual case are kept as given",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "an action of another service, such as `s3:GetObject`",
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{value}' at 'action' failed to satisfy constraint: Member must satisfy regular expression pattern: (lambda:[*]|lambda:[a-zA-Z]+|[*])"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "an action of another service is ValidationException 400 for the pattern (lambda:[*]|lambda:[a-zA-Z]+|[*])",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Principal",
+      "description": "The Amazon Web Services service, Amazon Web Services account, IAM user, or IAM role that invokes the function.",
+      "type": "string",
+      "constraint": "0 to 2048 characters. Matches `^[^\\s]+$`.",
+      "role": "input",
+      "required": [
+        {
+          "call": "AddPermission",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        }
+      ],
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "An account ID is stored as `{\"AWS\": \"arn:aws:iam::{account}:root\"}`, the ARN of an IAM principal as `{\"AWS\": \"{arn}\"}`, a service as `{\"Service\": \"{service}\"}`, and `*` as `\"*\"`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "an account ID as Principal becomes Principal {AWS: arn:aws:iam::<id>:root}",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "a role's ARN as Principal is kept as Principal {AWS: <role ARN>}",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/add-service.test.ts",
+                "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "Principal '*' with FunctionUrlAuthType NONE for lambda:InvokeFunctionUrl is accepted (no PublicPolicyException) as Principal '*' with the condition StringEquals lambda:FunctionUrlAuthType NONE",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "`*` is accepted without a condition for `lambda:InvokeFunction` on an account that doesn't block public policies.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "Principal '*' for lambda:InvokeFunction without any condition is accepted too",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "refuses": [
+        {
+          "input": "a value that isn't an accepted service principal, an account ID, the ARN of an existing IAM principal or `*`, such as a word, a short number, the ARN of a role that doesn't exist, or `alexa-appkit.amazonaws.com`",
+          "error": {
+            "code": "InvalidParameterValueException",
+            "kind": "invalid input",
+            "message": "The provided principal was invalid. Please check the principal and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "the ARN of a role that doesn't exist, a word, and a short number as Principal are InvalidParameterValueException 400 'The provided principal was invalid. ...'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "SourceArn",
+      "description": "For Amazon Web Services services, the ARN of the Amazon Web Services resource that invokes the function.",
+      "type": "string",
+      "constraint": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z0-9-]*):([a-zA-Z0-9\\-])+:((eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1})?:(\\d{12})?:(.*)$`.",
+      "role": "input",
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "Stored as the condition `ArnLike` `AWS:SourceArn`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/add-service.test.ts",
+                "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "SourceAccount",
+      "description": "For Amazon Web Services service, the ID of the Amazon Web Services account that owns the resource.",
+      "type": "string",
+      "constraint": "0 to 12 characters. Matches `^\\d{12}$`.",
+      "role": "input",
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "Stored as the condition `StringEquals` `AWS:SourceAccount`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/add-service.test.ts",
+                "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "EventSourceToken",
+      "description": "For Alexa Smart Home functions, a token that the invoker must supply.",
+      "type": "string",
+      "constraint": "0 to 256 characters. Matches `^[a-zA-Z0-9._\\-]+$`.",
+      "role": "input",
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "Stored as the condition `StringEquals` `lambda:EventSourceToken`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "EventSourceToken becomes the condition StringEquals lambda:EventSourceToken; with Principal alexa-connectedhome.amazonaws.com or alexa-appkit.amazonaws.com it is 'The provided principal was invalid. ...'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The docs give the token for Alexa Smart Home functions, but AddPermission refuses the principals `alexa-connectedhome.amazonaws.com` and `alexa-appkit.amazonaws.com` with `The provided principal was invalid. ...` in the test account. It accepts the token with an account as the principal.",
+          "assumed": true,
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "EventSourceToken becomes the condition StringEquals lambda:EventSourceToken; with Principal alexa-connectedhome.amazonaws.com or alexa-appkit.amazonaws.com it is 'The provided principal was invalid. ...'",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "PrincipalOrgID",
+      "description": "The identifier for your organization in Organizations.",
+      "type": "string",
+      "constraint": "12 to 34 characters. Matches `^o-[a-z0-9]{10,32}$`.",
+      "role": "input",
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "Stored as the condition `StringEquals` `aws:PrincipalOrgID`. The ID of an organization that the account isn't in is accepted.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "PrincipalOrgID of an organization that the account isn't in is accepted, as the condition StringEquals aws:PrincipalOrgID",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "FunctionUrlAuthType",
+      "description": "The type of authentication that your function URL uses.",
+      "type": "enum",
+      "values": ["NONE", "AWS_IAM"],
+      "role": "input",
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "Stored as the condition `StringEquals` `lambda:FunctionUrlAuthType`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "Principal '*' with FunctionUrlAuthType NONE for lambda:InvokeFunctionUrl is accepted (no PublicPolicyException) as Principal '*' with the condition StringEquals lambda:FunctionUrlAuthType NONE",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "FunctionUrlAuthType AWS_IAM with an account adds the condition StringEquals lambda:FunctionUrlAuthType AWS_IAM",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "InvokedViaFunctionUrl",
+      "description": "Indicates whether the permission applies when the function is invoked through a function URL.",
+      "type": "boolean",
+      "role": "input",
+      "createCall": "AddPermission",
+      "changeCall": null,
+      "notes": [
+        {
+          "behaviour": "`true` is stored as the condition `Bool` `lambda:InvokedViaFunctionUrl` `\"true\"`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/principals.test.ts",
+                "name": "InvokedViaFunctionUrl true becomes the condition Bool lambda:InvokedViaFunctionUrl 'true'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Statement",
+      "description": "The statement that AddPermission added to the policy, as JSON.",
+      "type": "string",
+      "role": "output",
+      "readCall": "AddPermission",
+      "notes": [
+        {
+          "behaviour": "The statement is JSON with the keys `Sid`, `Effect` (`Allow`), `Principal`, `Action`, `Resource` (the function's, version's or alias's ARN) and, when a request gave a condition, `Condition`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/add-service.test.ts",
+                "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "a statement with Qualifier, a version or an alias, has the qualified ARN as Resource and is only in the policy that GetPolicy reads with that qualifier; RemovePermission removes it only with the qualifier",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "RevisionId",
+      "description": "The identifier of the policy's current revision.",
+      "type": "string",
+      "role": "output",
+      "readCall": "GetPolicy",
+      "notes": [
+        {
+          "behaviour": "The policy's RevisionId changes with each statement that is added or removed. A RevisionId on a function that has no policy yet is refused with `PreconditionFailedException`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/revision.test.ts",
+                "name": "the policy's RevisionId changes with each added or removed statement and not between reads; AddPermission and RemovePermission with the current one succeed, and with a stale or made-up one are PreconditionFailedException 412 and change nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "precondition": {
+        "calls": ["AddPermission", "RemovePermission"],
+        "error": {
+          "code": "PreconditionFailedException",
+          "kind": "refused",
+          "message": "The Revision Id provided does not match the latest Revision Id. Call the GetPolicy API to retrieve the latest Revision Id"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/revision.test.ts",
+              "name": "the policy's RevisionId changes with each added or removed statement and not between reads; AddPermission and RemovePermission with the current one succeed, and with a stale or made-up one are PreconditionFailedException 412 and change nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "calls": [
+    {
+      "name": "AddPermission",
+      "sends": [
+        {
+          "path": "FunctionName",
+          "field": "FunctionName"
+        },
+        {
+          "path": "StatementId",
+          "field": "StatementId"
+        },
+        {
+          "path": "Action",
+          "field": "Action"
+        },
+        {
+          "path": "Principal",
+          "field": "Principal"
+        },
+        {
+          "path": "SourceArn",
+          "field": "SourceArn"
+        },
+        {
+          "path": "FunctionUrlAuthType",
+          "field": "FunctionUrlAuthType"
+        },
+        {
+          "path": "InvokedViaFunctionUrl",
+          "field": "InvokedViaFunctionUrl"
+        },
+        {
+          "path": "SourceAccount",
+          "field": "SourceAccount"
+        },
+        {
+          "path": "EventSourceToken",
+          "field": "EventSourceToken"
+        },
+        {
+          "path": "Qualifier",
+          "field": "Qualifier"
+        },
+        {
+          "path": "RevisionId",
+          "field": "RevisionId"
+        },
+        {
+          "path": "PrincipalOrgID",
+          "field": "PrincipalOrgID"
+        }
+      ],
+      "returns": [
+        {
+          "path": "Statement",
+          "field": "Statement"
+        }
+      ],
+      "permission": "lambda:AddPermission",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html",
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/add-service.test.ts",
+            "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/principals.test.ts",
+            "name": "an account ID as Principal becomes Principal {AWS: arn:aws:iam::<id>:root}",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RemovePermission",
+      "sends": [
+        {
+          "path": "FunctionName",
+          "field": "FunctionName"
+        },
+        {
+          "path": "StatementId",
+          "field": "StatementId"
+        },
+        {
+          "path": "Qualifier",
+          "field": "Qualifier"
+        },
+        {
+          "path": "RevisionId",
+          "field": "RevisionId"
+        }
+      ],
+      "returns": [],
+      "permission": "lambda:RemovePermission",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_RemovePermission.html",
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/remove.test.ts",
+            "name": "RemovePermission removes only that statement at once; removing it again is ResourceNotFoundException 404 'Statement {sid} is not found in resource policy.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "ResourceNotFoundException",
+          "kind": "not found",
+          "message": "Statement {StatementId} is not found in resource policy."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/remove.test.ts",
+              "name": "RemovePermission removes only that statement at once; removing it again is ResourceNotFoundException 404 'Statement {sid} is not found in resource policy.'",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/lambda/permission/statement-id.test.ts",
+              "name": "RemovePermission takes a StatementId with a dot and answers 'Statement a.b is not found in resource policy.', and refuses a space for the pattern ([a-zA-Z0-9-_.]+)",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "On a function or qualifier that has no policy, RemovePermission is refused with `ResourceNotFoundException` and the message `No policy is associated with the given resource.`",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/remove.test.ts",
+                "name": "GetPolicy of a function that never had a statement, and after its last statement is removed, is ResourceNotFoundException 404 'The resource you requested does not exist.'; RemovePermission then is 'No policy is associated with the given resource.'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "AddPermission with Qualifier $LATEST is InvalidParameterValueException 400 'We currently do not support adding policies for $LATEST.'; GetPolicy with it is 'The resource you requested does not exist.' and RemovePermission 'No policy is associated with the given resource.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GetPolicy",
+      "sends": [
+        {
+          "path": "FunctionName",
+          "field": "FunctionName"
+        },
+        {
+          "path": "Qualifier",
+          "field": "Qualifier"
+        }
+      ],
+      "returns": [
+        {
+          "path": "Policy",
+          "type": "string",
+          "text": "The function's resource-based policy, as JSON, with a statement for each permission."
+        },
+        {
+          "path": "RevisionId",
+          "field": "RevisionId"
+        }
+      ],
+      "permission": "lambda:GetPolicy",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_GetPolicy.html",
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/add-service.test.ts",
+            "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/qualifier.test.ts",
+            "name": "a statement with Qualifier, a version or an alias, has the qualified ARN as Resource and is only in the policy that GetPolicy reads with that qualifier; RemovePermission removes it only with the qualifier",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "ResourceNotFoundException",
+          "kind": "not found",
+          "message": "The resource you requested does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/remove.test.ts",
+              "name": "GetPolicy of a function that never had a statement, and after its last statement is removed, is ResourceNotFoundException 404 'The resource you requested does not exist.'; RemovePermission then is 'No policy is associated with the given resource.'",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/lambda/permission/remove.test.ts",
+              "name": "on a function that doesn't exist, AddPermission is 'Function not found: {arn}', GetPolicy 'The resource you requested does not exist.', and RemovePermission 'No policy found for: {arn}', each ResourceNotFoundException 404",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "`Policy` is JSON, `{\"Version\": \"2012-10-17\", \"Id\": \"default\", \"Statement\": [...]}`, with one statement for each permission, in the form that AddPermission's `Statement` gives. Without a Qualifier it reads the function's policy, and with one the version's or alias's.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/add-service.test.ts",
+                "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/remove.test.ts",
+                "name": "GetPolicy of a function that never had a statement, and after its last statement is removed, is ResourceNotFoundException 404 'The resource you requested does not exist.'; RemovePermission then is 'No policy is associated with the given resource.'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/remove.test.ts",
+                "name": "on a function that doesn't exist, AddPermission is 'Function not found: {arn}', GetPolicy 'The resource you requested does not exist.', and RemovePermission 'No policy found for: {arn}', each ResourceNotFoundException 404",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "AddPermission"
+        }
+      ],
+      "notes": [],
+      "whenExists": {
+        "sameInput": "refused",
+        "otherInput": "refused",
+        "error": {
+          "code": "ResourceConflictException",
+          "kind": "already exists",
+          "message": "The statement id ({StatementId}) provided already exists. Please provide a new statement id, or remove the existing statement."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/duplicate.test.ts",
+              "name": "AddPermission with a StatementId that the policy has is ResourceConflictException 409 'The statement id ({sid}) provided already exists. ...', with the same input and with another, and the statement is unchanged; there is no call that changes a statement",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/add-service.test.ts",
+              "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "GetPolicy"
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "No call reads one statement. GetPolicy, with the Qualifier, returns the whole policy as JSON. The program finds the statement whose `Sid` is the StatementId. The permission doesn't exist when no statement has it, or when GetPolicy is refused with `ResourceNotFoundException`. The statement keeps the request's values in the form that the notes of `Principal` and the condition fields give, not as the request sent them.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/permission/add-service.test.ts",
+                "name": "AddPermission for s3.amazonaws.com with SourceArn and SourceAccount answers the statement with Principal {Service}, the function's ARN as Resource, and conditions StringEquals AWS:SourceAccount and ArnLike AWS:SourceArn; GetPolicy reads it at once with a RevisionId",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/qualifier.test.ts",
+                "name": "a statement with Qualifier, a version or an alias, has the qualified ARN as Resource and is only in the policy that GetPolicy reads with that qualifier; RemovePermission removes it only with the qualifier",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/permission/remove.test.ts",
+                "name": "GetPolicy of a function that never had a statement, and after its last statement is removed, is ResourceNotFoundException 404 'The resource you requested does not exist.'; RemovePermission then is 'No policy is associated with the given resource.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "RemovePermission"
+        }
+      ],
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/remove.test.ts",
+              "name": "RemovePermission removes only that statement at once; removing it again is ResourceNotFoundException 404 'Statement {sid} is not found in resource policy.'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "GetPolicy"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "InvalidParameterValueException",
+      "kind": "invalid input",
+      "status": 400,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/principals.test.ts",
+            "name": "the ARN of a role that doesn't exist, a word, and a short number as Principal are InvalidParameterValueException 400 'The provided principal was invalid. ...'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/qualifier.test.ts",
+            "name": "AddPermission with Qualifier $LATEST is InvalidParameterValueException 400 'We currently do not support adding policies for $LATEST.'; GetPolicy with it is 'The resource you requested does not exist.' and RemovePermission 'No policy is associated with the given resource.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/principals.test.ts",
+              "name": "the ARN of a role that doesn't exist, a word, and a short number as Principal are InvalidParameterValueException 400 'The provided principal was invalid. ...'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "ValidationException",
+      "kind": "invalid input",
+      "status": 400,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/principals.test.ts",
+            "name": "an action of another service is ValidationException 400 for the pattern (lambda:[*]|lambda:[a-zA-Z]+|[*])",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/statement-id.test.ts",
+            "name": "a StatementId of 100 characters is accepted; of 101 is ValidationException 400 'Member must have length less than or equal to 100'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/statement-id.test.ts",
+            "name": "AddPermission refuses a StatementId with a space or a dot with ValidationException 400 for the pattern ([a-zA-Z0-9-_]+)",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/statement-id.test.ts",
+            "name": "RemovePermission takes a StatementId with a dot and answers 'Statement a.b is not found in resource policy.', and refuses a space for the pattern ([a-zA-Z0-9-_.]+)",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "ResourceConflictException",
+      "kind": "already exists",
+      "message": "The statement id ({StatementId}) provided already exists. Please provide a new statement id, or remove the existing statement.",
+      "status": 409,
+      "calls": ["AddPermission"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/duplicate.test.ts",
+            "name": "AddPermission with a StatementId that the policy has is ResourceConflictException 409 'The statement id ({sid}) provided already exists. ...', with the same input and with another, and the statement is unchanged; there is no call that changes a statement",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/duplicate.test.ts",
+              "name": "AddPermission with a StatementId that the policy has is ResourceConflictException 409 'The statement id ({sid}) provided already exists. ...', with the same input and with another, and the statement is unchanged; there is no call that changes a statement",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "ResourceConflictException",
+      "kind": "retry",
+      "status": 409,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_RemovePermission.html"
+      },
+      "notes": [
+        {
+          "behaviour": "The docs give this error as the answer when the function is being changed, and the call can succeed when the change is done.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/lambda/latest/api/API_RemovePermission.html"
+          }
+        }
+      ]
+    },
+    {
+      "code": "ResourceNotFoundException",
+      "kind": "not found",
+      "status": 404,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/remove.test.ts",
+            "name": "RemovePermission removes only that statement at once; removing it again is ResourceNotFoundException 404 'Statement {sid} is not found in resource policy.'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/remove.test.ts",
+            "name": "GetPolicy of a function that never had a statement, and after its last statement is removed, is ResourceNotFoundException 404 'The resource you requested does not exist.'; RemovePermission then is 'No policy is associated with the given resource.'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/remove.test.ts",
+            "name": "on a function that doesn't exist, AddPermission is 'Function not found: {arn}', GetPolicy 'The resource you requested does not exist.', and RemovePermission 'No policy found for: {arn}', each ResourceNotFoundException 404",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/qualifier.test.ts",
+            "name": "a qualifier that doesn't exist is ResourceNotFoundException 404: 'Cannot find alias arn: {arn}' for a name and 'Function not found: {arn}' for a version number on AddPermission, 'Cannot find alias arn: {arn}' for a name on RemovePermission, and 'The resource you requested does not exist.' on GetPolicy",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "ResourceNotFoundException",
+      "kind": "invalid input",
+      "message": "Function not found: {FunctionArn}",
+      "status": 404,
+      "calls": ["AddPermission"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/remove.test.ts",
+            "name": "on a function that doesn't exist, AddPermission is 'Function not found: {arn}', GetPolicy 'The resource you requested does not exist.', and RemovePermission 'No policy found for: {arn}', each ResourceNotFoundException 404",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/lambda/permission/qualifier.test.ts",
+            "name": "a qualifier that doesn't exist is ResourceNotFoundException 404: 'Cannot find alias arn: {arn}' for a name and 'Function not found: {arn}' for a version number on AddPermission, 'Cannot find alias arn: {arn}' for a name on RemovePermission, and 'The resource you requested does not exist.' on GetPolicy",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "PreconditionFailedException",
+      "kind": "refused",
+      "reason": "The RevisionId in the request isn't the policy's current RevisionId.",
+      "message": "The Revision Id provided does not match the latest Revision Id. Call the GetPolicy API to retrieve the latest Revision Id",
+      "status": 412,
+      "calls": ["AddPermission", "RemovePermission"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/revision.test.ts",
+            "name": "the policy's RevisionId changes with each added or removed statement and not between reads; AddPermission and RemovePermission with the current one succeed, and with a stale or made-up one are PreconditionFailedException 412 and change nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/revision.test.ts",
+              "name": "the policy's RevisionId changes with each added or removed statement and not between reads; AddPermission and RemovePermission with the current one succeed, and with a stale or made-up one are PreconditionFailedException 412 and change nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "PolicyLengthExceededException",
+      "kind": "quota",
+      "message": "The final policy size ({size}) is bigger than the limit (20480).",
+      "status": 400,
+      "calls": ["AddPermission"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/policy-size.test.ts",
+            "name": "AddPermission that would make the policy bigger than 20480 is PolicyLengthExceededException 400 'The final policy size ({n}) is bigger than the limit (20480).' and adds nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/permission/policy-size.test.ts",
+              "name": "AddPermission that would make the policy bigger than 20480 is PolicyLengthExceededException 400 'The final policy size ({n}) is bigger than the limit (20480).' and adds nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "PublicPolicyException",
+      "kind": "refused",
+      "reason": "The account blocks public resource-based policies, and the statement would make the function public.",
+      "status": 400,
+      "calls": ["AddPermission", "RemovePermission"],
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html"
+      },
+      "notes": [
+        {
+          "behaviour": "Only the API model lists the error for RemovePermission.",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          }
+        },
+        {
+          "behaviour": "No test could make Lambda return the error.",
+          "unknown": true,
+          "blockedBy": "account-lacks-feature",
+          "reason": "The test account doesn't turn on the block of public access to Lambda resource-based policies."
+        }
+      ]
+    },
+    {
+      "code": "ServiceException",
+      "kind": "retry",
+      "status": 500,
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+      }
+    },
+    {
+      "code": "TooManyRequestsException",
+      "kind": "retry",
+      "status": 429,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+      }
+    }
+  ],
+  "limits": [
+    {
+      "kind": "resource",
+      "what": "The size of one function's resource-based policy",
+      "max": "20,480 bytes",
+      "error": {
+        "code": "PolicyLengthExceededException",
+        "kind": "quota"
+      },
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+        "tests": [
+          {
+            "path": "tests/aws/lambda/permission/policy-size.test.ts",
+            "name": "AddPermission that would make the policy bigger than 20480 is PolicyLengthExceededException 400 'The final policy size ({n}) is bigger than the limit (20480).' and adds nothing",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "call",
+      "what": "GetPolicy requests",
+      "max": "15 requests per second",
+      "error": {
+        "code": "TooManyRequestsException",
+        "kind": "retry"
+      },
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+      }
+    },
+    {
+      "kind": "call",
+      "what": "Requests to Lambda's control plane API, other than invocations, GetFunction and GetPolicy, together",
+      "max": "15 requests per second",
+      "error": {
+        "code": "TooManyRequestsException",
+        "kind": "retry"
+      },
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html"
+      }
+    }
+  ]
+}

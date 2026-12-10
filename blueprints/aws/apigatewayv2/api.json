@@ -1,0 +1,2420 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "aws/apigatewayv2/api",
+  "version": "2.0.0",
+  "provider": "AWS",
+  "service": "API Gateway V2",
+  "name": "Api",
+  "title": "API Gateway HTTP or WebSocket API",
+  "summary": "An HTTP API or a WebSocket API of API Gateway, which holds the routes, integrations, authorizers and stages that serve requests at its endpoint.",
+  "identity": {
+    "key": "ApiId",
+    "notes": [
+      {
+        "behaviour": "API Gateway assigns the ApiId, and doesn't keep Name unique: each CreateApi makes a new API, also with the Name of another. To find an API that it created before, a program keeps its ApiId, or pages through GetApis.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/name.test.ts",
+              "name": "two APIs can have the same Name: each CreateApi makes a new API with its own ApiId",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "related": [],
+  "fields": [
+    {
+      "name": "ApiId",
+      "description": "The API's identifier, which API Gateway assigns.",
+      "type": "string",
+      "role": "output",
+      "required": [
+        {
+          "call": "GetApi",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        },
+        {
+          "call": "UpdateApi",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        },
+        {
+          "call": "DeleteApi",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        },
+        {
+          "call": "DeleteCorsConfiguration",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        }
+      ],
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "notes": [],
+      "constraint": "Ten lowercase letters and digits."
+    },
+    {
+      "name": "ApiEndpoint",
+      "description": "The URL of the API's default endpoint, to which a stage's name is added.",
+      "type": "string",
+      "role": "output",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "notes": [
+        {
+          "behaviour": "An HTTP API's is `https://{ApiId}.execute-api.{region}.amazonaws.com`, and a WebSocket API's `wss://{ApiId}.execute-api.{region}.amazonaws.com`. The reads return it when DisableExecuteApiEndpoint is `true`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+                "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+                "name": "CreateApi of a WebSocket API answers a wss:// endpoint and the defaults, with the RouteSelectionExpression as given",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+                "name": "CreateApi stores Description, Version, DisableExecuteApiEndpoint, IpAddressType, Tags and CorsConfiguration, and answers and reads them as given, with the ApiEndpoint also when DisableExecuteApiEndpoint is true",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ApiGatewayManaged",
+      "description": "Whether the API is managed by another service through API Gateway.",
+      "type": "boolean",
+      "role": "output",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A managed API can't be changed or deleted through API Gateway, only through the service or tooling that created it.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ApiKeySelectionExpression",
+      "description": "Where a WebSocket API reads the API key of a request from.",
+      "type": "enum",
+      "values": [
+        "$request.header.x-api-key",
+        "$context.authorizer.usageIdentifierKey"
+      ],
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "value": "$request.header.x-api-key",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of a WebSocket API answers a wss:// endpoint and the defaults, with the RouteSelectionExpression as given",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "any value, even the default",
+          "when": {
+            "field": "ProtocolType",
+            "is": ["HTTP"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                  "name": "UpdateApi of an HTTP API with any ApiKeySelectionExpression, valid or not, even the default, is BadRequestException 'HTTP APIs currently do not support an ApiKeySelectionExpression'; CreateApi takes the default",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "calls": ["UpdateApi"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "HTTP APIs currently do not support an ApiKeySelectionExpression"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "UpdateApi of an HTTP API with any ApiKeySelectionExpression, valid or not, even the default, is BadRequestException 'HTTP APIs currently do not support an ApiKeySelectionExpression'; CreateApi takes the default",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a value other than `$request.header.x-api-key` and `$context.authorizer.usageIdentifierKey`",
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid api key selection expression. Valid values are $request.header.x-api-key and $context.authorizer.usageIdentifierKey"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "a WebSocket API's ApiKeySelectionExpression is $request.header.x-api-key or $context.authorizer.usageIdentifierKey; another is BadRequestException",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "CreateApi of an HTTP API takes the default, `$request.header.x-api-key`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "UpdateApi of an HTTP API with any ApiKeySelectionExpression, valid or not, even the default, is BadRequestException 'HTTP APIs currently do not support an ApiKeySelectionExpression'; CreateApi takes the default",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "CorsConfiguration",
+      "description": "The CORS headers that an HTTP API answers browsers with, and the preflight OPTIONS requests it answers itself.",
+      "type": "object",
+      "fields": [
+        {
+          "name": "AllowCredentials",
+          "description": "Whether the answer lets the browser send credentials.",
+          "type": "boolean",
+          "role": "input",
+          "createCall": "CreateApi",
+          "changeCall": "UpdateApi",
+          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "notes": [
+            {
+              "behaviour": "UpdateApi has no value that removes it: -1 and 0 for MaxAge, and `false` for AllowCredentials, are stored. To remove it and keep the other members, a program calls DeleteCorsConfiguration and then UpdateApi with the other members.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                    "name": "UpdateApi can't remove MaxAge or AllowCredentials: -1, 0 and false are stored; after DeleteCorsConfiguration, UpdateApi makes a configuration without them, and in the other order no configuration is left",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "refuses": [
+            {
+              "input": "`true` when AllowOrigins has `*`",
+              "error": {
+                "code": "BadRequestException",
+                "kind": "invalid input",
+                "message": "allow-credentials is not supported if 'allow-origin' is *"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                    "name": "AllowCredentials true with the origin * is BadRequestException \"allow-credentials is not supported if 'allow-origin' is *\", on CreateApi and UpdateApi",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AllowHeaders",
+          "description": "The request headers that the browser may send.",
+          "type": "list<string>",
+          "role": "input",
+          "createCall": "CreateApi",
+          "changeCall": "UpdateApi",
+          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "notes": [],
+          "unsetCall": "UpdateApi",
+          "unsetRequest": {
+            "value": "[]",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                  "name": "UpdateApi's CorsConfiguration changes only the members it gives: a list replaces the list, an empty list removes the member, and an empty object changes nothing",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "AllowMethods",
+          "description": "The HTTP methods that the browser may use.",
+          "type": "list<string>",
+          "role": "input",
+          "createCall": "CreateApi",
+          "changeCall": "UpdateApi",
+          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "notes": [],
+          "refuses": [
+            {
+              "input": "a string that isn't an HTTP method, such as `FOO BAR`",
+              "error": {
+                "code": "BadRequestException",
+                "kind": "invalid input",
+                "message": "Method {method} is not supported"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                    "name": "a method that isn't an HTTP method in AllowMethods is BadRequestException 'Method {method} is not supported', on CreateApi and UpdateApi",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ],
+          "unsetCall": "UpdateApi",
+          "unsetRequest": {
+            "value": "[]",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                  "name": "UpdateApi's CorsConfiguration changes only the members it gives: a list replaces the list, an empty list removes the member, and an empty object changes nothing",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "AllowOrigins",
+          "description": "The origins that may call the API, such as `https://www.example.com`, `*`, or `https://*`.",
+          "type": "list<string>",
+          "role": "input",
+          "createCall": "CreateApi",
+          "changeCall": "UpdateApi",
+          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "notes": [
+            {
+              "behaviour": "`*` allows every origin, and `https://*` and `http://*` every origin with that scheme.",
+              "proof": {
+                "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html"
+              }
+            }
+          ],
+          "unsetCall": "UpdateApi",
+          "unsetRequest": {
+            "value": "[]",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                  "name": "UpdateApi's CorsConfiguration changes only the members it gives: a list replaces the list, an empty list removes the member, and an empty object changes nothing",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "ExposeHeaders",
+          "description": "The answer's headers that the browser may read.",
+          "type": "list<string>",
+          "role": "input",
+          "createCall": "CreateApi",
+          "changeCall": "UpdateApi",
+          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "notes": [],
+          "unsetCall": "UpdateApi",
+          "unsetRequest": {
+            "value": "[]",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                  "name": "UpdateApi's CorsConfiguration changes only the members it gives: a list replaces the list, an empty list removes the member, and an empty object changes nothing",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "MaxAge",
+          "description": "How many seconds the browser may cache the answer to a preflight request.",
+          "type": "integer",
+          "role": "input",
+          "createCall": "CreateApi",
+          "changeCall": "UpdateApi",
+          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "notes": [
+            {
+              "behaviour": "The API model gives the range -1 to 86400, but -2 and 86401 are accepted and stored.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                    "name": "MaxAge below -1 and above 86400 is accepted and stored, though the API model gives the range -1 to 86400",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ],
+                "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+              }
+            },
+            {
+              "behaviour": "UpdateApi has no value that removes it: -1 and 0 for MaxAge, and `false` for AllowCredentials, are stored. To remove it and keep the other members, a program calls DeleteCorsConfiguration and then UpdateApi with the other members.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                    "name": "UpdateApi can't remove MaxAge or AllowCredentials: -1, 0 and false are stored; after DeleteCorsConfiguration, UpdateApi makes a configuration without them, and in the other order no configuration is left",
+                    "verifiedAt": "2026-12-09"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "unsetCall": "DeleteCorsConfiguration",
+      "unsetRequest": {
+        "removes": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+              "name": "DeleteCorsConfiguration removes the whole CORS configuration at once, and succeeds again on an API that has none",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "any value",
+          "when": {
+            "field": "ProtocolType",
+            "is": ["WEBSOCKET"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                  "name": "CorsConfiguration on a WebSocket API is BadRequestException 'Cors is not supported for WEBSOCKET protocolType ', on CreateApi and UpdateApi",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Cors is not supported for WEBSOCKET protocolType "
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "CorsConfiguration on a WebSocket API is BadRequestException 'Cors is not supported for WEBSOCKET protocolType ', on CreateApi and UpdateApi",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "UpdateApi changes only the members of CorsConfiguration that the request gives, and an empty object changes nothing.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                "name": "UpdateApi's CorsConfiguration changes only the members it gives: a list replaces the list, an empty list removes the member, and an empty object changes nothing",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "With a CORS configuration, API Gateway answers preflight OPTIONS requests itself, even when the API has no OPTIONS route, and ignores the CORS headers that the integration answers with.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CreatedDate",
+      "description": "When the API was created.",
+      "type": "timestamp",
+      "role": "output",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "notes": [
+        {
+          "behaviour": "It has whole seconds.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+                "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Description",
+      "description": "The API's description.",
+      "type": "string",
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "unsetCall": "UpdateApi",
+      "unsetRequest": {
+        "value": "\"\"",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/update.test.ts",
+              "name": "UpdateApi with an empty Description or Version removes it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The API model gives at most 1024 characters, but a Description of 10000 is stored.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/name.test.ts",
+                "name": "a Description of 10000 characters and a Version of 1000 are stored, though the API model gives at most 1024 and 64",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DisableExecuteApiEndpoint",
+      "description": "Whether clients can't call the API at its default `execute-api` endpoint, so that they must use a custom domain name.",
+      "type": "boolean",
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "value": "false",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of a WebSocket API answers a wss:// endpoint and the defaults, with the RouteSelectionExpression as given",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "DisableSchemaValidation",
+      "description": "Whether a WebSocket API's deployments skip the validation of its models.",
+      "type": "boolean",
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "refuses": [
+        {
+          "input": "`true` or `false`",
+          "when": {
+            "field": "ProtocolType",
+            "is": ["HTTP"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                  "name": "UpdateApi of an HTTP API with DisableSchemaValidation, true or false, is BadRequestException 'HTTP APIs currently do not support schema validation'; CreateApi takes false",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "calls": ["UpdateApi"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "HTTP APIs currently do not support schema validation"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "UpdateApi of an HTTP API with DisableSchemaValidation, true or false, is BadRequestException 'HTTP APIs currently do not support schema validation'; CreateApi takes false",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "No answer or read returns it, also after a WebSocket API took `true`, though the API model lists it in the answers of CreateApi, GetApi, UpdateApi and GetApis.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "a WebSocket API takes DisableSchemaValidation true, and no answer or read returns DisableSchemaValidation",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        },
+        {
+          "behaviour": "CreateApi of an HTTP API takes `false`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "UpdateApi of an HTTP API with DisableSchemaValidation, true or false, is BadRequestException 'HTTP APIs currently do not support schema validation'; CreateApi takes false",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ImportInfo",
+      "description": "The parts of an imported OpenAPI definition that API Gateway ignored.",
+      "type": "list<string>",
+      "role": "output",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Only an HTTP API made or changed by ImportApi or ReimportApi has it.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "IpAddressType",
+      "description": "The IP address types of the clients that can call the API.",
+      "type": "enum",
+      "values": ["ipv4", "dualstack"],
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "value": "ipv4",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of a WebSocket API answers a wss:// endpoint and the defaults, with the RouteSelectionExpression as given",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A value that isn't `ipv4` or `dualstack`, such as `ipv6`, is ignored without an error: CreateApi gives `ipv4`, and UpdateApi keeps the API's value.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/update.test.ts",
+                "name": "an IpAddressType that isn't ipv4 or dualstack is ignored: CreateApi gives ipv4, and UpdateApi keeps the API's",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Name",
+      "description": "The API's name.",
+      "type": "string",
+      "constraint": "1 to 700 bytes in UTF-8.",
+      "role": "input",
+      "required": [
+        {
+          "call": "CreateApi",
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid API name specified"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/name.test.ts",
+                "name": "CreateApi without Name is BadRequestException 'Invalid API name specified'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "refuses": [
+        {
+          "input": "the empty string",
+          "calls": ["UpdateApi"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid API name specified"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/update.test.ts",
+                "name": "UpdateApi with an empty Name is BadRequestException 'Invalid API name specified'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "more than 700 bytes in UTF-8",
+          "calls": ["CreateApi"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "API name must be under 700 bytes."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/name.test.ts",
+                "name": "a Name of 700 bytes is accepted and one of 701 is BadRequestException 'API name must be under 700 bytes.', counting a 2-byte character twice",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The API model gives 1 to 128 characters, but a Name of 700 bytes is accepted.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/name.test.ts",
+                "name": "a Name of 700 bytes is accepted and one of 701 is BadRequestException 'API name must be under 700 bytes.', counting a 2-byte character twice",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ProtocolType",
+      "description": "Whether the API is an HTTP API or a WebSocket API.",
+      "type": "enum",
+      "values": ["WEBSOCKET", "HTTP"],
+      "role": "input",
+      "required": [
+        {
+          "call": "CreateApi",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        }
+      ],
+      "createCall": "CreateApi",
+      "changeCall": null,
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "refuses": [
+        {
+          "input": "a value other than `HTTP` and `WEBSOCKET`, such as `REST`",
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid protocol specified. Must be one of [HTTP, WEBSOCKET]"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "a ProtocolType other than HTTP and WEBSOCKET is BadRequestException 'Invalid protocol specified. Must be one of [HTTP, WEBSOCKET]'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "RouteSelectionExpression",
+      "description": "The expression whose value for a request selects the route, such as `$request.body.action` for a WebSocket API.",
+      "type": "string",
+      "role": "input",
+      "requiredWhen": {
+        "field": "ProtocolType",
+        "is": ["WEBSOCKET"],
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+              "name": "CreateApi of a WebSocket API without RouteSelectionExpression is BadRequestException 'Invalid routeSelectionExpression'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "value": "$request.method $request.path",
+        "note": "For an HTTP API. A WebSocket API has no default.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "a value other than `${request.method} ${request.path}` and `$request.method $request.path`",
+          "when": {
+            "field": "ProtocolType",
+            "is": ["HTTP"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                  "name": "an HTTP API's RouteSelectionExpression can only be ${request.method} ${request.path} or the default $request.method $request.path: another is BadRequestException on CreateApi and UpdateApi, and each of the two is stored as given",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Route selection expression is currently limited to \"${request.method} ${request.path}\""
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "an HTTP API's RouteSelectionExpression can only be ${request.method} ${request.path} or the default $request.method $request.path: another is BadRequestException on CreateApi and UpdateApi, and each of the two is stored as given",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "An HTTP API takes `${request.method} ${request.path}`, with braces, as well as its default, `$request.method $request.path`, without, and stores each as given.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "an HTTP API's RouteSelectionExpression can only be ${request.method} ${request.path} or the default $request.method $request.path: another is BadRequestException on CreateApi and UpdateApi, and each of the two is stored as given",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A WebSocket API takes any string, also one that isn't a selection expression.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "a WebSocket API's RouteSelectionExpression can be changed to any string",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "CreateApi of a WebSocket API without it is refused with `BadRequestException` and the message `Invalid routeSelectionExpression`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+                "name": "CreateApi of a WebSocket API without RouteSelectionExpression is BadRequestException 'Invalid routeSelectionExpression'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tags",
+      "description": "The API's tags.",
+      "type": "map<string, string>",
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": ["TagResource", "UntagResource"],
+      "omittedEntries": {
+        "entries": "kept",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+              "name": "TagResource adds keys and replaces values and keeps the keys it isn't given, a key differing only in case is another key, an empty value is stored, and GetTags and GetApi read the tags at once",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis", "GetTags"],
+      "default": {
+        "value": "{}",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "refuses": [
+        {
+          "input": "a key that starts with `aws:`, in any letter case",
+          "calls": ["CreateApi"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid tag key. Tag keys cannot start with 'aws:' (case insensitive)"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+                "name": "a key that starts with aws:, in any case, is BadRequestException, with one message on CreateApi and another on TagResource",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a key that starts with `aws:`, in any letter case",
+          "calls": ["TagResource"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid tag key. Customers cannot set tag keys starting with aws: (case insensitive)"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+                "name": "a key that starts with aws:, in any case, is BadRequestException, with one message on CreateApi and another on TagResource",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a key of more than 128 characters",
+          "calls": ["TagResource"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{tags}' at 'addedTags' failed to satisfy constraint: Map keys must satisfy constraint: [Member must have length less than or equal to 128, Member must have length greater than or equal to 1]"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+                "name": "a key of 128 characters and a value of 256 are accepted; a key of 129 or a value of 257 is BadRequestException, though the API model gives values up to 1600",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a value of more than 256 characters",
+          "calls": ["TagResource"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value '{tags}' at 'addedTags' failed to satisfy constraint: Map value must satisfy constraint: [Member must have length less than or equal to 256{rest}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+                "name": "a key of 128 characters and a value of 256 are accepted; a key of 129 or a value of 257 is BadRequestException, though the API model gives values up to 1600",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "CreateApi's answer has Tags only when the request gave tags. GetApi, UpdateApi and GetApis return `{}` for an API without tags.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+                "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+                "name": "CreateApi stores Description, Version, DisableExecuteApiEndpoint, IpAddressType, Tags and CorsConfiguration, and answers and reads them as given, with the ApiEndpoint also when DisableExecuteApiEndpoint is true",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Keys that differ only in letter case are two tags. An empty value is stored.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+                "name": "TagResource adds keys and replaces values and keeps the keys it isn't given, a key differing only in case is another key, an empty value is stored, and GetTags and GetApi read the tags at once",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The API model documents values of 0 to 1600 characters, but a value of 257 is refused.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+                "name": "a key of 128 characters and a value of 256 are accepted; a key of 129 or a value of 257 is BadRequestException, though the API model gives values up to 1600",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        },
+        {
+          "behaviour": "No answer returns the API's ARN, which TagResource, UntagResource and GetTags take.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/tags-resource-arn.html",
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+                "name": "TagResource adds keys and replaces values and keeps the keys it isn't given, a key differing only in case is another key, an empty value is stored, and GetTags and GetApi read the tags at once",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Version",
+      "description": "A version identifier for the API, which API Gateway only stores.",
+      "type": "string",
+      "role": "input",
+      "createCall": "CreateApi",
+      "changeCall": "UpdateApi",
+      "unsetCall": "UpdateApi",
+      "unsetRequest": {
+        "value": "\"\"",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/update.test.ts",
+              "name": "UpdateApi with an empty Description or Version removes it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The API model gives 1 to 64 characters, but a Version of 1000 is stored.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/name.test.ts",
+                "name": "a Description of 10000 characters and a Version of 1000 are stored, though the API model gives at most 1024 and 64",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Warnings",
+      "description": "The warnings of the import that made or changed the API.",
+      "type": "list<string>",
+      "role": "output",
+      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Only an API made or changed by ImportApi or ReimportApi has it.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html"
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "CreateApi",
+      "sends": [
+        {
+          "path": "ApiKeySelectionExpression",
+          "field": "ApiKeySelectionExpression"
+        },
+        {
+          "path": "CorsConfiguration",
+          "field": "CorsConfiguration"
+        },
+        {
+          "path": "CredentialsArn",
+          "type": "string",
+          "text": "Quick create: the credentials of the integration that quick create makes, the ARN of a role of the caller's account. API Gateway doesn't check that the role exists."
+        },
+        {
+          "path": "Description",
+          "field": "Description"
+        },
+        {
+          "path": "DisableSchemaValidation",
+          "field": "DisableSchemaValidation"
+        },
+        {
+          "path": "DisableExecuteApiEndpoint",
+          "field": "DisableExecuteApiEndpoint"
+        },
+        {
+          "path": "IpAddressType",
+          "field": "IpAddressType"
+        },
+        {
+          "path": "Name",
+          "field": "Name"
+        },
+        {
+          "path": "ProtocolType",
+          "field": "ProtocolType"
+        },
+        {
+          "path": "RouteKey",
+          "type": "string",
+          "text": "Quick create: the route key of the route that quick create makes, `$default` by default."
+        },
+        {
+          "path": "RouteSelectionExpression",
+          "field": "RouteSelectionExpression"
+        },
+        {
+          "path": "Tags",
+          "field": "Tags"
+        },
+        {
+          "path": "Target",
+          "type": "string",
+          "text": "Quick create: the URL or the Lambda function ARN of the HTTP_PROXY or AWS_PROXY integration that quick create makes."
+        },
+        {
+          "path": "Version",
+          "field": "Version"
+        }
+      ],
+      "returns": [
+        {
+          "path": "ApiEndpoint",
+          "field": "ApiEndpoint"
+        },
+        {
+          "path": "ApiGatewayManaged",
+          "field": "ApiGatewayManaged"
+        },
+        {
+          "path": "ApiId",
+          "field": "ApiId"
+        },
+        {
+          "path": "ApiKeySelectionExpression",
+          "field": "ApiKeySelectionExpression"
+        },
+        {
+          "path": "CorsConfiguration",
+          "field": "CorsConfiguration"
+        },
+        {
+          "path": "CreatedDate",
+          "field": "CreatedDate"
+        },
+        {
+          "path": "Description",
+          "field": "Description"
+        },
+        {
+          "path": "DisableExecuteApiEndpoint",
+          "field": "DisableExecuteApiEndpoint"
+        },
+        {
+          "path": "ImportInfo",
+          "field": "ImportInfo"
+        },
+        {
+          "path": "IpAddressType",
+          "field": "IpAddressType"
+        },
+        {
+          "path": "Name",
+          "field": "Name"
+        },
+        {
+          "path": "ProtocolType",
+          "field": "ProtocolType"
+        },
+        {
+          "path": "RouteSelectionExpression",
+          "field": "RouteSelectionExpression"
+        },
+        {
+          "path": "Tags",
+          "field": "Tags"
+        },
+        {
+          "path": "Version",
+          "field": "Version"
+        },
+        {
+          "path": "Warnings",
+          "field": "Warnings"
+        }
+      ],
+      "permission": "apigateway:POST on arn:aws:apigateway:{region}::/apis",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+            "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+            "name": "CreateApi of a WebSocket API answers a wss:// endpoint and the defaults, with the RouteSelectionExpression as given",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+            "name": "CreateApi stores Description, Version, DisableExecuteApiEndpoint, IpAddressType, Tags and CorsConfiguration, and answers and reads them as given, with the ApiEndpoint also when DisableExecuteApiEndpoint is true",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Quick create: CreateApi of an HTTP API with Target also makes an integration to the Target, a route with the RouteKey to it, and a `$default` stage with AutoDeploy `true`. Each of them has ApiGatewayManaged `true`. The API's answer doesn't show them. The integration of a URL Target is HTTP_PROXY, with IntegrationMethod `ANY`, PayloadFormatVersion `1.0` and TimeoutInMillis 30000. The API reference gives AWS_PROXY as the type of the integration of a Lambda function ARN Target.",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html",
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+                "name": "CreateApi of an HTTP API with Target, RouteKey and CredentialsArn also makes an HTTP_PROXY integration, a route to it and a $default stage that deploys itself, each ApiGatewayManaged; the API's own answer doesn't show them",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "RouteKey or CredentialsArn without Target is refused with `BadRequestException` and the message `Target is a required property in this context`. A Target that is neither a URL nor a Lambda function ARN is refused with the message `Target only supports HTTP Proxy or Lambda Proxy`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+                "name": "RouteKey or CredentialsArn without Target is BadRequestException 'Target is a required property in this context', and a Target that is neither a URL nor a function ARN 'Target only supports HTTP Proxy or Lambda Proxy'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "CreateApi of a WebSocket API ignores Target: the API has no route, integration or stage.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+                "name": "CreateApi of a WebSocket API with Target ignores it: the API has no route, integration or stage",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GetApi",
+      "sends": [
+        {
+          "path": "ApiId",
+          "field": "ApiId"
+        }
+      ],
+      "returns": [
+        {
+          "path": "ApiEndpoint",
+          "field": "ApiEndpoint"
+        },
+        {
+          "path": "ApiGatewayManaged",
+          "field": "ApiGatewayManaged"
+        },
+        {
+          "path": "ApiId",
+          "field": "ApiId"
+        },
+        {
+          "path": "ApiKeySelectionExpression",
+          "field": "ApiKeySelectionExpression"
+        },
+        {
+          "path": "CorsConfiguration",
+          "field": "CorsConfiguration"
+        },
+        {
+          "path": "CreatedDate",
+          "field": "CreatedDate"
+        },
+        {
+          "path": "Description",
+          "field": "Description"
+        },
+        {
+          "path": "DisableExecuteApiEndpoint",
+          "field": "DisableExecuteApiEndpoint"
+        },
+        {
+          "path": "ImportInfo",
+          "field": "ImportInfo"
+        },
+        {
+          "path": "IpAddressType",
+          "field": "IpAddressType"
+        },
+        {
+          "path": "Name",
+          "field": "Name"
+        },
+        {
+          "path": "ProtocolType",
+          "field": "ProtocolType"
+        },
+        {
+          "path": "RouteSelectionExpression",
+          "field": "RouteSelectionExpression"
+        },
+        {
+          "path": "Tags",
+          "field": "Tags"
+        },
+        {
+          "path": "Version",
+          "field": "Version"
+        },
+        {
+          "path": "Warnings",
+          "field": "Warnings"
+        }
+      ],
+      "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis/{ApiId}",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+            "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NotFoundException",
+          "kind": "not found",
+          "message": "Invalid API identifier specified {account}:{ApiId}"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+              "name": "GetApi, UpdateApi, DeleteApi and DeleteCorsConfiguration of an API that doesn't exist are NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/delete.test.ts",
+              "name": "deleting an API deletes its routes, integrations and stages at once: after DeleteApi, GetApi, DeleteApi again, and GetRoute, GetIntegration and GetStage of what it had are NotFoundException 'Invalid API identifier specified {account}:{ApiId}', and GetTags 'Resource was not found'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "UpdateApi",
+      "sends": [
+        {
+          "path": "ApiId",
+          "field": "ApiId"
+        },
+        {
+          "path": "ApiKeySelectionExpression",
+          "field": "ApiKeySelectionExpression"
+        },
+        {
+          "path": "CorsConfiguration",
+          "field": "CorsConfiguration"
+        },
+        {
+          "path": "CredentialsArn",
+          "type": "string",
+          "text": "Quick create: changes the credentials of the integration that quick create made."
+        },
+        {
+          "path": "Description",
+          "field": "Description"
+        },
+        {
+          "path": "DisableSchemaValidation",
+          "field": "DisableSchemaValidation"
+        },
+        {
+          "path": "DisableExecuteApiEndpoint",
+          "field": "DisableExecuteApiEndpoint"
+        },
+        {
+          "path": "IpAddressType",
+          "field": "IpAddressType"
+        },
+        {
+          "path": "Name",
+          "field": "Name"
+        },
+        {
+          "path": "RouteKey",
+          "type": "string",
+          "text": "Quick create: a route key other than that of the route that quick create made is refused."
+        },
+        {
+          "path": "RouteSelectionExpression",
+          "field": "RouteSelectionExpression"
+        },
+        {
+          "path": "Target",
+          "type": "string",
+          "text": "Quick create: changes the URI of the integration that quick create made. On an HTTP API without one, makes a `$default` route and its integration."
+        },
+        {
+          "path": "Version",
+          "field": "Version"
+        }
+      ],
+      "returns": [
+        {
+          "path": "ApiEndpoint",
+          "field": "ApiEndpoint"
+        },
+        {
+          "path": "ApiGatewayManaged",
+          "field": "ApiGatewayManaged"
+        },
+        {
+          "path": "ApiId",
+          "field": "ApiId"
+        },
+        {
+          "path": "ApiKeySelectionExpression",
+          "field": "ApiKeySelectionExpression"
+        },
+        {
+          "path": "CorsConfiguration",
+          "field": "CorsConfiguration"
+        },
+        {
+          "path": "CreatedDate",
+          "field": "CreatedDate"
+        },
+        {
+          "path": "Description",
+          "field": "Description"
+        },
+        {
+          "path": "DisableExecuteApiEndpoint",
+          "field": "DisableExecuteApiEndpoint"
+        },
+        {
+          "path": "ImportInfo",
+          "field": "ImportInfo"
+        },
+        {
+          "path": "IpAddressType",
+          "field": "IpAddressType"
+        },
+        {
+          "path": "Name",
+          "field": "Name"
+        },
+        {
+          "path": "ProtocolType",
+          "field": "ProtocolType"
+        },
+        {
+          "path": "RouteSelectionExpression",
+          "field": "RouteSelectionExpression"
+        },
+        {
+          "path": "Tags",
+          "field": "Tags"
+        },
+        {
+          "path": "Version",
+          "field": "Version"
+        },
+        {
+          "path": "Warnings",
+          "field": "Warnings"
+        }
+      ],
+      "permission": "apigateway:PATCH on arn:aws:apigateway:{region}::/apis/{ApiId}",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/update.test.ts",
+            "name": "UpdateApi changes Name, Description, Version, DisableExecuteApiEndpoint and IpAddressType, answers the API as GetApi reads it at once, and keeps what the request leaves out",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "omitted": "kept",
+      "notFound": {
+        "error": {
+          "code": "NotFoundException",
+          "kind": "not found",
+          "message": "Invalid API identifier specified {account}:{ApiId}"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+              "name": "GetApi, UpdateApi, DeleteApi and DeleteCorsConfiguration of an API that doesn't exist are NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "UpdateApi with Target or CredentialsArn changes the integration that quick create made. A RouteKey other than that of the quick create route is refused with `BadRequestException` and the message `The RouteKey cannot be modified for an API created via quick create`, though the API reference says that it replaces the route key. On an HTTP API made without quick create, Target makes a `$default` route and its integration.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+                "name": "UpdateApi's Target and CredentialsArn change the quick create integration, and a RouteKey other than the route's is BadRequestException 'The RouteKey cannot be modified for an API created via quick create'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+                "name": "UpdateApi with Target on an HTTP API made without quick create makes a $default route and its integration",
+                "verifiedAt": "2026-12-09"
+              }
+            ],
+            "contradicts": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DeleteApi",
+      "sends": [
+        {
+          "path": "ApiId",
+          "field": "ApiId"
+        }
+      ],
+      "returns": [],
+      "permission": "apigateway:DELETE on arn:aws:apigateway:{region}::/apis/{ApiId}",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/delete.test.ts",
+            "name": "deleting an API deletes its routes, integrations and stages at once: after DeleteApi, GetApi, DeleteApi again, and GetRoute, GetIntegration and GetStage of what it had are NotFoundException 'Invalid API identifier specified {account}:{ApiId}', and GetTags 'Resource was not found'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NotFoundException",
+          "kind": "not found",
+          "message": "Invalid API identifier specified {account}:{ApiId}"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+              "name": "GetApi, UpdateApi, DeleteApi and DeleteCorsConfiguration of an API that doesn't exist are NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/delete.test.ts",
+              "name": "deleting an API deletes its routes, integrations and stages at once: after DeleteApi, GetApi, DeleteApi again, and GetRoute, GetIntegration and GetStage of what it had are NotFoundException 'Invalid API identifier specified {account}:{ApiId}', and GetTags 'Resource was not found'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GetApis",
+      "sends": [
+        {
+          "path": "MaxResults",
+          "type": "string",
+          "text": "The largest number of APIs on the page, as a string of a whole number, such as `\"1\"`."
+        },
+        {
+          "path": "NextToken",
+          "type": "string",
+          "text": "The NextToken of the previous page."
+        }
+      ],
+      "returns": [
+        {
+          "path": "Items[].ApiEndpoint",
+          "field": "ApiEndpoint"
+        },
+        {
+          "path": "Items[].ApiGatewayManaged",
+          "field": "ApiGatewayManaged"
+        },
+        {
+          "path": "Items[].ApiId",
+          "field": "ApiId"
+        },
+        {
+          "path": "Items[].ApiKeySelectionExpression",
+          "field": "ApiKeySelectionExpression"
+        },
+        {
+          "path": "Items[].CorsConfiguration",
+          "field": "CorsConfiguration"
+        },
+        {
+          "path": "Items[].CreatedDate",
+          "field": "CreatedDate"
+        },
+        {
+          "path": "Items[].Description",
+          "field": "Description"
+        },
+        {
+          "path": "Items[].DisableExecuteApiEndpoint",
+          "field": "DisableExecuteApiEndpoint"
+        },
+        {
+          "path": "Items[].ImportInfo",
+          "field": "ImportInfo"
+        },
+        {
+          "path": "Items[].IpAddressType",
+          "field": "IpAddressType"
+        },
+        {
+          "path": "Items[].Name",
+          "field": "Name"
+        },
+        {
+          "path": "Items[].ProtocolType",
+          "field": "ProtocolType"
+        },
+        {
+          "path": "Items[].RouteSelectionExpression",
+          "field": "RouteSelectionExpression"
+        },
+        {
+          "path": "Items[].Tags",
+          "field": "Tags"
+        },
+        {
+          "path": "Items[].Version",
+          "field": "Version"
+        },
+        {
+          "path": "Items[].Warnings",
+          "field": "Warnings"
+        },
+        {
+          "path": "NextToken",
+          "type": "string",
+          "text": "The token for the next page.",
+          "omittedWhen": "The page is the last one."
+        }
+      ],
+      "pages": "NextToken",
+      "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+            "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/list.test.ts",
+            "name": "GetApis with MaxResults '1' answers one API a page, with a NextToken while there are more, and the pages list each API once",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "A MaxResults that isn't a whole number of 0 or more, such as `abc` or `-1`, is refused with `BadRequestException` and the message `maxResults must be an integer.`. A NextToken that GetApis didn't answer is refused with the message `Invalid position parameter`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/list.test.ts",
+                "name": "GetApis takes MaxResults '0'; one that isn't a whole number of 0 or more is BadRequestException 'maxResults must be an integer.', and a made-up NextToken 'Invalid position parameter'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DeleteCorsConfiguration",
+      "sends": [
+        {
+          "path": "ApiId",
+          "field": "ApiId"
+        }
+      ],
+      "returns": [],
+      "permission": "apigateway:DELETE on arn:aws:apigateway:{region}::/apis/{ApiId}/cors",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-cors.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+            "name": "DeleteCorsConfiguration removes the whole CORS configuration at once, and succeeds again on an API that has none",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NotFoundException",
+          "kind": "not found",
+          "message": "Invalid API identifier specified {account}:{ApiId}"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+              "name": "GetApi, UpdateApi, DeleteApi and DeleteCorsConfiguration of an API that doesn't exist are NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "DeleteCorsConfiguration of an API that has no CORS configuration succeeds.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                "name": "DeleteCorsConfiguration removes the whole CORS configuration at once, and succeeds again on an API that has none",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "TagResource",
+      "sends": [
+        {
+          "path": "ResourceArn",
+          "type": "string",
+          "text": "The ARN of the API, `arn:aws:apigateway:{region}::/apis/{ApiId}`.",
+          "required": true
+        },
+        {
+          "path": "Tags",
+          "field": "Tags"
+        }
+      ],
+      "returns": [],
+      "permission": "apigateway:PATCH on arn:aws:apigateway:{region}::/apis/{ApiId}",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/tags-resource-arn.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+            "name": "TagResource adds keys and replaces values and keeps the keys it isn't given, a key differing only in case is another key, an empty value is stored, and GetTags and GetApi read the tags at once",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NotFoundException",
+          "kind": "not found",
+          "message": "Resource was not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+              "name": "GetTags, TagResource and UntagResource of the ARN of an API that doesn't exist are NotFoundException 404 'Resource was not found'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "UntagResource",
+      "sends": [
+        {
+          "path": "ResourceArn",
+          "type": "string",
+          "text": "The ARN of the API, `arn:aws:apigateway:{region}::/apis/{ApiId}`.",
+          "required": true
+        },
+        {
+          "path": "TagKeys",
+          "type": "list<string>",
+          "text": "The keys of the tags to remove. A key that the API doesn't have is ignored, and the list can be empty.",
+          "required": true
+        }
+      ],
+      "returns": [],
+      "permission": "apigateway:PATCH on arn:aws:apigateway:{region}::/apis/{ApiId}",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/tags-resource-arn.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+            "name": "UntagResource removes the keys it is given at once, ignores a key that isn't there, and takes an empty list of keys",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NotFoundException",
+          "kind": "not found",
+          "message": "Resource was not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+              "name": "GetTags, TagResource and UntagResource of the ARN of an API that doesn't exist are NotFoundException 404 'Resource was not found'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GetTags",
+      "sends": [
+        {
+          "path": "ResourceArn",
+          "type": "string",
+          "text": "The ARN of the API, `arn:aws:apigateway:{region}::/apis/{ApiId}`.",
+          "required": true
+        }
+      ],
+      "returns": [
+        {
+          "path": "Tags",
+          "field": "Tags"
+        }
+      ],
+      "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis/{ApiId}",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/tags-resource-arn.html",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+            "name": "TagResource adds keys and replaces values and keeps the keys it isn't given, a key differing only in case is another key, an empty value is stored, and GetTags and GetApi read the tags at once",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "NotFoundException",
+          "kind": "not found",
+          "message": "Resource was not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+              "name": "GetTags, TagResource and UntagResource of the ARN of an API that doesn't exist are NotFoundException 404 'Resource was not found'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "An ARN that isn't an API Gateway resource's is refused with `BadRequestException` and the message `Invalid input resource arn`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+                "name": "GetTags of an ARN that isn't an API Gateway resource's is BadRequestException 'Invalid input resource arn'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "call": "CreateApi"
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
+              "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "call": "GetApi"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "call": "UpdateApi",
+          "after": {
+            "calls": ["DeleteCorsConfiguration"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+                  "name": "UpdateApi can't remove MaxAge or AllowCredentials: -1, 0 and false are stored; after DeleteCorsConfiguration, UpdateApi makes a configuration without them, and in the other order no configuration is left",
+                  "verifiedAt": "2026-12-09"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "DeleteCorsConfiguration",
+          "when": "the CORS configuration is removed, or MaxAge or AllowCredentials is removed from it"
+        },
+        {
+          "call": "TagResource",
+          "when": "tags are added or changed"
+        },
+        {
+          "call": "UntagResource",
+          "when": "tags are removed"
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/update.test.ts",
+              "name": "UpdateApi changes Name, Description, Version, DisableExecuteApiEndpoint and IpAddressType, answers the API as GetApi reads it at once, and keeps what the request leaves out",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+              "name": "DeleteCorsConfiguration removes the whole CORS configuration at once, and succeeds again on an API that has none",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+              "name": "TagResource adds keys and replaces values and keeps the keys it isn't given, a key differing only in case is another key, an empty value is stored, and GetTags and GetApi read the tags at once",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+              "name": "UntagResource removes the keys it is given at once, ignores a key that isn't there, and takes an empty list of keys",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "call": "DeleteApi"
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/delete.test.ts",
+              "name": "deleting an API deletes its routes, integrations and stages at once: after DeleteApi, GetApi, DeleteApi again, and GetRoute, GetIntegration and GetStage of what it had are NotFoundException 'Invalid API identifier specified {account}:{ApiId}', and GetTags 'Resource was not found'",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "DeleteApi deletes the API's routes, integrations and stages with it: their reads answer `NotFoundException` with the message `Invalid API identifier specified {account}:{ApiId}`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/delete.test.ts",
+                "name": "deleting an API deletes its routes, integrations and stages at once: after DeleteApi, GetApi, DeleteApi again, and GetRoute, GetIntegration and GetStage of what it had are NotFoundException 'Invalid API identifier specified {account}:{ApiId}', and GetTags 'Resource was not found'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "call": "GetApis"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "BadRequestException",
+      "kind": "invalid input",
+      "status": 400,
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/name.test.ts",
+            "name": "CreateApi without Name is BadRequestException 'Invalid API name specified'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+            "name": "a ProtocolType other than HTTP and WEBSOCKET is BadRequestException 'Invalid protocol specified. Must be one of [HTTP, WEBSOCKET]'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+            "name": "CorsConfiguration on a WebSocket API is BadRequestException 'Cors is not supported for WEBSOCKET protocolType ', on CreateApi and UpdateApi",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/protocol.test.ts",
+            "name": "an HTTP API's RouteSelectionExpression can only be ${request.method} ${request.path} or the default $request.method $request.path: another is BadRequestException on CreateApi and UpdateApi, and each of the two is stored as given",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+            "name": "a key that starts with aws:, in any case, is BadRequestException, with one message on CreateApi and another on TagResource",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/list.test.ts",
+            "name": "GetApis takes MaxResults '0'; one that isn't a whole number of 0 or more is BadRequestException 'maxResults must be an integer.', and a made-up NextToken 'Invalid position parameter'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+            "name": "GetTags of an ARN that isn't an API Gateway resource's is BadRequestException 'Invalid input resource arn'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+            "name": "RouteKey or CredentialsArn without Target is BadRequestException 'Target is a required property in this context', and a Target that is neither a URL nor a function ARN 'Target only supports HTTP Proxy or Lambda Proxy'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+            "name": "AllowCredentials true with the origin * is BadRequestException \"allow-credentials is not supported if 'allow-origin' is *\", on CreateApi and UpdateApi",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/cors.test.ts",
+              "name": "AllowCredentials true with the origin * is BadRequestException \"allow-credentials is not supported if 'allow-origin' is *\", on CreateApi and UpdateApi",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+              "name": "TagResource that would give the API more than 50 tags is BadRequestException 'The resultant tag set must not have more than 50 user tags.' and adds none",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "calls": [
+        "CreateApi",
+        "UpdateApi",
+        "GetApis",
+        "TagResource",
+        "UntagResource",
+        "GetTags"
+      ]
+    },
+    {
+      "code": "NotFoundException",
+      "kind": "not found",
+      "status": 404,
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+            "name": "GetApi, UpdateApi, DeleteApi and DeleteCorsConfiguration of an API that doesn't exist are NotFoundException 404 'Invalid API identifier specified {account}:{ApiId}'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/not-found.test.ts",
+            "name": "GetTags, TagResource and UntagResource of the ARN of an API that doesn't exist are NotFoundException 404 'Resource was not found'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/delete.test.ts",
+            "name": "deleting an API deletes its routes, integrations and stages at once: after DeleteApi, GetApi, DeleteApi again, and GetRoute, GetIntegration and GetStage of what it had are NotFoundException 'Invalid API identifier specified {account}:{ApiId}', and GetTags 'Resource was not found'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "code": "AccessDeniedException",
+      "kind": "permission",
+      "status": 403,
+      "unlisted": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+            "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+            "verifiedAt": "2026-12-09"
+          },
+          {
+            "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+            "name": "a CredentialsArn of another account's role is AccessDeniedException 403 'Cross-account pass role is not allowed.'",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The message is `User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action` for a caller whose policies don't allow the call, and `Cross-account pass role is not allowed.` for a CredentialsArn of another account.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/api/permission.test.ts",
+                "name": "a caller without the apigateway action of the call's HTTP method on its resource is AccessDeniedException; GetTags needs apigateway:GET, and TagResource and UntagResource apigateway:PATCH, on the API itself; each is 403 'User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action'",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/api/quick-create.test.ts",
+                "name": "a CredentialsArn of another account's role is AccessDeniedException 403 'Cross-account pass role is not allowed.'",
+                "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "ConflictException",
+      "kind": "refused",
+      "status": 409,
+      "calls": [
+        "CreateApi",
+        "UpdateApi",
+        "TagResource",
+        "UntagResource",
+        "GetTags"
+      ],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json"
+      },
+      "notes": [
+        {
+          "behaviour": "No test made API Gateway return the error, and no source says which state of the API causes it.",
+          "unknown": true,
+          "blockedBy": "provider-error-not-reproducible",
+          "reason": "The API model lists the error without a cause, and no request of the tests received it."
+        }
+      ]
+    },
+    {
+      "code": "TooManyRequestsException",
+      "kind": "retry",
+      "status": 429,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html"
+      }
+    }
+  ],
+  "limits": [
+    {
+      "kind": "resource",
+      "what": "Tags on one API",
+      "max": "50 tags",
+      "error": {
+        "code": "BadRequestException",
+        "kind": "invalid input",
+        "message": "The resultant tag set must not have more than 50 user tags."
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/apigatewayv2/api/tags.test.ts",
+            "name": "TagResource that would give the API more than 50 tags is BadRequestException 'The resultant tag set must not have more than 50 user tags.' and adds none",
+            "verifiedAt": "2026-12-09"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "call",
+      "what": "Requests to API Gateway's control plane API, together",
+      "max": "10 requests per second, with bursts of 40",
+      "error": {
+        "code": "TooManyRequestsException",
+        "kind": "retry"
+      },
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html"
+      }
+    }
+  ]
+}
