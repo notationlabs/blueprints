@@ -130,7 +130,7 @@ test("a POST is refused with 400 1606 for a Worker or class that doesn't exist a
   }
 });
 
-test("a POST on a namespace that no version has made yet is refused with 400 1606, and the same POST succeeds once the version that makes it returns", async () => {
+test("a POST on a namespace that no version has made yet is refused with 400 1606, and the same POST succeeds within 60 seconds of the version that makes it returning, any refusal before then being 1606", async () => {
   const worker = workerName("later");
   await createWorker(worker);
   const durable_objects = { script_name: worker, class_name: "K" };
