@@ -65,6 +65,33 @@ test.each<[string, (b: Record<string, any>) => void, string]>([
     (b) => (b.name = `bp-${"a".repeat(251)}`),
     "exceeds the limit of 253 bytes",
   ],
+  // The guard lets a POST without a namespace use the names that can't
+  // start with `bp-`.
+  [
+    "an empty name",
+    (b) => (b.name = ""),
+    '"name":"Empty application names are not allowed"',
+  ],
+  [
+    "a name that starts with a dash",
+    (b) => (b.name = `-${b.name}`),
+    '"name":"An application name must not start with a dash"',
+  ],
+  [
+    "a name that starts with a digit",
+    (b) => (b.name = `0${b.name}`),
+    '"name":"An application name must not start with a digit"',
+  ],
+  [
+    "a name that ends with a dash",
+    (b) => (b.name = `${b.name}-`),
+    '"name":"An application name must not end with a dash"',
+  ],
+  [
+    "a name with two dashes in a row",
+    (b) => (b.name = b.name.replace("bp-", "bp--")),
+    'has two consecutive dashes"',
+  ],
   [
     "instance_type next to vcpu and memory_mib",
     (b) =>
@@ -158,6 +185,18 @@ test.each<[string, (b: Record<string, any>) => void, string]>([
     await expectNone(input.name);
   },
 );
+
+test("a POST accepts a name with uppercase letters, an underscore or a dot, and keeps it as it is", async () => {
+  for (const label of ["Upper", "under_score", "do.t"]) {
+    const made = await createApplication(label, image.image);
+    expect(made.name).toMatch(new RegExp(`^bp-${label.replace(".", "\\.")}-`));
+    const listed = await containers.listApplications({
+      account_id: accountId,
+      name: made.name,
+    });
+    expect(listed.result.map((a) => a.name)).toEqual([made.name]);
+  }
+});
 
 test("a POST with the name of another application is refused with 400 1602 and creates nothing", async () => {
   const first = await createApplication("duplicate", image.image);
