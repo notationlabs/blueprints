@@ -2603,6 +2603,28 @@ export type DeleteRouteSettingsInput = {
 /** What the method `deleteRouteSettings` returns. */
 export type DeleteRouteSettingsOutput = {};
 
+/**
+ * Builds the `ResourceArn` of the API Gateway HTTP or WebSocket API,
+ * which TagResource, UntagResource and GetTags take:
+ * `arn:aws:apigateway:{region}::/apis/{ApiId}`.
+ */
+export function apiArn(values: { region: string; ApiId: string }): string {
+  return `arn:aws:apigateway:${values.region}::/apis/${values.ApiId}`;
+}
+
+/**
+ * Builds the `ResourceArn` of the API Gateway v2 stage,
+ * which TagResource, UntagResource and GetTags take:
+ * `arn:aws:apigateway:{region}::/apis/{ApiId}/stages/{StageName}`.
+ */
+export function stageArn(values: {
+  region: string;
+  ApiId: string;
+  StageName: string;
+}): string {
+  return `arn:aws:apigateway:${values.region}::/apis/${values.ApiId}/stages/${values.StageName}`;
+}
+
 const method = serviceMethod("apigatewayv2");
 
 /**
