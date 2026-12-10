@@ -1,4 +1,5 @@
 import { asArray } from "../../utils/array.ts";
+import { callsAt } from "../queries/call-refs.ts";
 import { isWithin } from "../queries/fields.ts";
 import type { Check } from "./subject.ts";
 
@@ -36,17 +37,26 @@ export const uniqueByFieldsExist: Check = ({ fields, fieldPaths }) =>
   );
 
 // A read call's returns map the field, a field that contains it, or a field
-// inside it.
-export const readCallsMap: Check = ({ blueprint, fields }) =>
+// inside it. The returns of a call of another blueprint map that blueprint's
+// fields, so they map a field of the same path.
+export const readCallsMap: Check = ({ blueprint, fields }, all) =>
   fields.flatMap(({ path, field }) =>
-    asArray(field.readCall).flatMap((name) => {
-      const call = blueprint.calls.find((c) => c.name === name);
+    callsAt(blueprint.id, field.readCall).flatMap((ref) => {
+      const owner =
+        ref.blueprint === blueprint.id
+          ? blueprint
+          : all.find((s) => s.blueprint.id === ref.blueprint)?.blueprint;
+      const call = owner?.calls.find((c) => c.name === ref.call);
       if (!call) return [];
       const mapped = call.returns.some(
         (m) =>
           "field" in m && (isWithin(path, m.field) || isWithin(m.field, path)),
       );
       if (mapped) return [];
+      const name =
+        ref.blueprint === blueprint.id
+          ? ref.call
+          : `${ref.call} of ${ref.blueprint}`;
       return [
         `field ${path}.readCall names ${name}, and its returns don't map the field`,
       ];

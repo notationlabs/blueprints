@@ -154,7 +154,12 @@ export function readMayOmit(field: Field, nested: boolean) {
     ...(nested ? asArray(field.changeCall) : []),
   ];
   const required = new Set(asArray(field.required).map((r) => r.call));
-  return setters.length === 0 || !setters.every((c) => required.has(c));
+  // `required` names calls of this blueprint only, so a setter that another
+  // blueprint lists doesn't require the field.
+  return (
+    setters.length === 0 ||
+    !setters.every((c) => typeof c === "string" && required.has(c))
+  );
 }
 
 // Whether the type of `field` takes `value`, a JSON value. A list or an

@@ -25,6 +25,7 @@ import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
 import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
 import {
   callsAreUsed,
+  crossCallsResolve,
   otherCallsStandApart,
   referencedFieldsExist,
   referencesResolve,
@@ -41,6 +42,7 @@ const CHECKS: Check[] = [
   uniqueErrors,
   errorsAreMatchable,
   referencesResolve,
+  crossCallsResolve,
   callsAreUsed,
   otherCallsStandApart,
   sensitiveIsInOtherCalls,

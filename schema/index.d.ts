@@ -357,7 +357,7 @@ export interface Field {
   /**
    * Call that updates this field, or `null` if the field is immutable.
    */
-  changeCall?: Calls | null;
+  changeCall?: CallRefs | null;
   /**
    * What `changeCall` does to map or list entries omitted from the request.
    */
@@ -404,7 +404,7 @@ export interface Field {
   /**
    * Call that returns this field. Omit if the provider never returns the field.
    */
-  readCall?: Calls;
+  readCall?: CallRefs;
   /**
    * What reads return when the field was never set.
    */
@@ -517,9 +517,9 @@ export interface Refusal {
    */
   when?: Condition;
   /**
-   * Calls that reject these values. Omit if every call that sets the field rejects them.
+   * Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.
    */
-  calls?: [string, ...string[]];
+  calls?: [CallRef, ...CallRef[]];
   /**
    * Error returned by the provider.
    */
@@ -528,9 +528,30 @@ export interface Refusal {
 }
 
 /**
+ * A call, by its name in `calls`, or by `blueprint` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `resource` is this blueprint, such as the ARN of this resource that the service's tagging calls take.
+ */
+export type CallRef =
+  | string
+  | {
+      /**
+       * The `id` of another blueprint of the same service, which lists the call.
+       */
+      blueprint: string;
+      /**
+       * Name of a call in that blueprint's `calls`.
+       */
+      call: string;
+    };
+
+/**
  * API calls capable of performing an operation.
  */
 export type Calls = string | [string, ...string[]];
+
+/**
+ * API calls capable of performing an operation, which may include calls that another blueprint of the service lists.
+ */
+export type CallRefs = CallRef | [CallRef, ...CallRef[]];
 
 /**
  * A call to the provider's API.
