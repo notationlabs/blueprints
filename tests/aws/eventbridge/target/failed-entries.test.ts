@@ -160,12 +160,10 @@ test("in 8 rounds of 5 RemoveTargets and 5 PutTargets of the same target at the 
     const answers = await Promise.all(
       Array.from({ length: 10 }, (_, i) =>
         i % 2
-          ? eb
-              .removeTargets({ Rule, Ids: ["t"] })
-              .then((answer) => ({
-                call: "remove",
-                body: withoutMetadata(answer),
-              }))
+          ? eb.removeTargets({ Rule, Ids: ["t"] }).then((answer) => ({
+              call: "remove",
+              body: withoutMetadata(answer),
+            }))
           : eb
               .putTargets({
                 Rule,
@@ -182,6 +180,7 @@ test("in 8 rounds of 5 RemoveTargets and 5 PutTargets of the same target at the 
         expect(body).toEqual({ FailedEntryCount: 0, FailedEntries: [] });
       } else {
         putsFailed++;
+        expect(body.FailedEntryCount).toBe(1);
         expect(body.FailedEntries).toEqual([
           {
             TargetId: "t",

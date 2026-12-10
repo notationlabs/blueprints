@@ -858,6 +858,21 @@ const errors = {
       kind: "invalid input",
       code: "ValidationException",
       status: 400,
+      message: "{service} is not a supported service for a target.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "Access to the resource {Arn} is denied. Reason: Adding cross-region target is not permitted.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
       message: "Parameter(s) SqsParameters must be specified for target: {Id}.",
       callMayHaveApplied: false,
     },
