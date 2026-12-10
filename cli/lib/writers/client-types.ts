@@ -17,6 +17,12 @@ import {
 } from "../queries/calls.ts";
 import { nestedFields } from "../queries/fields.ts";
 import { isInside, objectDepth } from "../queries/paths.ts";
+import {
+  discriminantOf,
+  requiredBy,
+  type Variant,
+  variantsOf,
+} from "../queries/variants.ts";
 
 /**
  * Which members of an object type are optional. In the resource, every member
@@ -231,9 +237,31 @@ function sendIsOptional(
   return isOptional(field, nested, mode);
 }
 
+/**
+ * The variants of a request's object whose `fields` have a discriminant, as
+ * `discriminantOf` gives it, with the discriminant. Undefined when the object
+ * has no discriminant or the call doesn't require it, which leaves the object
+ * one type: a variant needs its discriminant to tell it from the others.
+ */
+function requestVariants(fields: Field[], prefix: string, mode: Mode) {
+  if (mode.kind !== "request") return undefined;
+  const discriminant = discriminantOf(fields, prefix);
+  if (!discriminant || !requiredBy(discriminant, mode.call)) return undefined;
+  const values = sendable(discriminant, mode);
+  return {
+    discriminant,
+    variants: variantsOf(fields, prefix, discriminant, values),
+  };
+}
+
+// The type of a variant's discriminant, such as `"ai" | "assets"`.
+const literalsOf = (variant: Variant) =>
+  variant.values.map((v) => JSON.stringify(v)).join(" | ");
+
 // Renders an object type from blueprint fields. Responses include only fields
 // whose `readCall` includes the call. Requests omit `output` fields unless
-// they are explicitly listed in `sends`.
+// they are explicitly listed in `sends`. A request's object with variants is
+// a union of a type for each.
 function objectType(
   fields: Field[],
   prefix: string,
@@ -249,16 +277,31 @@ function objectType(
     }
     return true;
   });
-  const members = shown.map((field) => {
-    const optional = isOptional(field, prefix !== "", mode) ? "?" : "";
+  const member = (field: Field, required = false) => {
+    const optional =
+      !required && isOptional(field, prefix !== "", mode) ? "?" : "";
     const type = withUnsetValue(
       typeOf(field.type, prefix + field.name, field, mode, values),
       field,
       mode,
     );
     return `${key(field.name)}${optional}: ${type};`;
-  });
-  return `{ ${members.join(" ")} }`;
+  };
+  const variants = requestVariants(fields, prefix, mode);
+  if (!variants) return `{ ${shown.map((f) => member(f)).join(" ")} }`;
+  const { discriminant } = variants;
+  return variants.variants
+    .map((variant) => {
+      const members = shown.flatMap((field) => {
+        if (field === discriminant) {
+          return [`${key(field.name)}: ${literalsOf(variant)};`];
+        }
+        if (!variant.accepted.has(field.name)) return [];
+        return [member(field, variant.required.has(field.name))];
+      });
+      return `{ ${members.join(" ")} }`;
+    })
+    .join(" | ");
 }
 
 // The TypeScript type of a blueprint type such as `list<object>`. `path` and
@@ -322,14 +365,17 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
 // default to optional if all of their members are optional, while response
 // objects default to required. `implicit` marks a container created from a
 // nested member path before its explicit container entry has been merged in.
-// `nullable` adds `| null` to the node's type.
+// `nullable` adds `| null` to the node's type. A leaf that maps a field has
+// the field's path. A request's object whose members map the fields of an
+// object with variants, as `requestVariants` gives them, has its variants.
 type Node = (
-  | { kind: "leaf"; type: string; optional: boolean }
+  | { kind: "leaf"; type: string; optional: boolean; field?: string }
   | {
       kind: "object";
       members: Map<string, Node>;
       optional?: boolean;
       implicit?: boolean;
+      variants?: NonNullable<ReturnType<typeof requestVariants>>;
     }
   | { kind: "list"; entry: Node; optional?: boolean; implicit?: boolean }
   | { kind: "map"; entry: Node; optional?: boolean; implicit?: boolean }
@@ -347,11 +393,60 @@ function renderType(node: Node, mode: Mode): string {
   if (node.kind === "leaf") return node.type;
   if (node.kind === "list") return `Array<${render(node.entry, mode)}>`;
   if (node.kind === "map") return `Record<string, ${render(node.entry, mode)}>`;
-  const members = [...node.members].map(
-    ([name, child]) =>
-      `${key(name)}${isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode)};`,
+  const member = ([name, child]: [string, Node], required = false) =>
+    `${key(name)}${!required && isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode)};`;
+  if (!node.variants) {
+    return `{ ${[...node.members].map((m) => member(m)).join(" ")} }`;
+  }
+  const { discriminant, variants } = node.variants;
+  // `discriminate` gives an object variants only when each of its members is
+  // a leaf that maps one of the object's fields.
+  const fieldName = (child: Node) =>
+    (child as { field: string }).field.split(".").pop()!;
+  return variants
+    .map((variant) => {
+      const members = [...node.members].flatMap(([name, child]) => {
+        const field = fieldName(child);
+        if (field === discriminant.name) {
+          return [`${key(name)}: ${literalsOf(variant)};`];
+        }
+        if (!variant.accepted.has(field)) return [];
+        return [member([name, child], variant.required.has(field))];
+      });
+      return `{ ${members.join(" ")} }`;
+    })
+    .join(" | ");
+}
+
+/**
+ * Gives the variants of an object, as `requestVariants` says, to each object
+ * in a request's tree whose members are each a leaf that maps a field of the
+ * same object field, such as `source.provider` and `source.bucket` for the
+ * fields of `sippy.source`.
+ */
+function discriminate(node: Node, blueprint: Blueprint, mode: Mode) {
+  if (node.kind === "leaf") return;
+  if (node.kind !== "object") return discriminate(node.entry, blueprint, mode);
+  for (const child of node.members.values()) {
+    discriminate(child, blueprint, mode);
+  }
+  const fields = [...node.members.values()].map((child) =>
+    child.kind === "leaf" ? child.field : undefined,
   );
-  return `{ ${members.join(" ")} }`;
+  const parents = new Set(
+    fields.map((f) => (f?.includes(".") ? f.replace(/\.[^.]*$/, "") : "")),
+  );
+  const [parent] = parents;
+  if (parents.size !== 1 || !parent) return;
+  const outer = nestedFields(blueprint.fields).find(
+    (f) => f.path === parent.replace(/\[\]$/, ""),
+  );
+  const variants = requestVariants(
+    outer?.field.fields ?? [],
+    `${parent}.`,
+    mode,
+  );
+  if (variants) node.variants = variants;
 }
 
 function isOptionalNode(node: Node, mode: Mode): boolean {
@@ -507,7 +602,7 @@ const nodeOf = (
 ): Node =>
   !("field" in name) && hasMembers(name, names)
     ? containerOf(name, type, optional)
-    : { kind: "leaf", type, optional };
+    : { kind: "leaf", type, optional, field: (name as Mapping).field };
 
 // Renders an unmapped type, substituting literal union members when `enum`
 // values are specified (including inside lists and maps).
@@ -789,6 +884,7 @@ export function requestOf(
     insert(root, top, nodeOf(sends[0]!, call.sends, type, optional));
   }
   const sendsWhole = call.sends.some((send) => isWholeBody(send.path));
+  discriminate(root, blueprint, mode);
   const whole = !sendsWhole
     ? undefined
     : call.sends.some((send) => isBinaryBody(blueprint, send))
@@ -844,6 +940,7 @@ export function sdkRequestOf(
         : [];
     insert(root, path, nodeOf(send, call.sends, type, optional), outer);
   }
+  discriminate(root, blueprint, mode);
   return render(root, mode);
 }
 

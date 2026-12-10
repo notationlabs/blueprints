@@ -2,6 +2,11 @@ import {
   misplacedBlueprintFiles,
   readBlueprints,
 } from "../files/blueprints.ts";
+import {
+  conditionValuesAreValues,
+  discriminantsAreRequired,
+  requiredWhenIsAccepted,
+} from "./conditions.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
 import { errorsAreMatchable } from "./errors.ts";
 import {
@@ -54,6 +59,8 @@ const CHECKS: Check[] = [
   readCallsMap,
   conditionalFieldsAreNotRequired,
   readOnlyValuesAreValues,
+  conditionValuesAreValues,
+  requiredWhenIsAccepted,
   afterNamesSteps,
   stepsAreOrdered,
   notePathsExist,
@@ -72,9 +79,12 @@ const CHECKS: Check[] = [
   templatesFit,
 ];
 
+// Checks whose problems are warnings, which `pok check` reports and passes.
+const WARNINGS: Check[] = [discriminantsAreRequired];
+
 /**
- * Each blueprint file with its errors, and each JSON file in `blueprints` that
- * isn't at the path of a blueprint.
+ * Each blueprint file with its errors and warnings, and each JSON file in
+ * `blueprints` that isn't at the path of a blueprint.
  */
 export function checkBlueprints() {
   const subjects = readBlueprints().map(toSubject);
@@ -83,11 +93,13 @@ export function checkBlueprints() {
     errors: [
       "isn't at the path of a blueprint, blueprints/<provider>/<service>/<resource>.json, so no check or client reads it",
     ],
+    warnings: [],
   }));
   return [
     ...subjects.map((subject) => ({
       filePath: subject.filePath,
       errors: CHECKS.flatMap((check) => check(subject, subjects)),
+      warnings: WARNINGS.flatMap((check) => check(subject, subjects)),
     })),
     ...misplaced,
   ];
