@@ -1781,6 +1781,7 @@ export type ListDurableObjectNamespacesOutput = {
     class: string;
     use_sqlite: boolean;
     use_containers?: boolean;
+    preview?: { id: string; slug: string; name: string };
   }>;
   result_info: {
     page: number;
