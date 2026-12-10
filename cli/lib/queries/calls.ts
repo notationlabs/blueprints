@@ -70,6 +70,10 @@ export function batchList(call: Call) {
  * it maps the corresponding nested field in the same request part (for example,
  * `policies[].id` inside `policies`), which opts that nested output field into
  * the request type.
+ *
+ * In `returns`, a name that maps a field may be inside an unmapped `object`
+ * only when the object has `omittedWhen`. Such an object is an envelope that
+ * the answer can leave out, and `omittedWhen` makes it optional.
  */
 export function memberProblems(
   side: "sends" | "returns",
@@ -103,6 +107,16 @@ export function memberProblems(
       } else if (!name.path.startsWith(prefix)) {
         problems.push(
           `${at} inside ${outer.path}, a ${outer.type}. Its members' paths start with ${prefix}`,
+        );
+      }
+      if (
+        side === "returns" &&
+        "field" in name &&
+        outer.type === "object" &&
+        outer.omittedWhen === undefined
+      ) {
+        problems.push(
+          `${at}, which maps a field, inside ${outer.path}, an unmapped object without omittedWhen. An unmapped object holds names that map fields only when the answer can leave it out, which its omittedWhen says.`,
         );
       }
     }

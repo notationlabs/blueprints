@@ -130,8 +130,9 @@ function hasDefaultInside(field: Field): boolean {
  * Whether a read can leave a field out. `nested` is true for a field inside
  * another field, where "left out" means left out of the outer field's value.
  *
- * The field's `default` says what the read returns when no caller has set the
- * field. Without a `default`:
+ * A field with `omittedWhen` can be left out, whatever its `default` says.
+ * Otherwise the field's `default` says what the read returns when no caller
+ * has set the field. Without a `default`:
  * - The read returns a field that the provider sets.
  * - The read returns an object field when a field inside it has a default
  *   value.
@@ -143,6 +144,7 @@ function hasDefaultInside(field: Field): boolean {
  *   and its `changeCall`s.
  */
 export function readMayOmit(field: Field, nested: boolean) {
+  if (field.omittedWhen !== undefined) return true;
   if (field.default) return field.default.omitted === true;
   if (field.role === "output") return false;
   if (hasDefaultInside(field)) return false;

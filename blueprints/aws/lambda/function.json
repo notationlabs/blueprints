@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/lambda/function",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "provider": "AWS",
   "service": "Lambda",
   "name": "Function",
@@ -2601,7 +2601,33 @@
         "UpdateFunctionCode",
         "ListFunctions"
       ],
-      "notes": [],
+      "notes": [
+        {
+          "behaviour": "The reads answer `ImageConfig` inside `ImageConfigResponse`, which the answers of CreateFunction, GetFunction and GetFunctionConfiguration leave out for a Zip function.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/function/create-read.test.ts",
+                "name": "CreateFunction answers with State Pending, StateReason 'The function is being created.', StateReasonCode Creating, no LastUpdateStatus, and the defaults",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/lambda/function/create-read.test.ts",
+                "name": "GetFunction of an Active Node.js zip function created with only the required inputs reads the defaults, with no Environment, VpcConfig, Layers, KMSKeyArn, DeadLetterConfig, ImageConfigResponse, Tags or Concurrency",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The answers of UpdateFunctionConfiguration, UpdateFunctionCode and ListFunctions leave `ImageConfigResponse` out for a Zip function too. They answer the same FunctionConfiguration as GetFunctionConfiguration, and the API model doesn't require ImageConfigResponse.",
+          "assumed": true,
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          },
+          "reason": "No test reads ImageConfigResponse in these answers."
+        }
+      ],
       "default": {
         "omitted": true,
         "proof": {
@@ -2985,6 +3011,7 @@
         "UpdateFunctionCode",
         "ListFunctions"
       ],
+      "omittedWhen": "Possibly in reads of an Image function. Every answer for a Zip function has it.",
       "notes": [
         {
           "behaviour": "Each read of a Zip function answers `SnapStart`, from CreateFunction's answer while the function is Pending to GetFunction and ListFunctions once it is Active.",
@@ -3009,8 +3036,12 @@
           }
         },
         {
-          "behaviour": "Whether a read of an Image function can leave `SnapStart` out. The API model doesn't require it, and Terraform's provider reads it as possibly absent.",
-          "unknown": true,
+          "behaviour": "A read of an Image function may leave `SnapStart` out. The API model doesn't require it, and Terraform's provider reads it as possibly absent.",
+          "path": "omittedWhen",
+          "assumed": true,
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          },
           "blockedBy": "the tests can't build and push a container image",
           "reason": "An Image function needs an image in the account's Amazon ECR, which the tests have no tool to build."
         }
@@ -3239,6 +3270,7 @@
         "UpdateFunctionCode",
         "ListFunctions"
       ],
+      "omittedWhen": "Possibly in reads of an Image function. Every answer for a Zip function has it.",
       "notes": [
         {
           "behaviour": "UpdateFunctionConfiguration replaces the whole LoggingConfig: a member that the request leaves out goes back to its default. Without LogFormat the function is `Text`, without levels, and LogGroup goes back to `/aws/lambda/{FunctionName}`. With LogFormat `JSON`, a level that the request leaves out is `INFO`.",
@@ -3292,8 +3324,12 @@
           }
         },
         {
-          "behaviour": "Whether a read of an Image function can leave `LoggingConfig` out. The API model doesn't require it, and Terraform's provider reads it as possibly absent.",
-          "unknown": true,
+          "behaviour": "A read of an Image function may leave `LoggingConfig` out. The API model doesn't require it, and Terraform's provider reads it as possibly absent.",
+          "path": "omittedWhen",
+          "assumed": true,
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+          },
           "blockedBy": "the tests can't build and push a container image",
           "reason": "An Image function needs an image in the account's Amazon ECR, which the tests have no tool to build."
         }
@@ -4848,18 +4884,40 @@
               }
             ]
           }
+        },
+        {
+          "behaviour": "CreateFunction's answer leaves `LastUpdateStatus` out.",
+          "path": "omittedWhen",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/function/create-read.test.ts",
+                "name": "CreateFunction answers with State Pending, StateReason 'The function is being created.', StateReasonCode Creating, no LastUpdateStatus, and the defaults",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A read while the function is Pending leaves `LastUpdateStatus` out, as CreateFunction's answer does.",
+          "path": "omittedWhen",
+          "assumed": true,
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/function/create-read.test.ts",
+                "name": "CreateFunction answers with State Pending, StateReason 'The function is being created.', StateReasonCode Creating, no LastUpdateStatus, and the defaults",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          },
+          "reason": "The test reads GetFunction while the function is Pending, but doesn't check LastUpdateStatus."
         }
       ],
       "default": {
         "value": "Successful",
-        "note": "Left out while the function is Pending.",
         "proof": {
           "tests": [
-            {
-              "path": "tests/aws/lambda/function/create-read.test.ts",
-              "name": "CreateFunction answers with State Pending, StateReason 'The function is being created.', StateReasonCode Creating, no LastUpdateStatus, and the defaults",
-              "verifiedAt": "2026-12-10"
-            },
             {
               "path": "tests/aws/lambda/function/create-read.test.ts",
               "name": "GetFunction of an Active Node.js zip function created with only the required inputs reads the defaults, with no Environment, VpcConfig, Layers, KMSKeyArn, DeadLetterConfig, ImageConfigResponse, Tags or Concurrency",
@@ -4868,6 +4926,7 @@
           ]
         }
       },
+      "omittedWhen": "In CreateFunction's answer, and in reads while the function is Pending.",
       "blocks": {
         "values": ["InProgress"],
         "calls": [
@@ -5150,6 +5209,12 @@
         },
         { "path": "SigningJobArn", "field": "SigningJobArn" },
         { "path": "PackageType", "field": "PackageType" },
+        {
+          "path": "ImageConfigResponse",
+          "type": "object",
+          "text": "The image's configuration, and the error that Lambda met when it read it.",
+          "omittedWhen": "The function is a Zip function."
+        },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
@@ -5277,6 +5342,12 @@
         },
         { "path": "Configuration.SigningJobArn", "field": "SigningJobArn" },
         { "path": "Configuration.PackageType", "field": "PackageType" },
+        {
+          "path": "Configuration.ImageConfigResponse",
+          "type": "object",
+          "text": "The image's configuration, and the error that Lambda met when it read it.",
+          "omittedWhen": "The function is a Zip function."
+        },
         {
           "path": "Configuration.ImageConfigResponse.ImageConfig",
           "field": "ImageConfig"
@@ -5435,6 +5506,12 @@
         },
         { "path": "SigningJobArn", "field": "SigningJobArn" },
         { "path": "PackageType", "field": "PackageType" },
+        {
+          "path": "ImageConfigResponse",
+          "type": "object",
+          "text": "The image's configuration, and the error that Lambda met when it read it.",
+          "omittedWhen": "The function is a Zip function."
+        },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
@@ -5553,6 +5630,12 @@
         },
         { "path": "SigningJobArn", "field": "SigningJobArn" },
         { "path": "PackageType", "field": "PackageType" },
+        {
+          "path": "ImageConfigResponse",
+          "type": "object",
+          "text": "The image's configuration, and the error that Lambda met when it read it.",
+          "omittedWhen": "The function is a Zip function."
+        },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
@@ -5690,6 +5773,12 @@
         },
         { "path": "SigningJobArn", "field": "SigningJobArn" },
         { "path": "PackageType", "field": "PackageType" },
+        {
+          "path": "ImageConfigResponse",
+          "type": "object",
+          "text": "The image's configuration, and the error that Lambda met when it read it.",
+          "omittedWhen": "The function is a Zip function."
+        },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
@@ -5867,6 +5956,12 @@
         },
         { "path": "Functions[].SigningJobArn", "field": "SigningJobArn" },
         { "path": "Functions[].PackageType", "field": "PackageType" },
+        {
+          "path": "Functions[].ImageConfigResponse",
+          "type": "object",
+          "text": "The image's configuration, and the error that Lambda met when it read it.",
+          "omittedWhen": "The function is a Zip function."
+        },
         {
           "path": "Functions[].ImageConfigResponse.ImageConfig",
           "field": "ImageConfig"

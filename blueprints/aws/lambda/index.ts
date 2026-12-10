@@ -2489,7 +2489,7 @@ export type CreateFunctionOutput = {
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2502,7 +2502,7 @@ export type CreateFunctionOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -2512,7 +2512,7 @@ export type CreateFunctionOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart: {
+  SnapStart?: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -2520,7 +2520,7 @@ export type CreateFunctionOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig: {
+  LoggingConfig?: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -2590,7 +2590,7 @@ export type GetFunctionOutput = {
     State: function_.FunctionState;
     StateReason?: string;
     StateReasonCode?: function_.FunctionStateReasonCode;
-    LastUpdateStatus: function_.FunctionLastUpdateStatus;
+    LastUpdateStatus?: function_.FunctionLastUpdateStatus;
     LastUpdateStatusReason?: string;
     LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
     FileSystemConfigs?: Array<{
@@ -2603,7 +2603,7 @@ export type GetFunctionOutput = {
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
     PackageType: function_.FunctionPackageType;
-    ImageConfigResponse: {
+    ImageConfigResponse?: {
       ImageConfig?: {
         EntryPoint?: Array<string>;
         Command?: Array<string>;
@@ -2613,7 +2613,7 @@ export type GetFunctionOutput = {
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
-    SnapStart: {
+    SnapStart?: {
       ApplyOn: function_.FunctionSnapStartApplyOn;
       OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
     };
@@ -2621,7 +2621,7 @@ export type GetFunctionOutput = {
       RuntimeVersionArn: string;
       Error?: { ErrorCode: string; Message: string };
     };
-    LoggingConfig: {
+    LoggingConfig?: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;
       ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
       SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -2710,7 +2710,7 @@ export type GetFunctionConfigurationOutput = {
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2723,7 +2723,7 @@ export type GetFunctionConfigurationOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -2733,7 +2733,7 @@ export type GetFunctionConfigurationOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart: {
+  SnapStart?: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -2741,7 +2741,7 @@ export type GetFunctionConfigurationOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig: {
+  LoggingConfig?: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -2865,7 +2865,7 @@ export type UpdateFunctionConfigurationOutput = {
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2878,7 +2878,7 @@ export type UpdateFunctionConfigurationOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -2888,7 +2888,7 @@ export type UpdateFunctionConfigurationOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart: {
+  SnapStart?: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -2896,7 +2896,7 @@ export type UpdateFunctionConfigurationOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig: {
+  LoggingConfig?: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -2979,7 +2979,7 @@ export type UpdateFunctionCodeOutput = {
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2992,7 +2992,7 @@ export type UpdateFunctionCodeOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -3002,7 +3002,7 @@ export type UpdateFunctionCodeOutput = {
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
-  SnapStart: {
+  SnapStart?: {
     ApplyOn: function_.FunctionSnapStartApplyOn;
     OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
   };
@@ -3010,7 +3010,7 @@ export type UpdateFunctionCodeOutput = {
     RuntimeVersionArn: string;
     Error?: { ErrorCode: string; Message: string };
   };
-  LoggingConfig: {
+  LoggingConfig?: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
     ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
     SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
@@ -3091,7 +3091,7 @@ export type ListFunctionsOutput = {
     State: function_.FunctionState;
     StateReason?: string;
     StateReasonCode?: function_.FunctionStateReasonCode;
-    LastUpdateStatus: function_.FunctionLastUpdateStatus;
+    LastUpdateStatus?: function_.FunctionLastUpdateStatus;
     LastUpdateStatusReason?: string;
     LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
     FileSystemConfigs?: Array<{
@@ -3104,7 +3104,7 @@ export type ListFunctionsOutput = {
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
     PackageType: function_.FunctionPackageType;
-    ImageConfigResponse: {
+    ImageConfigResponse?: {
       ImageConfig?: {
         EntryPoint?: Array<string>;
         Command?: Array<string>;
@@ -3114,7 +3114,7 @@ export type ListFunctionsOutput = {
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
-    SnapStart: {
+    SnapStart?: {
       ApplyOn: function_.FunctionSnapStartApplyOn;
       OptimizationStatus: function_.FunctionSnapStartOptimizationStatus;
     };
@@ -3122,7 +3122,7 @@ export type ListFunctionsOutput = {
       RuntimeVersionArn: string;
       Error?: { ErrorCode: string; Message: string };
     };
-    LoggingConfig: {
+    LoggingConfig?: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;
       ApplicationLogLevel?: function_.FunctionLoggingConfigApplicationLogLevel;
       SystemLogLevel?: function_.FunctionLoggingConfigSystemLogLevel;
