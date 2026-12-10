@@ -58,6 +58,45 @@ test("a Worker that another Worker binds can be deleted only with force", async 
   await expect(read()).rejects.toMatchObject({ status: 404 });
 });
 
+test("a Worker whose Durable Object namespace another Worker binds can be deleted only with force", async () => {
+  const host = workerName("delete-do-host");
+  const binder = workerName("delete-do-binder");
+  await createWorker(host);
+  await createVersion(host, {
+    ...modules(code("A")),
+    exports: { A: live },
+  });
+  await createWorker(binder);
+  await createVersion(binder, {
+    ...modules(okCode),
+    bindings: [{ ...doBinding("A"), script_name: host }],
+  });
+  const read = () =>
+    workers.getWorker({ account_id: accountId, worker_id: host });
+
+  expectError(
+    await failure(
+      workers.deleteWorker({ account_id: accountId, worker_id: host }),
+    ),
+    CloudflarePreconditionError,
+    {
+      kind: "refused",
+      code: "10064",
+      status: 403,
+      message: "script still in use by a shared durable object namespace",
+    },
+  );
+  expect((await read()).name).toBe(host);
+  expect(Object.keys(await namespaces(host))).toEqual([`${host}:A`]);
+
+  await workers.deleteWorker({
+    account_id: accountId,
+    worker_id: host,
+    force: true,
+  });
+  await expect(read()).rejects.toMatchObject({ status: 404 });
+});
+
 test("deleting a Worker deletes the Durable Object namespaces that it hosts", async () => {
   const name = workerName("delete-do");
   await createWorker(name);

@@ -69,6 +69,29 @@ test("a Worker has at most 10 tags", async () => {
   ).toEqual(tags(10));
 });
 
+test("duplicate tags count toward the limit of 10", async () => {
+  const name = workerName("tags-dup");
+  expectError(
+    await failure(createWorker(name, { tags: ["a", ...tags(10)] })),
+    CloudflareQuotaExceededError,
+    tooMany,
+  );
+  // Ten tags, only one of them distinct, are accepted.
+  const same = Array.from({ length: 10 }, () => "a");
+  expect((await createWorker(name, { tags: same })).tags).toEqual(same);
+  expectError(
+    await failure(
+      workers.editWorker({
+        account_id: accountId,
+        worker_id: name,
+        tags: [...same, "a"],
+      }),
+    ),
+    CloudflareQuotaExceededError,
+    tooMany,
+  );
+});
+
 test("a tag can't have a comma or an ampersand", async () => {
   const name = workerName("tags-chars");
   await createWorker(name);

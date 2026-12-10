@@ -143,6 +143,23 @@ test("compatibility_date and compatibility_flags read back as sent", async () =>
   expect(read.compatibility_flags).toEqual(["nodejs_compat"]);
 });
 
+test("compatibility_flags read back in the order sent", async () => {
+  // Neither in alphabetical order nor its reverse.
+  const flags = [
+    "nodejs_compat",
+    "allow_custom_ports",
+    "global_fetch_strictly_public",
+  ];
+  const version = await createVersion(
+    name,
+    { ...modules(sources[0]!), compatibility_flags: flags },
+    { deploy: false },
+  );
+  expect(version.compatibility_flags).toEqual(flags);
+  const read = await eventually(() => getVersion(name, version.id));
+  expect(read.compatibility_flags).toEqual(flags);
+});
+
 test("a version without compatibility_flags reads back without the member", async () => {
   expect(await getVersion(name, v2.id)).not.toHaveProperty(
     "compatibility_flags",

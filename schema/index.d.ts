@@ -229,11 +229,11 @@ export interface Field {
    */
   description?: string;
   /**
-   * The type of the field's value.
+   * The type of the field's value: a scalar type, such as `string`, a list or map of one, such as `list<string>` or `map<string, string>`, or a map of maps of one, such as `map<string, map<string, string>>`.
    */
   type: string;
   /**
-   * Nested fields of an `object`, `list<object>`, or `map<string, object>`.
+   * Nested fields of an `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`.
    */
   fields?: Field[];
   /**
@@ -314,7 +314,7 @@ export interface Field {
   /**
    * Condition under which the provider requires this field.
    */
-  requiredWhen?: Condition;
+  requiredWhen?: RequiredCondition;
   /**
    * Combinations of entry fields that must be unique across the list.
    */
@@ -425,6 +425,10 @@ export interface Field {
     proof?: Proof;
   };
   /**
+   * When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `default`, which says what reads return when no caller has set it.
+   */
+  omittedWhen?: string;
+  /**
    * Returned by a call, but missing from the provider's API model.
    */
   unlisted?: true;
@@ -440,6 +444,37 @@ export interface Field {
    * Other behaviours of the field.
    */
   notes: Note[];
+}
+
+/**
+ * A condition on the value of another field under which the provider requires this field.
+ */
+export interface RequiredCondition {
+  /**
+   * Field this condition tests.
+   */
+  field: FieldPath;
+  /**
+   * Matches when the field has one of these values.
+   */
+  is?: string[];
+  /**
+   * Matches when the field has none of these values.
+   */
+  not?: string[];
+  /**
+   * Matches when the field is set.
+   */
+  set?: true;
+  /**
+   * Matches when the field is unset.
+   */
+  unset?: true;
+  proof?: Proof;
+  /**
+   * Error returned when the field is omitted.
+   */
+  error?: ErrorRef;
 }
 
 /**
@@ -629,6 +664,28 @@ export interface Unmapped {
    * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
    */
   commaSeparated?: true;
+  /**
+   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
+   */
+  template?: [Template, ...Template[]];
+}
+
+/**
+ * A form of a value that a call is sent, built from fields.
+ */
+export interface Template {
+  /**
+   * The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.
+   */
+  value: string;
+  /**
+   * The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.
+   */
+  resource?: string;
+  /**
+   * Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.
+   */
+  function: string;
 }
 
 /**
@@ -697,6 +754,10 @@ export interface AnswerUnmapped {
    * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
    */
   commaSeparated?: true;
+  /**
+   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
+   */
+  template?: [Template, ...Template[]];
   /**
    * The value is a secret. Only used on calls in `otherCalls`.
    */
@@ -805,7 +866,7 @@ export type Error =
        */
       reason?: string;
       /**
-       * Provider error code. Omit when unknown.
+       * Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
       /**
@@ -850,7 +911,7 @@ export type Error =
         | "permission"
         | "unknown";
       /**
-       * Provider error code. Omit when unknown.
+       * Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
       /**

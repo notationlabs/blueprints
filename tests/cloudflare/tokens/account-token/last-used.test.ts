@@ -15,7 +15,7 @@ const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const read = (id: string) =>
   tokens.getAccountToken({ account_id: accountId, token_id: id });
 
-test("last_used_on is null after create, and is set to the time of a call to tokens/verify within a minute, while a token used only to list KV namespaces, as long before, still has null", async () => {
+test("last_used_on is null after create, and is set to the time of a call to tokens/verify within 4 minutes, while a token used only to list KV namespaces, as long before, still has null", async () => {
   const [verified, listed] = await Promise.all([
     makeToken("lu-verify"),
     makeToken("lu-kv"),

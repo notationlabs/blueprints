@@ -60,6 +60,19 @@ export function assertTestName(kind: string, name: unknown): void {
   throw new GuardError(`the ${kind} ${String(name)} isn't named bp-...`);
 }
 
+// A POST that tests a name that can't start with `bp-`: the empty name, or
+// `bp-...` behind a leading dash or digit. It may not name a namespace, which
+// it could take, or run an instance.
+function isNameProbe(input: Input): boolean {
+  const name = input.name;
+  return (
+    typeof name === "string" &&
+    (name === "" || /^[-0-9]bp-/.test(name)) &&
+    input.durable_objects === undefined &&
+    input.max_instances === 0
+  );
+}
+
 /**
  * The registry domains that the tests may configure: ECR domains of the AWS
  * account 000000000000, which no AWS account has, so that no production
@@ -92,7 +105,10 @@ const rules: Record<string, Rule> = {
   // A new application changes nothing that exists, but it may take the
   // namespace that it names, so the tests name only `bp-` applications.
   [`POST ${APPLICATIONS}`]: {
-    check: (input) => assertTestName("application", input.name),
+    check: (input) => {
+      if (isNameProbe(input)) return;
+      assertTestName("application", input.name);
+    },
     made: (_, result) => [(result as { id: string }).id],
   },
   [`PATCH ${APPLICATION}`]: {

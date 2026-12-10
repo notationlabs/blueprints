@@ -8,10 +8,12 @@ import {
 import {
   code,
   createVersion,
+  createWorker,
   doBinding,
   live,
   modules,
   settledNamespaces,
+  workerName,
   workers,
 } from "../../workers/helpers.ts";
 import {
@@ -23,9 +25,11 @@ import {
   getApplication,
   hostedNamespace,
   pushTestImage,
+  recordCreated,
   refusedCreate,
   removeCreated,
   removeWorkers,
+  settle,
   type TestImage,
 } from "./helpers.ts";
 import { applicationName } from "../helpers.ts";
@@ -98,6 +102,78 @@ test("a POST on a namespace that doesn't exist is refused with 400 1606", async 
     status: 400,
     message: '{"error":"DURABLE_OBJECT_NOT_FOUND"}',
   });
+});
+
+const notFound = {
+  kind: "invalid input",
+  code: "1606",
+  status: 400,
+  message: '{"error":"DURABLE_OBJECT_NOT_FOUND"}',
+} as const;
+
+test("a POST is refused with 400 1606 for a Worker or class that doesn't exist and for the namespace of a deleted Worker", async () => {
+  const { worker } = await hostedNamespace("no-class");
+  const gone = await hostedNamespace("gone");
+  await workers.deleteWorker({
+    account_id: accountId,
+    worker_id: gone.worker,
+    force: true,
+  });
+  for (const durable_objects of [
+    { script_name: "bp-none-00000000", class_name: "K" },
+    { script_name: worker, class_name: "Nope" },
+    { namespace_id: gone.namespaceId },
+    { script_name: gone.worker, class_name: "K" },
+  ]) {
+    const error = await refusedCreate({ ...on(""), durable_objects });
+    expectError(error, CloudflareInvalidInputError, notFound);
+  }
+});
+
+test("a POST on a namespace that no version has made yet is refused with 400 1606, and the same POST succeeds within 60 seconds of the version that makes it returning, any refusal before then being 1606", async () => {
+  const worker = workerName("later");
+  await createWorker(worker);
+  const durable_objects = { script_name: worker, class_name: "K" };
+  const error = await refusedCreate({ ...on(""), durable_objects });
+  expectError(error, CloudflareInvalidInputError, notFound);
+
+  await createVersion(worker, {
+    ...modules(code("K")),
+    exports: { K: live },
+    containers: [{ class_name: "K" }],
+    bindings: [doBinding("K")],
+  });
+  // The tests' earlier runs saw 1606 for a few seconds after the version, so
+  // the POST is sent again on 1606, and the refusals are counted.
+  const started = Date.now();
+  let refusals = 0;
+  for (;;) {
+    const attempt = await settle(
+      containers.createApplication({ ...on(""), durable_objects } as never),
+    );
+    if (attempt.ok) {
+      recordCreated(attempt.body.id);
+      break;
+    }
+    expectError(attempt.error, CloudflareInvalidInputError, notFound);
+    refusals++;
+    expect(Date.now() - started).toBeLessThan(60_000);
+    await sleep(2000);
+  }
+  console.log(JSON.stringify({ refusals, ms: Date.now() - started }));
+});
+
+test("a POST with a namespace_id that isn't hexadecimal is refused with 500 1000", async () => {
+  for (const namespace_id of ["nope", "z".repeat(32)]) {
+    const error = await refusedCreate(on(namespace_id));
+    expectError(error, CloudflareInvalidInputError, {
+      kind: "invalid input",
+      code: "1000",
+      status: 500,
+      message:
+        '{"error":"there has been an error checking the application durable object"}',
+    });
+  }
 });
 
 test("a POST on a namespace that has an application is refused with 400 1608, and the namespace takes a new application at once after the delete", async () => {

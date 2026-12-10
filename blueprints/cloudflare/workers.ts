@@ -186,6 +186,13 @@ const errors = {
       kind: "invalid input",
       code: "10021",
       status: 400,
+      message: "key binding {name} must have key_base64 or key_jwk",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "10021",
+      status: 400,
       message:
         "json: cannot unmarshal string into Go struct field SecretKeyBinding.key_jwk of type map[string]interface {}",
       callMayHaveApplied: false,
@@ -319,6 +326,13 @@ const errors = {
       status: 404,
       message: "This Worker does not exist on your account.",
     },
+    {
+      kind: "invalid input",
+      code: "10068",
+      status: 400,
+      message:
+        "The uploaded script has no registered event handlers. Please visit the following website for more information: https://developers.cloudflare.com/workers/runtime-apis/handlers/.",
+    },
   ],
   patchLatestVersion: [
     {
@@ -328,6 +342,13 @@ const errors = {
       message:
         "This Worker has no versions, which means this Worker has no content or versioned settings.",
       callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "10068",
+      status: 400,
+      message:
+        "The uploaded script has no registered event handlers. Please visit the following website for more information: https://developers.cloudflare.com/workers/runtime-apis/handlers/.",
     },
   ],
   getVersion: [
@@ -391,6 +412,7 @@ const errors = {
     },
   ],
   editScriptSettings: [],
+  listDurableObjectNamespaces: [],
   createWorker: [
     {
       kind: "already exists",
@@ -436,6 +458,29 @@ const errors = {
       status: 400,
       message: "Sampling rate must be inclusively between 0 and 1.",
     },
+    {
+      kind: "invalid input",
+      code: "100132",
+      status: 400,
+      message:
+        "The Worker name is too long to be used as a subdomain. Please choose a shorter name that is 63 characters or less.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "100315",
+      status: 400,
+      message:
+        "Script name is too long to be used with previews enabled. Script names with previews enabled cannot be longer than 54 characters.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "10004",
+      status: 400,
+      message:
+        "The parameter 'script/service' is invalid: must specify either 'script' or 'service'",
+    },
   ],
   getWorker: [
     {
@@ -466,6 +511,29 @@ const errors = {
       message:
         "A Worker with the name '{name}' already exists. Choose a different name.",
       callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "100132",
+      status: 400,
+      message:
+        "The Worker name is too long to be used as a subdomain. Please choose a shorter name that is 63 characters or less.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "100315",
+      status: 400,
+      message:
+        "Script name is too long to be used with previews enabled. Script names with previews enabled cannot be longer than 54 characters.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "10004",
+      status: 400,
+      message:
+        "The parameter 'script/service' is invalid: must specify either 'script' or 'service'",
     },
   ],
   editWorker: [
@@ -519,6 +587,29 @@ const errors = {
       status: 400,
       message: "Sampling rate must be inclusively between 0 and 1.",
     },
+    {
+      kind: "invalid input",
+      code: "100132",
+      status: 400,
+      message:
+        "The Worker name is too long to be used as a subdomain. Please choose a shorter name that is 63 characters or less.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "100315",
+      status: 400,
+      message:
+        "Script name is too long to be used with previews enabled. Script names with previews enabled cannot be longer than 54 characters.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "10004",
+      status: 400,
+      message:
+        "The parameter 'script/service' is invalid: must specify either 'script' or 'service'",
+    },
   ],
   deleteWorker: [
     {
@@ -533,6 +624,21 @@ const errors = {
       status: 400,
       message:
         "Cannot delete service '{name}' because it is still referenced by service bindings in Workers '{workers}'. Please remove bindings pointing to it and try again.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "refused",
+      code: "10064",
+      status: 403,
+      message: "script still in use by a shared durable object namespace",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "refused",
+      code: "100109",
+      status: 422,
+      message:
+        "Cannot delete this Worker as it is a Tail Worker consumer for other Workers.",
       callMayHaveApplied: false,
     },
   ],
@@ -565,6 +671,23 @@ const errors = {
       status: 415,
       message: "Content-Type must be one of: application/json",
       callMayHaveApplied: false,
+    },
+  ],
+  getAccountSubdomain: [],
+  listTailProducers: [
+    {
+      kind: "not found",
+      code: "10108",
+      status: 404,
+      message: "The trace you are trying to access does not exist.",
+    },
+  ],
+  getScriptReferences: [
+    {
+      kind: "not found",
+      code: "10007",
+      status: 404,
+      message: "This Worker does not exist on your account.",
     },
   ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
@@ -678,32 +801,32 @@ export type CreateVersionInput = {
       params?: Array<{ name?: string }>;
       worker?: { entrypoint?: string; environment?: string; service?: string };
     };
-    class_name: string;
+    class_name?: string;
     dispatch_namespace?: string;
     environment?: string;
-    namespace_id: string;
+    namespace_id?: string;
     script_name?: string;
     old_name?: string;
     version_id?: string;
     certificate_id?: string;
-    text: string;
+    text?: string;
     json?: unknown;
     pipeline?: string;
     stream?: string;
     queue_name?: string;
     simple?: { limit?: number; mitigation_timeout?: number; period?: number };
-    bucket_name: string;
+    bucket_name?: string;
     jurisdiction?: version.VersionBindingsJurisdiction;
     allowed_destination_addresses?: Array<string>;
     allowed_sender_addresses?: Array<string>;
     destination_address?: string;
     entrypoint?: string;
-    service: string;
+    service?: string;
     index_name?: string;
-    secret_name: string;
-    store_id: string;
+    secret_name?: string;
+    store_id?: string;
     app_id?: string;
-    algorithm: unknown;
+    algorithm?: unknown;
     format?: version.VersionBindingsFormat;
     key_base64?: string;
     key_jwk?: unknown;
@@ -1642,6 +1765,31 @@ export type EditScriptSettingsOutput = {
   bindings: Array<Record<string, unknown>>;
 };
 
+/** The input of the method `listDurableObjectNamespaces`. */
+export type ListDurableObjectNamespacesInput = {
+  account_id: string;
+  page?: number;
+  per_page?: number;
+};
+
+/** What the method `listDurableObjectNamespaces` returns. */
+export type ListDurableObjectNamespacesOutput = {
+  result: Array<{
+    id: string;
+    name: string;
+    script: string;
+    class: string;
+    use_sqlite: boolean;
+    use_containers?: boolean;
+  }>;
+  result_info: {
+    page: number;
+    per_page: number;
+    count: number;
+    total_count: number;
+  };
+};
+
 /** The input of the method `createWorker`. */
 export type CreateWorkerInput = {
   account_id: string;
@@ -1668,7 +1816,7 @@ export type CreateWorkerInput = {
       propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers?: Array<{ name?: string }>;
+  tail_consumers?: Array<{ name: string }>;
   tags?: Array<string>;
   previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -1737,7 +1885,7 @@ export type CreateWorkerOutput = {
       propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers: Array<{ name?: string }>;
+  tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
   previews_base_config: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -1839,7 +1987,7 @@ export type GetWorkerOutput = {
       propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers: Array<{ name?: string }>;
+  tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
   previews_base_config: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -1934,7 +2082,7 @@ export type ReplaceWorkerInput = {
       propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers?: Array<{ name?: string }>;
+  tail_consumers?: Array<{ name: string }>;
   tags?: Array<string>;
   previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -2003,7 +2151,7 @@ export type ReplaceWorkerOutput = {
       propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers: Array<{ name?: string }>;
+  tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
   previews_base_config: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -2098,7 +2246,7 @@ export type EditWorkerInput = {
       propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers?: Array<{ name?: string }>;
+  tail_consumers?: Array<{ name: string }>;
   tags?: Array<string>;
   previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -2167,7 +2315,7 @@ export type EditWorkerOutput = {
       propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers: Array<{ name?: string }>;
+  tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
   previews_base_config: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -2286,7 +2434,7 @@ export type ListWorkersOutput = {
         propagation_policy?: worker.WorkerObservabilityTracesPropagationPolicy;
       };
     };
-    tail_consumers: Array<{ name?: string }>;
+    tail_consumers: Array<{ name: string; service: string }>;
     tags: Array<string>;
     previews_base_config: {
       cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
@@ -2379,6 +2527,50 @@ export type UpdateSchedulesInput = {
 /** What the method `updateSchedules` returns. */
 export type UpdateSchedulesOutput = {
   schedules: Array<{ cron: string; created_on: string; modified_on: string }>;
+};
+
+/** The input of the method `getAccountSubdomain`. */
+export type GetAccountSubdomainInput = { account_id: string };
+
+/** What the method `getAccountSubdomain` returns. */
+export type GetAccountSubdomainOutput = { subdomain: string };
+
+/** The input of the method `listTailProducers`. */
+export type ListTailProducersInput = {
+  account_id: string;
+  script_name: string;
+};
+
+/** What the method `listTailProducers` returns. */
+export type ListTailProducersOutput = Array<{
+  tag: string;
+  producer: { script: string };
+  consumer: { script: string };
+  created_on: string;
+  updated_on: string;
+}>;
+
+/** The input of the method `getScriptReferences`. */
+export type GetScriptReferencesInput = {
+  account_id: string;
+  script_name: string;
+};
+
+/** What the method `getScriptReferences` returns. */
+export type GetScriptReferencesOutput = {
+  services: {
+    incoming: Array<{ name: string; service: string; environment: string }>;
+    outgoing: Array<{ name: string; service: string; environment: string }>;
+    pages_function?: boolean;
+  };
+  domains: Array<Record<string, unknown>>;
+  durable_objects?: Array<{
+    name: string;
+    service: string;
+    environment: string;
+    durable_object_namespace_id: string;
+    durable_object_namespace_name: string;
+  }>;
 };
 
 /**
@@ -2632,6 +2824,21 @@ export class Workers extends CloudflareClient {
     }),
   );
 
+  /** `GET /accounts/{account_id}/workers/durable_objects/namespaces` */
+  readonly listDurableObjectNamespaces = pagedMethod<
+    ListDurableObjectNamespacesInput,
+    ListDurableObjectNamespacesOutput,
+    Errors<"listDurableObjectNamespaces">
+  >(
+    this,
+    "GET /accounts/{account_id}/workers/durable_objects/namespaces",
+    errors.listDurableObjectNamespaces,
+    (input) => ({
+      path: { account_id: input.account_id },
+      query: { page: input.page, per_page: input.per_page },
+    }),
+  );
+
   /** `POST /accounts/{account_id}/workers/workers` */
   readonly createWorker = method<
     CreateWorkerInput,
@@ -2776,6 +2983,46 @@ export class Workers extends CloudflareClient {
     (input) => ({
       path: { account_id: input.account_id, script_name: input.script_name },
       body: input.body,
+    }),
+  );
+
+  /** `GET /accounts/{account_id}/workers/subdomain` */
+  readonly getAccountSubdomain = method<
+    GetAccountSubdomainInput,
+    GetAccountSubdomainOutput,
+    Errors<"getAccountSubdomain">
+  >(
+    this,
+    "GET /accounts/{account_id}/workers/subdomain",
+    errors.getAccountSubdomain,
+    (input) => ({ path: { account_id: input.account_id } }),
+  );
+
+  /** `GET /accounts/{account_id}/workers/tails/by-consumer/{script_name}` */
+  readonly listTailProducers = method<
+    ListTailProducersInput,
+    ListTailProducersOutput,
+    Errors<"listTailProducers">
+  >(
+    this,
+    "GET /accounts/{account_id}/workers/tails/by-consumer/{script_name}",
+    errors.listTailProducers,
+    (input) => ({
+      path: { account_id: input.account_id, script_name: input.script_name },
+    }),
+  );
+
+  /** `GET /accounts/{account_id}/workers/scripts/{script_name}/references` */
+  readonly getScriptReferences = method<
+    GetScriptReferencesInput,
+    GetScriptReferencesOutput,
+    Errors<"getScriptReferences">
+  >(
+    this,
+    "GET /accounts/{account_id}/workers/scripts/{script_name}/references",
+    errors.getScriptReferences,
+    (input) => ({
+      path: { account_id: input.account_id, script_name: input.script_name },
     }),
   );
 }

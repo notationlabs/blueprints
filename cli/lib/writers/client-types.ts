@@ -130,8 +130,9 @@ function hasDefaultInside(field: Field): boolean {
  * Whether a read can leave a field out. `nested` is true for a field inside
  * another field, where "left out" means left out of the outer field's value.
  *
- * The field's `default` says what the read returns when no caller has set the
- * field. Without a `default`:
+ * A field with `omittedWhen` can be left out, whatever its `default` says.
+ * Otherwise the field's `default` says what the read returns when no caller
+ * has set the field. Without a `default`:
  * - The read returns a field that the provider sets.
  * - The read returns an object field when a field inside it has a default
  *   value.
@@ -143,6 +144,7 @@ function hasDefaultInside(field: Field): boolean {
  *   and its `changeCall`s.
  */
 export function readMayOmit(field: Field, nested: boolean) {
+  if (field.omittedWhen !== undefined) return true;
   if (field.default) return field.default.omitted === true;
   if (field.role === "output") return false;
   if (hasDefaultInside(field)) return false;
@@ -153,6 +155,48 @@ export function readMayOmit(field: Field, nested: boolean) {
   ];
   const required = new Set(asArray(field.required).map((r) => r.call));
   return setters.length === 0 || !setters.every((c) => required.has(c));
+}
+
+// Whether the type of `field` takes `value`, a JSON value. A list or an
+// object is taken to fit, because its entries or members have their own types.
+function takes(field: Field, value: unknown, mode: Mode): boolean {
+  if (value === null) return false;
+  if (typeof value === "object") return true;
+  const type = field.type;
+  if (type === "json") return true;
+  const listed = (literal: string) =>
+    !hasValueType(field) || field.values!.includes(literal);
+  if (typeof value === "string") {
+    const isString =
+      type === "string" ||
+      type === "enum" ||
+      (type === "timestamp" && mode.timestamp === "string");
+    return isString && listed(value);
+  }
+  if (typeof value === "number") {
+    return (
+      NUMBERS.has(type) &&
+      (!hasValueType(field) || field.values!.some((v) => Number(v) === value))
+    );
+  }
+  return type === "boolean";
+}
+
+/**
+ * The type of `field` in the request of the call in `mode`, which is `type`.
+ * In the field's `unsetCall`, the value that `unsetRequest` sends is added
+ * when the type doesn't take it, such as `""` for an enum of `"1.0"` and
+ * `"2.0"`, or `null` for a timestamp.
+ */
+function withUnsetValue(type: string, field: Field, mode: Mode) {
+  if (mode.kind !== "request") return type;
+  if (!asArray(field.unsetCall).includes(mode.call)) return type;
+  const sent = field.unsetRequest?.value;
+  if (sent === undefined) return type;
+  const value: unknown = JSON.parse(sent);
+  return takes(field, value, mode)
+    ? type
+    : `${type} | ${JSON.stringify(value)}`;
 }
 
 function isOptional(field: Field, nested: boolean, mode: Mode) {
@@ -194,7 +238,11 @@ function objectType(
   });
   const members = shown.map((field) => {
     const optional = isOptional(field, prefix !== "", mode) ? "?" : "";
-    const type = typeOf(field.type, prefix + field.name, field, mode, values);
+    const type = withUnsetValue(
+      typeOf(field.type, prefix + field.name, field, mode, values),
+      field,
+      mode,
+    );
     return `${key(field.name)}${optional}: ${type};`;
   });
   return `{ ${members.join(" ")} }`;
@@ -469,7 +517,11 @@ function mappingType(
   );
   if (!found) throw new Error(`${mapping.path} maps an unknown field`);
   return {
-    type: typeOf(found.field.type, found.path, found.field, mode, values),
+    type: withUnsetValue(
+      typeOf(found.field.type, found.path, found.field, mode, values),
+      found.field,
+      mode,
+    ),
     field: found.field,
     nested: found.path.includes("."),
   };

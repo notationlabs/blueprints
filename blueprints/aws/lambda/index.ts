@@ -934,6 +934,14 @@ const errors = {
       code: "InvalidParameterValueException",
       status: 400,
       message:
+        "The provided execution role does not have permissions to call CreateNetworkInterface on EC2",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidParameterValueException",
+      status: 400,
+      message:
         "Lambda was unable to configure your environment variables because the environment variables you have provided exceeded the 4KB limit. Measured size: {size} bytes",
       callMayHaveApplied: false,
     },
@@ -2474,22 +2482,22 @@ export type CreateFunctionOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2502,13 +2510,13 @@ export type CreateFunctionOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -2518,7 +2526,7 @@ export type CreateFunctionOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2575,22 +2583,22 @@ export type GetFunctionOutput = {
     DeadLetterConfig?: { TargetArn?: string };
     Environment?: {
       Variables?: Record<string, string>;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     KMSKeyArn?: string;
     TracingConfig: { Mode: function_.FunctionTracingConfigMode };
     MasterArn?: string;
     RevisionId: string;
-    Layers: Array<{
-      Arn?: Array<string>;
+    Layers?: Array<{
+      Arn?: string;
       CodeSize: number;
-      SigningProfileVersionArn: string;
-      SigningJobArn: string;
+      SigningProfileVersionArn?: string;
+      SigningJobArn?: string;
     }>;
     State: function_.FunctionState;
     StateReason?: string;
     StateReasonCode?: function_.FunctionStateReasonCode;
-    LastUpdateStatus: function_.FunctionLastUpdateStatus;
+    LastUpdateStatus?: function_.FunctionLastUpdateStatus;
     LastUpdateStatusReason?: string;
     LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
     FileSystemConfigs?: Array<{
@@ -2603,13 +2611,13 @@ export type GetFunctionOutput = {
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
     PackageType: function_.FunctionPackageType;
-    ImageConfigResponse: {
+    ImageConfigResponse?: {
       ImageConfig?: {
         EntryPoint?: Array<string>;
         Command?: Array<string>;
         WorkingDirectory?: string;
       };
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
@@ -2619,7 +2627,7 @@ export type GetFunctionOutput = {
     };
     RuntimeVersionConfig: {
       RuntimeVersionArn: string;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     LoggingConfig: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2662,8 +2670,8 @@ export type GetFunctionOutput = {
     Error?: { ErrorCode: string; Message: string };
   };
   Tags?: Record<string, string>;
-  TagsError: { ErrorCode: string; Message: string };
-  Concurrency: { ReservedConcurrentExecutions: number };
+  TagsError?: { ErrorCode: string; Message: string };
+  Concurrency?: { ReservedConcurrentExecutions?: number };
 };
 
 /** The input of the method `getFunctionConfiguration`. */
@@ -2695,22 +2703,22 @@ export type GetFunctionConfigurationOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2723,13 +2731,13 @@ export type GetFunctionConfigurationOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -2739,7 +2747,7 @@ export type GetFunctionConfigurationOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2850,22 +2858,22 @@ export type UpdateFunctionConfigurationOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2878,13 +2886,13 @@ export type UpdateFunctionConfigurationOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -2894,7 +2902,7 @@ export type UpdateFunctionConfigurationOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -2964,22 +2972,22 @@ export type UpdateFunctionCodeOutput = {
   DeadLetterConfig?: { TargetArn?: string };
   Environment?: {
     Variables?: Record<string, string>;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   KMSKeyArn?: string;
   TracingConfig: { Mode: function_.FunctionTracingConfigMode };
   MasterArn?: string;
   RevisionId: string;
-  Layers: Array<{
-    Arn?: Array<string>;
+  Layers?: Array<{
+    Arn?: string;
     CodeSize: number;
-    SigningProfileVersionArn: string;
-    SigningJobArn: string;
+    SigningProfileVersionArn?: string;
+    SigningJobArn?: string;
   }>;
   State: function_.FunctionState;
   StateReason?: string;
   StateReasonCode?: function_.FunctionStateReasonCode;
-  LastUpdateStatus: function_.FunctionLastUpdateStatus;
+  LastUpdateStatus?: function_.FunctionLastUpdateStatus;
   LastUpdateStatusReason?: string;
   LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
   FileSystemConfigs?: Array<{
@@ -2992,13 +3000,13 @@ export type UpdateFunctionCodeOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
       WorkingDirectory?: string;
     };
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   Architectures: Array<function_.FunctionArchitectures>;
   EphemeralStorage: { Size: number };
@@ -3008,7 +3016,7 @@ export type UpdateFunctionCodeOutput = {
   };
   RuntimeVersionConfig: {
     RuntimeVersionArn: string;
-    Error: { ErrorCode: string; Message: string };
+    Error?: { ErrorCode: string; Message: string };
   };
   LoggingConfig: {
     LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -3076,22 +3084,22 @@ export type ListFunctionsOutput = {
     DeadLetterConfig?: { TargetArn?: string };
     Environment?: {
       Variables?: Record<string, string>;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     KMSKeyArn?: string;
     TracingConfig: { Mode: function_.FunctionTracingConfigMode };
     MasterArn?: string;
     RevisionId: string;
-    Layers: Array<{
-      Arn?: Array<string>;
+    Layers?: Array<{
+      Arn?: string;
       CodeSize: number;
-      SigningProfileVersionArn: string;
-      SigningJobArn: string;
+      SigningProfileVersionArn?: string;
+      SigningJobArn?: string;
     }>;
     State: function_.FunctionState;
     StateReason?: string;
     StateReasonCode?: function_.FunctionStateReasonCode;
-    LastUpdateStatus: function_.FunctionLastUpdateStatus;
+    LastUpdateStatus?: function_.FunctionLastUpdateStatus;
     LastUpdateStatusReason?: string;
     LastUpdateStatusReasonCode?: function_.FunctionLastUpdateStatusReasonCode;
     FileSystemConfigs?: Array<{
@@ -3104,13 +3112,13 @@ export type ListFunctionsOutput = {
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
     PackageType: function_.FunctionPackageType;
-    ImageConfigResponse: {
+    ImageConfigResponse?: {
       ImageConfig?: {
         EntryPoint?: Array<string>;
         Command?: Array<string>;
         WorkingDirectory?: string;
       };
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     Architectures: Array<function_.FunctionArchitectures>;
     EphemeralStorage: { Size: number };
@@ -3120,7 +3128,7 @@ export type ListFunctionsOutput = {
     };
     RuntimeVersionConfig: {
       RuntimeVersionArn: string;
-      Error: { ErrorCode: string; Message: string };
+      Error?: { ErrorCode: string; Message: string };
     };
     LoggingConfig: {
       LogFormat: function_.FunctionLoggingConfigLogFormat;
@@ -3255,7 +3263,7 @@ export type PutFunctionConcurrencyInput = {
 
 /** What the method `putFunctionConcurrency` returns. */
 export type PutFunctionConcurrencyOutput = {
-  ReservedConcurrentExecutions: number;
+  ReservedConcurrentExecutions?: number;
 };
 
 /** The input of the method `getFunctionConcurrency`. */
@@ -3263,7 +3271,7 @@ export type GetFunctionConcurrencyInput = { FunctionName: string };
 
 /** What the method `getFunctionConcurrency` returns. */
 export type GetFunctionConcurrencyOutput = {
-  ReservedConcurrentExecutions: number;
+  ReservedConcurrentExecutions?: number;
 };
 
 /** The input of the method `deleteFunctionConcurrency`. */

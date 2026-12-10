@@ -3,7 +3,9 @@ import {
   readBlueprints,
 } from "../files/blueprints.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
+import { errorsAreMatchable } from "./errors.ts";
 import {
+  conditionalFieldsAreNotRequired,
   readCallsMap,
   requiredCallsSend,
   uniqueByFieldsExist,
@@ -16,6 +18,7 @@ import {
   omittedWhenIsInReturns,
   pathParamsAreSent,
   requiredIsInSends,
+  templatesFit,
   unmappedMembersFit,
 } from "./functions.ts";
 import { afterNamesSteps, stepsAreOrdered } from "./operations.ts";
@@ -36,6 +39,7 @@ const CHECKS: Check[] = [
   uniqueNames,
   uniqueSteps,
   uniqueErrors,
+  errorsAreMatchable,
   referencesResolve,
   callsAreUsed,
   otherCallsStandApart,
@@ -44,6 +48,7 @@ const CHECKS: Check[] = [
   requiredCallsSend,
   uniqueByFieldsExist,
   readCallsMap,
+  conditionalFieldsAreNotRequired,
   afterNamesSteps,
   stepsAreOrdered,
   notePathsExist,
@@ -58,6 +63,7 @@ const CHECKS: Check[] = [
   requiredIsInSends,
   unmappedMembersFit,
   containerAgreesWithMembers,
+  templatesFit,
 ];
 
 /**

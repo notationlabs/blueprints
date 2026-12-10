@@ -34,7 +34,9 @@ export const uniqueSteps: Check = ({ blueprint }) =>
 // two entries with the same code and message must both have a status, and
 // differ in it, because `findErrorEntry` takes an entry without `status` to
 // match any status. This holds for entries without a code too, including two
-// that are the same apart from `calls`.
+// that are the same apart from `calls`, and two entries with only a status,
+// which `findErrorEntry` takes to match any code: of two such entries with the
+// same status on a call, only one can ever match.
 export const uniqueErrors: Check = ({ blueprint }) => {
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);
@@ -44,8 +46,14 @@ export const uniqueErrors: Check = ({ blueprint }) => {
     { entries: ErrorEntry[]; calls: string[] }
   >();
   for (const call of blueprint.calls) {
+    // Entries with only a status are grouped by it too, so that each status
+    // is reported on its own.
     const groups = Map.groupBy(callEntries(blueprint, call), (e) =>
-      JSON.stringify([e.code, e.message]),
+      JSON.stringify([
+        e.code,
+        e.message,
+        withoutCodeOrMessage(e) ? e.status : null,
+      ]),
     );
     for (const group of groups.values()) {
       const entries = group
@@ -70,14 +78,18 @@ export const uniqueErrors: Check = ({ blueprint }) => {
       ];
     }),
     ...[...duplicates.values()].map(({ entries, calls }) => {
-      const { code, message } = entries[0];
-      const error = [
-        "error",
-        code ?? "without a code",
-        message !== undefined && `with message ${JSON.stringify(message)}`,
-      ]
-        .filter(Boolean)
-        .join(" ");
+      const { code, message, status } = entries[0];
+      const error =
+        code === undefined && message === undefined
+          ? `error with status ${status} and neither a code nor a message`
+          : [
+              "error",
+              code ?? "without a code",
+              message !== undefined &&
+                `with message ${JSON.stringify(message)}`,
+            ]
+              .filter(Boolean)
+              .join(" ");
       const kinds = entries
         .map((e) =>
           e.status === undefined
@@ -96,3 +108,6 @@ export const uniqueErrors: Check = ({ blueprint }) => {
 const duplicate = (a: ErrorEntry, b: ErrorEntry) =>
   (a.code === undefined || a.code !== b.code || a.kind !== b.kind) &&
   (a.status === undefined || b.status === undefined || a.status === b.status);
+
+const withoutCodeOrMessage = (e: ErrorEntry) =>
+  e.code === undefined && e.message === undefined;

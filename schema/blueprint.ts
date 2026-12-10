@@ -216,7 +216,11 @@ const errorRef = z
 
 // The fields of an error besides its `kind` and `reason`.
 const errorFields = {
-  code: errorCode.optional(),
+  code: errorCode
+    .describe(
+      "Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.",
+    )
+    .optional(),
   message: errorMessage.optional(),
   status: z.int().describe("HTTP status code.").optional(),
   calls: someStrings
@@ -277,32 +281,52 @@ const error = z
       "An error the provider can return. One entry per code and kind.",
   });
 
+// A `requiredWhen` is a condition with the error of a request that leaves the
+// field out. The other conditions don't refuse a request, so they have no
+// error.
+const conditionShape = {
+  field: fieldPath.describe("Field this condition tests."),
+  is: strings
+    .describe("Matches when the field has one of these values.")
+    .optional(),
+  not: strings
+    .describe("Matches when the field has none of these values.")
+    .optional(),
+  set: z.literal(true).describe("Matches when the field is set.").optional(),
+  unset: z
+    .literal(true)
+    .describe("Matches when the field is unset.")
+    .optional(),
+  proof: proof.optional(),
+};
+
+const oneConditionKey = oneOfKeys(
+  "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
+  ["is", "not", "set", "unset"],
+);
+
 const condition = withRules(
-  z.strictObject({
-    field: fieldPath.describe("Field this condition tests."),
-    is: strings
-      .describe("Matches when the field has one of these values.")
-      .optional(),
-    not: strings
-      .describe("Matches when the field has none of these values.")
-      .optional(),
-    set: z.literal(true).describe("Matches when the field is set.").optional(),
-    unset: z
-      .literal(true)
-      .describe("Matches when the field is unset.")
-      .optional(),
-    proof: proof.optional(),
-  }),
+  z.strictObject(conditionShape),
   {
     id: "condition",
     description: "A condition on the value of another field.",
   },
-  [
-    oneOfKeys(
-      "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
-      ["is", "not", "set", "unset"],
-    ),
-  ],
+  [oneConditionKey],
+);
+
+const requiredCondition = withRules(
+  z.strictObject({
+    ...conditionShape,
+    error: errorRef
+      .describe("Error returned when the field is omitted.")
+      .optional(),
+  }),
+  {
+    id: "requiredCondition",
+    description:
+      "A condition on the value of another field under which the provider requires this field.",
+  },
+  [oneConditionKey],
 );
 
 const refusal = withRules(
@@ -339,7 +363,9 @@ const refusal = withRules(
 
 const scalarType =
   "string|integer|long|number|boolean|enum|timestamp|object|binary|json";
-const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>`;
+// A map's entries can be maps, such as an API Gateway integration's
+// `ResponseParameters`, which maps a status code to a map of mappings.
+const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>|map<string, map<string, (${scalarType})>>`;
 
 const field = withRules(
   z.strictObject({
@@ -351,12 +377,14 @@ const field = withRules(
     type: z
       .string()
       .regex(new RegExp(`^(${fieldType})$`))
-      .describe("The type of the field's value."),
+      .describe(
+        "The type of the field's value: a scalar type, such as `string`, a list or map of one, such as `list<string>` or `map<string, string>`, or a map of maps of one, such as `map<string, map<string, string>>`.",
+      ),
     get fields() {
       return z
         .array(field)
         .describe(
-          "Nested fields of an `object`, `list<object>`, or `map<string, object>`.",
+          "Nested fields of an `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`.",
         )
         .optional();
     },
@@ -417,7 +445,7 @@ const field = withRules(
         "Calls that reject requests missing this field, whether to write the field or identify the resource. Unlisted calls treat the field as optional.",
       )
       .optional(),
-    requiredWhen: condition
+    requiredWhen: requiredCondition
       .describe("Condition under which the provider requires this field.")
       .optional(),
     uniqueBy: nonEmpty(
@@ -540,6 +568,12 @@ const field = withRules(
         ),
       ],
     ).optional(),
+    omittedWhen: z
+      .string()
+      .describe(
+        "When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `default`, which says what reads return when no caller has set it.",
+      )
+      .optional(),
     unlisted: z
       .literal(true)
       .describe(
@@ -573,11 +607,14 @@ const field = withRules(
     },
     {
       description:
-        "`fields` is required when `type` is `object`, `list<object>`, or `map<string, object>`, and disallowed otherwise.",
+        "`fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.",
       if: {
         required: ["type"],
         properties: {
-          type: { pattern: "^(object|list<object>|map<string, object>)$" },
+          type: {
+            pattern:
+              "^(object|list<object>|map<string, object>|map<string, map<string, object>>)$",
+          },
         },
       },
       then: { required: ["fields"] },
@@ -770,6 +807,30 @@ const answerMapping = mapping.extend({ in: inAnswer.optional() }).meta({
   description: "A mapping between a call's response and a field.",
 });
 
+const template = z
+  .strictObject({
+    value: z
+      .string()
+      .describe(
+        "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.",
+      ),
+    resource: resourceId
+      .describe(
+        "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.",
+      )
+      .optional(),
+    function: z
+      .string()
+      .regex(/^[a-z][A-Za-z0-9]*$/)
+      .describe(
+        "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.",
+      ),
+  })
+  .meta({
+    id: "template",
+    description: "A form of a value that a call is sent, built from fields.",
+  });
+
 const unmapped = z
   .strictObject({
     path: z
@@ -802,6 +863,11 @@ const unmapped = z
       .optional(),
     in: inRequest.optional(),
     commaSeparated: commaSeparated.optional(),
+    template: nonEmpty(template)
+      .describe(
+        "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
+      )
+      .optional(),
   })
   .meta({
     id: "unmapped",

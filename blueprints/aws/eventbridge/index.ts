@@ -331,7 +331,6 @@ const errors = {
       message: "EventBus can't be deleted since it has rules.",
       callMayHaveApplied: false,
     },
-    { kind: "refused" },
     { kind: "retry", code: "ConcurrentModificationException" },
     { kind: "invalid input", code: "ValidationException", status: 400 },
     {
@@ -852,6 +851,21 @@ const errors = {
       status: 400,
       message:
         "Access to the resource {Arn} is denied. Reason: EventBus does not exist or its policy does not allow this operation.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message: "{service} is not a supported service for a target.",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "AccessDeniedException",
+      status: 400,
+      message:
+        "Access to the resource {Arn} is denied. Reason: Adding cross-region target is not permitted.",
       callMayHaveApplied: false,
     },
     {

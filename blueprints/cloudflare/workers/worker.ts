@@ -54,7 +54,7 @@ export type Worker = {
       propagation_policy?: WorkerObservabilityTracesPropagationPolicy;
     };
   };
-  tail_consumers?: Array<{ name?: string }>;
+  tail_consumers?: Array<{ name?: string; service?: string }>;
   tags?: Array<string>;
   previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };

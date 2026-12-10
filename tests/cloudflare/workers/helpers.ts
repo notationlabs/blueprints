@@ -2,18 +2,13 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { expect, vi } from "vitest";
 import { Workers } from "../../../blueprints/cloudflare/workers.ts";
-import {
-  call,
-  CloudflareError,
-} from "../../../blueprints/cloudflare/transport.ts";
+import { CloudflareError } from "../../../blueprints/cloudflare/transport.ts";
 import { accountId, failure } from "../helpers.ts";
 
 export { accountId, failure, settle } from "../helpers.ts";
 export { expectError } from "../../helpers.ts";
 
 export const workers = new Workers();
-
-const NAMESPACES = "/accounts/{account_id}/workers/durable_objects/namespaces";
 
 export const COMPATIBILITY_DATE = "2025-08-06";
 
@@ -187,21 +182,18 @@ export interface Namespace {
 
 /**
  * The Durable Object namespaces that the Workers host, by
- * `<worker>:<class>`. No blueprint has the namespace list, so it is called
- * with `call`.
+ * `<worker>:<class>`.
  */
 export async function namespaces(
   ...scripts: string[]
 ): Promise<Record<string, Namespace>> {
   const found: Namespace[] = [];
   for (let page = 1; ; page++) {
-    const { result } = await call<{ result: Namespace[] }>(
-      `GET ${NAMESPACES}`,
-      {
-        path: { account_id: accountId },
-        query: { page, per_page: 1000 },
-      },
-    );
+    const { result } = await workers.listDurableObjectNamespaces({
+      account_id: accountId,
+      page,
+      per_page: 1000,
+    });
     found.push(...result.filter((n) => scripts.includes(n.script)));
     if (result.length === 0) break;
   }

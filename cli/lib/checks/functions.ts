@@ -9,6 +9,7 @@ import {
 } from "../queries/calls.ts";
 import { nestedFields } from "../queries/fields.ts";
 import { isInside } from "../queries/paths.ts";
+import { formsOf, templateProblems } from "../queries/templates.ts";
 import type { Check, Subject } from "./subject.ts";
 
 type Listing = { subject: Subject; call: Call };
@@ -146,3 +147,30 @@ export const callNamesFit: Check = ({ blueprint }) =>
       (problem) => `call ${call.name} ${problem}`,
     ),
   );
+
+// A template on a name in a call's sends builds the name's value from fields
+// of a blueprint of the service, as `templateProblems` says. Each function of
+// a service builds one form, which the client generator also refuses.
+export const templatesFit: Check = (subject, all) => {
+  const service = all
+    .filter(
+      (s) => serviceIdOf(s.blueprint.id) === serviceIdOf(subject.blueprint.id),
+    )
+    .map((s) => s.blueprint);
+  const problems = subject.blueprint.calls.flatMap((call) =>
+    templateProblems(subject.blueprint, call, service).map(
+      (problem) => `call ${call.name} ${problem}`,
+    ),
+  );
+  const forms = formsOf(service);
+  for (const form of forms.filter((f) => f.owner === subject.blueprint)) {
+    const first = forms.find((f) => f.function === form.function)!;
+    if (first === form) continue;
+    if (first.value !== form.value || first.of !== form.of) {
+      problems.push(
+        `call ${form.call.name} sends ${form.path} with the template ${form.function}, which differs from the one that ${first.call.name} sends in ${first.owner.id}. A function builds one form.`,
+      );
+    }
+  }
+  return problems;
+};

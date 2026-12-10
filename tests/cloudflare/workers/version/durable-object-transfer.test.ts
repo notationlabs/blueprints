@@ -17,10 +17,13 @@ import {
   live,
   modules,
   namespaces,
+  okCode,
   settledNamespaces,
   removeWorkers,
   workerName,
+  workers,
 } from "../helpers.ts";
+import { deployments, eventually } from "./core-helpers.ts";
 
 afterAll(removeWorkers);
 
@@ -157,6 +160,41 @@ test("the source can commit with a version made from its last version's modules,
     expect(f[`${target}:X`]).toBeDefined(),
   );
   expect(moved[`${target}:X`]!.id).toBe(before.id);
+});
+
+test("the legacy settings PATCH makes a version from the latest one and deploys it", async () => {
+  const name = workerName("settings-version");
+  await createWorker(name);
+  const first = await createVersion(name, modules(okCode));
+  await workers.editScriptSettings({
+    account_id: accountId,
+    script_name: name,
+    settings: { compatibility_flags: ["nodejs_compat"] },
+  });
+  const made = await eventually(async () => {
+    const newest = await latestVersion(name);
+    expect(newest.id).not.toBe(first.id);
+    return newest;
+  });
+  expect(made.annotations).toEqual({ "workers/triggered_by": "upload" });
+  expect(made.compatibility_flags).toEqual(["nodejs_compat"]);
+  // The new version keeps the latest one's code.
+  const withModules = await getVersion(name, made.id, { withModules: true });
+  expect(withModules.main_module).toBe("index.mjs");
+  expect(withModules.modules).toEqual(modules(okCode).modules);
+
+  const [deployment] = await eventually(async () => {
+    const found = await deployments(name);
+    expect(found).toHaveLength(2);
+    return found;
+  });
+  expect(deployment).toMatchObject({
+    versions: [{ version_id: made.id, percentage: 100 }],
+    annotations: {
+      "workers/message": "Automatic deployment on upload.",
+      "workers/triggered_by": "upload",
+    },
+  });
 });
 
 test("the source can commit with the legacy settings PATCH, which repoints its binding to the target", async () => {

@@ -50,6 +50,37 @@ test("a read can leave out a field whose default is omitted, and returns a field
   ).toBe(false);
 });
 
+test("a read can leave out a field with omittedWhen, whatever its default says", () => {
+  const omittedWhen = "The thing is being created.";
+  expect(
+    readMayOmit(
+      field("a", {
+        role: "output",
+        readCall: GET,
+        omittedWhen,
+        default: { value: "Ready" },
+      }),
+      false,
+    ),
+  ).toBe(true);
+  expect(
+    readMayOmit(
+      field("a", set({ required: requiredBy(CREATE, UPDATE), omittedWhen })),
+      true,
+    ),
+  ).toBe(true);
+  expect(
+    readMayOmit(
+      field("a", {
+        ...set({ omittedWhen }),
+        type: "object",
+        fields: [field("on", { role: "output", default: { value: "false" } })],
+      }),
+      false,
+    ),
+  ).toBe(true);
+});
+
 test("a read returns a field that the provider sets", () => {
   expect(
     readMayOmit(field("a", { role: "output", readCall: GET }), false),
@@ -222,6 +253,36 @@ test("an object on a response path is optional when the read can leave out the f
   ).toBe(
     "{ result: { enabled: boolean; source?: { provider: string }; destination: { provider: string } } }",
   );
+});
+
+test("a field with omittedWhen is optional in a response, and so is an object on a response path that holds it", () => {
+  const status = field("status", {
+    type: "enum",
+    values: ["Ready", "Failed"],
+    role: "output",
+    readCall: GET,
+    omittedWhen: "The thing is being created.",
+    default: { value: "Ready" },
+  });
+  const config = field("config", {
+    ...set({ required: requiredBy(CREATE, UPDATE) }),
+    type: "object",
+    fields: [
+      field("mode", {
+        ...set({ required: requiredBy(CREATE, UPDATE) }),
+        omittedWhen: "The thing is being created.",
+      }),
+    ],
+  });
+  expect(
+    response(
+      [status, config],
+      [
+        { path: "result.status", field: "status" },
+        { path: "result.config.mode", field: "config.mode" },
+      ],
+    ),
+  ).toBe("{ result: { status?: ThingStatus; config: { mode?: string } } }");
 });
 
 test("an object on a response path that holds no field, or that stands for a top-level field, is required", () => {

@@ -397,13 +397,13 @@
         },
         "type": {
           "type": "string",
-          "pattern": "^(string|integer|long|number|boolean|enum|timestamp|object|binary|json|list<(string|integer|long|number|boolean|enum|timestamp|object|binary|json)>|map<string, (string|integer|long|number|boolean|enum|timestamp|object|binary|json)>)$",
-          "description": "The type of the field's value."
+          "pattern": "^(string|integer|long|number|boolean|enum|timestamp|object|binary|json|list<(string|integer|long|number|boolean|enum|timestamp|object|binary|json)>|map<string, (string|integer|long|number|boolean|enum|timestamp|object|binary|json)>|map<string, map<string, (string|integer|long|number|boolean|enum|timestamp|object|binary|json)>>)$",
+          "description": "The type of the field's value: a scalar type, such as `string`, a list or map of one, such as `list<string>` or `map<string, string>`, or a map of maps of one, such as `map<string, map<string, string>>`."
         },
         "fields": {
           "type": "array",
           "items": { "$ref": "#/$defs/field" },
-          "description": "Nested fields of an `object`, `list<object>`, or `map<string, object>`."
+          "description": "Nested fields of an `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`."
         },
         "values": {
           "minItems": 1,
@@ -511,7 +511,7 @@
         },
         "requiredWhen": {
           "description": "Condition under which the provider requires this field.",
-          "$ref": "#/$defs/condition"
+          "$ref": "#/$defs/requiredCondition"
         },
         "uniqueBy": {
           "minItems": 1,
@@ -670,6 +670,10 @@
             }
           ]
         },
+        "omittedWhen": {
+          "type": "string",
+          "description": "When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `default`, which says what reads return when no caller has set it."
+        },
         "unlisted": {
           "type": "boolean",
           "const": true,
@@ -704,12 +708,12 @@
           }
         },
         {
-          "description": "`fields` is required when `type` is `object`, `list<object>`, or `map<string, object>`, and disallowed otherwise.",
+          "description": "`fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.",
           "if": {
             "required": ["type"],
             "properties": {
               "type": {
-                "pattern": "^(object|list<object>|map<string, object>)$"
+                "pattern": "^(object|list<object>|map<string, object>|map<string, map<string, object>>)$"
               }
             }
           },
@@ -728,6 +732,54 @@
             "properties": { "type": { "const": "string" } }
           },
           "then": { "not": { "required": ["values"] } }
+        }
+      ]
+    },
+    "requiredCondition": {
+      "type": "object",
+      "properties": {
+        "field": {
+          "description": "Field this condition tests.",
+          "$ref": "#/$defs/fieldPath"
+        },
+        "is": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Matches when the field has one of these values."
+        },
+        "not": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Matches when the field has none of these values."
+        },
+        "set": {
+          "type": "boolean",
+          "const": true,
+          "description": "Matches when the field is set."
+        },
+        "unset": {
+          "type": "boolean",
+          "const": true,
+          "description": "Matches when the field is unset."
+        },
+        "proof": { "$ref": "#/$defs/proof" },
+        "error": {
+          "description": "Error returned when the field is omitted.",
+          "$ref": "#/$defs/errorRef"
+        }
+      },
+      "required": ["field"],
+      "additionalProperties": false,
+      "description": "A condition on the value of another field under which the provider requires this field.",
+      "allOf": [
+        {
+          "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
+          "oneOf": [
+            { "required": ["is"] },
+            { "required": ["not"] },
+            { "required": ["set"] },
+            { "required": ["unset"] }
+          ]
         }
       ]
     },
@@ -1024,11 +1076,39 @@
           "type": "boolean",
           "const": true,
           "description": "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`."
+        },
+        "template": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/template" },
+          "description": "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`."
         }
       },
       "required": ["path", "type"],
       "additionalProperties": false,
       "description": "A property in a call's request or response that doesn't map to a field."
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account."
+        },
+        "resource": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
+          "description": "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call."
+        },
+        "function": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "description": "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service."
+        }
+      },
+      "required": ["value", "function"],
+      "additionalProperties": false,
+      "description": "A form of a value that a call is sent, built from fields."
     },
     "answerMapping": {
       "type": "object",
@@ -1100,6 +1180,12 @@
           "type": "boolean",
           "const": true,
           "description": "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`."
+        },
+        "template": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/template" },
+          "description": "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`."
         },
         "sensitive": {
           "type": "boolean",
@@ -1294,7 +1380,7 @@
             },
             "code": {
               "type": "string",
-              "description": "Provider error code. Omit when unknown."
+              "description": "Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes."
             },
             "message": {
               "type": "string",
@@ -1384,7 +1470,7 @@
             },
             "code": {
               "type": "string",
-              "description": "Provider error code. Omit when unknown."
+              "description": "Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes."
             },
             "message": {
               "type": "string",

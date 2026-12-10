@@ -52,3 +52,24 @@ export const readCallsMap: Check = ({ blueprint, fields }) =>
       ];
     }),
   );
+
+// The client generator requires a field on each call that its `required`
+// names and ignores its conditions, so a nested field with both is required in
+// every entry of its container. A nested field that the provider requires only
+// under a condition says so with `requiredWhen` alone. A top-level field can
+// have both, because its `required` can name a call that sets only that field,
+// such as PutRetentionPolicy for a log group's retentionInDays, while its
+// condition limits the values that the other calls accept.
+export const conditionalFieldsAreNotRequired: Check = ({ fields }) =>
+  fields
+    .filter(({ path }) => path.includes("."))
+    .flatMap(({ path, field }) => {
+      if (asArray(field.required).length === 0) return [];
+      const conditions = (["requiredWhen", "acceptedWhen"] as const).filter(
+        (key) => field[key] !== undefined,
+      );
+      if (conditions.length === 0) return [];
+      return [
+        `nested field ${path} has required and ${conditions.join(" and ")}, so the client requires it on each call that required names. Give a nested field that the provider requires only under a condition requiredWhen and no required.`,
+      ];
+    });

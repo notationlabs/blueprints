@@ -5,6 +5,8 @@ import {
   AwsError,
   AwsNetworkError,
   type CreateApiInput,
+  apiArn as buildApiArn,
+  stageArn as buildStageArn,
 } from "../../../blueprints/aws/apigatewayv2/index.ts";
 import { guardedClient, guardedSdk } from "./guard.ts";
 
@@ -20,13 +22,18 @@ export function name(label: string): string {
   return `bp-${label}-${randomBytes(4).toString("hex")}`;
 }
 
-/** The ARN of an API, which TagResource, UntagResource and GetTags take. */
-export const apiArn = (ApiId: string) =>
-  `arn:aws:apigateway:${region}::/apis/${ApiId}`;
+/**
+ * The ARN of an API, which TagResource, UntagResource and GetTags take, as
+ * the client's `apiArn` builds it.
+ */
+export const apiArn = (ApiId: string) => buildApiArn({ region, ApiId });
 
-/** The ARN of a stage, which TagResource, UntagResource and GetTags take. */
+/**
+ * The ARN of a stage, which TagResource, UntagResource and GetTags take, as
+ * the client's `stageArn` builds it.
+ */
 export const stageArn = (ApiId: string, StageName: string) =>
-  `${apiArn(ApiId)}/stages/${StageName}`;
+  buildStageArn({ region, ApiId, StageName });
 
 /**
  * The URI of a Lambda function's invocation, which a Lambda authorizer and a
