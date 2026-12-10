@@ -126,3 +126,23 @@ test("a request_ip range with a prefix shorter than 8 bits, such as 0.0.0.0/0 or
     });
   }
 });
+
+test("a token whose request_ip has an empty in, an empty not_in, or both, is accepted from the caller's address, as a token without a condition is", async () => {
+  const control = await makeToken("ctl");
+  const empty = [
+    await makeToken("in0", { condition: { request_ip: { in: [] } } }),
+    await makeToken("notin0", { condition: { request_ip: { not_in: [] } } }),
+    await makeToken("both0", {
+      condition: { request_ip: { in: [], not_in: [] } },
+    }),
+  ];
+  // Every new value is refused for some seconds, so each value is waited on
+  // until it is accepted, and checked again 10 s later.
+  for (const token of [control, ...empty]) {
+    await pollUntil(async () => (await kvListStatus(token.value)) === 200);
+  }
+  await sleep(10_000);
+  for (const token of [control, ...empty]) {
+    expect(await kvListStatus(token.value)).toBe(200);
+  }
+});

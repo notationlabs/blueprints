@@ -913,6 +913,12 @@ const answerUnmapped = unmapped
       .literal(true)
       .describe("The value is a secret. Only used on calls in `otherCalls`.")
       .optional(),
+    nullWhen: z
+      .string()
+      .describe(
+        "When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.",
+      )
+      .optional(),
   })
   .meta({
     id: "answerUnmapped",

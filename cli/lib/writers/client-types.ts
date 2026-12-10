@@ -309,7 +309,8 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
 // default to optional if all of their members are optional, while response
 // objects default to required. `implicit` marks a container created from a
 // nested member path before its explicit container entry has been merged in.
-type Node =
+// `nullable` adds `| null` to the node's type.
+type Node = (
   | { kind: "leaf"; type: string; optional: boolean }
   | {
       kind: "object";
@@ -318,12 +319,18 @@ type Node =
       implicit?: boolean;
     }
   | { kind: "list"; entry: Node; optional?: boolean; implicit?: boolean }
-  | { kind: "map"; entry: Node; optional?: boolean; implicit?: boolean };
+  | { kind: "map"; entry: Node; optional?: boolean; implicit?: boolean }
+) & { nullable?: boolean };
 
 // Path container step corresponding to `[]` ("list") or `{}` ("map").
 type Step = "list" | "map";
 
 function render(node: Node, mode: Mode): string {
+  const type = renderType(node, mode);
+  return node.nullable ? `${type} | null` : type;
+}
+
+function renderType(node: Node, mode: Mode): string {
   if (node.kind === "leaf") return node.type;
   if (node.kind === "list") return `Array<${render(node.entry, mode)}>`;
   if (node.kind === "map") return `Record<string, ${render(node.entry, mode)}>`;
@@ -399,6 +406,7 @@ function insert(
           ? [placed, made]
           : [made, placed];
         fromMember.optional = container.optional;
+        fromMember.nullable = container.nullable;
         fromMember.implicit = false;
         node.members.set(name, fromMember);
         return;
@@ -843,7 +851,8 @@ export function conditionalMembers(blueprint: Blueprint, call: Call) {
 /**
  * The type of a call's response, from its `returns`. A member that maps a
  * field is optional when the read can leave it out, as `readMayOmit` says. A
- * member that maps no field is optional when it has `omittedWhen`.
+ * member that maps no field is optional when it has `omittedWhen`, and can be
+ * `null` when it has `nullWhen`.
  *
  * With `keep`, the type has only those top-level members of the response, or
  * is the type of the member itself when `keep` names one. A member that the
@@ -868,7 +877,9 @@ export function responseOf(
       : "omittedWhen" in ret && ret.omittedWhen !== undefined;
     const outer =
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
-    insert(root, ret.path, nodeOf(ret, call.returns, type, optional), outer);
+    const node = nodeOf(ret, call.returns, type, optional);
+    if ("nullWhen" in ret && ret.nullWhen !== undefined) node.nullable = true;
+    insert(root, ret.path, node, outer);
   }
   if (!keep) return render(root, mode);
   const kept = keep.map((name): [string, Node] => [
