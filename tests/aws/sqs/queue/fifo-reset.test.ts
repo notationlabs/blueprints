@@ -40,7 +40,10 @@ test("from high throughput, SetQueueAttributes accepts DeduplicationScope queue 
   const together = await createHighThroughput("reset-both");
   await sqs.setQueueAttributes({
     QueueUrl: together,
-    Attributes: { DeduplicationScope: "queue", FifoThroughputLimit: "perQueue" },
+    Attributes: {
+      DeduplicationScope: "queue",
+      FifoThroughputLimit: "perQueue",
+    },
   });
   expect(await settings(together)).toEqual({
     DeduplicationScope: "queue",
