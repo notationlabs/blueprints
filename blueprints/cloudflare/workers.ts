@@ -913,7 +913,7 @@ export type CreateVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1174,7 +1174,7 @@ export type PatchLatestVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1316,7 +1316,7 @@ export type GetVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1458,7 +1458,7 @@ export type GetLatestVersionOutput = {
   compatibility_date?: string;
   compatibility_flags?: Array<string>;
   main_module?: string;
-  modules: Array<{
+  modules?: Array<{
     content_base64?: string;
     content_type?: string;
     name?: string;
@@ -1888,7 +1888,7 @@ export type CreateWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, {}>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -1990,7 +1990,7 @@ export type GetWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, { type?: string }>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -2154,7 +2154,7 @@ export type ReplaceWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, {}>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -2318,7 +2318,7 @@ export type EditWorkerOutput = {
   };
   tail_consumers: Array<{ name: string; service: string }>;
   tags: Array<string>;
-  previews_base_config: {
+  previews_base_config?: {
     cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
     env?: Record<string, {}>;
     limits?: { cpu_ms?: number; subrequests?: number };
@@ -2437,7 +2437,7 @@ export type ListWorkersOutput = {
     };
     tail_consumers: Array<{ name: string; service: string }>;
     tags: Array<string>;
-    previews_base_config: {
+    previews_base_config?: {
       cache_options?: { cross_version_cache?: boolean; enabled?: boolean };
       env?: Record<string, { type?: string }>;
       limits?: { cpu_ms?: number; subrequests?: number };
