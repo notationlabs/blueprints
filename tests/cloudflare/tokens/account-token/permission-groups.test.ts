@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import type { ListPermissionGroupsOutput } from "../../../../blueprints/cloudflare/tokens.ts";
 import {
   call,
@@ -7,7 +7,17 @@ import {
   CloudflarePermissionError,
 } from "../../../../blueprints/cloudflare/transport.ts";
 import { expectError } from "../../../helpers.ts";
-import { accountId, errorsOf, failure, tokens } from "./helpers.ts";
+import {
+  accountId,
+  accountResource,
+  deleteTokens,
+  errorsOf,
+  failure,
+  makeToken,
+  tokens,
+} from "./helpers.ts";
+
+afterAll(deleteTokens);
 
 const list = "GET /accounts/{account_id}/tokens/permission_groups";
 
@@ -228,3 +238,44 @@ test("an account id that isn't an id gets no route: 404, code 7003", async () =>
       "Could not route to /client/v4/accounts/not-an-account/tokens/permission_groups, perhaps your object identifier is invalid?",
   });
 });
+
+test("a create can grant every group with is_selectable true, and is refused with 400 and code 1001 for each group with is_selectable false", async () => {
+  // Creates a token with one policy that allows `ids` on the account, and
+  // deletes it at once.
+  const grant = async (ids: string[]) => {
+    const token = await makeToken("grant", {
+      policies: [
+        {
+          effect: "allow",
+          resources: { [accountResource]: "*" },
+          permission_groups: ids.map((id) => ({ id })),
+        },
+      ],
+    });
+    await tokens.deleteAccountToken({
+      account_id: accountId,
+      token_id: token.id,
+    });
+    return token;
+  };
+
+  const unselectable = every.filter((g) => !g.is_selectable);
+  expect(unselectable.length).toBeGreaterThan(0);
+  for (const group of unselectable) {
+    const error = await failure(grant([group.id]));
+    expect(error.status, group.name).toBe(400);
+    expect(errorsOf(error.body), group.name).toEqual([
+      { code: 1001, message: expect.any(String) },
+    ]);
+  }
+
+  // The selectable groups, 50 to a token.
+  const selectable = every.filter((g) => g.is_selectable).map((g) => g.id);
+  for (let i = 0; i < selectable.length; i += 50) {
+    const ids = selectable.slice(i, i + 50);
+    const token = await grant(ids);
+    expect(
+      token.policies[0]!.permission_groups.map((g) => g.id).sort(),
+    ).toEqual(ids.sort());
+  }
+}, 300_000);
