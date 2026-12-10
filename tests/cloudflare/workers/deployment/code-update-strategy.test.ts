@@ -76,3 +76,12 @@ test("a max_delay with the mode immediate is refused, and makes no deployment", 
     '"code_update_strategy.max_delay" cannot be set when mode is "immediate"',
   );
 });
+
+test("a code_update_strategy without mode is refused, with max_delay or without, and makes no deployment", async () => {
+  for (const strategy of [{}, { max_delay: 5 }]) {
+    await refused(
+      strategy,
+      'the value "" is invalid for field "code_update_strategy.mode"',
+    );
+  }
+});

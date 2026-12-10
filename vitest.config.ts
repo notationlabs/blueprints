@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Tests named *.slow.test.ts take hours. They run only when SLOW_TESTS is set,
-// and then only they run.
+// Tests named *.slow.test.ts take hours, or fail in runs that don't show a
+// rare behaviour. They run only when SLOW_TESTS is set, and then only they run.
 const SLOW_TESTS = "tests/**/*.slow.test.ts";
 const slow = !!process.env.SLOW_TESTS;
 

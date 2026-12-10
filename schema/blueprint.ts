@@ -100,6 +100,34 @@ const calls = z.union([z.string(), someStrings]).meta({
   description: "API calls capable of performing an operation.",
 });
 
+const callRef = z
+  .union([
+    z.string().describe("Name of a call in `calls`."),
+    z
+      .strictObject({
+        blueprint: resourceId.describe(
+          "The `id` of another blueprint of the same service, which lists the call.",
+        ),
+        call: z
+          .string()
+          .describe("Name of a call in that blueprint's `calls`."),
+      })
+      .describe(
+        "A call that another blueprint of the service lists, made on this resource.",
+      ),
+  ])
+  .meta({
+    id: "callRef",
+    description:
+      "A call, by its name in `calls`, or by `blueprint` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `resource` is this blueprint, such as the ARN of this resource that the service's tagging calls take.",
+  });
+
+const callRefs = z.union([callRef, nonEmpty(callRef)]).meta({
+  id: "callRefs",
+  description:
+    "API calls capable of performing an operation, which may include calls that another blueprint of the service lists.",
+});
+
 const note = withRules(
   z.strictObject({
     behaviour: z.string().describe("What the provider does."),
@@ -305,11 +333,15 @@ const oneConditionKey = oneOfKeys(
   ["is", "not", "set", "unset"],
 );
 
+// What every condition tests, whichever key it sets.
+const afterTheCall =
+  "It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.";
+
 const condition = withRules(
   z.strictObject(conditionShape),
   {
     id: "condition",
-    description: "A condition on the value of another field.",
+    description: `A condition on the value of another field. ${afterTheCall}`,
   },
   [oneConditionKey],
 );
@@ -323,8 +355,7 @@ const requiredCondition = withRules(
   }),
   {
     id: "requiredCondition",
-    description:
-      "A condition on the value of another field under which the provider requires this field.",
+    description: `A condition on the value of another field under which the provider requires this field. ${afterTheCall}`,
   },
   [oneConditionKey],
 );
@@ -337,9 +368,9 @@ const refusal = withRules(
         "Condition on another field under which these values are rejected.",
       )
       .optional(),
-    calls: someStrings
+    calls: nonEmpty(callRef)
       .describe(
-        "Calls that reject these values. Omit if every call that sets the field rejects them.",
+        "Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.",
       )
       .optional(),
     error: errorRef.describe("Error returned by the provider."),
@@ -389,6 +420,17 @@ const field = withRules(
         .optional();
     },
     values: someStrings.describe("Allowed values for the field.").optional(),
+    readOnlyValues: z
+      .strictObject({
+        values: someStrings.describe(
+          "Values in the field's `values` that requests can't send.",
+        ),
+        proof: proof.optional(),
+      })
+      .describe(
+        "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.",
+      )
+      .optional(),
     constraint: z
       .string()
       .describe(
@@ -474,7 +516,7 @@ const field = withRules(
       .describe("Call that sets this field when creating the resource.")
       .optional(),
     changeCall: z
-      .union([calls, z.null().describe("The field can't be changed.")])
+      .union([callRefs, z.null().describe("The field can't be changed.")])
       .describe(
         "Call that updates this field, or `null` if the field is immutable.",
       )
@@ -536,7 +578,13 @@ const field = withRules(
         ),
       ],
     ).optional(),
-    readCall: calls
+    unsetReplaces: z
+      .strictObject({ proof: proof.optional() })
+      .describe(
+        "Once set, the field can't be unset: no call removes its value, so removing it needs the resource to be replaced. A field with an `unsetCall` has no `unsetReplaces`.",
+      )
+      .optional(),
+    readCall: callRefs
       .describe(
         "Call that returns this field. Omit if the provider never returns the field.",
       )
@@ -607,6 +655,11 @@ const field = withRules(
     },
     {
       description:
+        "`unsetReplaces` says that no call removes the field's value, so a field with it has no `unsetCall`.",
+      not: { required: ["unsetReplaces", "unsetCall"] },
+    },
+    {
+      description:
         "`fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.",
       if: {
         required: ["type"],
@@ -666,16 +719,25 @@ const step = z
       .strictObject({
         call: z.string().describe("Read call to poll."),
         field: fieldPath.describe("Field checked in each poll response."),
-        until: strings.describe(
-          "Field values that indicate the step succeeded.",
-        ),
+        until: z
+          .union([
+            strings,
+            z.strictObject({
+              absent: z
+                .literal(true)
+                .describe("The poll response leaves the field out."),
+            }),
+          ])
+          .describe(
+            "Field values that indicate the step succeeded, or `{ absent: true }` when the step succeeded once the poll response leaves the field out.",
+          ),
         fails: strings
           .describe("Field values that indicate the operation failed.")
           .optional(),
         proof: proof.optional(),
       })
       .describe(
-        "Read call to poll after this step until a field reaches a target value.",
+        "Read call to poll after this step until a field reaches a target value or is absent.",
       )
       .optional(),
   })
@@ -881,6 +943,12 @@ const answerUnmapped = unmapped
     sensitive: z
       .literal(true)
       .describe("The value is a secret. Only used on calls in `otherCalls`.")
+      .optional(),
+    nullWhen: z
+      .string()
+      .describe(
+        "When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.",
+      )
       .optional(),
   })
   .meta({

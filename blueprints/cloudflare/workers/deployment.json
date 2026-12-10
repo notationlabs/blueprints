@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers/deployment",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "provider": "Cloudflare",
   "service": "Workers",
   "name": "Deployment",
@@ -119,6 +119,26 @@
                   {
                     "path": "tests/cloudflare/workers/deployment/version-references.test.ts",
                     "name": "on a Worker without deployments, an unknown version id gets a 500, and no deployment is made",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            }
+          ],
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+              "error": {
+                "code": "10210",
+                "kind": "invalid input",
+                "message": "Invalid deployment: {details} - check the request details and try again."
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+                    "name": "a version without a version_id is refused as if its version_id were empty",
                     "verifiedAt": "2026-12-10"
                   }
                 ]
@@ -405,7 +425,26 @@
           "role": "input",
           "createCall": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
           "changeCall": null,
-          "notes": []
+          "notes": [],
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/workers/scripts/{script_name}/deployments",
+              "error": {
+                "code": "10210",
+                "kind": "invalid input",
+                "message": "Invalid deployment: {details} - check the request details and try again."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/deployment/code-update-strategy.test.ts",
+                    "name": "a code_update_strategy without mode is refused, with max_delay or without, and makes no deployment",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "max_delay",
@@ -626,6 +665,11 @@
             "path": "tests/cloudflare/workers/deployment/create-and-read.test.ts",
             "name": "a Worker made with the Workers API has no deployments",
             "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/workers/deployment/splits.test.ts",
+            "name": "listDeployments returns each version's version_id",
+            "verifiedAt": "2026-12-10"
           }
         ]
       },
@@ -799,6 +843,18 @@
           "behaviour": "A deployment can't cross a Durable Object lifecycle change made with `exports`, or a deletion of a resource that the version binds.",
           "proof": {
             "source": "https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/"
+          }
+        },
+        {
+          "behaviour": "Right after a version is created with `deploy=true`, `GET .../deployments` can answer for a few seconds without the deployment of the version, listing only the previous deployments. It happens in the same episodes as the refusals of `GET .../versions/{version_id}` after a create. The cited test passed on 2026-12-10 in soaks at 17:03–17:09 and 17:22–17:28 UTC, each of 40 new Workers and 60 deploys to Workers older than 30 seconds. Tests of other Workers on the account ran during the soak at 17:03–17:09 UTC. In each, 2 and 3 of the deploys to the older Workers were missing, all in a single round at 17:06:49 and 17:26:42 UTC, for up to 2.1 seconds, and the new Workers' deployments were listed at once.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "listDeployments can answer without the deployment of a version made with deploy=true",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
           }
         }
       ],

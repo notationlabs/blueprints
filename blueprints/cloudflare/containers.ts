@@ -85,12 +85,22 @@ const errors = {
   deleteApplication: [{ kind: "not found", code: "1609", status: 404 }],
   createApplicationRollout: [
     {
+      kind: "not found",
+      code: "1000",
+      status: 404,
+      message:
+        '{"success":false,"result":null,"messages":[],"errors":[{"code":1000,"message":"{\\"error\\":\\"application does not exist\\"}"}]}',
+    },
+    {
       kind: "invalid input",
       code: "1602",
       status: 400,
       message: '{"error":"VALIDATE_INPUT","details":{details}}',
       callMayHaveApplied: false,
     },
+    { kind: "not found", code: "1000", status: 404 },
+  ],
+  getApplicationRollout: [
     {
       kind: "not found",
       code: "1000",
@@ -98,6 +108,7 @@ const errors = {
       message:
         '{"success":false,"result":null,"messages":[],"errors":[{"code":1000,"message":"{\\"error\\":\\"application does not exist\\"}"}]}',
     },
+    { kind: "not found", code: "1000", status: 404 },
   ],
   createImageRegistry: [
     {
@@ -282,7 +293,7 @@ export type ListApplicationsOutput = {
       observability?: { logs?: { enabled?: boolean } };
     };
     version: number;
-    active_rollout_id: string;
+    active_rollout_id?: string;
     created_at: string;
     updated_at: string;
     account_id?: string;
@@ -334,7 +345,7 @@ export type GetApplicationOutput = {
     observability?: { logs?: { enabled?: boolean } };
   };
   version: number;
-  active_rollout_id: string;
+  active_rollout_id?: string;
   created_at: string;
   updated_at: string;
   account_id?: string;
@@ -445,11 +456,57 @@ export type CreateApplicationRolloutOutput = {
   last_updated_at: string;
 };
 
+/** The input of the method `getApplicationRollout`. */
+export type GetApplicationRolloutInput = {
+  account_id: string;
+  application_id: string;
+  rollout_id: string;
+};
+
+/** What the method `getApplicationRollout` returns. */
+export type GetApplicationRolloutOutput = {
+  id: string;
+  status: "pending" | "progressing" | "completed" | "reverted" | "replaced";
+  kind: "full_auto" | "full_manual" | "durable_objects_auto";
+  strategy: string;
+  description: string;
+  current_version: number;
+  target_version: number;
+  current_configuration: Record<string, unknown>;
+  target_configuration: Record<string, unknown>;
+  steps: Array<{
+    id: number;
+    status: "pending" | "progressing" | "reverting" | "completed" | "reverted";
+    reason?: string;
+    description: string;
+    step_size: { percentage: number };
+    started_at?: string;
+    completed_at?: string;
+  }>;
+  progress: {
+    total_steps: number;
+    current_step: number;
+    updated_instances: number;
+    total_instances: number;
+  };
+  health: {
+    instances: {
+      active: number;
+      healthy: number;
+      failed: number;
+      starting: number;
+      scheduling: number;
+    };
+  };
+  created_at: string;
+  last_updated_at: string;
+};
+
 /** The input of the method `createImageRegistry`. */
 export type CreateImageRegistryInput = {
   account_id: string;
   domain: string;
-  kind: imageRegistry.ImageRegistryKind;
+  kind: Exclude<imageRegistry.ImageRegistryKind, "default">;
   auth: {
     public_credential: string;
     private_credential: { store_id: string; secret_name: string };
@@ -648,6 +705,24 @@ export class Containers extends CloudflareClient {
         steps: input.steps,
         percentage: input.percentage,
         target_configuration: input.target_configuration,
+      },
+    }),
+  );
+
+  /** `GET /accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}` */
+  readonly getApplicationRollout = method<
+    GetApplicationRolloutInput,
+    GetApplicationRolloutOutput,
+    Errors<"getApplicationRollout">
+  >(
+    this,
+    "GET /accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}",
+    errors.getApplicationRollout,
+    (input) => ({
+      path: {
+        account_id: input.account_id,
+        application_id: input.application_id,
+        rollout_id: input.rollout_id,
       },
     }),
   );

@@ -301,3 +301,29 @@ test("an object on a response path that holds no field, or that stands for a top
     response(fields, [{ path: "result.rules", field: "cors.rules" }]),
   ).toBe("{ result: { rules?: Array<string> } }");
 });
+
+test("an object on a response path that stands for a top-level field is optional when the field says that it can be omitted, unless it is the answer's first segment", () => {
+  const fields = [
+    field("modules", {
+      ...set({ default: { omitted: true } }),
+      type: "list<object>",
+      fields: [field("name", set({ required: requiredBy(CREATE, UPDATE) }))],
+    }),
+    field("preview", {
+      ...set({ omittedWhen: "The thing has no previews." }),
+      type: "object",
+      fields: [field("env", set())],
+    }),
+  ];
+  expect(
+    response(fields, [
+      { path: "result.modules[].name", field: "modules[].name" },
+      { path: "result.preview.env", field: "preview.env" },
+    ]),
+  ).toBe(
+    "{ result: { modules?: Array<{ name: string }>; preview?: { env?: string } } }",
+  );
+  expect(response(fields, [{ path: "result.env", field: "preview.env" }])).toBe(
+    "{ result: { env?: string } }",
+  );
+});

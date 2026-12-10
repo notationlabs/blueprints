@@ -48,6 +48,14 @@ const errors = {
       kind: "invalid input",
       code: "1001",
       status: 400,
+      message:
+        'Partial wildcard scope can only be followed by a match-all object expression (i.e. "*")',
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "1001",
+      status: 400,
       message: 'Resource "{key}" not found',
       callMayHaveApplied: false,
     },
@@ -100,6 +108,12 @@ const errors = {
       message:
         "sub-token is not allowed to have permissions to manage other tokens",
       callMayHaveApplied: false,
+    },
+    {
+      kind: "unknown",
+      code: "500",
+      status: 500,
+      message: "unhandled server error",
     },
     {
       kind: "permission",
@@ -167,6 +181,14 @@ const errors = {
       code: "1001",
       status: 400,
       message: "Policy {id} does not exist",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "1001",
+      status: 400,
+      message:
+        'Should specify either "permissions" or "permission_groups" in a policy',
       callMayHaveApplied: false,
     },
     {
@@ -316,9 +338,9 @@ export type CreateAccountTokenOutput = {
   value: string;
   policies: Array<{
     id: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    resources?: Record<string, unknown>;
-    permission_groups?: Array<{ id?: string; name: string }>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    resources: Record<string, unknown>;
+    permission_groups: Array<{ id: string; name: string }>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   token_prefix: string;
@@ -341,9 +363,9 @@ export type GetAccountTokenOutput = {
   expires_on?: string;
   policies: Array<{
     id: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    resources?: Record<string, unknown>;
-    permission_groups?: Array<{ id?: string; name: string }>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    resources: Record<string, unknown>;
+    permission_groups: Array<{ id: string; name: string }>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   token_prefix: string;
@@ -375,9 +397,9 @@ export type ListAccountTokensOutput = {
     expires_on?: string;
     policies: Array<{
       id: string;
-      effect?: accountToken.AccountTokenPoliciesEffect;
-      resources?: Record<string, unknown>;
-      permission_groups?: Array<{ id?: string; name: string }>;
+      effect: accountToken.AccountTokenPoliciesEffect;
+      resources: Record<string, unknown>;
+      permission_groups: Array<{ id: string; name: string }>;
     }>;
     condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
     token_prefix: string;
@@ -402,9 +424,9 @@ export type UpdateAccountTokenInput = {
   name?: string;
   policies?: Array<{
     id?: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    permission_groups?: Array<{ id?: string }>;
-    resources?: Record<string, unknown>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    permission_groups: Array<{ id: string }>;
+    resources: Record<string, unknown>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   expires_on?: string | null;
@@ -424,9 +446,9 @@ export type UpdateAccountTokenOutput = {
   expires_on?: string;
   policies: Array<{
     id: string;
-    effect?: accountToken.AccountTokenPoliciesEffect;
-    resources?: Record<string, unknown>;
-    permission_groups?: Array<{ id?: string; name: string }>;
+    effect: accountToken.AccountTokenPoliciesEffect;
+    resources: Record<string, unknown>;
+    permission_groups: Array<{ id: string; name: string }>;
   }>;
   condition?: { request_ip?: { in?: Array<string>; not_in?: Array<string> } };
   token_prefix: string;
@@ -472,7 +494,8 @@ export type ListPermissionGroupsOutput = Array<{
     | "email_and_messaging"
     | "cache_and_performance"
     | "account_and_billing"
-    | "other";
+    | "other"
+    | null;
   is_selectable: boolean;
 }>;
 

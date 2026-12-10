@@ -1029,11 +1029,9 @@ export type PutBucketLifecycleInput = {
     enabled: boolean;
     conditions: { prefix?: string };
     deleteObjectsTransition?: {
-      condition: {
-        type: bucket.BucketLifecycleRulesDeleteObjectsTransitionConditionType;
-        maxAge?: number;
-        date?: string;
-      };
+      condition:
+        | { type: "Age"; maxAge: number; date?: string }
+        | { type: "Date"; maxAge?: number; date: string };
     };
     abortMultipartUploadsTransition?: {
       condition: {
@@ -1042,11 +1040,9 @@ export type PutBucketLifecycleInput = {
       };
     };
     storageClassTransitions?: Array<{
-      condition: {
-        type: bucket.BucketLifecycleRulesStorageClassTransitionsConditionType;
-        maxAge?: number;
-        date?: string;
-      };
+      condition:
+        | { type: "Age"; maxAge: number; date?: string }
+        | { type: "Date"; maxAge?: number; date: string };
       storageClass: bucket.BucketLifecycleRulesStorageClassTransitionsStorageClass;
     }>;
   }>;
@@ -1101,11 +1097,10 @@ export type PutBucketLockInput = {
     id: string;
     enabled: boolean;
     prefix?: string;
-    condition: {
-      type: bucket.BucketLockRulesConditionType;
-      maxAgeSeconds?: number;
-      date?: string;
-    };
+    condition:
+      | { type: "Age"; maxAgeSeconds: number; date?: string }
+      | { type: "Date"; maxAgeSeconds?: number; date: string }
+      | { type: "Indefinite"; maxAgeSeconds?: number; date?: string };
   }>;
 };
 
@@ -1198,20 +1193,63 @@ export type PutSippyInput = {
   account_id: string;
   bucket_name: string;
   "cf-r2-jurisdiction"?: bucket.BucketJurisdiction;
-  source: {
-    provider: bucket.BucketSippySourceProvider;
-    bucket?: string;
-    region?: string;
-    bucketUrl?: string;
-    container?: string;
-    accountName?: string;
-    accessKeyId?: string;
-    secretAccessKey?: string;
-    clientEmail?: string;
-    privateKey?: string;
-    accountKey?: string;
-    sasToken?: string;
-  };
+  source:
+    | {
+        provider: "aws";
+        bucket: string;
+        region: string;
+        bucketUrl?: string;
+        container?: string;
+        accountName?: string;
+        accessKeyId: string;
+        secretAccessKey: string;
+        clientEmail?: string;
+        privateKey?: string;
+        accountKey?: string;
+        sasToken?: string;
+      }
+    | {
+        provider: "gcs";
+        bucket: string;
+        region?: string;
+        bucketUrl?: string;
+        container?: string;
+        accountName?: string;
+        accessKeyId?: string;
+        secretAccessKey?: string;
+        clientEmail: string;
+        privateKey: string;
+        accountKey?: string;
+        sasToken?: string;
+      }
+    | {
+        provider: "s3";
+        bucket?: string;
+        region?: string;
+        bucketUrl: string;
+        container?: string;
+        accountName?: string;
+        accessKeyId: string;
+        secretAccessKey: string;
+        clientEmail?: string;
+        privateKey?: string;
+        accountKey?: string;
+        sasToken?: string;
+      }
+    | {
+        provider: "azure";
+        bucket?: string;
+        region?: string;
+        bucketUrl?: string;
+        container: string;
+        accountName: string;
+        accessKeyId?: string;
+        secretAccessKey?: string;
+        clientEmail?: string;
+        privateKey?: string;
+        accountKey?: string;
+        sasToken?: string;
+      };
   destination: {
     provider: bucket.BucketSippyDestinationProvider;
     accessKeyId: string;

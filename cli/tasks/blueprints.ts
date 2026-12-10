@@ -41,6 +41,12 @@ export const checkBlueprintsTask = defineTask({
   label: "Check the blueprints",
   run: async (_r, { reporter }) => {
     const checked = checkBlueprints();
+    for (const { filePath, warnings } of checked) {
+      if (warnings.length === 0) continue;
+      reporter.warn(
+        `${filePath}:\n${warnings.map((w) => `  - ${w}`).join("\n")}`,
+      );
+    }
     const failed = checked.filter(({ errors }) => errors.length > 0);
     for (const { filePath, errors } of failed) {
       reporter.error(

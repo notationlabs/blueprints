@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/containers/application",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "provider": "Cloudflare",
   "service": "Containers",
   "name": "Application",
@@ -1230,6 +1230,46 @@
           "description": "The disk of each instance, when no `instance_type` is set.",
           "type": "object",
           "role": "input",
+          "refuses": [
+            {
+              "input": "any value",
+              "calls": ["POST /accounts/{account_id}/containers/applications"],
+              "error": {
+                "code": "1602",
+                "kind": "invalid input",
+                "message": "{\"error\":\"VALIDATE_INPUT\",\"details\":{details}}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/validation.test.ts",
+                    "name": "a POST with %s is refused with 400 1602 and creates nothing",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              },
+              "when": { "field": "configuration.vcpu", "unset": true }
+            },
+            {
+              "input": "any value",
+              "calls": ["POST /accounts/{account_id}/containers/applications"],
+              "error": {
+                "code": "1602",
+                "kind": "invalid input",
+                "message": "{\"error\":\"VALIDATE_INPUT\",\"details\":{details}}"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/validation.test.ts",
+                    "name": "a POST with %s is refused with 400 1602 and creates nothing",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              },
+              "when": { "field": "configuration.memory_mib", "unset": true }
+            }
+          ],
           "createCall": "POST /accounts/{account_id}/containers/applications",
           "changeCall": "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts",
           "readCall": [
@@ -1250,7 +1290,54 @@
             }
           },
           "unlisted": true,
-          "notes": [],
+          "notes": [
+            {
+              "behaviour": "A `disk` without `vcpu` or `memory_mib` makes a custom size, and the API gives the size that is left out its default, 1/16 vCPU or 256 MiB, which a custom size can't have. So the POST refuses it with 400 1602, and the error names the vCPU (`Custom instance types must have 1 vCPU or more.`) or the memory (`Must have at least 3 GiB memory for each of the first 4 vCPUs.`), not the disk. A rollout keeps the sizes that its target leaves out: of an application with the default sizes, a rollout with `disk` alone is refused in the same way and changes nothing; of an application with custom sizes, it is accepted, keeps `vcpu` and `memory_mib`, and applies the disk. A POST or a rollout with `disk` next to `vcpu` and `memory_mib` applies the disk.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/validation.test.ts",
+                    "name": "a POST with %s is refused with 400 1602 and creates nothing",
+                    "verifiedAt": "2026-12-10"
+                  },
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a POST and a rollout with disk next to vcpu and memory_mib apply the disk, and a later rollout with disk alone keeps vcpu and memory_mib and applies the disk",
+                    "verifiedAt": "2026-12-10"
+                  },
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a rollout with disk but without vcpu and memory_mib, of an application with the default sizes, is refused with 400 1602 and changes nothing",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "A rollout accepts `disk` next to `instance_type`, which the POST refuses, and ignores the disk: the application and the rollout's `target_configuration` get the type's disk.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a rollout with disk next to instance_type is accepted and ignores the disk: the application gets the type's disk",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "A PATCH accepts `configuration.disk`, which the API model doesn't list for it, and ignores it: the application keeps its disk and version.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/containers/application/disk.test.ts",
+                    "name": "a PATCH with configuration.disk is accepted and ignores it",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            }
+          ],
           "fields": [
             {
               "name": "size_mb",
@@ -1830,11 +1917,35 @@
       "description": "The rollout that is in progress. The GET leaves it out when no rollout is in progress.",
       "type": "string",
       "role": "output",
+      "omittedWhen": "No rollout is in progress.",
       "readCall": [
         "GET /accounts/{account_id}/containers/applications/{application_id}",
         "GET /accounts/{account_id}/containers/applications"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "While a rollout is active, the GET gives the rollout's ID as `active_rollout_id`, with the configuration and `version` from before the rollout. The read that first leaves out `active_rollout_id` gives the rollout's configuration and its `target_version`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a full_auto rollout of an application without instances can stay active for about 16 seconds after its call returns, and until active_rollout_id is gone the GET gives the old configuration and version",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a full_auto rollout of an application with an instance waits for a healthy instance of the new version, and the rollout's step gives the reason",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a rollout sent while another is active is accepted and replaces it: active_rollout_id names the new rollout, the earlier one becomes replaced, and the application skips the earlier target version",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "created_at",
@@ -2613,18 +2724,186 @@
       },
       "notes": [
         {
-          "behaviour": "The rollout is a record of its own, with its own ID, that Cloudflare finishes after the call returns. The blueprint has the call as the change of `configuration`.",
+          "behaviour": "The rollout is a record of its own, with its own ID, that Cloudflare finishes after the call returns. Wrangler's client reads it with `GET .../rollouts` and `GET .../rollouts/{rollout_id}`, which the API model doesn't list, and the reads give its `status` and the `reason` of each step. The blueprint has the call as the change of `configuration`, and the read of one rollout as a step of the update.",
           "proof": {
+            "source": "https://github.com/cloudflare/workers-sdk/blob/main/packages/containers-shared/src/client/services/RolloutsService.ts",
             "tests": [
               {
                 "path": "tests/cloudflare/containers/application/rollout.test.ts",
                 "name": "a rollout to another image makes a new version, the GET gives the rollout's id as active_rollout_id while it runs, and leaves it out once it completes",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a full_auto rollout of an application with an instance waits for a healthy instance of the new version, and the rollout's step gives the reason",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A rollout sent while another rollout is active is accepted, not refused or queued. It replaces the active rollout. `active_rollout_id` names the new rollout at once, the new rollout's `current_version` is the application's version, and its `target_version` comes after the replaced rollout's, which the application skips. A replaced rollout that was `progressing` gets the status `replaced`. A `full_manual` rollout that was still `pending` stays `pending`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a rollout sent while another is active is accepted and replaces it: active_rollout_id names the new rollout, the earlier one becomes replaced, and the application skips the earlier target version",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a rollout sent while a full_manual rollout is pending is accepted, and the pending rollout stays pending and isn't marked replaced",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A `full_manual` rollout stays `pending`, and the GET gives it as `active_rollout_id`, until a POST to `.../rollouts/{rollout_id}` with `{\"action\": \"next\"}` starts its next step. The tests saw it `pending` for 5 minutes. The POST answers `{\"success\": true, \"message\": \"Rollout action applied\", \"rollout\": ...}`, and on a completed rollout it is refused with 400 1000 `{\"error\":\"Rollout is already completed\"}`. That call isn't in the API model: Wrangler's client has it, with the actions `next`, `previous` and `revert`.",
+          "proof": {
+            "source": "https://github.com/cloudflare/workers-sdk/blob/main/packages/containers-shared/src/client/models/UpdateApplicationRolloutRequest.ts",
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a full_manual rollout stays pending, with active_rollout_id, for 5 minutes, until the action next starts it; next on a completed rollout is refused with 400 1000",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
         }
       ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}",
+      "function": "getApplicationRollout",
+      "unlisted": true,
+      "sends": [
+        { "path": "account_id", "field": "account_id", "in": "path" },
+        { "path": "application_id", "field": "id", "in": "path" },
+        {
+          "path": "rollout_id",
+          "type": "string",
+          "in": "path",
+          "required": true,
+          "text": "The rollout's ID, which the rollout's POST returns as `result.id`, and the application's GET gives as `active_rollout_id` while the rollout is active."
+        }
+      ],
+      "returns": [
+        { "path": "result", "type": "object" },
+        { "path": "result.id", "type": "string" },
+        {
+          "path": "result.status",
+          "type": "enum",
+          "values": [
+            "pending",
+            "progressing",
+            "completed",
+            "reverted",
+            "replaced"
+          ]
+        },
+        {
+          "path": "result.kind",
+          "type": "enum",
+          "values": ["full_auto", "full_manual", "durable_objects_auto"]
+        },
+        { "path": "result.strategy", "type": "string" },
+        { "path": "result.description", "type": "string" },
+        {
+          "path": "result.current_version",
+          "type": "integer",
+          "text": "The application's `version` when the rollout started."
+        },
+        {
+          "path": "result.target_version",
+          "type": "integer",
+          "text": "The application's `version` once the rollout completes."
+        },
+        { "path": "result.current_configuration", "type": "object" },
+        { "path": "result.target_configuration", "type": "object" },
+        { "path": "result.steps", "type": "list<object>" },
+        {
+          "path": "result.steps[].id",
+          "type": "integer",
+          "text": "The step's place in the rollout, from 1."
+        },
+        {
+          "path": "result.steps[].status",
+          "type": "enum",
+          "values": [
+            "pending",
+            "progressing",
+            "reverting",
+            "completed",
+            "reverted"
+          ]
+        },
+        {
+          "path": "result.steps[].reason",
+          "type": "string",
+          "omittedWhen": "the step has no reason to give yet, as early in a step that waits for instances",
+          "text": "Why the step has its status, such as `current step(id=1) requires 1 instances (target: 1, ratio: 0.75) with version 2. Count of target instances queried = 1. Count of healthy target instances observed = 0.`"
+        },
+        { "path": "result.steps[].description", "type": "string" },
+        { "path": "result.steps[].step_size", "type": "object" },
+        { "path": "result.steps[].step_size.percentage", "type": "integer" },
+        {
+          "path": "result.steps[].started_at",
+          "type": "string",
+          "omittedWhen": "the step is pending"
+        },
+        {
+          "path": "result.steps[].completed_at",
+          "type": "string",
+          "omittedWhen": "the step hasn't completed"
+        },
+        { "path": "result.progress", "type": "object" },
+        { "path": "result.progress.total_steps", "type": "integer" },
+        { "path": "result.progress.current_step", "type": "integer" },
+        { "path": "result.progress.updated_instances", "type": "integer" },
+        { "path": "result.progress.total_instances", "type": "integer" },
+        { "path": "result.health", "type": "object" },
+        { "path": "result.health.instances", "type": "object" },
+        { "path": "result.health.instances.active", "type": "integer" },
+        { "path": "result.health.instances.healthy", "type": "integer" },
+        { "path": "result.health.instances.failed", "type": "integer" },
+        { "path": "result.health.instances.starting", "type": "integer" },
+        { "path": "result.health.instances.scheduling", "type": "integer" },
+        { "path": "result.created_at", "type": "string" },
+        { "path": "result.last_updated_at", "type": "string" }
+      ],
+      "notFound": {
+        "error": {
+          "code": "1000",
+          "kind": "not found",
+          "message": "{\"success\":false,\"result\":null,\"messages\":[],\"errors\":[{\"code\":1000,\"message\":\"{\\\"error\\\":\\\"application does not exist\\\"}\"}]}"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+              "name": "the rollout's GET is refused with 404 1000 for a rollout that the application doesn't have, and for an application that doesn't exist",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
+      "permission": "Containers Edit on the account, which the tests' token has. The tests don't show whether Containers Read is enough.",
+      "proof": {
+        "source": "https://github.com/cloudflare/workers-sdk/blob/main/packages/containers-shared/src/client/services/RolloutsService.ts",
+        "tests": [
+          {
+            "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+            "name": "the rollout's GET answers the rollout with its versions, its steps with their status and reason, its progress and its health; a full_manual rollout's step is pending, without started_at, and once a full_auto rollout completes, its step is completed",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+            "name": "a full_auto rollout of an application with an instance waits for a healthy instance of the new version, and the rollout's step gives the reason",
+            "verifiedAt": "2026-12-10"
+          }
+        ]
+      }
     }
   ],
   "operations": [
@@ -2707,18 +2986,83 @@
         },
         {
           "call": "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts",
-          "when": "configuration changes, other than configuration.authorized_keys and configuration.wrangler_ssh"
+          "when": "configuration changes, other than configuration.authorized_keys and configuration.wrangler_ssh",
+          "wait": {
+            "call": "GET /accounts/{account_id}/containers/applications/{application_id}",
+            "field": "active_rollout_id",
+            "until": { "absent": true },
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                  "name": "a full_auto rollout of an application without instances can stay active for about 16 seconds after its call returns, and until active_rollout_id is gone the GET gives the old configuration and version",
+                  "verifiedAt": "2026-12-10"
+                },
+                {
+                  "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                  "name": "a rollout sent while another is active is accepted and replaces it: active_rollout_id names the new rollout, the earlier one becomes replaced, and the application skips the earlier target version",
+                  "verifiedAt": "2026-12-10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}",
+          "when": "the caller stops waiting for the rollout while the application's GET still gives `active_rollout_id`, to report the reason of the rollout's step",
+          "after": {
+            "calls": [
+              "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts"
+            ],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                  "name": "the rollout's GET is refused with 404 1000 for a rollout that the application doesn't have, and for an application that doesn't exist",
+                  "verifiedAt": "2026-12-10"
+                }
+              ]
+            }
+          }
         }
       ],
       "notes": [
         {
-          "behaviour": "The change of `configuration` completes after the rollout's call returns. The GET shows the new configuration and version, and no `active_rollout_id`, only once the rollout completes: a caller waits until `active_rollout_id` is gone.",
+          "behaviour": "The rollout's call returns once the rollout has started, before the configuration changes. The GET gives the new configuration and version only when the rollout completes, in the read that leaves out `active_rollout_id`. In the tests' passing runs on 2026-12-10, a `full_auto` rollout of an application without instances completed within 17 seconds, and of an application with 1 instance in 32 to 125 seconds: 32 to 48 seconds in the earlier runs, and 62 seconds (a rollout that replaced another) and 124 seconds in the later run.",
+          "proof": {
+            "source": "https://developers.cloudflare.com/containers/platform-details/rollouts/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a full_auto rollout of an application without instances can stay active for about 16 seconds after its call returns, and until active_rollout_id is gone the GET gives the old configuration and version",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a full_auto rollout of an application with an instance waits for a healthy instance of the new version, and the rollout's step gives the reason",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a rollout sent while another is active is accepted and replaces it: active_rollout_id names the new rollout, the earlier one becomes replaced, and the application skips the earlier target version",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A `full_auto` rollout moves to its next step only when enough instances of the new version are healthy, and has no time limit that the tests found. When the instance of the new version failed, the rollout stayed `progressing` for 10 minutes, and the GET kept `active_rollout_id` and the old configuration and version. The rollout's step gives the reason, such as `current step(id=1) requires 1 instances (target: 1, ratio: 0.75) with version 2. Count of target instances queried = 1. Count of healthy target instances observed = 0.` So a caller that waits for `active_rollout_id` to go needs a time limit.",
           "proof": {
             "tests": [
               {
-                "path": "tests/cloudflare/containers/application/rollout.test.ts",
-                "name": "a rollout to another image makes a new version, the GET gives the rollout's id as active_rollout_id while it runs, and leaves it out once it completes",
-                "verifiedAt": "2026-12-09"
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a full_auto rollout of an application with an instance waits for a healthy instance of the new version, and the rollout's step gives the reason",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-stuck.slow.test.ts",
+                "name": "a full_auto rollout whose new instance fails stays progressing, with active_rollout_id, for 10 minutes",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -2754,6 +3098,23 @@
                 "path": "tests/cloudflare/containers/application/delete.test.ts",
                 "name": "a DELETE answers a message, the GET is refused with 404 1609 at once, and the name can be used again at once",
                 "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A DELETE while a rollout is active, `pending` or `progressing`, is accepted with the same answer, and the application is gone at once. The rollout's own GET still answers afterwards, with the status that the rollout had.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a DELETE of an application whose rollout is active is accepted with the usual message, and the rollout's GET still answers afterwards",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "a DELETE of an application whose full_auto rollout is progressing on an instance is accepted",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -3080,9 +3441,9 @@
       "code": "1000",
       "kind": "not found",
       "status": 404,
-      "message": "{\"success\":false,\"result\":null,\"messages\":[],\"errors\":[{\"code\":1000,\"message\":\"{\\\"error\\\":\\\"application does not exist\\\"}\"}]}",
       "calls": [
-        "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts"
+        "POST /accounts/{account_id}/containers/applications/{application_id}/rollouts",
+        "GET /accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}"
       ],
       "unlisted": true,
       "proof": {
@@ -3093,7 +3454,26 @@
             "verifiedAt": "2026-12-09"
           }
         ]
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "For an application that doesn't exist, the rollout's POST and GET give the message `{\"success\":false,\"result\":null,\"messages\":[],\"errors\":[{\"code\":1000,\"message\":\"{\\\"error\\\":\\\"application does not exist\\\"}\"}]}`. For a rollout that the application doesn't have, the rollout's GET gives `{\"error\":\"Not found\"}`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/containers/application/not-found.test.ts",
+                "name": "a rollout of an application that doesn't exist is refused with 404 1000",
+                "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/cloudflare/containers/application/rollout-active.test.ts",
+                "name": "the rollout's GET is refused with 404 1000 for a rollout that the application doesn't have, and for an application that doesn't exist",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "code": "1000",

@@ -127,3 +127,134 @@ test("non-ASCII keys are stored as sent, without Unicode normalisation: é and e
     expect.arrayContaining([composed, decomposed, family]),
   );
 });
+
+// The control characters: 0x00 to 0x1F, and 0x7F.
+const controls = [
+  ...Array.from({ length: 32 }, (_, i) => String.fromCharCode(i)),
+  "\x7f",
+];
+const hex = (c: string) => c.charCodeAt(0).toString(16).padStart(2, "0");
+const refusedByPath = new Set(["\x00", "\n", "\r"]);
+
+test("PUT, GET, GET metadata, DELETE and the key list take a key with a control character other than NUL, LF and CR, and PUT counts the character as 3 bytes: 509 k and one is taken and 510 k and one is refused as 513 bytes", async () => {
+  for (const c of controls.filter((c) => !refusedByPath.has(c))) {
+    const key = `ctl-${hex(c)}-${c}`;
+    await kv.putValue({ ...at(key), value: bytes("x"), metadata: { c: 1 } });
+    expect((await kv.getValue(at(key))).body).toEqual(bytes("x"));
+    expect(await kv.getMetadata(at(key))).toEqual({ c: 1 });
+
+    const fits = "k".repeat(509) + c;
+    await kv.putValue({ ...at(fits), value: bytes("x") });
+    expect((await kv.getValue(at(fits))).body).toEqual(bytes("x"));
+    await refusedAt("k".repeat(510) + c, 513);
+  }
+  const { result } = await until(
+    async () => (await listedKeys(namespace_id, "ctl-")).map((k) => k.name),
+    (names) => names.length === 30,
+  );
+  expect(result.sort()).toEqual(
+    controls
+      .filter((c) => !refusedByPath.has(c))
+      .map((c) => `ctl-${hex(c)}-${c}`)
+      .sort(),
+  );
+  for (const key of result) await kv.deleteValue(at(key));
+  const { result: left } = await until(
+    () => listedKeys(namespace_id, "ctl-"),
+    (keys) => keys.length === 0,
+  );
+  expect(left).toEqual([]);
+});
+
+const pathCalls = (key: string) => [
+  kv.putValue({ ...at(key), value: bytes("x") }),
+  kv.getValue(at(key)),
+  kv.getMetadata(at(key)),
+  kv.deleteValue(at(key)),
+];
+
+test("PUT, GET, GET metadata and DELETE refuse a key with a NUL with 400 and an HTML page, and a key with a LF or CR with 404 10055 'Endpoint is unknown'", async () => {
+  for (const error of await Promise.all(
+    pathCalls("nul-\x00").map((p) => failure(p)),
+  )) {
+    expectError(error, CloudflareInvalidInputError, {
+      kind: "invalid input",
+      status: 400,
+      message: "{page}",
+    });
+    expect(error.message).toBe("HTTP 400");
+    expect(String(error.body)).toContain("<title>400 Bad Request</title>");
+  }
+  for (const c of ["\n", "\r"]) {
+    for (const error of await Promise.all(
+      pathCalls(`line-${c}`).map((p) => failure(p)),
+    )) {
+      expectError(error, CloudflareInvalidInputError, {
+        kind: "invalid input",
+        code: "10055",
+        status: 404,
+        message: "Endpoint is unknown",
+      });
+    }
+  }
+});
+
+test("a bulk PUT counts a control character as 1 byte, takes a LF or CR, which bulk/get and bulk/delete then read and delete, and refuses a NUL with 400 10029", async () => {
+  const ns = { account_id: accountId, namespace_id };
+  for (const c of ["\x01", "\x7f"]) {
+    await kv.putValues({
+      ...ns,
+      body: [{ key: "k".repeat(511) + c, value: bytes("x") }],
+    });
+    const error = await failure(
+      kv.putValues({
+        ...ns,
+        body: [{ key: "k".repeat(512) + c, value: bytes("x") }],
+      }),
+    );
+    expectError(error, CloudflareInvalidInputError, {
+      kind: "invalid input",
+      code: "10030",
+      status: 414,
+      message:
+        'could not put value for key "{key_name}": UTF-8 encoded key length of {length} exceeds limit of 512',
+    });
+    expect(error.message).toMatch(/key length of 513 /);
+  }
+
+  const lines = ["bulk-\n", "bulk-\r"];
+  await kv.putValues({
+    ...ns,
+    body: lines.map((key) => ({ key, value: bytes("x") })),
+  });
+  expect(await kv.getValues({ ...ns, keys: lines })).toEqual({
+    values: Object.fromEntries(
+      lines.map((key) => [key, { value: "x", metadata: null }]),
+    ),
+  });
+  const { result } = await until(
+    async () => (await listedKeys(namespace_id, "bulk-")).map((k) => k.name),
+    (names) => names.length === 2,
+  );
+  expect(result.sort()).toEqual([...lines].sort());
+  expect(await kv.deleteValues({ ...ns, body: lines })).toEqual({
+    successful_key_count: 2,
+    unsuccessful_keys: [],
+  });
+  const { result: left } = await until(
+    () => listedKeys(namespace_id, "bulk-"),
+    (keys) => keys.length === 0,
+  );
+  expect(left).toEqual([]);
+
+  const nul = await failure(
+    kv.putValues({ ...ns, body: [{ key: "bulk-\x00", value: bytes("x") }] }),
+  );
+  expectError(nul, CloudflareInvalidInputError, {
+    kind: "invalid input",
+    code: "10029",
+    status: 400,
+    message: "{reason}",
+  });
+  expect(nul.message).toContain("<title>400 Bad Request</title>");
+});

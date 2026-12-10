@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/lambda/function",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "provider": "AWS",
   "service": "Lambda",
   "name": "Function",
@@ -1339,7 +1339,19 @@
             "UpdateFunctionCode",
             "ListFunctions"
           ],
-          "notes": []
+          "notes": [],
+          "default": {
+            "value": "false",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/lambda/function/vpc-read.slow.test.ts",
+                  "name": "each read of a VPC function answers VpcConfig with SubnetIds, SecurityGroupIds, VpcId and Ipv6AllowedForDualStack false, and once UpdateFunctionConfiguration removes the VPC, with empty lists, VpcId '' and Ipv6AllowedForDualStack false",
+                  "verifiedAt": "2026-12-10"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "VpcId",
@@ -1387,9 +1399,14 @@
           }
         },
         {
-          "behaviour": "For some seconds after the execution role is given `ec2:CreateNetworkInterface`, UpdateFunctionConfiguration with `VpcConfig` is still refused with `The provided execution role does not have permissions to call CreateNetworkInterface on EC2` (in the test, for about 15 seconds), so a program that has just changed the role retries with backoff, as for `sqs:SendMessage` on a dead-letter queue.",
+          "behaviour": "For some seconds after the execution role is given `ec2:CreateNetworkInterface`, CreateFunction and UpdateFunctionConfiguration with `VpcConfig` are still refused with `The provided execution role does not have permissions to call CreateNetworkInterface on EC2` (in the tests, for about 8 to 17 seconds for CreateFunction, and about 15 for UpdateFunctionConfiguration), so a program that has just changed the role retries with backoff, as for `sqs:SendMessage` on a dead-letter queue.",
           "proof": {
             "tests": [
+              {
+                "path": "tests/aws/lambda/function/vpc-create-propagation.slow.test.ts",
+                "name": "CreateFunction's refusal of a VPC for a new role that may not create network interfaces lasts some seconds after the role is given ec2:CreateNetworkInterface, and a retry with backoff creates the function",
+                "verifiedAt": "2026-12-10"
+              },
               {
                 "path": "tests/aws/lambda/function/permission-propagation.test.ts",
                 "name": "UpdateFunctionConfiguration's refusal of a VPC for a role that may not create network interfaces lasts some seconds after the role is given ec2:CreateNetworkInterface, and a retry with backoff gets past it",
@@ -1397,8 +1414,33 @@
               }
             ]
           }
+        },
+        {
+          "behaviour": "Once UpdateFunctionConfiguration removes the VPC, each read answers `VpcConfig` with empty `SubnetIds` and `SecurityGroupIds`, `VpcId` `\"\"` and `Ipv6AllowedForDualStack` `false`, where a function that never had a VPC has no `VpcConfig`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/lambda/function/vpc-read.slow.test.ts",
+                "name": "each read of a VPC function answers VpcConfig with SubnetIds, SecurityGroupIds, VpcId and Ipv6AllowedForDualStack false, and once UpdateFunctionConfiguration removes the VPC, with empty lists, VpcId '' and Ipv6AllowedForDualStack false",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
         }
       ],
+      "unsetCall": "UpdateFunctionConfiguration",
+      "unsetRequest": {
+        "value": "{\"SubnetIds\": [], \"SecurityGroupIds\": []}",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/function/vpc-read.slow.test.ts",
+              "name": "each read of a VPC function answers VpcConfig with SubnetIds, SecurityGroupIds, VpcId and Ipv6AllowedForDualStack false, and once UpdateFunctionConfiguration removes the VPC, with empty lists, VpcId '' and Ipv6AllowedForDualStack false",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
       "default": {
         "omitted": true,
         "proof": {
@@ -2038,12 +2080,12 @@
       ],
       "notes": [
         {
-          "behaviour": "CreateFunction and UpdateFunctionConfiguration send `Layers` as a list of layer version ARNs, and the reads answer each layer as an object whose `Arn` is the ARN that the request sent. After `Layers: []` the read leaves `Layers` out.",
+          "behaviour": "CreateFunction and UpdateFunctionConfiguration send `Layers` as a list of layer version ARNs, and every read (GetFunction, GetFunctionConfiguration, ListFunctions and the answers of CreateFunction, UpdateFunctionConfiguration and UpdateFunctionCode) answers each layer as an object whose `Arn` is the ARN that the request sent. After `Layers: []` the read leaves `Layers` out.",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/lambda/function/layers.test.ts",
-                "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+                "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, every read answers Arn on each layer, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
                 "verifiedAt": "2026-12-09"
               }
             ]
@@ -2100,7 +2142,7 @@
           "tests": [
             {
               "path": "tests/aws/lambda/function/layers.test.ts",
-              "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+              "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, every read answers Arn on each layer, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
               "verifiedAt": "2026-12-09"
             }
           ]
@@ -2168,7 +2210,21 @@
               }
             }
           },
-          "notes": []
+          "notes": [],
+          "required": [
+            {
+              "call": "CreateFunction",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+              }
+            },
+            {
+              "call": "UpdateFunctionConfiguration",
+              "proof": {
+                "source": "https://github.com/aws/api-models-aws/blob/main/models/lambda/service/2015-03-31/lambda-2015-03-31.json"
+              }
+            }
+          ]
         },
         {
           "name": "CodeSize",
@@ -2205,7 +2261,7 @@
               "tests": [
                 {
                   "path": "tests/aws/lambda/function/layers.test.ts",
-                  "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+                  "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, every read answers Arn on each layer, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
                   "verifiedAt": "2026-12-09"
                 }
               ]
@@ -2233,7 +2289,7 @@
               "tests": [
                 {
                   "path": "tests/aws/lambda/function/layers.test.ts",
-                  "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+                  "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, every read answers Arn on each layer, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
                   "verifiedAt": "2026-12-09"
                 }
               ]
@@ -2899,6 +2955,18 @@
                   }
                 ]
               }
+            },
+            {
+              "behaviour": "An Image function accepts `PublishedVersions` from CreateFunction and UpdateFunctionConfiguration, which neither refuses as they do for a Zip function whose runtime has no SnapStart, and reads it back with `OptimizationStatus` `Off` for `$LATEST`.",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/lambda/function/image-snapstart.test.ts",
+                    "name": "an Image function accepts SnapStart ApplyOn PublishedVersions from CreateFunction and UpdateFunctionConfiguration, and reads it back with OptimizationStatus Off",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
             }
           ],
           "default": {
@@ -2986,7 +3054,7 @@
       ],
       "notes": [
         {
-          "behaviour": "Each read of a Zip function answers `SnapStart`, from CreateFunction's answer while the function is Pending to GetFunction and ListFunctions once it is Active.",
+          "behaviour": "Each read of a Zip or an Image function answers `SnapStart`, from CreateFunction's answer while the function is Pending to GetFunction and ListFunctions once it is Active. An Image function that no caller has given SnapStart reads `ApplyOn` `None` and `OptimizationStatus` `Off`, as a Zip function does.",
           "proof": {
             "tests": [
               {
@@ -3003,6 +3071,11 @@
                 "path": "tests/aws/lambda/function/list.test.ts",
                 "name": "an entry of ListFunctions is the function's configuration without State, StateReason, StateReasonCode, LastUpdateStatus and RuntimeVersionConfig",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/lambda/function/image-snapstart.test.ts",
+                "name": "every read of an Image function answers SnapStart ApplyOn None and OptimizationStatus Off: CreateFunction's answer, GetFunction, GetFunctionConfiguration and ListFunctions",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -3033,8 +3106,19 @@
           "notes": [],
           "default": {
             "value": "Text",
+            "note": "A LoggingConfig without LogFormat, on CreateFunction or UpdateFunctionConfiguration, makes the function `Text`.",
             "proof": {
               "tests": [
+                {
+                  "path": "tests/aws/lambda/function/logging.test.ts",
+                  "name": "CreateFunction with a LoggingConfig without LogFormat makes the function Text",
+                  "verifiedAt": "2026-12-10"
+                },
+                {
+                  "path": "tests/aws/lambda/function/logging.test.ts",
+                  "name": "CreateFunction with LogFormat JSON, levels and a LogGroup reads them back, and UpdateFunctionConfiguration replaces the whole LoggingConfig, so a member that it leaves out returns to its default",
+                  "verifiedAt": "2026-12-10"
+                },
                 {
                   "path": "tests/aws/lambda/function/create-read.test.ts",
                   "name": "CreateFunction answers with State Pending, StateReason 'The function is being created.', StateReasonCode Creating, no LastUpdateStatus, and the defaults",
@@ -5178,7 +5262,7 @@
           },
           {
             "path": "tests/aws/lambda/function/layers.test.ts",
-            "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+            "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, every read answers Arn on each layer, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
             "verifiedAt": "2026-12-09"
           },
           {
@@ -5594,7 +5678,7 @@
           },
           {
             "path": "tests/aws/lambda/function/layers.test.ts",
-            "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
+            "name": "a function created with a layer version reads it as Layers[].Arn with its CodeSize, every read answers Arn on each layer, and UpdateFunctionConfiguration with Layers [] removes the key Layers",
             "verifiedAt": "2026-12-09"
           },
           {

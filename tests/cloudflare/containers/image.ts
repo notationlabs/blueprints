@@ -236,38 +236,73 @@ export async function manifestStatus(image: TestImage): Promise<number> {
   return response.status;
 }
 
+// How long the registry may take to stop finding an image after the DELETE
+// of its tag, and how often it is asked meanwhile.
+const DELETE_TIMEOUT_MS = 5 * 60_000;
+const DELETE_POLL_MS = 5_000;
+
 /**
  * Deletes an image that `pushTestImage` pushed, and throws unless the registry
- * then has neither its manifest nor its tag. A 404 on the DELETE throws too:
- * it means the registry didn't find the manifest, so the image may be left.
+ * stops finding both its manifest and its tag within 5 minutes. A 404 on the
+ * DELETE throws too: it means the registry didn't find the tag, so the image
+ * may be left.
  */
 export async function deleteTestImage(image: TestImage): Promise<void> {
-  // A reference that isn't a digest would name a tag, and a DELETE of a tag
-  // removes only the tag. Deleting by the manifest's digest removes the
-  // manifest and every tag that points to it.
-  // https://github.com/opencontainers/distribution-spec/blob/main/spec.md#deleting-manifests
+  assertTestRepository(image.repository);
   if (!/^sha256:[0-9a-f]{64}$/.test(image.digest)) {
     throw new Error(`${image.digest} isn't a manifest digest`);
+  }
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/.test(image.tag)) {
+    throw new Error(`${image.tag} isn't a tag`);
   }
   // The registry has no delete permission: the push permission allows a
   // DELETE, as Wrangler's `containers images delete` shows.
   const credentials = await registryCredentials();
-  const manifest = `/v2/${image.repository}/manifests/${image.digest}`;
-  // The spec answers 202 Accepted. Any 2xx is taken, as Wrangler takes it:
-  // the HEADs after it show whether the image is gone.
-  await registry(credentials, "DELETE", manifest, {
+  const tag = `/v2/${image.repository}/manifests/${image.tag}`;
+  // The tag is deleted only while it names the image's manifest, so that a
+  // tag that was moved to another image is left alone.
+  const head = await registry(credentials, "HEAD", tag, {
     headers: { Accept: MANIFEST_TYPES },
   });
-  for (const reference of [image.digest, image.tag]) {
-    const url = `/v2/${image.repository}/manifests/${reference}`;
-    const head = await registry(credentials, "HEAD", url, {
-      headers: { Accept: MANIFEST_TYPES },
-      allow: [404],
-    });
-    if (head.status !== 404) {
+  const current = head.headers.get("Docker-Content-Digest");
+  if (current !== image.digest) {
+    throw new Error(
+      `${image.repository}:${image.tag} names ${current}, not ${image.digest}`,
+    );
+  }
+  // Cloudflare's registry deletes an image by its tag, as Wrangler's
+  // `containers images delete` does. A DELETE by the manifest's digest
+  // answered 2xx but left the manifest and the tag: HEADs of both still
+  // answered 200, and the tags list still had the tag and the digest. A
+  // DELETE of the tag then removed both. Wrangler then sends PUT /v2/gc/layers, which collects the
+  // unreferenced layers of the whole account; the tests don't, since the
+  // account's registry holds production images.
+  await registry(credentials, "DELETE", tag, {
+    headers: { Accept: MANIFEST_TYPES },
+  });
+  // The registry deletes the tag some time after the DELETE answers: a HEAD
+  // of the tag answered 200 for a while before it answered 404. So both are
+  // asked again until both answer 404.
+  const urls = [image.digest, image.tag].map(
+    (reference) => `/v2/${image.repository}/manifests/${reference}`,
+  );
+  const deadline = Date.now() + DELETE_TIMEOUT_MS;
+  for (;;) {
+    const found: string[] = [];
+    for (const url of urls) {
+      const check = await registry(credentials, "HEAD", url, {
+        headers: { Accept: MANIFEST_TYPES },
+        allow: [404],
+      });
+      if (check.status !== 404)
+        found.push(`HEAD ${url} answered ${check.status}`);
+    }
+    if (found.length === 0) return;
+    if (Date.now() >= deadline) {
       throw new Error(
-        `${image.repository}@${image.digest} wasn't deleted: HEAD ${url} answered ${head.status}`,
+        `${image.repository}@${image.digest} wasn't deleted after ${DELETE_TIMEOUT_MS / 60_000} minutes: ${found.join(", ")}`,
       );
     }
+    await new Promise((resolve) => setTimeout(resolve, DELETE_POLL_MS));
   }
 }

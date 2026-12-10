@@ -7,46 +7,64 @@ import type {
 } from "../../../schema/index.d.ts";
 import type { ErrorEntry } from "../../../core/match.ts";
 import { asArray } from "../../utils/array.ts";
+import { type CallAt, callsAt, includesCall } from "./call-refs.ts";
 import { callsOfStep } from "./calls.ts";
 
-// A reference to an error in `errors`, from another part of the blueprint.
-// `calls` is undefined when the reference applies to every call.
-type Placed = { ref: ErrorRef; calls: string[] | undefined };
+// A reference to an error in `errors`, from another part of the blueprint
+// `from`. `calls` is undefined when the reference applies to every call of
+// `from`. A call of another blueprint takes the error from that blueprint's
+// `errors`.
+type Placed = { ref: ErrorRef; calls: CallAt[] | undefined; from: string };
 
-const orEvery = (calls: string[]) => (calls.length > 0 ? calls : undefined);
+const orEvery = (calls: CallAt[]) => (calls.length > 0 ? calls : undefined);
 
 // The schema says that a refusal or rule without `calls` applies to every call
 // that sets the field. `requiredWhen` names no call, so its error applies to
 // those calls too. A nested field without a `createCall` or `changeCall` is set
 // by the calls that set the field that it is inside.
-function settingCalls(field: Field, outer: string[] | undefined) {
-  const own = [...asArray(field.createCall), ...asArray(field.changeCall)];
+function settingCalls(from: string, field: Field, outer: CallAt[] | undefined) {
+  const own = [
+    ...callsAt(from, field.createCall),
+    ...callsAt(from, field.changeCall),
+  ];
   return own.length > 0 ? own : outer;
 }
 
-function fieldRefs(field: Field, setters: string[] | undefined): Placed[] {
+function fieldRefs(
+  from: string,
+  field: Field,
+  setters: CallAt[] | undefined,
+): Omit<Placed, "from">[] {
+  const at = (calls: Parameters<typeof callsAt>[1]) => callsAt(from, calls);
   return [
     ...asArray(field.required).flatMap((entry) =>
-      entry.error ? [{ ref: entry.error, calls: [entry.call] }] : [],
+      entry.error ? [{ ref: entry.error, calls: at(entry.call) }] : [],
     ),
     ...(field.requiredWhen?.error
       ? [{ ref: field.requiredWhen.error, calls: setters }]
       : []),
     ...asArray(field.refuses).map((refusal) => ({
       ref: refusal.error,
-      calls: refusal.calls ?? setters,
+      calls: refusal.calls ? at(refusal.calls) : setters,
     })),
     ...asArray(field.uniqueBy).flatMap((rule) =>
       rule.error ? [{ ref: rule.error, calls: setters }] : [],
     ),
     ...(field.precondition?.error
-      ? [{ ref: field.precondition.error, calls: field.precondition.calls }]
+      ? [
+          {
+            ref: field.precondition.error,
+            calls: at(field.precondition.calls),
+          },
+        ]
       : []),
     ...(field.references?.whenMissing?.error
       ? [
           {
             ref: field.references.whenMissing.error,
-            calls: field.references.whenMissing.calls ?? setters,
+            calls: field.references.whenMissing.calls
+              ? at(field.references.whenMissing.calls)
+              : setters,
           },
         ]
       : []),
@@ -55,28 +73,35 @@ function fieldRefs(field: Field, setters: string[] | undefined): Placed[] {
 
 // The references of each field and of the fields inside it. `outer` is the
 // calls that set the field that `fields` are inside.
-function allFieldRefs(fields: Field[], outer?: string[]): Placed[] {
+function allFieldRefs(
+  from: string,
+  fields: Field[],
+  outer?: CallAt[],
+): Omit<Placed, "from">[] {
   return fields.flatMap((field) => {
-    const setters = settingCalls(field, outer);
+    const setters = settingCalls(from, field, outer);
     return [
-      ...fieldRefs(field, setters),
-      ...allFieldRefs(field.fields ?? [], setters),
+      ...fieldRefs(from, field, setters),
+      ...allFieldRefs(from, field.fields ?? [], setters),
     ];
   });
 }
 
 function placedRefs(blueprint: Blueprint): Placed[] {
+  const at = (calls: string[]) => callsAt(blueprint.id, calls);
   const stepCalls = (name: string) =>
     orEvery(
-      blueprint.operations
-        .filter((op) => op.name === name)
-        .flatMap((op) => op.steps.flatMap(callsOfStep)),
+      at(
+        blueprint.operations
+          .filter((op) => op.name === name)
+          .flatMap((op) => op.steps.flatMap(callsOfStep)),
+      ),
     );
-  return [
-    ...allFieldRefs(blueprint.fields),
+  const refs: Omit<Placed, "from">[] = [
+    ...allFieldRefs(blueprint.id, blueprint.fields),
     ...blueprint.calls.flatMap((call) =>
       call.notFound?.error
-        ? [{ ref: call.notFound.error, calls: [call.name] }]
+        ? [{ ref: call.notFound.error, calls: at([call.name]) }]
         : [],
     ),
     ...blueprint.operations.flatMap((op) =>
@@ -84,7 +109,7 @@ function placedRefs(blueprint: Blueprint): Placed[] {
         ? [
             {
               ref: op.whenExists.error,
-              calls: orEvery(op.steps.flatMap(callsOfStep)),
+              calls: orEvery(at(op.steps.flatMap(callsOfStep))),
             },
           ]
         : [],
@@ -101,10 +126,15 @@ function placedRefs(blueprint: Blueprint): Placed[] {
       limit.error ? [{ ref: limit.error, calls: undefined }] : [],
     ),
   ];
+  return refs.map((placed) => ({ ...placed, from: blueprint.id }));
 }
 
 const sameError = (ref: ErrorRef, error: SchemaError) =>
   ref.code === error.code && ref.kind === error.kind;
+
+// Whether a reference applies to `call` of `owner`.
+const placedOn = ({ calls, from }: Placed, owner: Blueprint, call: Call) =>
+  calls ? includesCall(calls, owner.id, call.name) : from === owner.id;
 
 const appliesTo = (calls: string[] | undefined, call: Call) =>
   !calls || calls.includes(call.name);
@@ -122,7 +152,8 @@ const entryOf = (error: SchemaError, message = error.message): ErrorEntry => ({
  * `findErrorEntry` prefers them when two match an error equally well:
  *
  * 1. The errors that another part of the blueprint, such as a field's
- *    `refuses`, gives a message of its own. Such an entry has the kind and code
+ *    `refuses`, or a field of another blueprint of `service` that names the
+ *    call, gives a message of its own. Such an entry has the kind and code
  *    of the reference, the status and `callMayHaveApplied` of the entry in
  *    `errors` that the reference names, and the reference's message. A
  *    reference describes a case of that entry, so what the entry says about
@@ -134,10 +165,15 @@ const entryOf = (error: SchemaError, message = error.message): ErrorEntry => ({
  *
  * A reference without a message, or with the message of its entry in
  * `errors`, adds nothing. An entry that is the same as an earlier one is left
- * out.
+ * out. `service` is the blueprints of the call's service, whose fields can
+ * name the call although another blueprint lists it.
  */
-export function callErrors(blueprint: Blueprint, call: Call): ErrorEntry[] {
-  return unique(callEntries(blueprint, call));
+export function callErrors(
+  blueprint: Blueprint,
+  call: Call,
+  service: Blueprint[] = [blueprint],
+): ErrorEntry[] {
+  return unique(callEntries(blueprint, call, service));
 }
 
 /**
@@ -147,12 +183,21 @@ export function callErrors(blueprint: Blueprint, call: Call): ErrorEntry[] {
  * references give the same message are one entry, because they describe the
  * same case of their entry in `errors`.
  */
-export function callEntries(blueprint: Blueprint, call: Call): ErrorEntry[] {
-  const specific = placedRefs(blueprint).flatMap(({ ref, calls }) => {
+export function callEntries(
+  blueprint: Blueprint,
+  call: Call,
+  service: Blueprint[] = [blueprint],
+): ErrorEntry[] {
+  const refs = [blueprint, ...service.filter((b) => b !== blueprint)].flatMap(
+    placedRefs,
+  );
+  const specific = refs.flatMap((placed) => {
+    const { ref } = placed;
     const error = blueprint.errors.find((e) => sameError(ref, e));
     if (!error || ref.message === undefined) return [];
     if (ref.message === error.message) return [];
-    if (!appliesTo(calls, call) || !appliesTo(error.calls, call)) return [];
+    if (!placedOn(placed, blueprint, call)) return [];
+    if (!appliesTo(error.calls, call)) return [];
     return [entryOf(error, ref.message)];
   });
   const named = blueprint.errors

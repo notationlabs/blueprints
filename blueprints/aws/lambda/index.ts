@@ -2476,7 +2476,7 @@ export type CreateFunctionOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -2489,7 +2489,7 @@ export type CreateFunctionOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -2577,7 +2577,7 @@ export type GetFunctionOutput = {
     VpcConfig?: {
       SubnetIds?: Array<string>;
       SecurityGroupIds?: Array<string>;
-      Ipv6AllowedForDualStack?: boolean;
+      Ipv6AllowedForDualStack: boolean;
       VpcId: string;
     };
     DeadLetterConfig?: { TargetArn?: string };
@@ -2590,7 +2590,7 @@ export type GetFunctionOutput = {
     MasterArn?: string;
     RevisionId: string;
     Layers?: Array<{
-      Arn?: string;
+      Arn: string;
       CodeSize: number;
       SigningProfileVersionArn?: string;
       SigningJobArn?: string;
@@ -2697,7 +2697,7 @@ export type GetFunctionConfigurationOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -2710,7 +2710,7 @@ export type GetFunctionConfigurationOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -2852,7 +2852,7 @@ export type UpdateFunctionConfigurationOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -2865,7 +2865,7 @@ export type UpdateFunctionConfigurationOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -2966,7 +2966,7 @@ export type UpdateFunctionCodeOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -2979,7 +2979,7 @@ export type UpdateFunctionCodeOutput = {
   MasterArn?: string;
   RevisionId: string;
   Layers?: Array<{
-    Arn?: string;
+    Arn: string;
     CodeSize: number;
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
@@ -3078,7 +3078,7 @@ export type ListFunctionsOutput = {
     VpcConfig?: {
       SubnetIds?: Array<string>;
       SecurityGroupIds?: Array<string>;
-      Ipv6AllowedForDualStack?: boolean;
+      Ipv6AllowedForDualStack: boolean;
       VpcId: string;
     };
     DeadLetterConfig?: { TargetArn?: string };
@@ -3091,7 +3091,7 @@ export type ListFunctionsOutput = {
     MasterArn?: string;
     RevisionId: string;
     Layers?: Array<{
-      Arn?: string;
+      Arn: string;
       CodeSize: number;
       SigningProfileVersionArn?: string;
       SigningJobArn?: string;

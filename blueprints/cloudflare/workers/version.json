@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers/version",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "provider": "Cloudflare",
   "service": "Workers",
   "name": "Version",
@@ -646,13 +646,63 @@
             "GET /accounts/{account_id}/workers/workers/{worker_id}/versions/latest",
             "GET /accounts/{account_id}/workers/workers/{worker_id}/versions"
           ],
-          "notes": []
+          "notes": [],
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/workers/workers/{worker_id}/versions",
+              "error": {
+                "code": "100320",
+                "kind": "invalid input",
+                "message": "Binding '{name}' is missing a type property or the type is not a string."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/version/bindings-required.test.ts",
+                    "name": "createVersion refuses a binding without type, and creates no version",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            },
+            {
+              "call": "PATCH /accounts/{account_id}/workers/workers/{worker_id}/versions/latest",
+              "error": {
+                "code": "100320",
+                "kind": "invalid input",
+                "message": "Binding '{name}' is missing a type property or the type is not a string."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers/version/bindings-required.test.ts",
+                    "name": "patchLatestVersion refuses a binding without type, and leaves the latest version as it is",
+                    "verifiedAt": "2026-12-10"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "name",
           "description": "The name of the binding, which is a property of the Worker's `env`.",
           "type": "string",
           "role": "input",
+          "required": [
+            {
+              "call": "POST /accounts/{account_id}/workers/workers/{worker_id}/versions",
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+              }
+            },
+            {
+              "call": "PATCH /accounts/{account_id}/workers/workers/{worker_id}/versions/latest",
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+              }
+            }
+          ],
           "createCall": [
             "POST /accounts/{account_id}/workers/workers/{worker_id}/versions",
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}/versions/latest"
@@ -2593,6 +2643,11 @@
                 "path": "tests/cloudflare/workers/version/durable-object-first-deployment.test.ts",
                 "name": "a version without the binding, deployed through /scripts deployments, lets a later version that isn't deployed bind the class",
                 "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/workers/version/durable-object-previews.test.ts",
+                "name": "a version that isn't deployed creates no namespace for a class that its exports add",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -2772,6 +2827,18 @@
               {
                 "path": "tests/cloudflare/workers/version/containers.test.ts",
                 "name": "a container class moves only to a Worker that declares the container, and the source drops it from containers",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The legacy `PATCH /accounts/{account_id}/workers/scripts/{script_name}/settings` whose `settings` part has only the `transferred` exports commits a container class's move without error 100402: the version that it makes from the source's latest one leaves out that version's `containers`. A container application bound to the namespace stays bound to it, and the namespace keeps its id and its `use_containers` flag.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/version/container-transfer-settings.test.ts",
+                "name": "the legacy settings PATCH with only exports commits a container class's move, and the version it makes leaves out the source's containers",
                 "verifiedAt": "2026-12-10"
               }
             ]
@@ -7022,6 +7089,27 @@
           "omittedWhen": "no deployed version has named the class in its containers"
         },
         {
+          "path": "result[].preview",
+          "type": "object",
+          "text": "The Worker preview whose deployment made the namespace. A preview's namespace has the Worker's `script` and the class's `class`, as the Worker's own namespace of the class does, and the name `<script>_<preview slug>_<class>`. Leave out a namespace with `preview` to find the Worker's own.",
+          "omittedWhen": "the Worker's own versions made the namespace, not a preview's deployment"
+        },
+        {
+          "path": "result[].preview.id",
+          "type": "string",
+          "text": "The preview's id."
+        },
+        {
+          "path": "result[].preview.slug",
+          "type": "string",
+          "text": "The preview's slug."
+        },
+        {
+          "path": "result[].preview.name",
+          "type": "string",
+          "text": "The preview's name."
+        },
+        {
           "path": "result_info",
           "type": "object"
         },
@@ -7060,6 +7148,11 @@
             "path": "tests/cloudflare/workers/version/containers.test.ts",
             "name": "a deployed version enables the namespaces of the classes in its containers",
             "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/workers/version/durable-object-previews.test.ts",
+            "name": "a preview deployment creates namespaces of its own, which the list returns with the Worker's script and class and a `preview`",
+            "verifiedAt": "2026-12-10"
           }
         ]
       }
@@ -7073,6 +7166,23 @@
           "call": "POST /accounts/{account_id}/workers/workers/{worker_id}/versions"
         }
       ],
+      "readLag": {
+        "seconds": 3,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+              "name": "getVersion can be refused with 404 for seconds after createVersion",
+              "verifiedAt": "2026-12-10"
+            },
+            {
+              "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+              "name": "listDeployments can answer without the deployment of a version made with deploy=true",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
       "notes": [
         {
           "behaviour": "A refused create makes no version: the next version's `number` follows the last one made.",
@@ -7137,6 +7247,28 @@
               }
             ],
             "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
+          }
+        },
+        {
+          "behaviour": "Right after the create, `GET .../versions/{version_id}` can be refused with 404 10071 for a few seconds, with `deploy=true` and without, while `GET` of the Worker finds the Worker. It happens in episodes, outside which the version is read at once. The cited test passed on 2026-12-10 in soaks at 17:03–17:09 and 17:22–17:28 UTC, each of 40 new Workers and 120 versions of 10 Workers older than 30 seconds, made 10 at a time. Tests of other Workers on the account ran during the soak at 17:03–17:09 UTC. In each soak, the lag came in a single round of versions of the older Workers, at 17:06:49 (8 of 10 refused) and 17:26:42 UTC (6 of 10), and lasted up to 2.2 seconds. The new Workers' versions weren't refused. The versions of Workers older than 30 seconds (up to 2.5 minutes) were refused only with 10071, never with 10007. Reads of Workers that no call changed weren't refused.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "getVersion can be refused with 404 for seconds after createVersion",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "a Worker older than 30 seconds is found while its new versions are refused, and they are refused with 10071, not 10007",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/cloudflare/workers/version/read-lag.slow.test.ts",
+                "name": "reads of Workers that no call changes pass at once while others lag",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
           }
         }
       ]
@@ -7804,6 +7936,48 @@
     },
     {
       "kind": "invalid input",
+      "code": "100320",
+      "status": 400,
+      "message": "Binding '{name}' is missing a type property or the type is not a string.",
+      "calls": [
+        "POST /accounts/{account_id}/workers/workers/{worker_id}/versions",
+        "PATCH /accounts/{account_id}/workers/workers/{worker_id}/versions/latest"
+      ],
+      "unlisted": true,
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/version/bindings-required.test.ts",
+              "name": "createVersion refuses a binding without type, and creates no version",
+              "verifiedAt": "2026-12-10"
+            },
+            {
+              "path": "tests/cloudflare/workers/version/bindings-required.test.ts",
+              "name": "patchLatestVersion refuses a binding without type, and leaves the latest version as it is",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers/version/bindings-required.test.ts",
+            "name": "createVersion refuses a binding without type, and creates no version",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/workers/version/bindings-required.test.ts",
+            "name": "patchLatestVersion refuses a binding without type, and leaves the latest version as it is",
+            "verifiedAt": "2026-12-10"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
       "code": "100400",
       "status": 400,
       "message": "`exports` and `migrations` are mutually exclusive; please specify only one.",
@@ -7839,7 +8013,8 @@
       "message": "This Worker does not exist on your account.",
       "calls": [
         "POST /accounts/{account_id}/workers/workers/{worker_id}/versions",
-        "GET /accounts/{account_id}/workers/scripts/{script_name}/secrets"
+        "GET /accounts/{account_id}/workers/scripts/{script_name}/secrets",
+        "GET /accounts/{account_id}/workers/workers/{worker_id}/versions/{version_id}"
       ],
       "proof": {
         "tests": [
@@ -7851,6 +8026,11 @@
           {
             "path": "tests/cloudflare/workers/version/core-script-secrets.test.ts",
             "name": "listScriptSecrets on a Worker without versions says that the Worker doesn't exist",
+            "verifiedAt": "2026-12-10"
+          },
+          {
+            "path": "tests/cloudflare/workers/version/core-not-found.test.ts",
+            "name": "getVersion on a Worker that doesn't exist says that the Worker doesn't exist",
             "verifiedAt": "2026-12-10"
           }
         ]

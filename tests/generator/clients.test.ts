@@ -362,6 +362,39 @@ test("a returned path that maps no field is optional only when it has omittedWhe
   );
 });
 
+test("a returned path that maps no field can be null only when it has nullWhen, whether its value is a scalar, an enum or a list of objects", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      getThing({
+        returns: [
+          { path: "result.size", field: "size" },
+          { path: "result.label", type: "string", nullWhen: "x" },
+          {
+            path: "result.category",
+            type: "enum",
+            values: ["a", "b"],
+            nullWhen: "x",
+          },
+          { path: "result.notes", type: "list<object>", nullWhen: "x" },
+          { path: "result.notes[].code", type: "integer", nullWhen: "x" },
+          { path: "result.notes[].text", type: "string" },
+          {
+            path: "result.cursor",
+            type: "string",
+            omittedWhen: "x",
+            nullWhen: "x",
+          },
+        ],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(a)]);
+  expect(failed).toEqual(new Map());
+  expect(generated.get(SERVICE)!.replace(/\s+/g, " ")).toContain(
+    'label: string | null; category: "a" | "b" | null; notes: Array<{ code: number | null; text: string }> | null; cursor?: string | null;',
+  );
+});
+
 test("omittedWhen on a path in a call's sends is refused", () => {
   const a = fixture("cloudflare/fixture/a", {
     calls: [
@@ -662,6 +695,54 @@ test("an AWS call's unmapped list of objects has the members that its sends give
   ).toContain(
     "type DescribeThingsInput = { filters?: Array<{ key: string; values?: Array<string> }>; owner: { id?: string }; };",
   );
+});
+
+test("a request's list stays optional when its entry is required, and is required only when the list's own required names the call", async () => {
+  const entry = () => [
+    field("name", {
+      required: [
+        { call: "AddLayers" },
+        { call: "AddTags" },
+        { call: "AddOwners" },
+      ],
+    }),
+  ];
+  const a = awsFixture("aws/fixture/a", {
+    fields: [
+      field("id"),
+      // Each entry is sent as the field inside it, as Lambda's `Layers[]`
+      // sends `Layers[].Arn`.
+      field("layers", { type: "list<object>", fields: entry() }),
+      field("tags", { type: "list<object>", fields: entry() }),
+      field("owners", {
+        type: "list<object>",
+        required: [{ call: "AddOwners" }],
+        fields: entry(),
+      }),
+    ],
+    calls: [
+      call("AddLayers", {
+        sends: [{ path: "layers[]", field: "layers[].name" }],
+      }),
+      call("AddTags", {
+        sends: [{ path: "tags[].name", field: "tags[].name" }],
+      }),
+      call("AddOwners", {
+        sends: [{ path: "owners[]", field: "owners[].name" }],
+      }),
+    ],
+  });
+  expect(check(a, [a])).toEqual([]);
+  const { generated, failed } = await clients([file(a)], fixtureSdk);
+  expect(failed).toEqual(new Map());
+  const source = generated
+    .get("blueprints/aws/fixture/index.ts")!
+    .replace(/\s+/g, " ");
+  expect(source).toContain("type AddLayersInput = { layers?: Array<string> };");
+  expect(source).toContain(
+    "type AddTagsInput = { tags?: Array<{ name: string }> };",
+  );
+  expect(source).toContain("type AddOwnersInput = { owners: Array<string> };");
 });
 
 test("a REST call's unmapped object in the body or a response has the members that other names give", async () => {

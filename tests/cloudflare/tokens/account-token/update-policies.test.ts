@@ -203,3 +203,82 @@ test("a PUT with null for name, policies or status fails with 400, code 400, and
   }
   expect(await read(created.id)).toEqual(created);
 });
+
+test("a PUT refuses a policy without effect, resources or permission_groups, or a permission group without an id, as a create does, and changes nothing", async () => {
+  const created = await makeToken("po-missing");
+  const { effect, resources, permission_groups } = kvReadPolicy();
+  const policyId = created.policies[0]!.id;
+  const resourcesShown = `{ "${accountResource}": "*" }`;
+  const groupsShown = `{ { "id": "${kvReadGroup}" } }`;
+  const rules = (shown: string, rule: string) =>
+    `- These rules must pass for \`${shown}\`\n  - ${rule}`;
+  const cases = [
+    {
+      policy: { permission_groups, resources },
+      code: "400",
+      message: rules(
+        `{ "permission_groups": ${groupsShown}, "resources": ${resourcesShown} }`,
+        "effect must be present",
+      ),
+    },
+    {
+      // With the id of the token's policy, which keeps the policy in place,
+      // effect is still needed.
+      policy: { id: policyId, permission_groups, resources },
+      code: "400",
+      message: rules(
+        `{ "id": "${policyId}", "permission_groups": ${groupsShown}, "resources": ${resourcesShown} }`,
+        "effect must be present",
+      ),
+    },
+    {
+      policy: { effect, permission_groups },
+      code: "400",
+      message: rules(
+        `{ "effect": "allow", "permission_groups": ${groupsShown} }`,
+        "resources must be present",
+      ),
+    },
+    {
+      policy: { effect, resources },
+      code: "1001",
+      message:
+        'Should specify either "permissions" or "permission_groups" in a policy',
+    },
+    {
+      policy: { effect, resources, permission_groups: [{}] },
+      code: "400",
+      message: rules("{ }", "id must be present"),
+    },
+    {
+      policy: {
+        effect,
+        resources,
+        permission_groups: [{ name: "Workers KV Storage Read" }],
+      },
+      code: "400",
+      message: rules(
+        '{ "name": "Workers KV Storage Read" }',
+        "id must be present",
+      ),
+    },
+  ];
+
+  for (const { policy, code, message } of cases) {
+    const error = await failure(
+      tokens.updateAccountToken({
+        account_id: accountId,
+        token_id: created.id,
+        policies: [policy],
+      } as never),
+    );
+    expectError(error, CloudflareInvalidInputError, {
+      kind: "invalid input",
+      code,
+      status: 400,
+      message,
+    });
+    expect(error.message).toBe(message);
+  }
+  expect((await read(created.id)).policies).toEqual(created.policies);
+});

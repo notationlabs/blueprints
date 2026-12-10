@@ -3,6 +3,7 @@ import { asArray } from "../../utils/array.ts";
 import { serviceIdOf } from "../files/services.ts";
 import {
   callProblems,
+  callsOfStep,
   isRestCall,
   memberProblems,
   operationKey,
@@ -173,4 +174,40 @@ export const templatesFit: Check = (subject, all) => {
     }
   }
   return problems;
+};
+
+// A name that maps a list field has the whole list as its value, so its path
+// can step into a list only where the field is inside that list, or into the
+// list of resources that a call carries: the list of a list call's answer,
+// such as `result.domains[]`, a list that another answer starts with, such as
+// `result[]`, or the request's whole body, such as `$[]`. A path such as
+// `Configuration.Layers[].Arn` for the list<string> field `Layers` steps into
+// the field's own list, which types each `Arn` as the whole list.
+export const listFieldsAreMappedWhole: Check = ({ blueprint, fields }) => {
+  const byPath = new Map(fields.map(({ path, field }) => [path, field]));
+  const listCalls = new Set(
+    blueprint.operations
+      .filter((operation) => operation.name === "list")
+      .flatMap((operation) => operation.steps.flatMap(callsOfStep)),
+  );
+  return blueprint.calls.flatMap((call) =>
+    (["sends", "returns"] as const).flatMap((side) =>
+      call[side].flatMap((name) => {
+        if (!("field" in name)) return [];
+        if (!byPath.get(name.field)?.type.startsWith("list<")) return [];
+        // A `[]` that ends the path sends each entry as the field, as
+        // `requestOptional` in the client generator says.
+        const steps = name.path.match(/\[\d*\](?!$)/g) ?? [];
+        const carried =
+          side === "returns"
+            ? listCalls.has(call.name) || /^[^.]*\[/.test(name.path)
+            : name.path.startsWith("$[");
+        const own = name.field.match(/\[\]/g) ?? [];
+        if (steps.length - (carried ? 1 : 0) <= own.length) return [];
+        return [
+          `call ${call.name} ${side} ${name.path}, which maps the list field ${name.field} and steps into a list that the field isn't inside. A name that maps a list field has the whole list. Give the field the type list<object> with the entries' members as its fields, or map a field inside the list.`,
+        ];
+      }),
+    ),
+  );
 };

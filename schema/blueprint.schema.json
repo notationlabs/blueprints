@@ -411,6 +411,21 @@
           "items": { "type": "string" },
           "description": "Allowed values for the field."
         },
+        "readOnlyValues": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "minItems": 1,
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Values in the field's `values` that requests can't send."
+            },
+            "proof": { "$ref": "#/$defs/proof" }
+          },
+          "required": ["values"],
+          "additionalProperties": false,
+          "description": "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them."
+        },
         "constraint": {
           "type": "string",
           "description": "Validation rules on the value, such as length, pattern, range, or item count."
@@ -551,7 +566,7 @@
         },
         "changeCall": {
           "anyOf": [
-            { "$ref": "#/$defs/calls" },
+            { "$ref": "#/$defs/callRefs" },
             { "type": "null", "description": "The field can't be changed." }
           ],
           "description": "Call that updates this field, or `null` if the field is immutable."
@@ -633,9 +648,15 @@
             }
           ]
         },
+        "unsetReplaces": {
+          "type": "object",
+          "properties": { "proof": { "$ref": "#/$defs/proof" } },
+          "additionalProperties": false,
+          "description": "Once set, the field can't be unset: no call removes its value, so removing it needs the resource to be replaced. A field with an `unsetCall` has no `unsetReplaces`."
+        },
         "readCall": {
           "description": "Call that returns this field. Omit if the provider never returns the field.",
-          "$ref": "#/$defs/calls"
+          "$ref": "#/$defs/callRefs"
         },
         "default": {
           "type": "object",
@@ -708,6 +729,10 @@
           }
         },
         {
+          "description": "`unsetReplaces` says that no call removes the field's value, so a field with it has no `unsetCall`.",
+          "not": { "required": ["unsetReplaces", "unsetCall"] }
+        },
+        {
           "description": "`fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.",
           "if": {
             "required": ["type"],
@@ -770,7 +795,7 @@
       },
       "required": ["field"],
       "additionalProperties": false,
-      "description": "A condition on the value of another field under which the provider requires this field.",
+      "description": "A condition on the value of another field under which the provider requires this field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
       "allOf": [
         {
           "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
@@ -814,7 +839,7 @@
       },
       "required": ["field"],
       "additionalProperties": false,
-      "description": "A condition on the value of another field.",
+      "description": "A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
       "allOf": [
         {
           "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
@@ -841,8 +866,8 @@
         "calls": {
           "minItems": 1,
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Calls that reject these values. Omit if every call that sets the field rejects them."
+          "items": { "$ref": "#/$defs/callRef" },
+          "description": "Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call."
         },
         "error": {
           "description": "Error returned by the provider.",
@@ -864,12 +889,46 @@
         }
       ]
     },
+    "callRef": {
+      "anyOf": [
+        { "type": "string", "description": "Name of a call in `calls`." },
+        {
+          "type": "object",
+          "properties": {
+            "blueprint": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
+              "description": "The `id` of another blueprint of the same service, which lists the call."
+            },
+            "call": {
+              "type": "string",
+              "description": "Name of a call in that blueprint's `calls`."
+            }
+          },
+          "required": ["blueprint", "call"],
+          "additionalProperties": false,
+          "description": "A call that another blueprint of the service lists, made on this resource."
+        }
+      ],
+      "description": "A call, by its name in `calls`, or by `blueprint` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `resource` is this blueprint, such as the ARN of this resource that the service's tagging calls take."
+    },
     "calls": {
       "anyOf": [
         { "type": "string" },
         { "minItems": 1, "type": "array", "items": { "type": "string" } }
       ],
       "description": "API calls capable of performing an operation."
+    },
+    "callRefs": {
+      "anyOf": [
+        { "$ref": "#/$defs/callRef" },
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/callRef" }
+        }
+      ],
+      "description": "API calls capable of performing an operation, which may include calls that another blueprint of the service lists."
     },
     "call": {
       "type": "object",
@@ -1191,6 +1250,10 @@
           "type": "boolean",
           "const": true,
           "description": "The value is a secret. Only used on calls in `otherCalls`."
+        },
+        "nullWhen": {
+          "type": "string",
+          "description": "When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`."
         }
       },
       "required": ["path", "type"],
@@ -1325,9 +1388,22 @@
               "$ref": "#/$defs/fieldPath"
             },
             "until": {
-              "type": "array",
-              "items": { "type": "string" },
-              "description": "Field values that indicate the step succeeded."
+              "anyOf": [
+                { "type": "array", "items": { "type": "string" } },
+                {
+                  "type": "object",
+                  "properties": {
+                    "absent": {
+                      "type": "boolean",
+                      "const": true,
+                      "description": "The poll response leaves the field out."
+                    }
+                  },
+                  "required": ["absent"],
+                  "additionalProperties": false
+                }
+              ],
+              "description": "Field values that indicate the step succeeded, or `{ absent: true }` when the step succeeded once the poll response leaves the field out."
             },
             "fails": {
               "type": "array",
@@ -1338,7 +1414,7 @@
           },
           "required": ["call", "field", "until"],
           "additionalProperties": false,
-          "description": "Read call to poll after this step until a field reaches a target value."
+          "description": "Read call to poll after this step until a field reaches a target value or is absent."
         }
       },
       "required": ["call"],

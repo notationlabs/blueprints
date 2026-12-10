@@ -241,6 +241,16 @@ export interface Field {
    */
   values?: [string, ...string[]];
   /**
+   * Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.
+   */
+  readOnlyValues?: {
+    /**
+     * Values in the field's `values` that requests can't send.
+     */
+    values: [string, ...string[]];
+    proof?: Proof;
+  };
+  /**
    * Validation rules on the value, such as length, pattern, range, or item count.
    */
   constraint?: string;
@@ -357,7 +367,7 @@ export interface Field {
   /**
    * Call that updates this field, or `null` if the field is immutable.
    */
-  changeCall?: Calls | null;
+  changeCall?: CallRefs | null;
   /**
    * What `changeCall` does to map or list entries omitted from the request.
    */
@@ -402,9 +412,15 @@ export interface Field {
     proof?: Proof;
   };
   /**
+   * Once set, the field can't be unset: no call removes its value, so removing it needs the resource to be replaced. A field with an `unsetCall` has no `unsetReplaces`.
+   */
+  unsetReplaces?: {
+    proof?: Proof;
+  };
+  /**
    * Call that returns this field. Omit if the provider never returns the field.
    */
-  readCall?: Calls;
+  readCall?: CallRefs;
   /**
    * What reads return when the field was never set.
    */
@@ -447,7 +463,7 @@ export interface Field {
 }
 
 /**
- * A condition on the value of another field under which the provider requires this field.
+ * A condition on the value of another field under which the provider requires this field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
  */
 export interface RequiredCondition {
   /**
@@ -478,7 +494,7 @@ export interface RequiredCondition {
 }
 
 /**
- * A condition on the value of another field.
+ * A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
  */
 export interface Condition {
   /**
@@ -517,9 +533,9 @@ export interface Refusal {
    */
   when?: Condition;
   /**
-   * Calls that reject these values. Omit if every call that sets the field rejects them.
+   * Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.
    */
-  calls?: [string, ...string[]];
+  calls?: [CallRef, ...CallRef[]];
   /**
    * Error returned by the provider.
    */
@@ -528,9 +544,30 @@ export interface Refusal {
 }
 
 /**
+ * A call, by its name in `calls`, or by `blueprint` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `resource` is this blueprint, such as the ARN of this resource that the service's tagging calls take.
+ */
+export type CallRef =
+  | string
+  | {
+      /**
+       * The `id` of another blueprint of the same service, which lists the call.
+       */
+      blueprint: string;
+      /**
+       * Name of a call in that blueprint's `calls`.
+       */
+      call: string;
+    };
+
+/**
  * API calls capable of performing an operation.
  */
 export type Calls = string | [string, ...string[]];
+
+/**
+ * API calls capable of performing an operation, which may include calls that another blueprint of the service lists.
+ */
+export type CallRefs = CallRef | [CallRef, ...CallRef[]];
 
 /**
  * A call to the provider's API.
@@ -762,6 +799,10 @@ export interface AnswerUnmapped {
    * The value is a secret. Only used on calls in `otherCalls`.
    */
   sensitive?: true;
+  /**
+   * When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.
+   */
+  nullWhen?: string;
 }
 
 export interface Operation {
@@ -827,7 +868,7 @@ export interface Step {
     proof: Proof;
   };
   /**
-   * Read call to poll after this step until a field reaches a target value.
+   * Read call to poll after this step until a field reaches a target value or is absent.
    */
   wait?: {
     /**
@@ -839,9 +880,16 @@ export interface Step {
      */
     field: FieldPath;
     /**
-     * Field values that indicate the step succeeded.
+     * Field values that indicate the step succeeded, or `{ absent: true }` when the step succeeded once the poll response leaves the field out.
      */
-    until: string[];
+    until:
+      | string[]
+      | {
+          /**
+           * The poll response leaves the field out.
+           */
+          absent: true;
+        };
     /**
      * Field values that indicate the operation failed.
      */

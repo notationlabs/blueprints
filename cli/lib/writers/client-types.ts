@@ -17,6 +17,12 @@ import {
 } from "../queries/calls.ts";
 import { nestedFields } from "../queries/fields.ts";
 import { isInside, objectDepth } from "../queries/paths.ts";
+import {
+  discriminantOf,
+  requiredBy,
+  type Variant,
+  variantsOf,
+} from "../queries/variants.ts";
 
 /**
  * Which members of an object type are optional. In the resource, every member
@@ -154,8 +160,20 @@ export function readMayOmit(field: Field, nested: boolean) {
     ...(nested ? asArray(field.changeCall) : []),
   ];
   const required = new Set(asArray(field.required).map((r) => r.call));
-  return setters.length === 0 || !setters.every((c) => required.has(c));
+  // `required` names calls of this blueprint only, so a setter that another
+  // blueprint lists doesn't require the field.
+  return (
+    setters.length === 0 ||
+    !setters.every((c) => typeof c === "string" && required.has(c))
+  );
 }
+
+// The values of `field` that a value of its type can be in `mode`. A request
+// can't send the field's read-only values.
+const sendable = (field: Field, mode: Mode) =>
+  mode.kind === "request"
+    ? field.values!.filter((v) => !field.readOnlyValues?.values.includes(v))
+    : field.values!;
 
 // Whether the type of `field` takes `value`, a JSON value. A list or an
 // object is taken to fit, because its entries or members have their own types.
@@ -165,7 +183,7 @@ function takes(field: Field, value: unknown, mode: Mode): boolean {
   const type = field.type;
   if (type === "json") return true;
   const listed = (literal: string) =>
-    !hasValueType(field) || field.values!.includes(literal);
+    !hasValueType(field) || sendable(field, mode).includes(literal);
   if (typeof value === "string") {
     const isString =
       type === "string" ||
@@ -176,7 +194,8 @@ function takes(field: Field, value: unknown, mode: Mode): boolean {
   if (typeof value === "number") {
     return (
       NUMBERS.has(type) &&
-      (!hasValueType(field) || field.values!.some((v) => Number(v) === value))
+      (!hasValueType(field) ||
+        sendable(field, mode).some((v) => Number(v) === value))
     );
   }
   return type === "boolean";
@@ -218,9 +237,31 @@ function sendIsOptional(
   return isOptional(field, nested, mode);
 }
 
+/**
+ * The variants of a request's object whose `fields` have a discriminant, as
+ * `discriminantOf` gives it, with the discriminant. Undefined when the object
+ * has no discriminant or the call doesn't require it, which leaves the object
+ * one type: a variant needs its discriminant to tell it from the others.
+ */
+function requestVariants(fields: Field[], prefix: string, mode: Mode) {
+  if (mode.kind !== "request") return undefined;
+  const discriminant = discriminantOf(fields, prefix);
+  if (!discriminant || !requiredBy(discriminant, mode.call)) return undefined;
+  const values = sendable(discriminant, mode);
+  return {
+    discriminant,
+    variants: variantsOf(fields, prefix, discriminant, values),
+  };
+}
+
+// The type of a variant's discriminant, such as `"ai" | "assets"`.
+const literalsOf = (variant: Variant) =>
+  variant.values.map((v) => JSON.stringify(v)).join(" | ");
+
 // Renders an object type from blueprint fields. Responses include only fields
 // whose `readCall` includes the call. Requests omit `output` fields unless
-// they are explicitly listed in `sends`.
+// they are explicitly listed in `sends`. A request's object with variants is
+// a union of a type for each.
 function objectType(
   fields: Field[],
   prefix: string,
@@ -236,16 +277,31 @@ function objectType(
     }
     return true;
   });
-  const members = shown.map((field) => {
-    const optional = isOptional(field, prefix !== "", mode) ? "?" : "";
+  const member = (field: Field, required = false) => {
+    const optional =
+      !required && isOptional(field, prefix !== "", mode) ? "?" : "";
     const type = withUnsetValue(
       typeOf(field.type, prefix + field.name, field, mode, values),
       field,
       mode,
     );
     return `${key(field.name)}${optional}: ${type};`;
-  });
-  return `{ ${members.join(" ")} }`;
+  };
+  const variants = requestVariants(fields, prefix, mode);
+  if (!variants) return `{ ${shown.map((f) => member(f)).join(" ")} }`;
+  const { discriminant } = variants;
+  return variants.variants
+    .map((variant) => {
+      const members = shown.flatMap((field) => {
+        if (field === discriminant) {
+          return [`${key(field.name)}: ${literalsOf(variant)};`];
+        }
+        if (!variant.accepted.has(field.name)) return [];
+        return [member(field, variant.required.has(field.name))];
+      });
+      return `{ ${members.join(" ")} }`;
+    })
+    .join(" | ");
 }
 
 // The TypeScript type of a blueprint type such as `list<object>`. `path` and
@@ -266,7 +322,12 @@ function typeOf(
       ? `Array<${inner}>`
       : `Record<string, ${inner}>`;
   }
-  if (field && hasValueType(field)) return values.get(path)!.name;
+  if (field && hasValueType(field)) {
+    const { name } = values.get(path)!;
+    if (mode.kind !== "request" || !field.readOnlyValues) return name;
+    const readOnly = field.readOnlyValues.values.map((v) => JSON.stringify(v));
+    return `Exclude<${name}, ${readOnly.join(" | ")}>`;
+  }
   if (type === "object") {
     if (!field?.fields) return "Record<string, unknown>";
     const entries = entryType(field.type) ? "[]" : "";
@@ -304,29 +365,88 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
 // default to optional if all of their members are optional, while response
 // objects default to required. `implicit` marks a container created from a
 // nested member path before its explicit container entry has been merged in.
-type Node =
-  | { kind: "leaf"; type: string; optional: boolean }
+// `nullable` adds `| null` to the node's type. A leaf that maps a field has
+// the field's path. A request's object whose members map the fields of an
+// object with variants, as `requestVariants` gives them, has its variants.
+type Node = (
+  | { kind: "leaf"; type: string; optional: boolean; field?: string }
   | {
       kind: "object";
       members: Map<string, Node>;
       optional?: boolean;
       implicit?: boolean;
+      variants?: NonNullable<ReturnType<typeof requestVariants>>;
     }
   | { kind: "list"; entry: Node; optional?: boolean; implicit?: boolean }
-  | { kind: "map"; entry: Node; optional?: boolean; implicit?: boolean };
+  | { kind: "map"; entry: Node; optional?: boolean; implicit?: boolean }
+) & { nullable?: boolean };
 
 // Path container step corresponding to `[]` ("list") or `{}` ("map").
 type Step = "list" | "map";
 
 function render(node: Node, mode: Mode): string {
+  const type = renderType(node, mode);
+  return node.nullable ? `${type} | null` : type;
+}
+
+function renderType(node: Node, mode: Mode): string {
   if (node.kind === "leaf") return node.type;
   if (node.kind === "list") return `Array<${render(node.entry, mode)}>`;
   if (node.kind === "map") return `Record<string, ${render(node.entry, mode)}>`;
-  const members = [...node.members].map(
-    ([name, child]) =>
-      `${key(name)}${isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode)};`,
+  const member = ([name, child]: [string, Node], required = false) =>
+    `${key(name)}${!required && isOptionalNode(child, mode) ? "?" : ""}: ${render(child, mode)};`;
+  if (!node.variants) {
+    return `{ ${[...node.members].map((m) => member(m)).join(" ")} }`;
+  }
+  const { discriminant, variants } = node.variants;
+  // `discriminate` gives an object variants only when each of its members is
+  // a leaf that maps one of the object's fields.
+  const fieldName = (child: Node) =>
+    (child as { field: string }).field.split(".").pop()!;
+  return variants
+    .map((variant) => {
+      const members = [...node.members].flatMap(([name, child]) => {
+        const field = fieldName(child);
+        if (field === discriminant.name) {
+          return [`${key(name)}: ${literalsOf(variant)};`];
+        }
+        if (!variant.accepted.has(field)) return [];
+        return [member([name, child], variant.required.has(field))];
+      });
+      return `{ ${members.join(" ")} }`;
+    })
+    .join(" | ");
+}
+
+/**
+ * Gives the variants of an object, as `requestVariants` says, to each object
+ * in a request's tree whose members are each a leaf that maps a field of the
+ * same object field, such as `source.provider` and `source.bucket` for the
+ * fields of `sippy.source`.
+ */
+function discriminate(node: Node, blueprint: Blueprint, mode: Mode) {
+  if (node.kind === "leaf") return;
+  if (node.kind !== "object") return discriminate(node.entry, blueprint, mode);
+  for (const child of node.members.values()) {
+    discriminate(child, blueprint, mode);
+  }
+  const fields = [...node.members.values()].map((child) =>
+    child.kind === "leaf" ? child.field : undefined,
   );
-  return `{ ${members.join(" ")} }`;
+  const parents = new Set(
+    fields.map((f) => (f?.includes(".") ? f.replace(/\.[^.]*$/, "") : "")),
+  );
+  const [parent] = parents;
+  if (parents.size !== 1 || !parent) return;
+  const outer = nestedFields(blueprint.fields).find(
+    (f) => f.path === parent.replace(/\[\]$/, ""),
+  );
+  const variants = requestVariants(
+    outer?.field.fields ?? [],
+    `${parent}.`,
+    mode,
+  );
+  if (variants) node.variants = variants;
 }
 
 function isOptionalNode(node: Node, mode: Mode): boolean {
@@ -344,8 +464,9 @@ const segmentsOf = (path: string) =>
   path.replace(/\.\{[^}]*\}/g, "{}").split(".");
 
 // Inserts `leaf` into `root` at `path` (such as `result.domains[].domain`).
-// `optional` overrides whether intermediate containers along `path` are
-// optional. Dynamic `{field}` segments turn the preceding container into a map.
+// `optional` overrides whether the containers along `path` are optional,
+// including those that wrap `leaf`. Dynamic `{field}` segments turn the
+// preceding container into a map.
 function insert(
   root: Node & { kind: "object" },
   path: string,
@@ -393,11 +514,15 @@ function insert(
           ? [placed, made]
           : [made, placed];
         fromMember.optional = container.optional;
+        fromMember.nullable = container.nullable;
         fromMember.implicit = false;
         node.members.set(name, fromMember);
         return;
       }
       if (placed) throw new Error(`${path} is given twice`);
+      if (made.kind !== "leaf" && optional[i] !== undefined) {
+        made.optional = optional[i];
+      }
       node.members.set(name, made);
       return;
     }
@@ -477,7 +602,7 @@ const nodeOf = (
 ): Node =>
   !("field" in name) && hasMembers(name, names)
     ? containerOf(name, type, optional)
-    : { kind: "leaf", type, optional };
+    : { kind: "leaf", type, optional, field: (name as Mapping).field };
 
 // Renders an unmapped type, substituting literal union members when `enum`
 // values are specified (including inside lists and maps).
@@ -545,17 +670,24 @@ function fieldChain(blueprint: Blueprint, fieldPath: string) {
 // such as `result.source.provider`, that maps a field, such as
 // `sippy.source.provider`. The path's segments match the field and the fields
 // that it is inside, from the end: `source` is `sippy.source`, and `result` is
-// `sippy`. Only a segment that matches a nested field can be optional. The
-// other segments, such as `result`, wrap the answer or stand for the
-// top-level field, and a successful answer always has them.
+// `sippy`. A segment that matches a nested field is optional when the read can
+// leave that field out. A segment that stands for the top-level field, such as
+// `previews_base_config` in `result.previews_base_config.env`, is optional only
+// when the field says that it can be omitted, with `omittedWhen` or an omitted
+// default. The answer's first segment is always required, even when it stands
+// for the top-level field, as `result` does for `cors.rules`: a successful
+// answer always has it. So are segments that only wrap the answer.
 function responseOptional(blueprint: Blueprint, path: string, field: string) {
   const chain = fieldChain(blueprint, field);
   const segments = segmentsOf(path);
   return segments.map((_, i) => {
     const j = chain.length - (segments.length - i);
-    return i < segments.length - 1 && j > 0
-      ? readMayOmit(chain[j]!, true)
-      : false;
+    if (i === segments.length - 1 || j < 0) return false;
+    if (j > 0) return readMayOmit(chain[j]!, true);
+    const top = chain[0]!;
+    return (
+      i > 0 && (top.omittedWhen !== undefined || top.default?.omitted === true)
+    );
   });
 }
 
@@ -563,8 +695,12 @@ function responseOptional(blueprint: Blueprint, path: string, field: string) {
 // `source.provider`, that sends a field, such as `sippy.source.provider`. The
 // path's segments match the field and the fields that it is inside, from the
 // end, as in `responseOptional`. A segment is required when its field's
-// `required` names the call. Otherwise it is left undecided, so that the
-// object is optional when each of its members is.
+// `required` names the call. A list field's segment is otherwise optional, as
+// a required entry only says what each entry must have. Any other segment is
+// left undecided, so that the object is optional when each of its members is.
+//
+// A last segment such as `Layers[]` that sends `Layers[].Arn` sends each entry
+// as the field: its list is the field that the sent field is inside.
 function requestOptional(
   blueprint: Blueprint,
   path: string,
@@ -572,11 +708,17 @@ function requestOptional(
   call: string,
 ) {
   const chain = fieldChain(blueprint, field);
+  const names = field.split(".");
   const segments = segmentsOf(path);
-  return segments.map((_, i) => {
-    const outer = chain[chain.length - (segments.length - i)];
-    const required = asArray(outer?.required).some((r) => r.call === call);
-    return i < segments.length - 1 && required ? false : undefined;
+  return segments.map((segment, i) => {
+    const last = i === segments.length - 1;
+    const j = chain.length - (segments.length - i) - (last ? 1 : 0);
+    const outer = chain[j];
+    if (!outer) return undefined;
+    const list = segment.endsWith("[]") && names[j]!.endsWith("[]");
+    if (last && !list) return undefined;
+    if (asArray(outer.required).some((r) => r.call === call)) return false;
+    return list ? true : undefined;
   });
 }
 
@@ -742,6 +884,7 @@ export function requestOf(
     insert(root, top, nodeOf(sends[0]!, call.sends, type, optional));
   }
   const sendsWhole = call.sends.some((send) => isWholeBody(send.path));
+  discriminate(root, blueprint, mode);
   const whole = !sendsWhole
     ? undefined
     : call.sends.some((send) => isBinaryBody(blueprint, send))
@@ -797,6 +940,7 @@ export function sdkRequestOf(
         : [];
     insert(root, path, nodeOf(send, call.sends, type, optional), outer);
   }
+  discriminate(root, blueprint, mode);
   return render(root, mode);
 }
 
@@ -824,7 +968,8 @@ export function conditionalMembers(blueprint: Blueprint, call: Call) {
 /**
  * The type of a call's response, from its `returns`. A member that maps a
  * field is optional when the read can leave it out, as `readMayOmit` says. A
- * member that maps no field is optional when it has `omittedWhen`.
+ * member that maps no field is optional when it has `omittedWhen`, and can be
+ * `null` when it has `nullWhen`.
  *
  * With `keep`, the type has only those top-level members of the response, or
  * is the type of the member itself when `keep` names one. A member that the
@@ -849,7 +994,9 @@ export function responseOf(
       : "omittedWhen" in ret && ret.omittedWhen !== undefined;
     const outer =
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
-    insert(root, ret.path, nodeOf(ret, call.returns, type, optional), outer);
+    const node = nodeOf(ret, call.returns, type, optional);
+    if ("nullWhen" in ret && ret.nullWhen !== undefined) node.nullable = true;
+    insert(root, ret.path, node, outer);
   }
   if (!keep) return render(root, mode);
   const kept = keep.map((name): [string, Node] => [

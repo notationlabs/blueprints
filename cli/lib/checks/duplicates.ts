@@ -1,6 +1,7 @@
 import type { ErrorEntry } from "../../../core/match.ts";
 import { repeats } from "../../utils/array.ts";
 import { callsOfStep } from "../queries/calls.ts";
+import { serviceIdOf } from "../files/services.ts";
 import { callEntries } from "../queries/errors.ts";
 import { type Check, errorKey } from "./subject.ts";
 
@@ -37,7 +38,10 @@ export const uniqueSteps: Check = ({ blueprint }) =>
 // that are the same apart from `calls`, and two entries with only a status,
 // which `findErrorEntry` takes to match any code: of two such entries with the
 // same status on a call, only one can ever match.
-export const uniqueErrors: Check = ({ blueprint }) => {
+export const uniqueErrors: Check = ({ blueprint }, all) => {
+  const service = all
+    .map((s) => s.blueprint)
+    .filter((b) => serviceIdOf(b.id) === serviceIdOf(blueprint.id));
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);
   // The calls of each set of entries that describe the same error.
@@ -48,7 +52,7 @@ export const uniqueErrors: Check = ({ blueprint }) => {
   for (const call of blueprint.calls) {
     // Entries with only a status are grouped by it too, so that each status
     // is reported on its own.
-    const groups = Map.groupBy(callEntries(blueprint, call), (e) =>
+    const groups = Map.groupBy(callEntries(blueprint, call, service), (e) =>
       JSON.stringify([
         e.code,
         e.message,
