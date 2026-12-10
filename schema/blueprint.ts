@@ -363,7 +363,9 @@ const refusal = withRules(
 
 const scalarType =
   "string|integer|long|number|boolean|enum|timestamp|object|binary|json";
-const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>`;
+// A map's entries can be maps, such as an API Gateway integration's
+// `ResponseParameters`, which maps a status code to a map of mappings.
+const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>|map<string, map<string, (${scalarType})>>`;
 
 const field = withRules(
   z.strictObject({
@@ -375,12 +377,14 @@ const field = withRules(
     type: z
       .string()
       .regex(new RegExp(`^(${fieldType})$`))
-      .describe("The type of the field's value."),
+      .describe(
+        "The type of the field's value: a scalar type, such as `string`, a list or map of one, such as `list<string>` or `map<string, string>`, or a map of maps of one, such as `map<string, map<string, string>>`.",
+      ),
     get fields() {
       return z
         .array(field)
         .describe(
-          "Nested fields of an `object`, `list<object>`, or `map<string, object>`.",
+          "Nested fields of an `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`.",
         )
         .optional();
     },
@@ -597,11 +601,14 @@ const field = withRules(
     },
     {
       description:
-        "`fields` is required when `type` is `object`, `list<object>`, or `map<string, object>`, and disallowed otherwise.",
+        "`fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.",
       if: {
         required: ["type"],
         properties: {
-          type: { pattern: "^(object|list<object>|map<string, object>)$" },
+          type: {
+            pattern:
+              "^(object|list<object>|map<string, object>|map<string, map<string, object>>)$",
+          },
         },
       },
       then: { required: ["fields"] },
@@ -794,6 +801,30 @@ const answerMapping = mapping.extend({ in: inAnswer.optional() }).meta({
   description: "A mapping between a call's response and a field.",
 });
 
+const template = z
+  .strictObject({
+    value: z
+      .string()
+      .describe(
+        "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.",
+      ),
+    resource: resourceId
+      .describe(
+        "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.",
+      )
+      .optional(),
+    function: z
+      .string()
+      .regex(/^[a-z][A-Za-z0-9]*$/)
+      .describe(
+        "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.",
+      ),
+  })
+  .meta({
+    id: "template",
+    description: "A form of a value that a call is sent, built from fields.",
+  });
+
 const unmapped = z
   .strictObject({
     path: z
@@ -826,6 +857,11 @@ const unmapped = z
       .optional(),
     in: inRequest.optional(),
     commaSeparated: commaSeparated.optional(),
+    template: nonEmpty(template)
+      .describe(
+        "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
+      )
+      .optional(),
   })
   .meta({
     id: "unmapped",

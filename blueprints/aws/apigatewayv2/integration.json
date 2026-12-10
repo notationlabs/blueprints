@@ -1487,6 +1487,112 @@
       "constraint": "Each template is 0 to 32768 characters, as the API model gives."
     },
     {
+      "name": "ResponseParameters",
+      "description": "How API Gateway changes the integration's response before it returns it to the client, by the response's status code. Each status code maps to the mappings that apply to a response with that code.",
+      "type": "map<string, map<string, string>>",
+      "role": "input",
+      "createCall": "CreateIntegration",
+      "changeCall": "UpdateIntegration",
+      "readCall": ["GetIntegration", "CreateIntegration", "UpdateIntegration"],
+      "notes": [
+        {
+          "behaviour": "UpdateIntegration removes a mapping that it is sent with the value `\"\"`, and a status code that it is sent as `{}`, with its mappings. A status code whose last mapping is removed is removed too. Once no status code is left, the reads return `{}`, not an absent field.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
+                "name": "UpdateIntegration merges ResponseParameters: it adds or replaces the status codes and mappings it is sent and keeps the others, a mapping with an empty value is removed, a status code with {} is removed, and {} changes nothing; GetIntegration reads each change at once",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
+                "name": "a status code whose last mapping UpdateIntegration removes is removed too; once no status code is left, the read returns ResponseParameters {}",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ],
+      "constraint": "Each key is a status code from 200 to 599. Each key of its map is `overwrite:statuscode`, or `append:header.{name}`, `overwrite:header.{name}` or `remove:header.{name}`. Supported only for HTTP APIs.",
+      "refuses": [
+        {
+          "input": "a status code outside 200 to 599, or that isn't a number",
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
+                "name": "a status code outside 200 to 599 is BadRequestException 400 'Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]', and a mapping other than overwrite:statuscode or an action on a header 'Invalid mapping expression specified: ... [Invalid Response Actioned Parameter destination specified: {key}]'",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a mapping other than `overwrite:statuscode` or an action on a header, such as `overwrite:querystring.a`",
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Invalid Response Actioned Parameter destination specified: {key}]"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
+                "name": "a status code outside 200 to 599 is BadRequestException 400 'Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]', and a mapping other than overwrite:statuscode or an action on a header 'Invalid mapping expression specified: ... [Invalid Response Actioned Parameter destination specified: {key}]'",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "any value, on an integration of a WebSocket API",
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "Response parameters are only supported for HTTP APIs."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
+                "name": "on a WebSocket API, ResponseParameters is BadRequestException 400 'Response parameters are only supported for HTTP APIs.'",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ],
+      "omittedEntries": {
+        "entries": "kept",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
+              "name": "UpdateIntegration merges ResponseParameters: it adds or replaces the status codes and mappings it is sent and keeps the others, a mapping with an empty value is removed, a status code with {} is removed, and {} changes nothing; GetIntegration reads each change at once",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
+      "default": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
+              "name": "CreateIntegration stores ResponseParameters, a map of status codes to maps of mappings, and GetIntegration reads them at once; without them, or with {}, the read has no ResponseParameters",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "TemplateSelectionExpression",
       "description": "The expression that selects a WebSocket API's request template. Supported only for WebSocket APIs.",
       "type": "string",
@@ -1748,8 +1854,7 @@
         },
         {
           "path": "ResponseParameters",
-          "type": "map<string, map<string, string>>",
-          "text": "Supported only for HTTP APIs."
+          "field": "ResponseParameters"
         },
         {
           "path": "TemplateSelectionExpression",
@@ -1831,9 +1936,7 @@
         },
         {
           "path": "ResponseParameters",
-          "type": "map<string, map<string, string>>",
-          "text": "Supported only for HTTP APIs.",
-          "omittedWhen": "The integration has no response parameters."
+          "field": "ResponseParameters"
         },
         {
           "path": "TemplateSelectionExpression",
@@ -1868,43 +1971,7 @@
             "verifiedAt": "2026-12-09"
           }
         ]
-      },
-      "notes": [
-        {
-          "behaviour": "ResponseParameters maps a status code of the integration's response, from 200 to 599, to the mappings that API Gateway applies to that response: `overwrite:statuscode`, or `append`, `overwrite` or `remove` of `header.{name}`. The reads return it as sent. Without it, or with `{}`, the reads leave it out.",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
-                "name": "CreateIntegration stores ResponseParameters, a map of status codes to maps of mappings, and GetIntegration reads them at once; without them, or with {}, the read has no ResponseParameters",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
-                "name": "a status code outside 200 to 599 is BadRequestException 400 'Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]', and a mapping other than overwrite:statuscode or an action on a header 'Invalid mapping expression specified: ... [Invalid Response Actioned Parameter destination specified: {key}]'",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "Another status code is refused with `BadRequestException` and the message `Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]`, and another mapping with `Invalid mapping expression specified: Validation Result: warnings : [], errors : [Invalid Response Actioned Parameter destination specified: {key}]`. On a WebSocket API, ResponseParameters is refused with `BadRequestException` and the message `Response parameters are only supported for HTTP APIs.`",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
-                "name": "a status code outside 200 to 599 is BadRequestException 400 'Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]', and a mapping other than overwrite:statuscode or an action on a header 'Invalid mapping expression specified: ... [Invalid Response Actioned Parameter destination specified: {key}]'",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
-                "name": "on a WebSocket API, ResponseParameters is BadRequestException 400 'Response parameters are only supported for HTTP APIs.'",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
-          }
-        }
-      ]
+      }
     },
     {
       "name": "GetIntegration",
@@ -1985,9 +2052,7 @@
         },
         {
           "path": "ResponseParameters",
-          "type": "map<string, map<string, string>>",
-          "text": "Supported only for HTTP APIs.",
-          "omittedWhen": "The integration has no response parameters."
+          "field": "ResponseParameters"
         },
         {
           "path": "TemplateSelectionExpression",
@@ -2100,8 +2165,7 @@
         },
         {
           "path": "ResponseParameters",
-          "type": "map<string, map<string, string>>",
-          "text": "Supported only for HTTP APIs."
+          "field": "ResponseParameters"
         },
         {
           "path": "TemplateSelectionExpression",
@@ -2183,9 +2247,7 @@
         },
         {
           "path": "ResponseParameters",
-          "type": "map<string, map<string, string>>",
-          "text": "Supported only for HTTP APIs.",
-          "omittedWhen": "The integration has no response parameters."
+          "field": "ResponseParameters"
         },
         {
           "path": "TemplateSelectionExpression",
@@ -2232,26 +2294,7 @@
             }
           ]
         }
-      },
-      "notes": [
-        {
-          "behaviour": "UpdateIntegration merges ResponseParameters into the integration's: it adds or replaces the status codes and mappings that it is sent, and keeps the others. A mapping whose value is `\"\"` is removed, a status code sent as `{}` is removed with its mappings, and a status code whose last mapping is removed is removed too. `{}` changes nothing. Once no status code is left, the reads return `{}`.",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
-                "name": "UpdateIntegration merges ResponseParameters: it adds or replaces the status codes and mappings it is sent and keeps the others, a mapping with an empty value is removed, a status code with {} is removed, and {} changes nothing; GetIntegration reads each change at once",
-                "verifiedAt": "2026-12-10"
-              },
-              {
-                "path": "tests/aws/apigatewayv2/integration/response-parameters.test.ts",
-                "name": "a status code whose last mapping UpdateIntegration removes is removed too; once no status code is left, the read returns ResponseParameters {}",
-                "verifiedAt": "2026-12-10"
-              }
-            ]
-          }
-        }
-      ]
+      }
     },
     {
       "name": "DeleteIntegration",

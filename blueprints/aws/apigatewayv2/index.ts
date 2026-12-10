@@ -859,6 +859,26 @@ const errors = {
       code: "BadRequestException",
       status: 400,
       message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Invalid Response Actioned Parameter destination specified: {key}]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message: "Response parameters are only supported for HTTP APIs.",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
         "Currently, transformation templates are not supported for APIs with a protocol type of HTTP. Therefore, this applies to the associated TemplateSelectionExpression as well.",
     },
     {
@@ -1010,6 +1030,26 @@ const errors = {
       status: 400,
       message:
         "Currently, transformation templates are not supported for APIs with a protocol type of HTTP",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Status Code {code} is not valid.]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message:
+        "Invalid mapping expression specified: Validation Result: warnings : [], errors : [Invalid Response Actioned Parameter destination specified: {key}]",
+    },
+    {
+      kind: "invalid input",
+      code: "BadRequestException",
+      status: 400,
+      message: "Response parameters are only supported for HTTP APIs.",
     },
     {
       kind: "invalid input",
@@ -1990,7 +2030,8 @@ export type UpdateAuthorizerInput = {
   ApiId: string;
   AuthorizerCredentialsArn?: string;
   AuthorizerId: string;
-  AuthorizerPayloadFormatVersion?: authorizer.AuthorizerPayloadFormatVersion;
+  AuthorizerPayloadFormatVersion?:
+    authorizer.AuthorizerPayloadFormatVersion | "";
   AuthorizerResultTtlInSeconds?: number;
   AuthorizerType?: authorizer.AuthorizerType;
   AuthorizerUri?: string;
@@ -2561,6 +2602,28 @@ export type DeleteRouteSettingsInput = {
 
 /** What the method `deleteRouteSettings` returns. */
 export type DeleteRouteSettingsOutput = {};
+
+/**
+ * Builds the `ResourceArn` of the API Gateway HTTP or WebSocket API,
+ * which TagResource, UntagResource and GetTags take:
+ * `arn:aws:apigateway:{region}::/apis/{ApiId}`.
+ */
+export function apiArn(values: { region: string; ApiId: string }): string {
+  return `arn:aws:apigateway:${values.region}::/apis/${values.ApiId}`;
+}
+
+/**
+ * Builds the `ResourceArn` of the API Gateway v2 stage,
+ * which TagResource, UntagResource and GetTags take:
+ * `arn:aws:apigateway:{region}::/apis/{ApiId}/stages/{StageName}`.
+ */
+export function stageArn(values: {
+  region: string;
+  ApiId: string;
+  StageName: string;
+}): string {
+  return `arn:aws:apigateway:${values.region}::/apis/${values.ApiId}/stages/${values.StageName}`;
+}
 
 const method = serviceMethod("apigatewayv2");
 

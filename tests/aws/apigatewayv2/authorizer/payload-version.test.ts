@@ -49,7 +49,7 @@ test("UpdateAuthorizer of a REQUEST authorizer of an HTTP API with AuthorizerPay
       apigw.updateAuthorizer({
         ApiId,
         AuthorizerId,
-        AuthorizerPayloadFormatVersion: "" as never,
+        AuthorizerPayloadFormatVersion: "",
       }),
     ),
     AwsInvalidInputError,
@@ -82,7 +82,7 @@ test("UpdateAuthorizer with AuthorizerPayloadFormatVersion '' changes nothing on
       await apigw.updateAuthorizer({
         ApiId,
         AuthorizerId: jwt.AuthorizerId!,
-        AuthorizerPayloadFormatVersion: "" as never,
+        AuthorizerPayloadFormatVersion: "",
       }),
     ),
   ).toEqual(jwt);
@@ -99,7 +99,7 @@ test("UpdateAuthorizer with AuthorizerPayloadFormatVersion '' changes nothing on
       await apigw.updateAuthorizer({
         ApiId: webSocketApiId,
         AuthorizerId: webSocket.AuthorizerId!,
-        AuthorizerPayloadFormatVersion: "" as never,
+        AuthorizerPayloadFormatVersion: "",
       }),
     ),
   ).toEqual(webSocket);
