@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/sqs/queue",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "provider": "AWS",
   "service": "SQS",
   "name": "Queue",
@@ -1715,7 +1715,7 @@
           }
         },
         {
-          "input": "`queue`",
+          "input": "`queue`, when the call sends no `FifoThroughputLimit` or sends `perMessageGroupId`. The condition is the queue's limit after the call: the same call with `FifoThroughputLimit` `perQueue` is accepted.",
           "when": {
             "field": "FifoThroughputLimit",
             "is": ["perMessageGroupId"]
@@ -1732,6 +1732,11 @@
                 "path": "tests/aws/sqs/queue/fifo.test.ts",
                 "name": "with FifoThroughputLimit perMessageGroupId, setting DeduplicationScope queue alone is refused and changes nothing; setting it with FifoThroughputLimit perQueue in one call is accepted",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/sqs/queue/fifo-reset.test.ts",
+                "name": "from high throughput, SetQueueAttributes accepts DeduplicationScope queue with FifoThroughputLimit perQueue in one call, FifoThroughputLimit perQueue alone, and then DeduplicationScope queue alone, and refuses DeduplicationScope queue alone or with FifoThroughputLimit perMessageGroupId",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -1739,13 +1744,13 @@
       ],
       "notes": [
         {
-          "behaviour": "SQS doesn't change `FifoThroughputLimit` to `perQueue` when the scope goes back to `queue`.",
+          "behaviour": "SQS checks the pair of `DeduplicationScope` and `FifoThroughputLimit` that the queue would have after a call, and refuses only `queue` with `perMessageGroupId`. A queue with `messageGroup` and `perMessageGroupId` goes back to `queue` and `perQueue` in one SetQueueAttributes that sends both, or in two: `FifoThroughputLimit` `perQueue` alone, which leaves the scope at `messageGroup`, then `DeduplicationScope` `queue` alone. `DeduplicationScope` `queue` alone, or with `perMessageGroupId`, is refused and changes nothing. SQS doesn't change `FifoThroughputLimit` itself when the scope changes.",
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/sqs/queue/fifo.test.ts",
-                "name": "with FifoThroughputLimit perMessageGroupId, setting DeduplicationScope queue alone is refused and changes nothing; setting it with FifoThroughputLimit perQueue in one call is accepted",
-                "verifiedAt": "2026-12-09"
+                "path": "tests/aws/sqs/queue/fifo-reset.test.ts",
+                "name": "from high throughput, SetQueueAttributes accepts DeduplicationScope queue with FifoThroughputLimit perQueue in one call, FifoThroughputLimit perQueue alone, and then DeduplicationScope queue alone, and refuses DeduplicationScope queue alone or with FifoThroughputLimit perMessageGroupId",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -1837,7 +1842,7 @@
           }
         },
         {
-          "input": "`perMessageGroupId`",
+          "input": "`perMessageGroupId`, when the call sends `DeduplicationScope` `queue`, or sends no `DeduplicationScope` and the queue's is `queue`. The condition is the queue's scope after the call: the same call with `DeduplicationScope` `messageGroup` is accepted.",
           "when": {
             "field": "DeduplicationScope",
             "not": ["messageGroup"]
@@ -1858,6 +1863,11 @@
                 "path": "tests/aws/sqs/queue/fifo.test.ts",
                 "name": "SetQueueAttributes refuses FifoThroughputLimit perMessageGroupId while DeduplicationScope is queue, and accepts both high-throughput values in one call",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/sqs/queue/fifo-reset.test.ts",
+                "name": "from high throughput, SetQueueAttributes accepts DeduplicationScope queue with FifoThroughputLimit perQueue in one call, FifoThroughputLimit perQueue alone, and then DeduplicationScope queue alone, and refuses DeduplicationScope queue alone or with FifoThroughputLimit perMessageGroupId",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -1865,7 +1875,7 @@
       ],
       "notes": [
         {
-          "behaviour": "One SetQueueAttributes can set `DeduplicationScope` to `messageGroup` and `FifoThroughputLimit` to `perMessageGroupId` together. `perQueue` is accepted with either scope.",
+          "behaviour": "One SetQueueAttributes can set `DeduplicationScope` to `messageGroup` and `FifoThroughputLimit` to `perMessageGroupId` together. `perQueue` is accepted with either scope: alone, even while the queue's limit is `perMessageGroupId`, or in one call with `DeduplicationScope` `queue`, which takes a queue out of high throughput. The `DeduplicationScope` note gives each way back.",
           "proof": {
             "tests": [
               {
@@ -1877,6 +1887,11 @@
                 "path": "tests/aws/sqs/queue/fifo.test.ts",
                 "name": "FifoThroughputLimit perQueue is accepted with DeduplicationScope messageGroup",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/sqs/queue/fifo-reset.test.ts",
+                "name": "from high throughput, SetQueueAttributes accepts DeduplicationScope queue with FifoThroughputLimit perQueue in one call, FifoThroughputLimit perQueue alone, and then DeduplicationScope queue alone, and refuses DeduplicationScope queue alone or with FifoThroughputLimit perMessageGroupId",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
