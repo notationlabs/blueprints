@@ -2476,7 +2476,7 @@ export type CreateFunctionOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -2577,7 +2577,7 @@ export type GetFunctionOutput = {
     VpcConfig?: {
       SubnetIds?: Array<string>;
       SecurityGroupIds?: Array<string>;
-      Ipv6AllowedForDualStack?: boolean;
+      Ipv6AllowedForDualStack: boolean;
       VpcId: string;
     };
     DeadLetterConfig?: { TargetArn?: string };
@@ -2697,7 +2697,7 @@ export type GetFunctionConfigurationOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -2852,7 +2852,7 @@ export type UpdateFunctionConfigurationOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -2966,7 +2966,7 @@ export type UpdateFunctionCodeOutput = {
   VpcConfig?: {
     SubnetIds?: Array<string>;
     SecurityGroupIds?: Array<string>;
-    Ipv6AllowedForDualStack?: boolean;
+    Ipv6AllowedForDualStack: boolean;
     VpcId: string;
   };
   DeadLetterConfig?: { TargetArn?: string };
@@ -3078,7 +3078,7 @@ export type ListFunctionsOutput = {
     VpcConfig?: {
       SubnetIds?: Array<string>;
       SecurityGroupIds?: Array<string>;
-      Ipv6AllowedForDualStack?: boolean;
+      Ipv6AllowedForDualStack: boolean;
       VpcId: string;
     };
     DeadLetterConfig?: { TargetArn?: string };
