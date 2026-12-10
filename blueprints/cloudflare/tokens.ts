@@ -48,6 +48,14 @@ const errors = {
       kind: "invalid input",
       code: "1001",
       status: 400,
+      message:
+        'Partial wildcard scope can only be followed by a match-all object expression (i.e. "*")',
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "1001",
+      status: 400,
       message: 'Resource "{key}" not found',
       callMayHaveApplied: false,
     },
@@ -100,6 +108,12 @@ const errors = {
       message:
         "sub-token is not allowed to have permissions to manage other tokens",
       callMayHaveApplied: false,
+    },
+    {
+      kind: "unknown",
+      code: "500",
+      status: 500,
+      message: "unhandled server error",
     },
     {
       kind: "permission",

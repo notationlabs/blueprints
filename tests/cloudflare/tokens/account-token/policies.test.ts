@@ -1,5 +1,8 @@
 import { afterAll, expect, test } from "vitest";
-import { CloudflareInvalidInputError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  CloudflareError,
+  CloudflareInvalidInputError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import { expectError } from "../../../helpers.ts";
 import {
   accountId,
@@ -221,6 +224,18 @@ test("a resource key that isn't a resource name, a value other than * or an obje
     '"{value}" is not a valid match-all object expression',
   );
   await check(
+    "number-value",
+    { [accountResource]: 1 },
+    '"1" is not a valid match-all object expression',
+    '"{value}" is not a valid match-all object expression',
+  );
+  await check(
+    "number-nested-value",
+    { [accountResource]: { "com.cloudflare.api.account.zone.*": 1 } },
+    '"1" is not a valid match-all object expression',
+    '"{value}" is not a valid match-all object expression',
+  );
+  await check(
     "unknown-zone",
     { [`com.cloudflare.api.account.zone.${unknownId}`]: "*" },
     `Resource "com.cloudflare.api.account.zone.${unknownId}" not found`,
@@ -241,6 +256,41 @@ test("a resource key that isn't a resource name, a value other than * or an obje
 
   const listed = await listedNames();
   for (const name of names) expect(listed).not.toContain(name);
+});
+
+test("a map nested in the map under the account's zones is refused with 400 and code 1001, and creates no token", async () => {
+  const name = tokenName("third-level");
+  const error = await refused(name, [
+    policy({
+      resources: {
+        [accountResource]: {
+          "com.cloudflare.api.account.zone.*": {
+            "com.cloudflare.api.account.zone.*": "*",
+          },
+        },
+      },
+    }),
+  ]);
+  expectError(error, CloudflareInvalidInputError, {
+    code: "1001",
+    status: 400,
+    message:
+      'Partial wildcard scope can only be followed by a match-all object expression (i.e. "*")',
+  });
+  expect(await listedNames()).not.toContain(name);
+});
+
+test("an empty map as a resource's value fails with 500, code 500, 'unhandled server error', and creates no token", async () => {
+  const name = tokenName("empty-nested");
+  const error = await refused(name, [
+    policy({ resources: { [accountResource]: {} } }),
+  ]);
+  expectError(error, CloudflareError, {
+    code: "500",
+    status: 500,
+    message: "unhandled server error",
+  });
+  expect(await listedNames()).not.toContain(name);
 });
 
 test("a policy with an id is refused with 400 and code 1001, and creates no token", async () => {
