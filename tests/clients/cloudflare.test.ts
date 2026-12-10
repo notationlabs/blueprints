@@ -6,7 +6,12 @@ import {
 } from "../../blueprints/cloudflare/client.ts";
 import { KV } from "../../blueprints/cloudflare/kv.ts";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
+import type {
+  GetApplicationOutput,
+  ListApplicationsOutput,
+} from "../../blueprints/cloudflare/containers.ts";
 import { Workers } from "../../blueprints/cloudflare/workers.ts";
+import type { CreateVersionInput } from "../../blueprints/cloudflare/workers.ts";
 import {
   CloudflareAlreadyExistsError,
   CloudflareCancelledError,
@@ -510,4 +515,23 @@ test("createVersion takes a durable_object_namespace binding and a kv_namespace 
       ],
     },
   ]);
+});
+
+test("an application's active_rollout_id is optional in reads, because the GET leaves it out when no rollout is in progress", () => {
+  expectTypeOf<GetApplicationOutput["active_rollout_id"]>().toEqualTypeOf<
+    string | undefined
+  >();
+  expectTypeOf<
+    ListApplicationsOutput["result"][number]["active_rollout_id"]
+  >().toEqualTypeOf<string | undefined>();
+});
+
+test("createVersion requires each binding's type and name, and the members of its type", () => {
+  type Binding = NonNullable<CreateVersionInput["bindings"]>[number];
+  type KvBinding = Extract<Binding, { type: "kv_namespace" }>;
+  expectTypeOf<KvBinding>().toEqualTypeOf<{
+    type: "kv_namespace";
+    name: string;
+    namespace_id: string;
+  }>();
 });

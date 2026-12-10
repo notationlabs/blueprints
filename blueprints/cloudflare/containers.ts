@@ -293,7 +293,7 @@ export type ListApplicationsOutput = {
       observability?: { logs?: { enabled?: boolean } };
     };
     version: number;
-    active_rollout_id: string;
+    active_rollout_id?: string;
     created_at: string;
     updated_at: string;
     account_id?: string;
@@ -345,7 +345,7 @@ export type GetApplicationOutput = {
     observability?: { logs?: { enabled?: boolean } };
   };
   version: number;
-  active_rollout_id: string;
+  active_rollout_id?: string;
   created_at: string;
   updated_at: string;
   account_id?: string;
