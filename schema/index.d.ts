@@ -827,7 +827,7 @@ export interface Step {
     proof: Proof;
   };
   /**
-   * Read call to poll after this step until a field reaches a target value.
+   * Read call to poll after this step until a field reaches a target value or is absent.
    */
   wait?: {
     /**
@@ -839,9 +839,16 @@ export interface Step {
      */
     field: FieldPath;
     /**
-     * Field values that indicate the step succeeded.
+     * Field values that indicate the step succeeded, or `{ absent: true }` when the step succeeded once the poll response leaves the field out.
      */
-    until: string[];
+    until:
+      | string[]
+      | {
+          /**
+           * The poll response leaves the field out.
+           */
+          absent: true;
+        };
     /**
      * Field values that indicate the operation failed.
      */

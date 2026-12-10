@@ -666,16 +666,25 @@ const step = z
       .strictObject({
         call: z.string().describe("Read call to poll."),
         field: fieldPath.describe("Field checked in each poll response."),
-        until: strings.describe(
-          "Field values that indicate the step succeeded.",
-        ),
+        until: z
+          .union([
+            strings,
+            z.strictObject({
+              absent: z
+                .literal(true)
+                .describe("The poll response leaves the field out."),
+            }),
+          ])
+          .describe(
+            "Field values that indicate the step succeeded, or `{ absent: true }` when the step succeeded once the poll response leaves the field out.",
+          ),
         fails: strings
           .describe("Field values that indicate the operation failed.")
           .optional(),
         proof: proof.optional(),
       })
       .describe(
-        "Read call to poll after this step until a field reaches a target value.",
+        "Read call to poll after this step until a field reaches a target value or is absent.",
       )
       .optional(),
   })
