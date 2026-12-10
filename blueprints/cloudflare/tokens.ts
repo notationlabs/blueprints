@@ -437,7 +437,7 @@ export type UpdateAccountTokenInput = {
 /** What the method `updateAccountToken` returns. */
 export type UpdateAccountTokenOutput = {
   id: string;
-  name: string;
+  name: string | null;
   status: accountToken.AccountTokenStatus;
   issued_on: string;
   modified_on: string;

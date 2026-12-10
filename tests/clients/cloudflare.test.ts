@@ -9,6 +9,7 @@ import type {
   CreateAccountTokenOutput,
   GetAccountTokenOutput,
   ListAccountTokensOutput,
+  UpdateAccountTokenOutput,
 } from "../../blueprints/cloudflare/tokens.ts";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
 import type {
@@ -556,7 +557,10 @@ test("the rules that an R2 bucket's lifecycle and lock GETs read can be sent bac
   >();
 });
 
-test("an account token's name can be null in the POST, GET and list answers, which give null for a name of only whitespace", () => {
+test("an account token's name can be null in the POST, GET, list and PUT answers, which give null for a name of only whitespace", () => {
+  expectTypeOf<UpdateAccountTokenOutput["name"]>().toEqualTypeOf<
+    string | null
+  >();
   expectTypeOf<CreateAccountTokenOutput["name"]>().toEqualTypeOf<
     string | null
   >();
