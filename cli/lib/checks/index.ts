@@ -5,6 +5,7 @@ import {
 import {
   conditionValuesAreValues,
   discriminantsAreRequired,
+  readsAsVariantsHasVariants,
   requiredWhenIsAccepted,
 } from "./conditions.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
@@ -65,6 +66,7 @@ const CHECKS: Check[] = [
   readOnlyValuesAreValues,
   conditionValuesAreValues,
   requiredWhenIsAccepted,
+  readsAsVariantsHasVariants,
   afterNamesSteps,
   stepsAreOrdered,
   waitCallsReturn,

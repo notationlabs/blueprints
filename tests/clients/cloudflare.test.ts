@@ -7,6 +7,12 @@ import {
 import { KV } from "../../blueprints/cloudflare/kv.ts";
 import { R2 } from "../../blueprints/cloudflare/r2.ts";
 import type {
+  GetBucketLifecycleOutput,
+  GetBucketLockOutput,
+  PutBucketLifecycleInput,
+  PutBucketLockInput,
+} from "../../blueprints/cloudflare/r2.ts";
+import type {
   GetApplicationOutput,
   ListApplicationsOutput,
 } from "../../blueprints/cloudflare/containers.ts";
@@ -534,4 +540,13 @@ test("createVersion requires each binding's type and name, and the members of it
     name: string;
     namespace_id: string;
   }>();
+});
+
+test("the rules that an R2 bucket's lifecycle and lock GETs read can be sent back to their PUTs", () => {
+  expectTypeOf<GetBucketLifecycleOutput["rules"]>().toExtend<
+    PutBucketLifecycleInput["rules"]
+  >();
+  expectTypeOf<GetBucketLockOutput["rules"]>().toExtend<
+    PutBucketLockInput["rules"]
+  >();
 });

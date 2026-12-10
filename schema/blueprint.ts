@@ -431,6 +431,12 @@ const field = withRules(
         "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.",
       )
       .optional(),
+    readsAsVariants: z
+      .strictObject({ proof: proof.optional() })
+      .describe(
+        "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. The client's response types give the object the same union as its request types. Its resource type stays one type.",
+      )
+      .optional(),
     constraint: z
       .string()
       .describe(

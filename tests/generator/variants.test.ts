@@ -3,6 +3,7 @@ import type { Call, Field } from "../../schema/index.d.ts";
 import {
   conditionValuesAreValues,
   discriminantsAreRequired,
+  readsAsVariantsHasVariants,
   requiredWhenIsAccepted,
 } from "../../cli/lib/checks/conditions.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
@@ -202,4 +203,45 @@ test("a call that sends an object without requiring its discriminant is warned a
 test("a call that leaves out a discriminant with a default isn't warned about", () => {
   const defaulted = bindings({ default: { value: "ai" } });
   expect(checked([defaulted], discriminantsAreRequired)).toEqual([]);
+});
+
+test("a response whose discriminant has readsAsVariants has the variants, with each of its values, and the resource keeps one type", async () => {
+  const fields = [bindings({ readsAsVariants: {} }), source];
+  const client = await generate(fields);
+  expect(client).toContain(
+    [
+      "type GetThingOutput = { bindings?: Array<",
+      '| { type: "ai" | "assets" | "default"; name: string }',
+      '| { type: "kv_namespace"; name: string; namespace_id: string }',
+      '| { type: "durable_object_namespace"; name: string; namespace_id?: string; class_name?: string; }',
+      '| { type: "secret_key"; name: string; format: thing.ThingBindingsFormat; key_jwk?: string; }',
+      ">; };",
+    ].join(" "),
+  );
+  const { generated } = await clients([file(thing(fields))]);
+  expect(
+    generated
+      .get("blueprints/cloudflare/fixture/thing.ts")!
+      .replace(/\s+/g, " "),
+  ).toContain(
+    "type?: ThingBindingsType; name?: string; namespace_id?: string;",
+  );
+});
+
+test("readsAsVariants on a field that isn't a discriminant, or that no call requires, is refused", () => {
+  expect(
+    checked([bindings({ readsAsVariants: {} })], readsAsVariantsHasVariants),
+  ).toEqual([]);
+  const [provider, ...rest] = source.fields!;
+  const unrequired = { ...provider!, required: undefined, readsAsVariants: {} };
+  const region = { ...rest[0]!, readsAsVariants: {} };
+  expect(
+    checked(
+      [{ ...source, fields: [unrequired, region, ...rest.slice(1)] }],
+      readsAsVariantsHasVariants,
+    ),
+  ).toEqual([
+    "field source.provider has readsAsVariants, and no call requires it, so no request's type has the variants",
+    "field source.region has readsAsVariants, and isn't a discriminant that its object's fields' requiredWhen or acceptedWhen test",
+  ]);
 });

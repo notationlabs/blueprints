@@ -1,4 +1,5 @@
 import type { Condition } from "../../../schema/index.d.ts";
+import { asArray } from "../../utils/array.ts";
 import { isWithin } from "../queries/fields.ts";
 import { discriminantOf, matching, requiredBy } from "../queries/variants.ts";
 import type { Check } from "./subject.ts";
@@ -88,4 +89,30 @@ export const discriminantsAreRequired: Check = ({ blueprint, fields }) =>
         (call) =>
           `call ${call.name} sends ${path} and doesn't require its discriminant ${path}${entries}.${discriminant.name}, so the client types the object as one type, without variants`,
       );
+  });
+
+// The client generator gives a response's object variants on a field with
+// `readsAsVariants` only when the field is the object's discriminant and some
+// call requires it, which are when a request's type has the variants.
+export const readsAsVariantsHasVariants: Check = ({ fields }) =>
+  fields.flatMap(({ path, field }) => {
+    if (!field.fields) return [];
+    const entries = /^(list|map)</.test(field.type) ? "[]" : "";
+    const discriminant = discriminantOf(field.fields, `${path}${entries}.`);
+    return field.fields
+      .filter((member) => member.readsAsVariants)
+      .flatMap((member) => {
+        const at = `${path}${entries}.${member.name}`;
+        if (member !== discriminant) {
+          return [
+            `field ${at} has readsAsVariants, and isn't a discriminant that its object's fields' requiredWhen or acceptedWhen test`,
+          ];
+        }
+        if (!asArray(member.required).length) {
+          return [
+            `field ${at} has readsAsVariants, and no call requires it, so no request's type has the variants`,
+          ];
+        }
+        return [];
+      });
   });
