@@ -42,7 +42,7 @@ const at = (ms: number) =>
 // with a digit, so they sort before the `bp-at-` tokens that other tests
 // create and delete while this file runs, and those don't move them between
 // pages.
-let byName: { id: string; name: string }[];
+let byName: { id: string }[];
 
 beforeAll(async () => {
   // Created out of the order of their names.
@@ -151,7 +151,8 @@ test("a disabled token is listed, with status disabled", async () => {
   await tokens.updateAccountToken({
     account_id: accountId,
     token_id: token.id,
-    name: token.name,
+    // makeToken sends a name that isn't only whitespace, so it isn't null.
+    name: token.name!,
     policies: [kvReadPolicy()],
     status: "disabled",
   });

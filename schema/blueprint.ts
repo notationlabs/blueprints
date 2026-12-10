@@ -431,6 +431,12 @@ const field = withRules(
         "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.",
       )
       .optional(),
+    readsAsVariants: z
+      .strictObject({ proof: proof.optional() })
+      .describe(
+        "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. The client's response types give the object the same union as its request types. Its resource type stays one type.",
+      )
+      .optional(),
     constraint: z
       .string()
       .describe(
@@ -864,10 +870,19 @@ const mapping = z
     description: "A mapping between a call's request or response and a field.",
   });
 
-const answerMapping = mapping.extend({ in: inAnswer.optional() }).meta({
-  id: "answerMapping",
-  description: "A mapping between a call's response and a field.",
-});
+const nullWhen = z
+  .string()
+  .describe(
+    "When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.",
+  )
+  .optional();
+
+const answerMapping = mapping
+  .extend({ in: inAnswer.optional(), nullWhen })
+  .meta({
+    id: "answerMapping",
+    description: "A mapping between a call's response and a field.",
+  });
 
 const template = z
   .strictObject({
@@ -944,12 +959,7 @@ const answerUnmapped = unmapped
       .literal(true)
       .describe("The value is a secret. Only used on calls in `otherCalls`.")
       .optional(),
-    nullWhen: z
-      .string()
-      .describe(
-        "When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.",
-      )
-      .optional(),
+    nullWhen,
   })
   .meta({
     id: "answerUnmapped",

@@ -158,3 +158,46 @@ test("names aren't unique: a second token with the name of another is created, w
     [first.id, second.id].sort(),
   );
 });
+
+test("a PUT with a name of only whitespace is accepted and keeps the token's name: the PUT's answer and the next GET give the name from before", async () => {
+  const created = await makeToken("ws-put");
+  const updated = await tokens.updateAccountToken({
+    account_id: accountId,
+    token_id: created.id,
+    name: "   ",
+    policies: [kvReadPolicy()],
+  });
+  expect(updated.name).toBe(created.name);
+
+  const read = await tokens.getAccountToken({
+    account_id: accountId,
+    token_id: created.id,
+  });
+  expect(read.name).toBe(created.name);
+});
+
+test("a PUT to a token whose name is null, without a name or with a name of only whitespace, answers with the name null, and the next GET gives null", async () => {
+  const created = await tokens.createAccountToken({
+    account_id: accountId,
+    name: "   ",
+    policies: [kvReadPolicy()],
+  });
+  track(created.id);
+  expect(created.name).toBeNull();
+
+  for (const name of [undefined, "  "]) {
+    const updated = await tokens.updateAccountToken({
+      account_id: accountId,
+      token_id: created.id,
+      policies: [kvReadPolicy()],
+      ...(name === undefined ? {} : { name }),
+    });
+    expect(updated.name).toBeNull();
+
+    const read = await tokens.getAccountToken({
+      account_id: accountId,
+      token_id: created.id,
+    });
+    expect(read.name).toBeNull();
+  }
+});

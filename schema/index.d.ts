@@ -251,6 +251,12 @@ export interface Field {
     proof?: Proof;
   };
   /**
+   * Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. The client's response types give the object the same union as its request types. Its resource type stays one type.
+   */
+  readsAsVariants?: {
+    proof?: Proof;
+  };
+  /**
    * Validation rules on the value, such as length, pattern, range, or item count.
    */
   constraint?: string;
@@ -749,6 +755,10 @@ export interface AnswerMapping {
    * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.
    */
   commaSeparated?: true;
+  /**
+   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.
+   */
+  nullWhen?: string;
 }
 
 /**
@@ -800,7 +810,7 @@ export interface AnswerUnmapped {
    */
   sensitive?: true;
   /**
-   * When the response has this property with the value `null`, such as a category that some entries don't have. The client's type of the property allows `null`.
+   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.
    */
   nullWhen?: string;
 }

@@ -1065,11 +1065,9 @@ export type GetBucketLifecycleOutput = {
     enabled: boolean;
     conditions: { prefix?: string };
     deleteObjectsTransition?: {
-      condition: {
-        type: bucket.BucketLifecycleRulesDeleteObjectsTransitionConditionType;
-        maxAge?: number;
-        date?: string;
-      };
+      condition:
+        | { type: "Age"; maxAge: number; date?: string }
+        | { type: "Date"; maxAge?: number; date: string };
     };
     abortMultipartUploadsTransition?: {
       condition: {
@@ -1078,11 +1076,9 @@ export type GetBucketLifecycleOutput = {
       };
     };
     storageClassTransitions?: Array<{
-      condition: {
-        type: bucket.BucketLifecycleRulesStorageClassTransitionsConditionType;
-        maxAge?: number;
-        date?: string;
-      };
+      condition:
+        | { type: "Age"; maxAge: number; date?: string }
+        | { type: "Date"; maxAge?: number; date: string };
       storageClass: bucket.BucketLifecycleRulesStorageClassTransitionsStorageClass;
     }>;
   }>;
@@ -1120,11 +1116,10 @@ export type GetBucketLockOutput = {
     id: string;
     enabled: boolean;
     prefix?: string;
-    condition: {
-      type: bucket.BucketLockRulesConditionType;
-      maxAgeSeconds?: number;
-      date?: string;
-    };
+    condition:
+      | { type: "Age"; maxAgeSeconds: number; date?: string }
+      | { type: "Date"; maxAgeSeconds?: number; date: string }
+      | { type: "Indefinite"; maxAgeSeconds?: number; date?: string };
   }>;
 };
 

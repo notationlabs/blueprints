@@ -241,13 +241,24 @@ function sendIsOptional(
  * The variants of a request's object whose `fields` have a discriminant, as
  * `discriminantOf` gives it, with the discriminant. Undefined when the object
  * has no discriminant or the call doesn't require it, which leaves the object
- * one type: a variant needs its discriminant to tell it from the others.
+ * one type: a variant needs its discriminant to tell it from the others. A
+ * response's object has the variants only when its discriminant has
+ * `readsAsVariants`, with each of the discriminant's values.
  */
 function requestVariants(fields: Field[], prefix: string, mode: Mode) {
-  if (mode.kind !== "request") return undefined;
+  if (mode.kind === "resource") return undefined;
   const discriminant = discriminantOf(fields, prefix);
-  if (!discriminant || !requiredBy(discriminant, mode.call)) return undefined;
-  const values = sendable(discriminant, mode);
+  if (!discriminant) return undefined;
+  if (mode.kind === "response" && !discriminant.readsAsVariants) {
+    return undefined;
+  }
+  if (mode.kind === "request" && !requiredBy(discriminant, mode.call)) {
+    return undefined;
+  }
+  const values =
+    mode.kind === "request"
+      ? sendable(discriminant, mode)
+      : (discriminant.values ?? []);
   return {
     discriminant,
     variants: variantsOf(fields, prefix, discriminant, values),
