@@ -425,6 +425,10 @@ export interface Field {
     proof?: Proof;
   };
   /**
+   * When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `default`, which says what reads return when no caller has set it.
+   */
+  omittedWhen?: string;
+  /**
    * Returned by a call, but missing from the provider's API model.
    */
   unlisted?: true;
