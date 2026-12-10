@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/apigatewayv2/authorizer",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "provider": "AWS",
   "service": "API Gateway V2",
   "name": "Authorizer",
@@ -277,6 +277,11 @@
               "path": "tests/aws/apigatewayv2/authorizer/update.test.ts",
               "name": "UpdateAuthorizer changes a JWT authorizer to REQUEST and drops its JwtConfiguration; back to JWT it needs AuthorizerPayloadFormatVersion sent as an empty string, and drops the AuthorizerUri",
               "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+              "name": "UpdateAuthorizer with AuthorizerPayloadFormatVersion '' changes nothing on a JWT authorizer or on a REQUEST authorizer of a WebSocket API",
+              "verifiedAt": "2026-12-10"
             }
           ]
         }
@@ -320,7 +325,7 @@
       },
       "refuses": [
         {
-          "input": "a value other than `1.0` and `2.0`",
+          "input": "a value other than `1.0` and `2.0`, `\"\"` too",
           "calls": ["CreateAuthorizer"],
           "error": {
             "code": "BadRequestException",
@@ -333,6 +338,51 @@
                 "path": "tests/aws/apigatewayv2/authorizer/request.test.ts",
                 "name": "a REQUEST authorizer of an HTTP API refuses a missing AuthorizerPayloadFormatVersion or one other than 1.0 and 2.0, and EnableSimpleResponses with 1.0",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "CreateAuthorizer refuses AuthorizerPayloadFormatVersion '': on a REQUEST authorizer of an HTTP API with 'AuthorizerPayloadFormatVersion {Version} is not supported', on a JWT authorizer with 'can only be set for REQUEST authorizer', and on a WebSocket API with 'cannot be set for WEBSOCKET protocol Apis'",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "a value other than `1.0`, `2.0` and `\"\"`",
+          "calls": ["UpdateAuthorizer"],
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "AuthorizerPayloadFormatVersion {Version} is not supported"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "UpdateAuthorizer of a REQUEST authorizer of an HTTP API with AuthorizerPayloadFormatVersion '' is BadRequestException 400 'AuthorizerPayloadFormatVersion is a required parameter for REQUEST authorizer', and with ' ' 'AuthorizerPayloadFormatVersion {Version} is not supported'; both keep the version",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        },
+        {
+          "input": "`\"\"`, on a REQUEST authorizer of an HTTP API that stays REQUEST",
+          "calls": ["UpdateAuthorizer"],
+          "when": {
+            "field": "AuthorizerType",
+            "is": ["REQUEST"]
+          },
+          "error": {
+            "code": "BadRequestException",
+            "kind": "invalid input",
+            "message": "AuthorizerPayloadFormatVersion is a required parameter for REQUEST authorizer"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "UpdateAuthorizer of a REQUEST authorizer of an HTTP API with AuthorizerPayloadFormatVersion '' is BadRequestException 400 'AuthorizerPayloadFormatVersion is a required parameter for REQUEST authorizer', and with ' ' 'AuthorizerPayloadFormatVersion {Version} is not supported'; both keep the version",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -354,6 +404,11 @@
                 "path": "tests/aws/apigatewayv2/authorizer/jwt.test.ts",
                 "name": "a JWT authorizer refuses AuthorizerResultTtlInSeconds above 0, AuthorizerPayloadFormatVersion and EnableSimpleResponses, and keeps an AuthorizerUri and an IdentityValidationExpression",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "CreateAuthorizer refuses AuthorizerPayloadFormatVersion '': on a REQUEST authorizer of an HTTP API with 'AuthorizerPayloadFormatVersion {Version} is not supported', on a JWT authorizer with 'can only be set for REQUEST authorizer', and on a WebSocket API with 'cannot be set for WEBSOCKET protocol Apis'",
+                "verifiedAt": "2026-12-10"
               }
             ]
           },
@@ -373,6 +428,11 @@
                 "path": "tests/aws/apigatewayv2/authorizer/websocket.test.ts",
                 "name": "a WebSocket API refuses a JWT authorizer, an HTTP API's identity source, and AuthorizerPayloadFormatVersion, AuthorizerResultTtlInSeconds and EnableSimpleResponses",
                 "verifiedAt": "2026-12-09"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "CreateAuthorizer refuses AuthorizerPayloadFormatVersion '': on a REQUEST authorizer of an HTTP API with 'AuthorizerPayloadFormatVersion {Version} is not supported', on a JWT authorizer with 'can only be set for REQUEST authorizer', and on a WebSocket API with 'cannot be set for WEBSOCKET protocol Apis'",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
@@ -397,6 +457,33 @@
                 "path": "tests/aws/apigatewayv2/authorizer/websocket.test.ts",
                 "name": "a WebSocket API refuses a JWT authorizer, an HTTP API's identity source, and AuthorizerPayloadFormatVersion, AuthorizerResultTtlInSeconds and EnableSimpleResponses",
                 "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Only UpdateAuthorizer takes `\"\"`, and it removes the version only in a request that changes a REQUEST authorizer of an HTTP API to JWT, which needs it. On a JWT authorizer and on a REQUEST authorizer of a WebSocket API, which have no version, it changes nothing. A REQUEST authorizer of an HTTP API that stays REQUEST refuses it, because it needs a version. CreateAuthorizer refuses it. No read returns `\"\"`, so `values` leaves it out.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/update.test.ts",
+                "name": "UpdateAuthorizer changes a JWT authorizer to REQUEST and drops its JwtConfiguration; back to JWT it needs AuthorizerPayloadFormatVersion sent as an empty string, and drops the AuthorizerUri",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "UpdateAuthorizer of a REQUEST authorizer of an HTTP API with AuthorizerPayloadFormatVersion '' is BadRequestException 400 'AuthorizerPayloadFormatVersion is a required parameter for REQUEST authorizer', and with ' ' 'AuthorizerPayloadFormatVersion {Version} is not supported'; both keep the version",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "UpdateAuthorizer with AuthorizerPayloadFormatVersion '' changes nothing on a JWT authorizer or on a REQUEST authorizer of a WebSocket API",
+                "verifiedAt": "2026-12-10"
+              },
+              {
+                "path": "tests/aws/apigatewayv2/authorizer/payload-version.test.ts",
+                "name": "CreateAuthorizer refuses AuthorizerPayloadFormatVersion '': on a REQUEST authorizer of an HTTP API with 'AuthorizerPayloadFormatVersion {Version} is not supported', on a JWT authorizer with 'can only be set for REQUEST authorizer', and on a WebSocket API with 'cannot be set for WEBSOCKET protocol Apis'",
+                "verifiedAt": "2026-12-10"
               }
             ]
           }
