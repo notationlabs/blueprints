@@ -305,11 +305,15 @@ const oneConditionKey = oneOfKeys(
   ["is", "not", "set", "unset"],
 );
 
+// What every condition tests, whichever key it sets.
+const afterTheCall =
+  "It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.";
+
 const condition = withRules(
   z.strictObject(conditionShape),
   {
     id: "condition",
-    description: "A condition on the value of another field.",
+    description: `A condition on the value of another field. ${afterTheCall}`,
   },
   [oneConditionKey],
 );
@@ -323,8 +327,7 @@ const requiredCondition = withRules(
   }),
   {
     id: "requiredCondition",
-    description:
-      "A condition on the value of another field under which the provider requires this field.",
+    description: `A condition on the value of another field under which the provider requires this field. ${afterTheCall}`,
   },
   [oneConditionKey],
 );

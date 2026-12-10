@@ -447,7 +447,7 @@ export interface Field {
 }
 
 /**
- * A condition on the value of another field under which the provider requires this field.
+ * A condition on the value of another field under which the provider requires this field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
  */
 export interface RequiredCondition {
   /**
@@ -478,7 +478,7 @@ export interface RequiredCondition {
 }
 
 /**
- * A condition on the value of another field.
+ * A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
  */
 export interface Condition {
   /**
