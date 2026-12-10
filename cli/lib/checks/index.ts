@@ -3,6 +3,7 @@ import {
   readBlueprints,
 } from "../files/blueprints.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
+import { errorsAreMatchable } from "./errors.ts";
 import {
   conditionalFieldsAreNotRequired,
   readCallsMap,
@@ -37,6 +38,7 @@ const CHECKS: Check[] = [
   uniqueNames,
   uniqueSteps,
   uniqueErrors,
+  errorsAreMatchable,
   referencesResolve,
   callsAreUsed,
   otherCallsStandApart,

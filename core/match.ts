@@ -5,7 +5,11 @@ export type { ErrorKind };
 /** An error that a blueprint lists for a call. */
 export interface ErrorEntry {
   readonly kind: ErrorKind;
-  /** The provider's code. Absent when the blueprint shows no code. */
+  /**
+   * The provider's code. Absent when the blueprint shows no code: with a
+   * `message`, the error has no code; with only a `status`, its code isn't
+   * known.
+   */
   readonly code?: string;
   readonly status?: number;
   /** A template of the provider's message, such as `Bucket {name} is not empty`. */
@@ -47,10 +51,17 @@ const literalLength = (template: string) =>
  * does. An entry describes the error when its code and status are the error's,
  * and its message template matches the error's message. An entry without a
  * status matches any status. An entry without a message describes every error
- * with its code that no other entry describes. An entry without a code
- * describes only an error that has a status and no code, so that it doesn't
- * describe an error that the provider didn't answer with, such as a network
- * failure.
+ * with its code that no other entry describes. An entry with a message and no
+ * code describes only an error that has a status and no code.
+ *
+ * An entry with a status and neither a code nor a message describes any error
+ * with its status, whatever the error's code, when no entry with a code or a
+ * message describes the error. The blueprint doesn't know the code of such an
+ * error, so the entry doesn't say that it has none.
+ *
+ * An entry never describes an error without a status, such as a network
+ * failure, unless the entry has the error's code: the provider didn't answer
+ * with it.
  *
  * In a message template, a placeholder such as `{bucket_name}` matches any
  * text, and the rest matches as written. When several templates match, the one
@@ -84,6 +95,14 @@ export function findErrorEntry<const E extends readonly ErrorEntry[]>(
     )
     .sort((a, b) => literalLength(b.message!) - literalLength(a.message!));
   return (
-    byMessage[0] ?? candidates.find((entry) => entry.message === undefined)
+    byMessage[0] ??
+    candidates.find((entry) => entry.message === undefined) ??
+    entries.find(
+      (entry) =>
+        entry.code === undefined &&
+        entry.message === undefined &&
+        entry.status !== undefined &&
+        entry.status === actual.status,
+    )
   );
 }

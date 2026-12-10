@@ -10,8 +10,10 @@ import {
   CloudflareNotFoundError,
   CloudflarePermissionError,
   CloudflareTimeoutError,
+  CloudflareUnavailableError,
   exchange,
 } from "../blueprints/cloudflare/transport.ts";
+import { SecretsStore } from "../blueprints/cloudflare/secrets-store.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -489,6 +491,22 @@ test("an answer that matches an entry of the call's errors throws the class of i
     { token: "t", errors: [notFound] },
   ).catch((e) => e);
   expect(error).toBeInstanceOf(CloudflareNotFoundError);
+});
+
+test("a 503 to listing Secrets Store stores throws a CloudflareUnavailableError, whatever its code", async () => {
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      new Response(
+        '{"success":false,"errors":[{"code":10000,"message":"Unavailable"}]}',
+        { status: 503 },
+      ),
+  );
+  const error = await new SecretsStore({ token: "t" })
+    .listStores({ account_id: "a" })
+    .catch((e) => e);
+  expect(error).toBeInstanceOf(CloudflareUnavailableError);
+  expect(error.code).toBe("10000");
 });
 
 test("an answer that matches an entry of kind unknown, or none, throws a CloudflareError itself", async () => {
