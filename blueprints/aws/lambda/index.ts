@@ -2502,7 +2502,7 @@ export type CreateFunctionOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -2603,7 +2603,7 @@ export type GetFunctionOutput = {
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
     PackageType: function_.FunctionPackageType;
-    ImageConfigResponse: {
+    ImageConfigResponse?: {
       ImageConfig?: {
         EntryPoint?: Array<string>;
         Command?: Array<string>;
@@ -2723,7 +2723,7 @@ export type GetFunctionConfigurationOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -2878,7 +2878,7 @@ export type UpdateFunctionConfigurationOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -2992,7 +2992,7 @@ export type UpdateFunctionCodeOutput = {
   SigningProfileVersionArn?: string;
   SigningJobArn?: string;
   PackageType: function_.FunctionPackageType;
-  ImageConfigResponse: {
+  ImageConfigResponse?: {
     ImageConfig?: {
       EntryPoint?: Array<string>;
       Command?: Array<string>;
@@ -3104,7 +3104,7 @@ export type ListFunctionsOutput = {
     SigningProfileVersionArn?: string;
     SigningJobArn?: string;
     PackageType: function_.FunctionPackageType;
-    ImageConfigResponse: {
+    ImageConfigResponse?: {
       ImageConfig?: {
         EntryPoint?: Array<string>;
         Command?: Array<string>;
