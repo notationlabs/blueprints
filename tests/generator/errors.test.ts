@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { uniqueErrors } from "../../cli/lib/checks/duplicates.ts";
+import { errorsAreMatchable } from "../../cli/lib/checks/errors.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { callErrors } from "../../cli/lib/queries/errors.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
@@ -371,4 +372,92 @@ test("two entries with the same code and kind are reported once", () => {
       [],
     ),
   ).toEqual(['error 2 has more than one entry of the kind "retry"']);
+});
+
+test("two entries with only the same status are refused on a call that both apply to, and entries with other statuses are not", () => {
+  const errorsOn = (statuses: number[], calls?: [string, ...string[]]) =>
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE), call(UPDATE)],
+            errors: [
+              { kind: "retry", status: 503 },
+              ...statuses.map((status) => ({
+                kind: "unknown" as const,
+                status,
+                calls,
+              })),
+            ],
+          }),
+        ),
+      ),
+      [],
+    );
+  expect(errorsOn([503], [UPDATE])).toEqual([
+    `error with status 503 and neither a code nor a message has more than one entry, of the kinds "retry" (status 503), "unknown" (status 503), on the calls ${UPDATE}`,
+  ]);
+  expect(errorsOn([500])).toEqual([]);
+  expect(
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE)],
+            errors: [
+              { kind: "retry", status: 503 },
+              { kind: "unknown", status: 503 },
+              { kind: "retry", status: 500 },
+              { kind: "unknown", status: 500 },
+            ],
+          }),
+        ),
+      ),
+      [],
+    ),
+  ).toEqual([
+    `error with status 503 and neither a code nor a message has more than one entry, of the kinds "retry" (status 503), "unknown" (status 503), on the calls ${CREATE}`,
+    `error with status 500 and neither a code nor a message has more than one entry, of the kinds "retry" (status 500), "unknown" (status 500), on the calls ${CREATE}`,
+  ]);
+});
+
+test("an entry with only a status is not refused beside an entry with a code or a message and the same status", () => {
+  expect(
+    uniqueErrors(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE)],
+            errors: [
+              { kind: "retry", status: 503 },
+              { kind: "quota", code: "3", status: 503 },
+              { kind: "unknown", status: 503, message: "Down." },
+            ],
+          }),
+        ),
+      ),
+      [],
+    ),
+  ).toEqual([]);
+});
+
+test("an entry with none of code, message and status is refused", () => {
+  const errorsOf = (entry: object) =>
+    errorsAreMatchable(
+      toSubject(
+        file(
+          blueprint("cloudflare/fixture/thing", {
+            calls: [call(CREATE)],
+            errors: [invalid, { kind: "refused", reason: "No.", ...entry }],
+          }),
+        ),
+      ),
+      [],
+    );
+  expect(errorsOf({})).toEqual([
+    "errors[1] (refused) has none of code, message and status, so no error matches it",
+  ]);
+  for (const entry of [{ code: "3" }, { message: "No." }, { status: 409 }]) {
+    expect(errorsOf(entry)).toEqual([]);
+  }
 });
