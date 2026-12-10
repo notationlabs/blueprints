@@ -21,6 +21,7 @@ function errorsOf(filePath: string): Record<string, ErrorEntry[]> {
 
 const bucket = errorsOf("blueprints/cloudflare/r2/bucket.json");
 const logGroup = errorsOf("blueprints/aws/cloudwatch-logs/log-group.json");
+const store = errorsOf("blueprints/cloudflare/secrets-store/store.json");
 
 const cloudflare = (status: number, code: number, message: string) =>
   new CloudflareError({
@@ -141,6 +142,53 @@ test("an entry without a code matches only an error that has a status", () => {
   expect(findErrorEntry(entries, text(500, "No bucket named b"))?.kind).toBe(
     "retry",
   );
+});
+
+test("an entry with only a status matches any error with that status, whatever its code", () => {
+  const entries: ErrorEntry[] = [{ kind: "retry", status: 503 }];
+  expect(findErrorEntry(entries, cloudflare(503, 1001, "Busy"))?.kind).toBe(
+    "retry",
+  );
+  expect(findErrorEntry(entries, text(503, "<html>"))?.kind).toBe("retry");
+  expect(
+    findErrorEntry(entries, cloudflare(500, 1001, "Busy")),
+  ).toBeUndefined();
+});
+
+test("an entry with a code or a message wins over an entry with only a status", () => {
+  const entries: ErrorEntry[] = [
+    { kind: "retry", status: 503 },
+    { kind: "quota", code: "1003", status: 503 },
+    { kind: "not found", status: 503, message: "No store {id}" },
+  ];
+  expect(findErrorEntry(entries, cloudflare(503, 1003, "Full"))?.kind).toBe(
+    "quota",
+  );
+  expect(findErrorEntry(entries, text(503, "No store s"))?.kind).toBe(
+    "not found",
+  );
+  expect(findErrorEntry(entries, cloudflare(503, 1001, "Other"))?.kind).toBe(
+    "retry",
+  );
+});
+
+test("an entry with only a status doesn't match an error without a status", () => {
+  const entries: ErrorEntry[] = [{ kind: "retry", status: 503 }];
+  expect(
+    findErrorEntry(entries, new TypeError("fetch failed")),
+  ).toBeUndefined();
+  expect(
+    findErrorEntry(entries, Object.assign(new Error("x"), { code: "1001" })),
+  ).toBeUndefined();
+});
+
+test("the 503 of listing Secrets Store stores is a retry, whatever its code", () => {
+  for (const error of [
+    cloudflare(503, 10000, "Service unavailable"),
+    text(503, "Service unavailable"),
+  ]) {
+    expect(findErrorEntry(store.listStores, error)?.kind).toBe("retry");
+  }
 });
 
 test("an AwsError matches by its code and status", () => {

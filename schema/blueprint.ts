@@ -216,7 +216,11 @@ const errorRef = z
 
 // The fields of an error besides its `kind` and `reason`.
 const errorFields = {
-  code: errorCode.optional(),
+  code: errorCode
+    .describe(
+      "Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.",
+    )
+    .optional(),
   message: errorMessage.optional(),
   status: z.int().describe("HTTP status code.").optional(),
   calls: someStrings

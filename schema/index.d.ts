@@ -805,7 +805,7 @@ export type Error =
        */
       reason?: string;
       /**
-       * Provider error code. Omit when unknown.
+       * Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
       /**
@@ -850,7 +850,7 @@ export type Error =
         | "permission"
         | "unknown";
       /**
-       * Provider error code. Omit when unknown.
+       * Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
       /**
