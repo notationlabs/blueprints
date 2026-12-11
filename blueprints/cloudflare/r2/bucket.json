@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/bucket",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "Bucket",
@@ -4808,48 +4808,68 @@
         }
       ],
       "readLag": {
-        "seconds": 0,
+        "seconds": 14.25,
         "proof": {
           "tests": [
             {
-              "path": "tests/cloudflare/r2/bucket/storage-class.test.ts",
-              "name": "PATCH changes the storage class, refuses bad headers, and sets the class of new objects",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/bucket/cors.test.ts",
-              "name": "PUT stores rules as sent, in order, and omits unset properties",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/bucket/lifecycle.test.ts",
-              "name": "PUT replaces all rules, the next GET shows them, and dates are normalised to milliseconds UTC",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/bucket/lock.test.ts",
-              "name": "GET returns the rules sorted by id, with omitted prefix absent and dates in UTC ISO form",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/bucket/managed-domain.test.ts",
-              "name": "the r2.dev domain of a bucket is off by default and a PUT turns it on and off",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/bucket/local-uploads.test.ts",
-              "name": "local uploads are off by default and a PUT turns them on and off",
-              "verifiedAt": "2026-12-07"
-            },
-            {
-              "path": "tests/cloudflare/r2/bucket/sippy.test.ts",
-              "name": "PUT with an AWS source turns Sippy on, and a GET of an object that R2 lacks copies it from S3",
-              "verifiedAt": "2026-12-07"
+              "path": "tests/cloudflare/r2/bucket/managed-domain-read-lag.slow.test.ts",
+              "name": "after a PUT that changes the r2.dev domain's enabled, the GET can give the previous enabled for seconds, also after a read that gave the new one",
+              "verifiedAt": "2026-12-10"
             }
           ]
         }
       },
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "The other calls of the update read their change at once: the PATCH of the storage class, and the PUTs of CORS, lifecycle, lock, local uploads and Sippy. The read lag is that of the r2.dev domain's `enabled`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/r2/bucket/storage-class.test.ts",
+                "name": "PATCH changes the storage class, refuses bad headers, and sets the class of new objects",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/cloudflare/r2/bucket/cors.test.ts",
+                "name": "PUT stores rules as sent, in order, and omits unset properties",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/cloudflare/r2/bucket/lifecycle.test.ts",
+                "name": "PUT replaces all rules, the next GET shows them, and dates are normalised to milliseconds UTC",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/cloudflare/r2/bucket/lock.test.ts",
+                "name": "GET returns the rules sorted by id, with omitted prefix absent and dates in UTC ISO form",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/cloudflare/r2/bucket/local-uploads.test.ts",
+                "name": "local uploads are off by default and a PUT turns them on and off",
+                "verifiedAt": "2026-12-07"
+              },
+              {
+                "path": "tests/cloudflare/r2/bucket/sippy.test.ts",
+                "name": "PUT with an AWS source turns Sippy on, and a GET of an object that R2 lacks copies it from S3",
+                "verifiedAt": "2026-12-07"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "After a PUT on the r2.dev domain that changes `enabled`, the GET can give the previous `enabled`, also after a read that gave the new one. The test sent a GET every 250 ms for 15 s after each PUT. In the run at 23:27:35 to 23:28:10 UTC on 2026-12-10, both PUTs showed it. After the PUT that set `enabled` to true, 2 of 60 reads gave false, the latest sent 9.75 s after the PUT. After the PUT that set it to false, 11 of 60 reads gave true, the latest sent 14.25 s after the PUT, 0.75 s before the window ended. The test fails in runs that don't show the lag, so it is a slow test, which runs only with `pok test --slow`.",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/r2/bucket/managed-domain-read-lag.slow.test.ts",
+                "name": "after a PUT that changes the r2.dev domain's enabled, the GET can give the previous enabled for seconds, also after a read that gave the new one",
+                "verifiedAt": "2026-12-10"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "delete",
