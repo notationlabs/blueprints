@@ -17,3 +17,4 @@ Checklist:
 8. Each test proves a behaviour that consumers rely on to manage the resource, and does not duplicate what other tests already prove.
 9. Each `after` in an operation's steps is a real ordering, and its proof shows that the later call fails or behaves differently when made first.
 10. No value is left out of `values` only because the test account refused it.
+11. Each output with `immutable` has a test that changes the resource and reads the same value after, and no update call, account setting or other resource can change a value that it is built from.

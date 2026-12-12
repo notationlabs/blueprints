@@ -12,6 +12,8 @@ import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
 import { errorsAreMatchable } from "./errors.ts";
 import {
   conditionalFieldsAreNotRequired,
+  immutableIsNotReplaced,
+  immutableIsProved,
   readCallsMap,
   readOnlyValuesAreValues,
   requiredCallsSend,
@@ -64,6 +66,8 @@ const CHECKS: Check[] = [
   readCallsMap,
   conditionalFieldsAreNotRequired,
   readOnlyValuesAreValues,
+  immutableIsProved,
+  immutableIsNotReplaced,
   conditionValuesAreValues,
   requiredWhenIsAccepted,
   readsAsVariantsHasVariants,

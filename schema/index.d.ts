@@ -371,9 +371,13 @@ export interface Field {
    */
   createCall?: Calls;
   /**
-   * Call that updates this field, or `null` if the field is immutable.
+   * Call that updates this field, or `null` if the field is an input that no call can change. On an output field, the calls that change its value as a side effect. An output field that can't change has `immutable` instead of `null`.
    */
   changeCall?: CallRefs | null;
+  /**
+   * The output field is set when the resource is created, and keeps its value until the resource is deleted: no call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. A note whose `path` is `immutable` gives the proof. An input field that can't be changed has `changeCall` `null` instead.
+   */
+  immutable?: true;
   /**
    * What `changeCall` does to map or list entries omitted from the request.
    */

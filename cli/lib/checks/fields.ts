@@ -103,3 +103,42 @@ export const readOnlyValuesAreValues: Check = ({ fields }) =>
           `field ${path}.readOnlyValues names values that aren't in its values: ${missing.join(", ")}`,
         ];
   });
+
+// A wrong `immutable` hides a replacement from a consumer's plan, so each one
+// needs proof that isn't `assumed`, in a note whose `path` is `immutable`.
+export const immutableIsProved: Check = ({ fields }) =>
+  fields
+    .filter(
+      ({ field }) =>
+        field.immutable &&
+        !field.notes.some(
+          (note) => note.path === "immutable" && note.proof && !note.assumed,
+        ),
+    )
+    .map(
+      ({ path }) =>
+        `field ${path} has immutable, and no note with the path immutable proves it. Leave immutable out when there is no proof.`,
+    );
+
+// A field inside a list or map changes when a call replaces the entries, and
+// a field inside an object that a call can remove goes with the object.
+export const immutableIsNotReplaced: Check = ({ fields }) =>
+  fields.flatMap(({ path, field }) => {
+    if (!field.immutable) return [];
+    if (path.includes("[]")) {
+      return [
+        `field ${path} has immutable, and is inside a list or map, whose entries can be replaced`,
+      ];
+    }
+    return fields
+      .filter(
+        (outer) =>
+          outer.path !== path &&
+          isWithin(path, outer.path) &&
+          outer.field.unsetCall,
+      )
+      .map(
+        (outer) =>
+          `field ${path} has immutable, and is inside ${outer.path}, which its unsetCall removes`,
+      );
+  });
