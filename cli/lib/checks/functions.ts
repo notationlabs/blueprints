@@ -39,8 +39,8 @@ export const callsHaveOneBlueprint: Check = (subject, all) => {
     );
   }
 
-  const named = listings.filter((l) => l.call.function !== undefined);
-  const byFunction = Map.groupBy(named, ({ call }) => call.function!);
+  const named = listings.filter((l) => l.call.clientFunction !== undefined);
+  const byFunction = Map.groupBy(named, ({ call }) => call.clientFunction!);
   for (const [fn, group] of byFunction) {
     if (!hasSubject(group)) continue;
     const calls = [
@@ -78,15 +78,15 @@ export const pathParamsAreSent: Check = ({ blueprint }) =>
     ];
   });
 
-// `omittedWhen` says when an answer leaves out a path of a call's response. A
-// path in the call's request has no answer to be left out of.
-export const omittedWhenIsInReturns: Check = ({ blueprint }) =>
+// `omittedFromResponseWhen` says when an answer leaves out a path of a call's
+// response. A path in the call's request has no answer to be left out of.
+export const omittedFromResponseWhenIsInReturns: Check = ({ blueprint }) =>
   blueprint.calls.flatMap((call) =>
     call.sends
-      .filter((send) => "omittedWhen" in send)
+      .filter((send) => "omittedFromResponseWhen" in send)
       .map(
         (send) =>
-          `call ${call.name} sends ${send.path} with omittedWhen, which only a path in returns has`,
+          `call ${call.name} sends ${send.path} with omittedFromResponseWhen, which only a path in returns has`,
       ),
   );
 
@@ -114,7 +114,8 @@ export const unmappedMembersFit: Check = ({ blueprint }) =>
   );
 
 // Verifies that when a mapped field is required for a call and sits inside an
-// unmapped container in `sends`, that container is also marked `required: true`.
+// unmapped container in `sends`, that container is also marked `required:
+// true`.
 export const containerAgreesWithMembers: Check = ({ blueprint }) => {
   const fields = new Map(
     nestedFields(blueprint.fields).map(({ path, field }) => [path, field]),
@@ -128,13 +129,13 @@ export const containerAgreesWithMembers: Check = ({ blueprint }) => {
             (send): send is Mapping =>
               "field" in send &&
               isInside(send.path, container.path) &&
-              asArray(fields.get(send.field)?.required).some(
+              asArray(fields.get(send.field)?.requiredBy).some(
                 (r) => r.call === call.name,
               ),
           )
           .map(
             (send) =>
-              `call ${call.name} sends ${container.path} without required, but its member ${send.path} maps ${send.field}, whose required names the call. Give ${container.path} required: true.`,
+              `call ${call.name} sends ${container.path} without required, but its member ${send.path} maps ${send.field}, whose requiredBy names the call. Give ${container.path} required: true.`,
           ),
       ),
   );
@@ -165,11 +166,13 @@ export const templatesFit: Check = (subject, all) => {
   );
   const forms = formsOf(service);
   for (const form of forms.filter((f) => f.owner === subject.blueprint)) {
-    const first = forms.find((f) => f.function === form.function)!;
+    const first = forms.find(
+      (f) => f.builderFunction === form.builderFunction,
+    )!;
     if (first === form) continue;
     if (first.value !== form.value || first.of !== form.of) {
       problems.push(
-        `call ${form.call.name} sends ${form.path} with the template ${form.function}, which differs from the one that ${first.call.name} sends in ${first.owner.id}. A function builds one form.`,
+        `call ${form.call.name} sends ${form.path} with the template ${form.builderFunction}, which differs from the one that ${first.call.name} sends in ${first.owner.id}. A function builds one form.`,
       );
     }
   }

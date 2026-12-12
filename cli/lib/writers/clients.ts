@@ -121,7 +121,7 @@ const literalText = (text: string) =>
 function templatesSource(files: BlueprintFile[]) {
   const functions = templateFunctions(files.map((f) => f.blueprint));
   return [...functions.values()]
-    .map(({ function: name, value, of, owner, calls, path: sent }) => {
+    .map(({ builderFunction: name, value, of, owner, calls, path: sent }) => {
       const resource = of ?? owner;
       const names = [...value.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]!);
       const members = [...new Set(names)].map(
@@ -164,9 +164,10 @@ const providerOf = (serviceId: string): Provider => {
 const hasMethod = (provider: Provider, call: Call) =>
   provider === "cloudflare" ? isRestCall(call) : !isRestCall(call);
 
-// A REST call's method is its `function`. An AWS call's method is its name
-// in camelCase, such as `createLogGroup` for `CreateLogGroup`.
-const methodName = (call: Call) => call.function ?? uncapitalise(call.name);
+// A REST call's method is its `clientFunction`. An AWS call's method is its
+// name in camelCase, such as `createLogGroup` for `CreateLogGroup`.
+const methodName = (call: Call) =>
+  call.clientFunction ?? uncapitalise(call.name);
 
 // Whether a REST call's answer has `result_info`, the cursor of a list's
 // pages, besides `result`. Its method returns both, as the Cloudflare SDK's

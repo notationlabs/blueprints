@@ -15,19 +15,19 @@ async function generate(fields: Field[]) {
       field("id"),
       ...fields.map((f) => ({
         ...f,
-        createCall: POST,
-        changeCall: PUT,
-        unsetCall: f.unsetRequest ? PUT : undefined,
-        readCall: GET,
+        setOnCreateBy: [POST] as [string],
+        updatedBy: [PUT] as [string],
+        clearedBy: f.clearRequest ? ([PUT] as [string]) : undefined,
+        returnedBy: [GET] as [string],
       })),
     ],
     calls: [
       call(POST, {
-        function: "createThing",
+        clientFunction: "createThing",
         sends: fields.map((f) => ({ path: f.name, field: f.name })),
       }),
       call(GET, {
-        function: "getThing",
+        clientFunction: "getThing",
         sends: [{ path: "id", field: "id", in: "path" }],
         returns: fields.map((f) => ({
           path: `result.${f.name}`,
@@ -35,7 +35,7 @@ async function generate(fields: Field[]) {
         })),
       }),
       call(PUT, {
-        function: "putThing",
+        clientFunction: "putThing",
         sends: [
           { path: "id", field: "id", in: "path" },
           ...fields.map((f) => ({ path: f.name, field: f.name })),
@@ -54,12 +54,12 @@ async function generate(fields: Field[]) {
   };
 }
 
-test("the unsetCall's input takes the value that unsetRequest sends when the field's values don't list it, and the other types don't", async () => {
+test("the clearedBy's input takes the value that clearRequest sends when the field's values don't list it, and the other types don't", async () => {
   const { client, resource } = await generate([
     field("version", {
       type: "enum",
       values: ["1.0", "2.0"],
-      unsetRequest: { value: '""' },
+      clearRequest: { value: '""' },
     }),
   ]);
   expect(client).toContain(
@@ -74,21 +74,21 @@ test("the unsetCall's input takes the value that unsetRequest sends when the fie
   expect(resource).toContain("version?: ThingVersion }");
 });
 
-test("a value that the field's type already takes leaves the unsetCall's input as it is", async () => {
+test("a value that the field's type already takes leaves the clearedBy's input as it is", async () => {
   const { client } = await generate([
     field("level", {
       type: "enum",
       values: ["ERROR", "OFF"],
-      unsetRequest: { value: '"OFF"' },
+      clearRequest: { value: '"OFF"' },
     }),
-    field("description", { unsetRequest: { value: '""' } }),
-    field("count", { type: "integer", unsetRequest: { value: "0" } }),
-    field("enabled", { type: "boolean", unsetRequest: { value: "false" } }),
-    field("tags", { type: "list<string>", unsetRequest: { value: "[]" } }),
+    field("description", { clearRequest: { value: '""' } }),
+    field("count", { type: "integer", clearRequest: { value: "0" } }),
+    field("enabled", { type: "boolean", clearRequest: { value: "false" } }),
+    field("tags", { type: "list<string>", clearRequest: { value: "[]" } }),
     field("config", {
       type: "object",
       fields: [field("arn")],
-      unsetRequest: { value: '{"arn":""}' },
+      clearRequest: { value: '{"arn":""}' },
     }),
   ]);
   expect(client).toContain(
@@ -96,14 +96,14 @@ test("a value that the field's type already takes leaves the unsetCall's input a
   );
 });
 
-test("null, or a value of another type, is added to the unsetCall's input", async () => {
+test("null, or a value of another type, is added to the clearedBy's input", async () => {
   const { client } = await generate([
-    field("expires", { type: "timestamp", unsetRequest: { value: "null" } }),
-    field("count", { type: "integer", unsetRequest: { value: '""' } }),
+    field("expires", { type: "timestamp", clearRequest: { value: "null" } }),
+    field("count", { type: "integer", clearRequest: { value: '""' } }),
     field("size", {
       type: "integer",
       values: ["1", "2"],
-      unsetRequest: { value: "0" },
+      clearRequest: { value: "0" },
     }),
   ]);
   expect(client).toContain(
@@ -111,7 +111,7 @@ test("null, or a value of another type, is added to the unsetCall's input", asyn
   );
 });
 
-test("a field inside an object takes its unset value in the unsetCall's input", async () => {
+test("a field inside an object takes its unset value in the clearedBy's input", async () => {
   const { client } = await generate([
     field("settings", {
       type: "object",
@@ -119,9 +119,9 @@ test("a field inside an object takes its unset value in the unsetCall's input", 
         field("mode", {
           type: "enum",
           values: ["a", "b"],
-          changeCall: PUT,
-          unsetCall: PUT,
-          unsetRequest: { value: '""' },
+          updatedBy: [PUT],
+          clearedBy: [PUT],
+          clearRequest: { value: '""' },
         }),
       ],
     }),

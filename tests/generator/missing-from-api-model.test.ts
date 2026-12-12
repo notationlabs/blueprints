@@ -4,7 +4,8 @@ import { account } from "../../cli/lib/reports/coverage.ts";
 import { schemaErrors } from "../../cli/lib/checks/schema.ts";
 import { blueprint, call, field } from "./fixtures.ts";
 
-// Fixture service whose API model includes GET and DELETE, while ME is unlisted.
+// Fixture service whose API model includes GET and DELETE, while ME is
+// unlisted.
 const GET = "GET /accounts/{account_id}/registries";
 const DELETE = "DELETE /accounts/{account_id}/registries/{domain}";
 const ME = "GET /accounts/{account_id}/me";
@@ -12,38 +13,39 @@ const model = [GET, DELETE];
 
 const registry = (unlisted: boolean) =>
   blueprint("cloudflare/fixture/registry", {
-    identity: { key: ["account_id"], notes: [] },
-    fields: [field("account_id", { readCall: GET })],
+    identity: { fields: ["account_id"], notes: [] },
+    fields: [field("account_id", { returnedBy: [GET] })],
     calls: [
       call(GET, {
-        function: "listRegistries",
+        clientFunction: "listRegistries",
         sends: [{ path: "account_id", field: "account_id", in: "path" }],
       }),
       call(ME, {
-        function: "getMe",
-        ...(unlisted ? { unlisted: true } : {}),
+        clientFunction: "getMe",
+        ...(unlisted ? { missingFromApiModel: true } : {}),
         sends: [{ path: "account_id", field: "account_id", in: "path" }],
         returns: [{ path: "result.external_account_id", type: "string" }],
       }),
     ],
-    operations: [{ name: "read", steps: [{ call: GET }], notes: [] }],
-    otherCalls: [{ call: ME, description: "Reads the account." }],
+    operations: [{ name: "read", steps: [{ oneOfCalls: [GET] }], notes: [] }],
+    nonLifecycleCalls: [{ call: ME, description: "Reads the account." }],
   });
 
-test("the schema takes unlisted: true on a call, and no other value", () => {
+test("the schema takes missingFromApiModel: true on a call, and no other value", () => {
   expect(schemaErrors(registry(true))).toEqual([]);
   expect(schemaErrors(registry(false))).toEqual([]);
   const withFalse = registry(true) as Blueprint;
-  (withFalse.calls[1] as { unlisted: unknown }).unlisted = false;
+  (withFalse.calls[1] as { missingFromApiModel: unknown }).missingFromApiModel =
+    false;
   expect(schemaErrors(withFalse)).toEqual([
-    expect.stringMatching(/^calls\[1\]\.unlisted/),
+    expect.stringMatching(/^calls\[1\]\.missingFromApiModel/),
   ]);
 });
 
 test("coverage accepts an unlisted call that the model lacks", () => {
   const { problems, unaccounted } = account(
     model,
-    [{ id: "bp", operations: [GET, ME], unlisted: [ME] }],
+    [{ id: "bp", operations: [GET, ME], missingFromApiModel: [ME] }],
     [{ reason: "Deletes.", operations: [DELETE] }],
   );
   expect(problems).toEqual([]);
@@ -53,7 +55,7 @@ test("coverage accepts an unlisted call that the model lacks", () => {
 test("coverage reports a call that the model lacks and that isn't unlisted", () => {
   const { problems } = account(
     model,
-    [{ id: "bp", operations: [GET, ME], unlisted: [] }],
+    [{ id: "bp", operations: [GET, ME], missingFromApiModel: [] }],
     [],
   );
   expect(problems).toEqual([
@@ -68,13 +70,13 @@ test("coverage reports an unlisted call that the model lists, with path paramete
       {
         id: "bp",
         operations: [GET, "DELETE /accounts/{a}/registries/{d}"],
-        unlisted: ["DELETE /accounts/{a}/registries/{d}"],
+        missingFromApiModel: ["DELETE /accounts/{a}/registries/{d}"],
       },
     ],
     [],
   );
   expect(problems).toEqual([
-    "bp marks a call unlisted that the provider's list has: DELETE /accounts/{a}/registries/{d}",
+    "bp marks a call missingFromApiModel that the provider's list has: DELETE /accounts/{a}/registries/{d}",
   ]);
 });
 
@@ -82,8 +84,8 @@ test("an unlisted call of one blueprint excuses only that blueprint's call", () 
   const { problems } = account(
     model,
     [
-      { id: "a", operations: [ME], unlisted: [ME] },
-      { id: "b", operations: [ME], unlisted: [] },
+      { id: "a", operations: [ME], missingFromApiModel: [ME] },
+      { id: "b", operations: [ME], missingFromApiModel: [] },
     ],
     [],
   );

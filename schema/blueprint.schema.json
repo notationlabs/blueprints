@@ -39,16 +39,11 @@
     "identity": {
       "type": "object",
       "properties": {
-        "key": {
-          "anyOf": [
-            { "$ref": "#/$defs/fieldPath" },
-            {
-              "minItems": 1,
-              "type": "array",
-              "items": { "$ref": "#/$defs/fieldPath" }
-            }
-          ],
-          "description": "Field or fields whose combined values uniquely identify a resource."
+        "fields": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/fieldPath" },
+          "description": "Fields whose combined values uniquely identify a resource."
         },
         "reuseDelay": {
           "type": "object",
@@ -74,10 +69,10 @@
           "description": "Other behaviours of the resource's identity."
         }
       },
-      "required": ["key", "notes"],
+      "required": ["fields", "notes"],
       "additionalProperties": false
     },
-    "related": {
+    "referencedResources": {
       "type": "array",
       "items": {
         "type": "object",
@@ -85,11 +80,11 @@
           "id": {
             "type": "string",
             "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
-            "description": "The `id` of the related resource."
+            "description": "The `id` of the referenced resource, which may not have a blueprint yet."
           },
           "name": {
             "type": "string",
-            "description": "The provider's name for the related resource."
+            "description": "The provider's name for the referenced resource."
           }
         },
         "required": ["id", "name"],
@@ -112,7 +107,7 @@
       "items": { "$ref": "#/$defs/operation" },
       "description": "Lifecycle operations for the resource."
     },
-    "otherCalls": {
+    "nonLifecycleCalls": {
       "type": "array",
       "items": {
         "type": "object",
@@ -151,7 +146,7 @@
     "title",
     "summary",
     "identity",
-    "related",
+    "referencedResources",
     "fields",
     "calls",
     "operations",
@@ -288,22 +283,32 @@
           "type": "string",
           "description": "What the provider does."
         },
-        "path": {
+        "appliesTo": {
           "type": "string",
-          "description": "Property path this note applies to, relative to the object containing `notes`."
+          "description": "Path of the property that this note is about, relative to the object containing `notes`."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "verified",
+              "description": "A cited test or source shows the behaviour."
+            },
+            {
+              "type": "string",
+              "const": "assumed",
+              "description": "The cited test or source doesn't conclusively show the behaviour."
+            },
+            {
+              "type": "string",
+              "const": "unverified",
+              "description": "No test or source supports the behaviour."
+            }
+          ],
+          "description": "How well the behaviour is proved."
         },
         "proof": { "$ref": "#/$defs/proof" },
-        "assumed": {
-          "type": "boolean",
-          "const": true,
-          "description": "The cited source or test doesn't conclusively prove the behaviour."
-        },
-        "unknown": {
-          "type": "boolean",
-          "const": true,
-          "description": "No source or test supports the behaviour."
-        },
-        "blockedBy": {
+        "testBlockedBy": {
           "anyOf": [
             {
               "anyOf": [
@@ -353,31 +358,36 @@
           ],
           "description": "Why the behaviour couldn't be tested."
         },
-        "reason": {
+        "testBlockReason": {
           "type": "string",
           "description": "Details of what prevents testing the behaviour."
         }
       },
-      "required": ["behaviour"],
+      "required": ["behaviour", "status"],
       "additionalProperties": false,
       "description": "A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.",
       "allOf": [
         {
-          "description": "A note must include `proof` or set `unknown: true`.",
-          "anyOf": [{ "required": ["proof"] }, { "required": ["unknown"] }]
+          "description": "A `verified` or `assumed` note must include `proof`.",
+          "if": {
+            "required": ["status"],
+            "not": { "properties": { "status": { "const": "unverified" } } }
+          },
+          "then": { "required": ["proof"] }
         },
         {
-          "description": "An `assumed` note must include `proof` and cannot set `unknown`.",
-          "if": { "required": ["assumed"] },
-          "then": { "required": ["proof"], "not": { "required": ["unknown"] } }
-        },
-        {
-          "description": "An `unknown` note must include `blockedBy` and `reason`, and cannot include `path` or `proof`.",
-          "if": { "required": ["unknown"] },
+          "description": "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `proof`.",
+          "if": {
+            "required": ["status"],
+            "properties": { "status": { "const": "unverified" } }
+          },
           "then": {
-            "required": ["blockedBy", "reason"],
+            "required": ["testBlockedBy", "testBlockReason"],
             "not": {
-              "anyOf": [{ "required": ["path"] }, { "required": ["proof"] }]
+              "anyOf": [
+                { "required": ["appliesTo"] },
+                { "required": ["proof"] }
+              ]
             }
           }
         }
@@ -426,13 +436,13 @@
           "additionalProperties": false,
           "description": "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them."
         },
-        "readsAsVariants": {
+        "preservesVariantsOnRead": {
           "type": "object",
           "properties": { "proof": { "$ref": "#/$defs/proof" } },
           "additionalProperties": false,
           "description": "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. The client's response types give the object the same union as its request types. Its resource type stays one type."
         },
-        "constraint": {
+        "constraints": {
           "type": "string",
           "description": "Validation rules on the value, such as length, pattern, range, or item count."
         },
@@ -441,7 +451,7 @@
           "properties": {
             "resource": {
               "type": "string",
-              "description": "The `id` of a resource in `related`."
+              "description": "The `id` of a resource in `referencedResources`."
             },
             "field": {
               "description": "Referenced field on the target resource.",
@@ -487,7 +497,7 @@
           },
           "required": ["resource", "field"],
           "additionalProperties": false,
-          "description": "The related resource that the field's value identifies."
+          "description": "The resource that the field's value identifies."
         },
         "sensitive": {
           "type": "boolean",
@@ -509,7 +519,7 @@
           ],
           "description": "Who sets the field."
         },
-        "required": {
+        "requiredBy": {
           "minItems": 1,
           "type": "array",
           "items": {
@@ -561,28 +571,45 @@
           "description": "Condition under which the provider accepts this field.",
           "$ref": "#/$defs/condition"
         },
-        "refuses": {
+        "rejectedInputs": {
           "type": "array",
-          "items": { "$ref": "#/$defs/refusal" },
+          "items": { "$ref": "#/$defs/rejectedInput" },
           "description": "Input values the provider rejects for this field."
         },
-        "createCall": {
-          "description": "Call that sets this field when creating the resource.",
+        "setOnCreateBy": {
+          "description": "Calls that set this field when creating the resource.",
           "$ref": "#/$defs/calls"
         },
-        "changeCall": {
-          "anyOf": [
-            { "$ref": "#/$defs/callRefs" },
-            { "type": "null", "description": "The field can't be changed." }
-          ],
-          "description": "Call that updates this field, or `null` if the field is an input that no call can change. On an output field, the calls that change its value as a side effect. An output field that can't change has `immutable` instead of `null`."
+        "updatedBy": {
+          "description": "Calls with which a caller can change this input field after the resource is created. Omit when this isn't recorded, which doesn't mean that the field can't be changed. An input field that no call can change has `createOnly` instead.",
+          "$ref": "#/$defs/callRefs"
         },
-        "immutable": {
+        "createOnly": {
           "type": "boolean",
           "const": true,
-          "description": "The output field is set when the resource is created, and keeps its value until the resource is deleted: no call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. A note whose `path` is `immutable` gives the proof. An input field that can't be changed has `changeCall` `null` instead."
+          "description": "No call can change this input field once the resource is created. Changing the value needs the resource to be replaced."
         },
-        "omittedEntries": {
+        "changedBy": {
+          "description": "Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.",
+          "$ref": "#/$defs/callRefs"
+        },
+        "immutable": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string",
+              "description": "What the proof covers, such as the calls that the test makes between its reads."
+            },
+            "proof": {
+              "description": "Sources and tests that show that the value doesn't change. Don't record `immutable` on an assumption.",
+              "$ref": "#/$defs/proof"
+            }
+          },
+          "required": ["proof"],
+          "additionalProperties": false,
+          "description": "The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An input field that can't be changed has `createOnly` instead."
+        },
+        "onOmittedEntries": {
           "type": "object",
           "properties": {
             "entries": {
@@ -603,7 +630,7 @@
           },
           "required": ["entries"],
           "additionalProperties": false,
-          "description": "What `changeCall` does to map or list entries omitted from the request."
+          "description": "What the calls in `updatedBy` do to map or list entries omitted from the request."
         },
         "precondition": {
           "type": "object",
@@ -623,11 +650,11 @@
           "additionalProperties": false,
           "description": "Calls that support optimistic concurrency using this field. The provider rejects the call if the sent value doesn't match the resource's current value."
         },
-        "unsetCall": {
-          "description": "Call that removes this field's value.",
+        "clearedBy": {
+          "description": "Calls that remove this field's value.",
           "$ref": "#/$defs/calls"
         },
-        "unsetRequest": {
+        "clearRequest": {
           "type": "object",
           "properties": {
             "value": {
@@ -647,10 +674,10 @@
             "proof": { "$ref": "#/$defs/proof" }
           },
           "additionalProperties": false,
-          "description": "How to clear the field's value in `unsetCall`.",
+          "description": "How the calls in `clearedBy` are asked to remove the field's value.",
           "allOf": [
             {
-              "description": "`unsetRequest` must set exactly one of `value`, `omit`, and `removes`.",
+              "description": "`clearRequest` must set exactly one of `value`, `omit`, and `removes`.",
               "oneOf": [
                 { "required": ["value"] },
                 { "required": ["omit"] },
@@ -659,17 +686,17 @@
             }
           ]
         },
-        "unsetReplaces": {
+        "cannotClear": {
           "type": "object",
           "properties": { "proof": { "$ref": "#/$defs/proof" } },
           "additionalProperties": false,
-          "description": "Once set, the field can't be unset: no call removes its value, so removing it needs the resource to be replaced. A field with an `unsetCall` has no `unsetReplaces`."
+          "description": "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. A field with `clearedBy` has no `cannotClear`."
         },
-        "readCall": {
-          "description": "Call that returns this field. Omit if the provider never returns the field.",
+        "returnedBy": {
+          "description": "Calls that return this field. Omit if the provider never returns the field.",
           "$ref": "#/$defs/callRefs"
         },
-        "default": {
+        "readWhenNeverSet": {
           "type": "object",
           "properties": {
             "value": {
@@ -693,7 +720,7 @@
           "description": "What reads return when the field was never set.",
           "allOf": [
             {
-              "description": "`default` must set exactly one of `value`, `omitted`, and `assigned`.",
+              "description": "`readWhenNeverSet` must set exactly one of `value`, `omitted`, and `assigned`.",
               "oneOf": [
                 { "required": ["value"] },
                 { "required": ["omitted"] },
@@ -702,20 +729,28 @@
             }
           ]
         },
-        "omittedWhen": {
+        "omittedFromResponseWhen": {
           "type": "string",
-          "description": "When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `default`, which says what reads return when no caller has set it."
+          "description": "When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `readWhenNeverSet`, which says what reads return when no caller has set it."
         },
-        "unlisted": {
+        "missingFromApiModel": {
           "type": "boolean",
           "const": true,
           "description": "Returned by a call, but missing from the provider's API model."
         },
-        "blocks": {
+        "blocksCalls": {
           "type": "object",
           "properties": {
-            "values": { "type": "array", "items": { "type": "string" } },
-            "calls": { "type": "array", "items": { "type": "string" } },
+            "values": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Values of this field that block the calls."
+            },
+            "calls": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Calls that fail."
+            },
             "proof": { "$ref": "#/$defs/proof" }
           },
           "required": ["values", "calls"],
@@ -733,34 +768,43 @@
       "description": "A property stored on the resource, set or read through the resource's API calls.",
       "allOf": [
         {
-          "description": "`unsetCall` and `unsetRequest` must be set together.",
+          "description": "`clearedBy` and `clearRequest` must be set together.",
           "dependentRequired": {
-            "unsetCall": ["unsetRequest"],
-            "unsetRequest": ["unsetCall"]
+            "clearedBy": ["clearRequest"],
+            "clearRequest": ["clearedBy"]
           }
         },
         {
-          "description": "Only an `output` field can have `immutable`. An `input` field that can't be changed has `changeCall` `null`.",
-          "if": { "required": ["immutable"] },
+          "description": "Only an `input` field can have `updatedBy` or `createOnly`. An `output` field that calls change as a side effect has `changedBy`, and one that can't change has `immutable`.",
+          "if": {
+            "anyOf": [
+              { "required": ["updatedBy"] },
+              { "required": ["createOnly"] }
+            ]
+          },
+          "then": { "properties": { "role": { "const": "input" } } }
+        },
+        {
+          "description": "Only an `output` field can have `changedBy` or `immutable`. An `input` field that calls can change has `updatedBy`, and one that can't be changed has `createOnly`.",
+          "if": {
+            "anyOf": [
+              { "required": ["changedBy"] },
+              { "required": ["immutable"] }
+            ]
+          },
           "then": { "properties": { "role": { "const": "output" } } }
         },
         {
-          "description": "`immutable` says that no call changes the field, so a field with it has no `changeCall`.",
-          "not": { "required": ["immutable", "changeCall"] }
+          "description": "`createOnly` says that no call changes the field, so a field with it has no `updatedBy`.",
+          "not": { "required": ["createOnly", "updatedBy"] }
         },
         {
-          "description": "An `output` field that can't change has `immutable`, not `changeCall` `null`.",
-          "if": {
-            "required": ["role", "changeCall"],
-            "properties": { "role": { "const": "output" } }
-          },
-          "then": {
-            "not": { "properties": { "changeCall": { "const": null } } }
-          }
+          "description": "`immutable` says that no call changes the field, so a field with it has no `changedBy`.",
+          "not": { "required": ["immutable", "changedBy"] }
         },
         {
-          "description": "`unsetReplaces` says that no call removes the field's value, so a field with it has no `unsetCall`.",
-          "not": { "required": ["unsetReplaces", "unsetCall"] }
+          "description": "`cannotClear` says that no call removes the field's value, so a field with it has no `clearedBy`.",
+          "not": { "required": ["cannotClear", "clearedBy"] }
         },
         {
           "description": "`fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.",
@@ -882,22 +926,20 @@
         }
       ]
     },
-    "refusal": {
+    "rejectedInput": {
       "type": "object",
       "properties": {
-        "input": {
+        "valueOrPattern": {
           "type": "string",
-          "description": "Input value or pattern the provider rejects."
+          "description": "The rejected value, or a description of the values that are rejected."
         },
         "when": {
           "description": "Condition on another field under which these values are rejected.",
           "$ref": "#/$defs/condition"
         },
         "calls": {
-          "minItems": 1,
-          "type": "array",
-          "items": { "$ref": "#/$defs/callRef" },
-          "description": "Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call."
+          "description": "Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.",
+          "$ref": "#/$defs/callRefs"
         },
         "error": {
           "description": "Error returned by the provider.",
@@ -905,12 +947,12 @@
         },
         "proof": { "$ref": "#/$defs/proof" }
       },
-      "required": ["input", "error"],
+      "required": ["valueOrPattern", "error"],
       "additionalProperties": false,
       "description": "Input values the provider rejects for this field.",
       "allOf": [
         {
-          "description": "A refusal proved by `tests` must include `error.message`.",
+          "description": "A rejected input proved by `tests` must include `error.message`.",
           "if": {
             "required": ["proof"],
             "properties": { "proof": { "required": ["tests"] } }
@@ -925,7 +967,7 @@
         {
           "type": "object",
           "properties": {
-            "blueprint": {
+            "blueprintId": {
               "type": "string",
               "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
               "description": "The `id` of another blueprint of the same service, which lists the call."
@@ -935,30 +977,24 @@
               "description": "Name of a call in that blueprint's `calls`."
             }
           },
-          "required": ["blueprint", "call"],
+          "required": ["blueprintId", "call"],
           "additionalProperties": false,
           "description": "A call that another blueprint of the service lists, made on this resource."
         }
       ],
-      "description": "A call, by its name in `calls`, or by `blueprint` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `resource` is this blueprint, such as the ARN of this resource that the service's tagging calls take."
-    },
-    "calls": {
-      "anyOf": [
-        { "type": "string" },
-        { "minItems": 1, "type": "array", "items": { "type": "string" } }
-      ],
-      "description": "API calls capable of performing an operation."
+      "description": "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `blueprintId` is this blueprint, such as the ARN of this resource that the service's tagging calls take."
     },
     "callRefs": {
-      "anyOf": [
-        { "$ref": "#/$defs/callRef" },
-        {
-          "minItems": 1,
-          "type": "array",
-          "items": { "$ref": "#/$defs/callRef" }
-        }
-      ],
-      "description": "API calls capable of performing an operation, which may include calls that another blueprint of the service lists."
+      "minItems": 1,
+      "type": "array",
+      "items": { "$ref": "#/$defs/callRef" },
+      "description": "Calls, which may include calls that another blueprint of the service lists."
+    },
+    "calls": {
+      "minItems": 1,
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Names of calls in `calls`."
     },
     "call": {
       "type": "object",
@@ -967,12 +1003,12 @@
           "type": "string",
           "description": "The call's name in the provider's API model, such as `CreateQueue`. For REST APIs, use the HTTP method and path, such as `GET /accounts/{account_id}/workers/scripts`."
         },
-        "function": {
+        "clientFunction": {
           "type": "string",
           "pattern": "^[a-z][A-Za-z0-9]*$",
-          "description": "Generated function name for a REST call, such as `getCustomDomain`. Must be unique within the service."
+          "description": "Name of the generated client's function for a REST call, such as `getCustomDomain`. Must be unique within the service."
         },
-        "unlisted": {
+        "missingFromApiModel": {
           "type": "boolean",
           "const": true,
           "description": "The provider's API model doesn't list the call."
@@ -997,11 +1033,11 @@
           },
           "description": "Properties returned in the call's response."
         },
-        "pages": {
+        "pageParameter": {
           "type": "string",
           "description": "Request property that accepts the pagination token for the next page."
         },
-        "omitted": {
+        "onOmittedFields": {
           "anyOf": [
             {
               "type": "string",
@@ -1023,7 +1059,7 @@
               "description": "Error returned when the resource doesn't exist.",
               "$ref": "#/$defs/errorRef"
             },
-            "empty": {
+            "emptyListAt": {
               "type": "string",
               "description": "Response property that returns an empty list."
             },
@@ -1038,10 +1074,10 @@
           "description": "What the call returns when the resource doesn't exist.",
           "allOf": [
             {
-              "description": "`notFound` must set exactly one of `error`, `empty`, and `succeeds`.",
+              "description": "`notFound` must set exactly one of `error`, `emptyListAt`, and `succeeds`.",
               "oneOf": [
                 { "required": ["error"] },
-                { "required": ["empty"] },
+                { "required": ["emptyListAt"] },
                 { "required": ["succeeds"] }
               ]
             }
@@ -1052,7 +1088,7 @@
           "description": "Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`."
         },
         "proof": {
-          "description": "Sources and tests that prove this call's `sends`, `returns`, `pages`, `omitted`, and `permission`.",
+          "description": "Sources and tests that prove this call's `sends`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
           "$ref": "#/$defs/proof"
         },
         "notes": {
@@ -1066,10 +1102,10 @@
       "description": "A call to the provider's API.",
       "allOf": [
         {
-          "description": "REST calls (method and path) must set `function`, and non-REST calls cannot.",
+          "description": "REST calls (method and path) must set `clientFunction`, and non-REST calls cannot.",
           "if": { "properties": { "name": { "pattern": "^[A-Z]+ /" } } },
-          "then": { "required": ["function"] },
-          "else": { "not": { "required": ["function"] } }
+          "then": { "required": ["clientFunction"] },
+          "else": { "not": { "required": ["clientFunction"] } }
         }
       ]
     },
@@ -1144,7 +1180,7 @@
           "items": { "type": "string" },
           "description": "Allowed values when `type` is `enum`."
         },
-        "omittedWhen": {
+        "omittedFromResponseWhen": {
           "type": "string",
           "description": "When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`."
         },
@@ -1184,18 +1220,18 @@
           "type": "string",
           "description": "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account."
         },
-        "resource": {
+        "blueprintId": {
           "type": "string",
           "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
           "description": "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call."
         },
-        "function": {
+        "builderFunction": {
           "type": "string",
           "pattern": "^[a-z][A-Za-z0-9]*$",
           "description": "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service."
         }
       },
-      "required": ["value", "function"],
+      "required": ["value", "builderFunction"],
       "additionalProperties": false,
       "description": "A form of a value that a call is sent, built from fields."
     },
@@ -1251,7 +1287,7 @@
           "items": { "type": "string" },
           "description": "Allowed values when `type` is `enum`."
         },
-        "omittedWhen": {
+        "omittedFromResponseWhen": {
           "type": "string",
           "description": "When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`."
         },
@@ -1283,7 +1319,7 @@
         "sensitive": {
           "type": "boolean",
           "const": true,
-          "description": "The value is a secret. Only used on calls in `otherCalls`."
+          "description": "The value is a secret. Only used on calls in `nonLifecycleCalls`."
         },
         "nullWhen": {
           "type": "string",
@@ -1330,16 +1366,16 @@
           "minItems": 1,
           "type": "array",
           "items": { "$ref": "#/$defs/step" },
-          "description": "Steps of the operation. Array order has no meaning. Use `after` to express required ordering."
+          "description": "Steps of the operation. Array order has no meaning. Use `dependsOn` to express required ordering."
         },
-        "whenExists": {
+        "onCreateIfExists": {
           "type": "object",
           "properties": {
             "sameInput": {
               "description": "Outcome when the request matches the existing resource.",
               "$ref": "#/$defs/createResult"
             },
-            "otherInput": {
+            "differentInput": {
               "description": "Outcome when the request differs from the existing resource.",
               "$ref": "#/$defs/createResult"
             },
@@ -1353,7 +1389,7 @@
           "description": "Provider behaviour when a create request targets an existing identifier.",
           "allOf": [
             {
-              "description": "`whenExists` cannot be empty.",
+              "description": "`onCreateIfExists` cannot be empty.",
               "minProperties": 1
             }
           ]
@@ -1384,15 +1420,15 @@
     "step": {
       "type": "object",
       "properties": {
-        "call": {
-          "description": "Name of the call, or a list of alternative calls that can perform this step.",
+        "oneOfCalls": {
+          "description": "Calls that can perform this step. The caller makes one of them.",
           "$ref": "#/$defs/calls"
         },
         "when": {
           "type": "string",
           "description": "Condition under which this step runs, such as `tags are removed`. Omit if the step always runs."
         },
-        "after": {
+        "dependsOn": {
           "type": "object",
           "properties": {
             "calls": {
@@ -1413,7 +1449,7 @@
           "additionalProperties": false,
           "description": "Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit if no ordering is required."
         },
-        "wait": {
+        "poll": {
           "type": "object",
           "properties": {
             "call": { "type": "string", "description": "Read call to poll." },
@@ -1421,7 +1457,7 @@
               "description": "Field checked in each poll response.",
               "$ref": "#/$defs/fieldPath"
             },
-            "until": {
+            "succeedsWhen": {
               "anyOf": [
                 { "type": "array", "items": { "type": "string" } },
                 {
@@ -1439,19 +1475,19 @@
               ],
               "description": "Field values that indicate the step succeeded, or `{ absent: true }` when the step succeeded once the poll response leaves the field out."
             },
-            "fails": {
+            "failsWhen": {
               "type": "array",
               "items": { "type": "string" },
               "description": "Field values that indicate the operation failed."
             },
             "proof": { "$ref": "#/$defs/proof" }
           },
-          "required": ["call", "field", "until"],
+          "required": ["call", "field", "succeedsWhen"],
           "additionalProperties": false,
           "description": "Read call to poll after this step until a field reaches a target value or is absent."
         }
       },
-      "required": ["call"],
+      "required": ["oneOfCalls"],
       "additionalProperties": false,
       "description": "A step in an operation."
     },
@@ -1508,7 +1544,7 @@
               "items": { "type": "string" },
               "description": "Calls that can return this error. Omit if any call can return it."
             },
-            "unlisted": {
+            "missingFromApiModel": {
               "type": "boolean",
               "const": true,
               "description": "The error is returned by the provider but missing from its API model."
@@ -1598,7 +1634,7 @@
               "items": { "type": "string" },
               "description": "Calls that can return this error. Omit if any call can return it."
             },
-            "unlisted": {
+            "missingFromApiModel": {
               "type": "boolean",
               "const": true,
               "description": "The error is returned by the provider but missing from its API model."
@@ -1632,7 +1668,7 @@
     "limit": {
       "type": "object",
       "properties": {
-        "kind": {
+        "scope": {
           "anyOf": [
             {
               "type": "string",
@@ -1645,9 +1681,9 @@
               "description": "Applies to an API call."
             }
           ],
-          "description": "Scope of the limit."
+          "description": "What the limit applies to."
         },
-        "what": {
+        "measure": {
           "type": "string",
           "description": "What is counted or measured."
         },
@@ -1665,7 +1701,7 @@
         },
         "proof": { "$ref": "#/$defs/proof" }
       },
-      "required": ["kind", "what", "max"],
+      "required": ["scope", "measure", "max"],
       "additionalProperties": false,
       "description": "A limit that applies to a call or to the resource as a whole."
     }

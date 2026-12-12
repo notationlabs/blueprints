@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Operation } from "../../schema/index.d.ts";
 import { uniqueSteps } from "../../cli/lib/checks/duplicates.ts";
 import {
-  afterNamesSteps,
+  dependsOnNamesSteps,
   stepsAreOrdered,
 } from "../../cli/lib/checks/operations.ts";
 import {
@@ -41,7 +41,7 @@ const checked = (operations: Operation[]) => {
     ...callsAreUsed(subject, [subject]),
     ...referencesResolve(subject, [subject]),
     ...uniqueSteps(subject, [subject]),
-    ...afterNamesSteps(subject, [subject]),
+    ...dependsOnNamesSteps(subject, [subject]),
     ...stepsAreOrdered(subject, [subject]),
   ];
 };
@@ -55,14 +55,19 @@ const del = (steps: Operation["steps"], parts: Partial<Operation> = {}) => ({
 
 test("a step that names a list of calls uses each of them, and a list that names an unknown call is refused", () => {
   expect(
-    checked([del([{ call: [DELETE, DELETE_MANY] }, { call: TAG }])]),
+    checked([
+      del([{ oneOfCalls: [DELETE, DELETE_MANY] }, { oneOfCalls: [TAG] }]),
+    ]),
   ).toEqual([]);
-  expect(checked([del([{ call: DELETE }, { call: TAG }])])).toEqual([
-    `unused call in calls[]: ${DELETE_MANY}`,
-  ]);
+  expect(
+    checked([del([{ oneOfCalls: [DELETE] }, { oneOfCalls: [TAG] }])]),
+  ).toEqual([`unused call in calls[]: ${DELETE_MANY}`]);
   expect(
     checked([
-      del([{ call: [DELETE, DELETE_MANY, "DELETE /x"] }, { call: TAG }]),
+      del([
+        { oneOfCalls: [DELETE, DELETE_MANY, "DELETE /x"] },
+        { oneOfCalls: [TAG] },
+      ]),
     ]),
   ).toEqual(["operation delete references unknown call: DELETE /x"]);
 });
@@ -71,9 +76,9 @@ test("a call is a step of an operation once, whether alone or in a step's list",
   expect(
     checked([
       del([
-        { call: [DELETE, DELETE_MANY] },
-        { call: DELETE_MANY },
-        { call: TAG },
+        { oneOfCalls: [DELETE, DELETE_MANY] },
+        { oneOfCalls: [DELETE_MANY] },
+        { oneOfCalls: [TAG] },
       ]),
     ]),
   ).toEqual([
@@ -81,34 +86,39 @@ test("a call is a step of an operation once, whether alone or in a step's list",
   ]);
 });
 
-test("after may name any call of a step's list, and each call of the list is after the step's after", () => {
+test("dependsOn may name any call of a step's list, and each call of the list depends on the step's dependsOn", () => {
   const proof = { source: "https://example.com" };
   expect(
     checked([
       del([
-        { call: [DELETE, DELETE_MANY] },
-        { call: TAG, after: { calls: [DELETE_MANY], proof } },
+        { oneOfCalls: [DELETE, DELETE_MANY] },
+        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], proof } },
       ]),
     ]),
   ).toEqual([]);
   expect(
     checked([
       del([
-        { call: [DELETE, DELETE_MANY], after: { calls: [TAG], proof } },
-        { call: TAG, after: { calls: [DELETE_MANY], proof } },
+        {
+          oneOfCalls: [DELETE, DELETE_MANY],
+          dependsOn: { calls: [TAG], proof },
+        },
+        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], proof } },
       ]),
     ]),
   ).toEqual([
-    `operation delete has steps that are after each other: ${TAG} -> ${DELETE_MANY} -> ${TAG}`,
+    `operation delete has steps that depend on each other: ${TAG} -> ${DELETE_MANY} -> ${TAG}`,
   ]);
 });
 
-test("an operation's whenExists error applies to each call of a step's list", () => {
+test("an operation's onCreateIfExists error applies to each call of a step's list", () => {
   const b = things([
     {
       name: "create",
-      steps: [{ call: [DELETE, DELETE_MANY] }],
-      whenExists: { error: { code: "9", kind: "not found", message: "gone" } },
+      steps: [{ oneOfCalls: [DELETE, DELETE_MANY] }],
+      onCreateIfExists: {
+        error: { code: "9", kind: "not found", message: "gone" },
+      },
       notes: [],
     },
   ]);

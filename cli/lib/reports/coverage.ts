@@ -13,8 +13,8 @@ import {
 export type BlueprintCalls = {
   id: string;
   operations: string[];
-  /** Call names marked `unlisted` because they are absent from the provider's API model. */
-  unlisted: string[];
+  /** Call names marked `missingFromApiModel` because they are absent from the provider's API model. */
+  missingFromApiModel: string[];
 };
 
 export type Coverage = {
@@ -53,7 +53,9 @@ async function serviceCoverage(
   const calls = blueprints.map((bp) => ({
     id: bp.id,
     operations: bp.calls.map((call) => call.name),
-    unlisted: bp.calls.filter((call) => call.unlisted).map((call) => call.name),
+    missingFromApiModel: bp.calls
+      .filter((call) => call.missingFromApiModel)
+      .map((call) => call.name),
   }));
   const service = readService(id);
   if (!service) {
@@ -79,9 +81,10 @@ async function serviceCoverage(
 /**
  * Computes coverage for a service by matching provider API operations against
  * blueprint calls and service exclusions. Reports problems when a call or
- * exclusion is missing from the provider model (unless marked `unlisted`), when
- * an `unlisted` call is present in the model, or when an operation is excluded
- * more than once or also called by a blueprint.
+ * exclusion is missing from the provider model (unless marked
+ * `missingFromApiModel`), when a `missingFromApiModel` call is present in the
+ * model, or when an operation is excluded more than once or also called by a
+ * blueprint.
  */
 export function account(
   operations: string[],
@@ -96,15 +99,15 @@ export function account(
 
   const problems = [
     ...blueprints.flatMap((bp) => {
-      const unlisted = new Set(bp.unlisted.map(operationKey));
+      const missing = new Set(bp.missingFromApiModel.map(operationKey));
       return bp.operations.flatMap((operation) => {
         const key = operationKey(operation);
-        if (unlisted.has(key) && inModel.has(key)) {
+        if (missing.has(key) && inModel.has(key)) {
           return [
-            `${bp.id} marks a call unlisted that the provider's list has: ${operation}`,
+            `${bp.id} marks a call missingFromApiModel that the provider's list has: ${operation}`,
           ];
         }
-        if (!unlisted.has(key) && !inModel.has(key)) {
+        if (!missing.has(key) && !inModel.has(key)) {
           return [
             `${bp.id} calls an operation that the provider's list doesn't have: ${operation}`,
           ];

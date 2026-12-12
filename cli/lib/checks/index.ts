@@ -5,7 +5,7 @@ import {
 import {
   conditionValuesAreValues,
   discriminantsAreRequired,
-  readsAsVariantsHasVariants,
+  preservesVariantsOnReadHasVariants,
   requiredWhenIsAccepted,
 } from "./conditions.ts";
 import { uniqueErrors, uniqueNames, uniqueSteps } from "./duplicates.ts";
@@ -13,8 +13,7 @@ import { errorsAreMatchable } from "./errors.ts";
 import {
   conditionalFieldsAreNotRequired,
   immutableIsNotReplaced,
-  immutableIsProved,
-  readCallsMap,
+  returningCallsMap,
   readOnlyValuesAreValues,
   requiredCallsSend,
   uniqueByFieldsExist,
@@ -25,26 +24,26 @@ import {
   callsHaveOneBlueprint,
   containerAgreesWithMembers,
   listFieldsAreMappedWhole,
-  omittedWhenIsInReturns,
+  omittedFromResponseWhenIsInReturns,
   pathParamsAreSent,
   requiredIsInSends,
   templatesFit,
   unmappedMembersFit,
 } from "./functions.ts";
 import {
-  afterNamesSteps,
+  dependsOnNamesSteps,
   stepsAreOrdered,
-  waitCallsReturn,
+  pollCallsReturn,
 } from "./operations.ts";
-import { citationsExist, notePathsExist, testsAreCited } from "./proofs.ts";
+import { citationsExist, noteTargetsExist, testsAreCited } from "./proofs.ts";
 import {
   callsAreUsed,
   crossCallsResolve,
-  otherCallsStandApart,
+  nonLifecycleCallsStandApart,
   referencedFieldsExist,
   referencesResolve,
-  relatedResources,
-  sensitiveIsInOtherCalls,
+  referencedResourcesAreUsed,
+  sensitiveIsInNonLifecycleCalls,
 } from "./references.ts";
 import { type Check, toSubject } from "./subject.ts";
 
@@ -58,23 +57,22 @@ const CHECKS: Check[] = [
   referencesResolve,
   crossCallsResolve,
   callsAreUsed,
-  otherCallsStandApart,
-  sensitiveIsInOtherCalls,
-  relatedResources,
+  nonLifecycleCallsStandApart,
+  sensitiveIsInNonLifecycleCalls,
+  referencedResourcesAreUsed,
   requiredCallsSend,
   uniqueByFieldsExist,
-  readCallsMap,
+  returningCallsMap,
   conditionalFieldsAreNotRequired,
   readOnlyValuesAreValues,
-  immutableIsProved,
   immutableIsNotReplaced,
   conditionValuesAreValues,
   requiredWhenIsAccepted,
-  readsAsVariantsHasVariants,
-  afterNamesSteps,
+  preservesVariantsOnReadHasVariants,
+  dependsOnNamesSteps,
   stepsAreOrdered,
-  waitCallsReturn,
-  notePathsExist,
+  pollCallsReturn,
+  noteTargetsExist,
   citationsExist,
   testsAreCited,
   idIsUnique,
@@ -82,7 +80,7 @@ const CHECKS: Check[] = [
   callNamesFit,
   callsHaveOneBlueprint,
   pathParamsAreSent,
-  omittedWhenIsInReturns,
+  omittedFromResponseWhenIsInReturns,
   requiredIsInSends,
   unmappedMembersFit,
   containerAgreesWithMembers,

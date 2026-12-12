@@ -3,43 +3,44 @@ import { callsOfStep } from "../queries/calls.ts";
 import { isWithin } from "../queries/fields.ts";
 import type { Check } from "./subject.ts";
 
-export const afterNamesSteps: Check = ({ blueprint }) =>
+export const dependsOnNamesSteps: Check = ({ blueprint }) =>
   blueprint.operations.flatMap((op) => {
     const steps = new Set(op.steps.flatMap(callsOfStep));
     return op.steps.flatMap((step) =>
-      (step.after?.calls ?? [])
+      (step.dependsOn?.calls ?? [])
         .filter((call) => !steps.has(call))
         .map(
           (call) =>
-            `operation ${op.name} step ${callsOfStep(step).join(" or ")} is after a call that is not a step of the operation: ${call}`,
+            `operation ${op.name} step ${callsOfStep(step).join(" or ")} depends on a call that is not a step of the operation: ${call}`,
         ),
     );
   });
 
-// Detects dependency cycles in an operation's step `after` ordering. When a
-// step lists multiple alternative calls, each alternative depends on `after`.
+// Detects dependency cycles in the `dependsOn` ordering of an operation's
+// steps. When a step lists multiple alternative calls, each alternative depends
+// on those calls.
 export const stepsAreOrdered: Check = ({ blueprint }) =>
   blueprint.operations.flatMap((op) => {
     const cycle = findCycle(
       new Map(
         op.steps.flatMap((step) =>
-          callsOfStep(step).map((call) => [call, step.after?.calls ?? []]),
+          callsOfStep(step).map((call) => [call, step.dependsOn?.calls ?? []]),
         ),
       ),
     );
     if (!cycle) return [];
     return [
-      `operation ${op.name} has steps that are after each other: ${cycle.join(" -> ")}`,
+      `operation ${op.name} has steps that depend on each other: ${cycle.join(" -> ")}`,
     ];
   });
 
-// A wait reads its field from each poll's answer, so the wait's call returns
+// A poll reads its field from each answer, so the poll's call returns
 // the field, or a field that the field is inside.
-export const waitCallsReturn: Check = ({ blueprint }) =>
+export const pollCallsReturn: Check = ({ blueprint }) =>
   blueprint.operations.flatMap((op) =>
     op.steps.flatMap((step) => {
-      if (!step.wait) return [];
-      const { call: name, field } = step.wait;
+      if (!step.poll) return [];
+      const { call: name, field } = step.poll;
       const call = blueprint.calls.find((c) => c.name === name);
       if (!call) return [];
       const returned = call.returns.some(
@@ -47,7 +48,7 @@ export const waitCallsReturn: Check = ({ blueprint }) =>
       );
       if (returned) return [];
       return [
-        `operation ${op.name} step ${callsOfStep(step).join(" or ")} waits on ${field}, which its wait's call ${name} doesn't return`,
+        `operation ${op.name} step ${callsOfStep(step).join(" or ")} polls ${field}, which its poll's call ${name} doesn't return`,
       ];
     }),
   );

@@ -8,10 +8,11 @@
   "title": "API Gateway v2 route",
   "summary": "A route of an HTTP or WebSocket API, which sends the requests that match its route key to a target integration, after the route's authorization.",
   "identity": {
-    "key": ["ApiId", "RouteId"],
+    "fields": ["ApiId", "RouteId"],
     "notes": [
       {
         "behaviour": "API Gateway assigns the RouteId. A program can't choose it, but a route key is unique within an API, so to find a route that it created before, a program lists the API's routes and matches the RouteKey.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -34,7 +35,7 @@
       }
     ]
   },
-  "related": [
+  "referencedResources": [
     {
       "id": "aws/apigatewayv2/api",
       "name": "Api"
@@ -50,7 +51,7 @@
       "description": "The ID of the API that the route is in.",
       "type": "string",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateRoute",
           "proof": {
@@ -88,8 +89,8 @@
           }
         }
       ],
-      "createCall": "CreateRoute",
-      "changeCall": null,
+      "setOnCreateBy": ["CreateRoute"],
+      "createOnly": true,
       "references": {
         "resource": "aws/apigatewayv2/api",
         "field": "ApiId",
@@ -113,6 +114,7 @@
         },
         "whenDeleted": {
           "behaviour": "Deleting the API deletes its routes. A read of one of them is refused with `NotFoundException` for the API.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -131,8 +133,19 @@
       "description": "The route's ID, which API Gateway assigns.",
       "type": "string",
       "role": "output",
-      "immutable": true,
-      "required": [
+      "immutable": {
+        "note": "UpdateRoute keeps it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/route/update.test.ts",
+              "name": "UpdateRoute changes the members it is given and keeps the ones it leaves out; an empty OperationName removes it",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "requiredBy": [
         {
           "call": "GetRoute",
           "proof": {
@@ -158,30 +171,16 @@
           }
         }
       ],
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "notes": [
-        {
-          "behaviour": "UpdateRoute keeps it.",
-          "path": "immutable",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/route/update.test.ts",
-                "name": "UpdateRoute changes the members it is given and keeps the ones it leaves out; an empty OperationName removes it",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
-        }
-      ]
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "notes": []
     },
     {
       "name": "ApiGatewayManaged",
       "description": "Whether API Gateway manages the route: `true` for the `$default` route that quick create makes.",
       "type": "boolean",
       "role": "output",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -196,6 +195,7 @@
       "notes": [
         {
           "behaviour": "The `$default` route that CreateApi's quick create makes has `true`. UpdateRoute changes such a route, its route key too, although the API reference says that its route key can't be changed.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -214,10 +214,10 @@
       "description": "Whether a request must send an API key. Only WebSocket APIs take `true`.",
       "type": "boolean",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "value": "false",
         "proof": {
           "tests": [
@@ -229,9 +229,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "`true` on an HTTP API",
+          "valueOrPattern": "`true` on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -256,10 +256,10 @@
       "description": "The scopes that a request's JWT must have one of. Only a route with AuthorizationType `JWT` takes them.",
       "type": "list<string>",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "unsetCall": "UpdateRoute",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "clearedBy": ["UpdateRoute"],
+      "clearRequest": {
         "value": "[]",
         "proof": {
           "tests": [
@@ -271,8 +271,8 @@
           ]
         }
       },
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -284,9 +284,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "scopes when AuthorizationType is not `JWT`, also on an UpdateRoute that changes AuthorizationType from `JWT` and leaves out an empty list of scopes",
+          "valueOrPattern": "scopes when AuthorizationType is not `JWT`, also on an UpdateRoute that changes AuthorizationType from `JWT` and leaves out an empty list of scopes",
           "when": {
             "field": "AuthorizationType",
             "not": ["JWT"]
@@ -320,10 +320,10 @@
       "type": "enum",
       "values": ["NONE", "AWS_IAM", "CUSTOM", "JWT"],
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "value": "NONE",
         "proof": {
           "tests": [
@@ -335,9 +335,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "`JWT` on a WebSocket API",
+          "valueOrPattern": "`JWT` on a WebSocket API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -355,7 +355,7 @@
           }
         },
         {
-          "input": "a value other than `NONE` on a WebSocket route other than `$connect`",
+          "valueOrPattern": "a value other than `NONE` on a WebSocket route other than `$connect`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -375,6 +375,7 @@
       "notes": [
         {
           "behaviour": "UpdateRoute to `NONE` or `AWS_IAM` removes the AuthorizerId.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -392,10 +393,10 @@
       "description": "The ID of the authorizer of the API that authorizes the route's requests, for AuthorizationType `JWT` or `CUSTOM`.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -425,9 +426,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "the ID of an authorizer that isn't of type `JWT`",
+          "valueOrPattern": "the ID of an authorizer that isn't of type `JWT`",
           "when": {
             "field": "AuthorizationType",
             "is": ["JWT"]
@@ -448,7 +449,7 @@
           }
         },
         {
-          "input": "the ID of an authorizer that isn't of type `REQUEST`",
+          "valueOrPattern": "the ID of an authorizer that isn't of type `REQUEST`",
           "when": {
             "field": "AuthorizationType",
             "is": ["CUSTOM"]
@@ -469,7 +470,7 @@
           }
         },
         {
-          "input": "an AuthorizerId without an AuthorizationType, on a route whose AuthorizationType is `NONE`",
+          "valueOrPattern": "an AuthorizerId without an AuthorizationType, on a route whose AuthorizationType is `NONE`",
           "calls": ["UpdateRoute"],
           "error": {
             "code": "BadRequestException",
@@ -508,6 +509,7 @@
         },
         "whenDeleted": {
           "behaviour": "DeleteAuthorizer of an authorizer that a route uses is refused with `ConflictException` (409) `Cannot delete authorizer '{Name}', is referenced in route: {RouteKey}`. Once no route uses it, it can be deleted.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -522,6 +524,7 @@
       "notes": [
         {
           "behaviour": "With AuthorizationType `NONE`, or none, CreateRoute takes an AuthorizerId and doesn't store it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -539,10 +542,10 @@
       "description": "The expression that selects the model of RequestModels that validates a request. Only WebSocket APIs take it.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -554,9 +557,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value on an HTTP API",
+          "valueOrPattern": "any value on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -574,7 +577,7 @@
           }
         },
         {
-          "input": "an empty string, while the route has RequestModels",
+          "valueOrPattern": "an empty string, while the route has RequestModels",
           "calls": ["UpdateRoute"],
           "when": {
             "field": "RequestModels",
@@ -597,8 +600,8 @@
         }
       ],
       "notes": [],
-      "unsetCall": "UpdateRoute",
-      "unsetRequest": {
+      "clearedBy": ["UpdateRoute"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -616,10 +619,10 @@
       "description": "A name for the route's operation.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "unsetCall": "UpdateRoute",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "clearedBy": ["UpdateRoute"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -631,8 +634,8 @@
           ]
         }
       },
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -651,10 +654,10 @@
       "description": "The models of the API that validate a request, by the value of ModelSelectionExpression. Only WebSocket APIs take them.",
       "type": "map<string, string>",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -666,9 +669,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "entries",
+          "valueOrPattern": "entries",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -694,7 +697,7 @@
           }
         },
         {
-          "input": "the name of a model that the API doesn't have",
+          "valueOrPattern": "the name of a model that the API doesn't have",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -715,6 +718,7 @@
       "notes": [
         {
           "behaviour": "UpdateRoute replaces the value of each key it is given. An entry whose value is an empty string removes that key, and `{}` changes nothing. Once no entry is left, the route has no RequestModels.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -727,6 +731,7 @@
         },
         {
           "behaviour": "A WebSocket route stores the entries, which name models of the API by their names.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -738,7 +743,7 @@
           }
         }
       ],
-      "omittedEntries": {
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -761,17 +766,17 @@
           "description": "Whether the request must have the parameter.",
           "type": "boolean",
           "role": "input",
-          "createCall": "CreateRoute",
-          "changeCall": "UpdateRoute",
-          "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+          "setOnCreateBy": ["CreateRoute"],
+          "updatedBy": ["UpdateRoute"],
+          "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
           "notes": []
         }
       ],
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -783,7 +788,7 @@
           ]
         }
       },
-      "omittedEntries": {
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -795,9 +800,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any entry on a WebSocket route other than `$connect`",
+          "valueOrPattern": "any entry on a WebSocket route other than `$connect`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -814,7 +819,7 @@
           }
         },
         {
-          "input": "a key that isn't a mapping expression",
+          "valueOrPattern": "a key that isn't a mapping expression",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -834,6 +839,7 @@
       "notes": [
         {
           "behaviour": "An HTTP route takes it, although the API reference says that only WebSocket APIs support it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -847,6 +853,7 @@
         },
         {
           "behaviour": "UpdateRoute adds or replaces the entries it is given. To remove an entry, DeleteRouteRequestParameter is called with its key.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -868,9 +875,9 @@
       "name": "RouteKey",
       "description": "The requests that the route serves: for an HTTP API a method and a path, such as `GET /pets/{id}`, or `$default`; for a WebSocket API `$connect`, `$disconnect`, `$default` or the value that the API's RouteSelectionExpression selects.",
       "type": "string",
-      "constraint": "For an HTTP API, `$default` or `{METHOD} /{path}`, where the method is an HTTP method or `ANY`, and each part of the path matches `^(\\{[\\w.:-]+\\+?\\}|[a-zA-Z0-9.:_-]+)$`, a variable is used once, and a greedy variable (`{name+}`) is the last part. For a WebSocket API, any text that doesn't start with `$`, or `$connect`, `$disconnect` or `$default`. Unique within the API.",
+      "constraints": "For an HTTP API, `$default` or `{METHOD} /{path}`, where the method is an HTTP method or `ANY`, and each part of the path matches `^(\\{[\\w.:-]+\\+?\\}|[a-zA-Z0-9.:_-]+)$`, a variable is used once, and a greedy variable (`{name+}`) is the last part. For a WebSocket API, any text that doesn't start with `$`, or `$connect`, `$disconnect` or `$default`. Unique within the API.",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateRoute",
           "proof": {
@@ -878,12 +885,12 @@
           }
         }
       ],
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "refuses": [
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "rejectedInputs": [
         {
-          "input": "on an HTTP API, a key without a method or without a leading slash, an unknown method, or a WebSocket key such as `$connect`",
+          "valueOrPattern": "on an HTTP API, a key without a method or without a leading slash, an unknown method, or a WebSocket key such as `$connect`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -901,7 +908,7 @@
           }
         },
         {
-          "input": "on an HTTP API, a path part with a space or a query string",
+          "valueOrPattern": "on an HTTP API, a path part with a space or a query string",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -918,7 +925,7 @@
           }
         },
         {
-          "input": "on an HTTP API, a path with an empty part, such as a trailing slash",
+          "valueOrPattern": "on an HTTP API, a path with an empty part, such as a trailing slash",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -935,7 +942,7 @@
           }
         },
         {
-          "input": "on an HTTP API, a path that uses a variable twice",
+          "valueOrPattern": "on an HTTP API, a path that uses a variable twice",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -952,7 +959,7 @@
           }
         },
         {
-          "input": "on an HTTP API, a greedy variable before the last part of the path",
+          "valueOrPattern": "on an HTTP API, a greedy variable before the last part of the path",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -970,7 +977,7 @@
           }
         },
         {
-          "input": "on a WebSocket API, a key that starts with `$` other than `$connect`, `$disconnect` and `$default`",
+          "valueOrPattern": "on a WebSocket API, a key that starts with `$` other than `$connect`, `$disconnect` and `$default`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -993,7 +1000,7 @@
           }
         },
         {
-          "input": "the route key of another route of the API, with the method in any case",
+          "valueOrPattern": "the route key of another route of the API, with the method in any case",
           "error": {
             "code": "ConflictException",
             "kind": "already exists",
@@ -1018,6 +1025,7 @@
       "notes": [
         {
           "behaviour": "On an HTTP API, a method in lowercase is stored in capitals. The path is case-sensitive: `GET /Case` and `GET /case` are two routes.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1030,6 +1038,7 @@
         },
         {
           "behaviour": "On a WebSocket API, a custom key can have spaces or look like an HTTP key, such as `GET /x`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1042,6 +1051,7 @@
         },
         {
           "behaviour": "UpdateRoute changes the key of a WebSocket route, `$connect` too.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1059,10 +1069,10 @@
       "description": "The expression that selects the route response of a two-way WebSocket route. Only WebSocket APIs take it.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1074,9 +1084,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value on an HTTP API",
+          "valueOrPattern": "any value on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1094,7 +1104,7 @@
           }
         },
         {
-          "input": "on a WebSocket API, a value other than `$default`",
+          "valueOrPattern": "on a WebSocket API, a value other than `$default`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1114,6 +1124,7 @@
       "notes": [
         {
           "behaviour": "A WebSocket route stores `$default`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1130,8 +1141,8 @@
           }
         }
       ],
-      "unsetCall": "UpdateRoute",
-      "unsetRequest": {
+      "clearedBy": ["UpdateRoute"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -1149,10 +1160,10 @@
       "description": "The integration that the route sends its requests to, as `integrations/{IntegrationId}`.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateRoute",
-      "changeCall": "UpdateRoute",
-      "unsetCall": "UpdateRoute",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateRoute"],
+      "updatedBy": ["UpdateRoute"],
+      "clearedBy": ["UpdateRoute"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -1164,8 +1175,8 @@
           ]
         }
       },
-      "readCall": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
-      "default": {
+      "returnedBy": ["GetRoute", "CreateRoute", "UpdateRoute", "GetRoutes"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1177,9 +1188,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that isn't `integrations/` and an ID, such as the bare ID",
+          "valueOrPattern": "a value that isn't `integrations/` and an ID, such as the bare ID",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1196,7 +1207,7 @@
           }
         },
         {
-          "input": "the ID of an integration that the API doesn't have",
+          "valueOrPattern": "the ID of an integration that the API doesn't have",
           "calls": ["CreateRoute"],
           "error": {
             "code": "BadRequestException",
@@ -1214,7 +1225,7 @@
           }
         },
         {
-          "input": "the ID of an integration that the API doesn't have",
+          "valueOrPattern": "the ID of an integration that the API doesn't have",
           "calls": ["UpdateRoute"],
           "error": {
             "code": "BadRequestException",
@@ -1235,6 +1246,7 @@
       "notes": [
         {
           "behaviour": "DeleteIntegration of an integration that a route targets is refused with `ConflictException` (409) `Cannot delete Integration because it is referenced by the following Routes with Ids: [{RouteIds}]`. Once no route targets it, it can be deleted.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1576,7 +1588,7 @@
           "field": "Target"
         }
       ],
-      "omitted": "kept",
+      "onOmittedFields": "kept",
       "notFound": {
         "error": {
           "code": "NotFoundException",
@@ -1648,6 +1660,7 @@
       "notes": [
         {
           "behaviour": "DeleteRoute of a route that API Gateway manages, such as quick create's `$default` route, answers success and leaves the route.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1735,10 +1748,10 @@
           "path": "NextToken",
           "type": "string",
           "text": "The token for the next page.",
-          "omittedWhen": "The page is the last one."
+          "omittedFromResponseWhen": "The page is the last one."
         }
       ],
-      "pages": "NextToken",
+      "pageParameter": "NextToken",
       "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis/{ApiId}/routes",
       "proof": {
         "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonapigatewaymanagementv2.html",
@@ -1807,11 +1820,7 @@
   "operations": [
     {
       "name": "create",
-      "steps": [
-        {
-          "call": "CreateRoute"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["CreateRoute"] }],
       "readLag": {
         "seconds": 0,
         "proof": {
@@ -1826,23 +1835,13 @@
       },
       "notes": []
     },
-    {
-      "name": "read",
-      "steps": [
-        {
-          "call": "GetRoute"
-        }
-      ],
-      "notes": []
-    },
+    { "name": "read", "steps": [{ "oneOfCalls": ["GetRoute"] }], "notes": [] },
     {
       "name": "update",
       "steps": [
+        { "oneOfCalls": ["UpdateRoute"] },
         {
-          "call": "UpdateRoute"
-        },
-        {
-          "call": "DeleteRouteRequestParameter",
+          "oneOfCalls": ["DeleteRouteRequestParameter"],
           "when": "an entry of RequestParameters is removed"
         }
       ],
@@ -1850,11 +1849,7 @@
     },
     {
       "name": "delete",
-      "steps": [
-        {
-          "call": "DeleteRoute"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["DeleteRoute"] }],
       "readLag": {
         "seconds": 0,
         "proof": {
@@ -1869,15 +1864,7 @@
       },
       "notes": []
     },
-    {
-      "name": "list",
-      "steps": [
-        {
-          "call": "GetRoutes"
-        }
-      ],
-      "notes": []
-    }
+    { "name": "list", "steps": [{ "oneOfCalls": ["GetRoutes"] }], "notes": [] }
   ],
   "errors": [
     {
@@ -1985,6 +1972,7 @@
       "notes": [
         {
           "behaviour": "The error has the status 429, which the AWS SDK retries as throttling before it throws the error. The API model lists ConflictException for both calls only with the status 409.",
+          "status": "verified",
           "proof": {
             "source": "https://github.com/aws/api-models-aws/blob/main/models/apigatewayv2/service/2018-11-29/apigatewayv2-2018-11-29.json",
             "tests": [
@@ -2062,8 +2050,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Routes of one API",
+      "scope": "resource",
+      "measure": "Routes of one API",
       "max": "300 routes",
       "adjustable": true,
       "proof": {
@@ -2071,8 +2059,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Scopes of one route",
+      "scope": "resource",
+      "measure": "Scopes of one route",
       "max": "10 scopes",
       "adjustable": false,
       "error": {
@@ -2091,8 +2079,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "Requests to API Gateway's control plane by the account, together",
+      "scope": "call",
+      "measure": "Requests to API Gateway's control plane by the account, together",
       "max": "10 requests per second, with bursts of 40",
       "error": {
         "code": "TooManyRequestsException",

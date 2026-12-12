@@ -8,10 +8,11 @@
   "title": "API Gateway HTTP or WebSocket API",
   "summary": "An HTTP API or a WebSocket API of API Gateway, which holds the routes, integrations, authorizers and stages that serve requests at its endpoint.",
   "identity": {
-    "key": "ApiId",
+    "fields": ["ApiId"],
     "notes": [
       {
         "behaviour": "API Gateway assigns the ApiId, and doesn't keep Name unique: each CreateApi makes a new API, also with the Name of another. To find an API that it created before, a program keeps its ApiId, or pages through GetApis.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -24,15 +25,26 @@
       }
     ]
   },
-  "related": [],
+  "referencedResources": [],
   "fields": [
     {
       "name": "ApiId",
       "description": "The API's identifier, which API Gateway assigns.",
       "type": "string",
       "role": "output",
-      "immutable": true,
-      "required": [
+      "immutable": {
+        "note": "UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/immutable.test.ts",
+              "name": "ApiId, ApiEndpoint and CreatedDate of an HTTP API and of a WebSocket API stay the same when UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource change the API",
+              "verifiedAt": "2026-12-12"
+            }
+          ]
+        }
+      },
+      "requiredBy": [
         {
           "call": "GetApi",
           "proof": {
@@ -58,34 +70,32 @@
           }
         }
       ],
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "notes": [
-        {
-          "behaviour": "UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource keep it.",
-          "path": "immutable",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/api/immutable.test.ts",
-                "name": "ApiId, ApiEndpoint and CreatedDate of an HTTP API and of a WebSocket API stay the same when UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource change the API",
-                "verifiedAt": "2026-12-12"
-              }
-            ]
-          }
-        }
-      ],
-      "constraint": "Ten lowercase letters and digits."
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "notes": [],
+      "constraints": "Ten lowercase letters and digits."
     },
     {
       "name": "ApiEndpoint",
       "description": "The URL of the API's default endpoint, to which a stage's name is added.",
       "type": "string",
       "role": "output",
-      "immutable": true,
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "immutable": {
+        "note": "UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/immutable.test.ts",
+              "name": "ApiId, ApiEndpoint and CreatedDate of an HTTP API and of a WebSocket API stay the same when UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource change the API",
+              "verifiedAt": "2026-12-12"
+            }
+          ]
+        }
+      },
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
       "notes": [
         {
           "behaviour": "An HTTP API's is `https://{ApiId}.execute-api.{region}.amazonaws.com`, and a WebSocket API's `wss://{ApiId}.execute-api.{region}.amazonaws.com`. The reads return it when DisableExecuteApiEndpoint is `true`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -105,19 +115,6 @@
               }
             ]
           }
-        },
-        {
-          "behaviour": "UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource keep it.",
-          "path": "immutable",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/api/immutable.test.ts",
-                "name": "ApiId, ApiEndpoint and CreatedDate of an HTTP API and of a WebSocket API stay the same when UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource change the API",
-                "verifiedAt": "2026-12-12"
-              }
-            ]
-          }
         }
       ]
     },
@@ -126,8 +123,8 @@
       "description": "Whether the API is managed by another service through API Gateway.",
       "type": "boolean",
       "role": "output",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -142,6 +139,7 @@
       "notes": [
         {
           "behaviour": "A managed API can't be changed or deleted through API Gateway, only through the service or tooling that created it.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html"
           }
@@ -157,10 +155,10 @@
         "$context.authorizer.usageIdentifierKey"
       ],
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "value": "$request.header.x-api-key",
         "proof": {
           "tests": [
@@ -177,9 +175,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value, even the default",
+          "valueOrPattern": "any value, even the default",
           "when": {
             "field": "ProtocolType",
             "is": ["HTTP"],
@@ -210,7 +208,7 @@
           }
         },
         {
-          "input": "a value other than `$request.header.x-api-key` and `$context.authorizer.usageIdentifierKey`",
+          "valueOrPattern": "a value other than `$request.header.x-api-key` and `$context.authorizer.usageIdentifierKey`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -230,6 +228,7 @@
       "notes": [
         {
           "behaviour": "CreateApi of an HTTP API takes the default, `$request.header.x-api-key`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -252,12 +251,13 @@
           "description": "Whether the answer lets the browser send credentials.",
           "type": "boolean",
           "role": "input",
-          "createCall": "CreateApi",
-          "changeCall": "UpdateApi",
-          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "setOnCreateBy": ["CreateApi"],
+          "updatedBy": ["UpdateApi"],
+          "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
           "notes": [
             {
               "behaviour": "UpdateApi has no value that removes it: -1 and 0 for MaxAge, and `false` for AllowCredentials, are stored. To remove it and keep the other members, a program calls DeleteCorsConfiguration and then UpdateApi with the other members.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -269,9 +269,9 @@
               }
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "`true` when AllowOrigins has `*`",
+              "valueOrPattern": "`true` when AllowOrigins has `*`",
               "error": {
                 "code": "BadRequestException",
                 "kind": "invalid input",
@@ -294,12 +294,12 @@
           "description": "The request headers that the browser may send.",
           "type": "list<string>",
           "role": "input",
-          "createCall": "CreateApi",
-          "changeCall": "UpdateApi",
-          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "setOnCreateBy": ["CreateApi"],
+          "updatedBy": ["UpdateApi"],
+          "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
           "notes": [],
-          "unsetCall": "UpdateApi",
-          "unsetRequest": {
+          "clearedBy": ["UpdateApi"],
+          "clearRequest": {
             "value": "[]",
             "proof": {
               "tests": [
@@ -317,13 +317,13 @@
           "description": "The HTTP methods that the browser may use.",
           "type": "list<string>",
           "role": "input",
-          "createCall": "CreateApi",
-          "changeCall": "UpdateApi",
-          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "setOnCreateBy": ["CreateApi"],
+          "updatedBy": ["UpdateApi"],
+          "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
           "notes": [],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "a string that isn't an HTTP method, such as `FOO BAR`",
+              "valueOrPattern": "a string that isn't an HTTP method, such as `FOO BAR`",
               "error": {
                 "code": "BadRequestException",
                 "kind": "invalid input",
@@ -340,8 +340,8 @@
               }
             }
           ],
-          "unsetCall": "UpdateApi",
-          "unsetRequest": {
+          "clearedBy": ["UpdateApi"],
+          "clearRequest": {
             "value": "[]",
             "proof": {
               "tests": [
@@ -359,19 +359,20 @@
           "description": "The origins that may call the API, such as `https://www.example.com`, `*`, or `https://*`.",
           "type": "list<string>",
           "role": "input",
-          "createCall": "CreateApi",
-          "changeCall": "UpdateApi",
-          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "setOnCreateBy": ["CreateApi"],
+          "updatedBy": ["UpdateApi"],
+          "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
           "notes": [
             {
               "behaviour": "`*` allows every origin, and `https://*` and `http://*` every origin with that scheme.",
+              "status": "verified",
               "proof": {
                 "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html"
               }
             }
           ],
-          "unsetCall": "UpdateApi",
-          "unsetRequest": {
+          "clearedBy": ["UpdateApi"],
+          "clearRequest": {
             "value": "[]",
             "proof": {
               "tests": [
@@ -389,12 +390,12 @@
           "description": "The answer's headers that the browser may read.",
           "type": "list<string>",
           "role": "input",
-          "createCall": "CreateApi",
-          "changeCall": "UpdateApi",
-          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "setOnCreateBy": ["CreateApi"],
+          "updatedBy": ["UpdateApi"],
+          "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
           "notes": [],
-          "unsetCall": "UpdateApi",
-          "unsetRequest": {
+          "clearedBy": ["UpdateApi"],
+          "clearRequest": {
             "value": "[]",
             "proof": {
               "tests": [
@@ -412,12 +413,13 @@
           "description": "How many seconds the browser may cache the answer to a preflight request.",
           "type": "integer",
           "role": "input",
-          "createCall": "CreateApi",
-          "changeCall": "UpdateApi",
-          "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+          "setOnCreateBy": ["CreateApi"],
+          "updatedBy": ["UpdateApi"],
+          "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
           "notes": [
             {
               "behaviour": "The API model gives the range -1 to 86400, but -2 and 86401 are accepted and stored.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -431,6 +433,7 @@
             },
             {
               "behaviour": "UpdateApi has no value that removes it: -1 and 0 for MaxAge, and `false` for AllowCredentials, are stored. To remove it and keep the other members, a program calls DeleteCorsConfiguration and then UpdateApi with the other members.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -445,10 +448,10 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "unsetCall": "DeleteCorsConfiguration",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "clearedBy": ["DeleteCorsConfiguration"],
+      "clearRequest": {
         "removes": true,
         "proof": {
           "tests": [
@@ -460,8 +463,8 @@
           ]
         }
       },
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -473,9 +476,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "when": {
             "field": "ProtocolType",
             "is": ["WEBSOCKET"],
@@ -508,6 +511,7 @@
       "notes": [
         {
           "behaviour": "UpdateApi changes only the members of CorsConfiguration that the request gives, and an empty object changes nothing.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -520,6 +524,7 @@
         },
         {
           "behaviour": "With a CORS configuration, API Gateway answers preflight OPTIONS requests itself, even when the API has no OPTIONS route, and ignores the CORS headers that the integration answers with.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html"
           }
@@ -531,30 +536,29 @@
       "description": "When the API was created.",
       "type": "timestamp",
       "role": "output",
-      "immutable": true,
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "immutable": {
+        "note": "UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/api/immutable.test.ts",
+              "name": "ApiId, ApiEndpoint and CreatedDate of an HTTP API and of a WebSocket API stay the same when UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource change the API",
+              "verifiedAt": "2026-12-12"
+            }
+          ]
+        }
+      },
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
       "notes": [
         {
           "behaviour": "It has whole seconds.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/apigatewayv2/api/create-read.test.ts",
                 "name": "CreateApi of an HTTP API with only Name and ProtocolType answers the defaults, a CreatedDate of whole seconds, and no Tags; GetApi and GetApis read the same at once, with Tags {}",
                 "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource keep it.",
-          "path": "immutable",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/apigatewayv2/api/immutable.test.ts",
-                "name": "ApiId, ApiEndpoint and CreatedDate of an HTTP API and of a WebSocket API stay the same when UpdateApi, DeleteCorsConfiguration, TagResource and UntagResource change the API",
-                "verifiedAt": "2026-12-12"
               }
             ]
           }
@@ -566,10 +570,10 @@
       "description": "The API's description.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "unsetCall": "UpdateApi",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "clearedBy": ["UpdateApi"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -581,8 +585,8 @@
           ]
         }
       },
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -597,6 +601,7 @@
       "notes": [
         {
           "behaviour": "The API model gives at most 1024 characters, but a Description of 10000 is stored.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -615,10 +620,10 @@
       "description": "Whether clients can't call the API at its default `execute-api` endpoint, so that they must use a custom domain name.",
       "type": "boolean",
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "value": "false",
         "proof": {
           "tests": [
@@ -642,11 +647,11 @@
       "description": "Whether a WebSocket API's deployments skip the validation of its models.",
       "type": "boolean",
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "refuses": [
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "rejectedInputs": [
         {
-          "input": "`true` or `false`",
+          "valueOrPattern": "`true` or `false`",
           "when": {
             "field": "ProtocolType",
             "is": ["HTTP"],
@@ -680,6 +685,7 @@
       "notes": [
         {
           "behaviour": "No answer or read returns it, also after a WebSocket API took `true`, though the API model lists it in the answers of CreateApi, GetApi, UpdateApi and GetApis.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -693,6 +699,7 @@
         },
         {
           "behaviour": "CreateApi of an HTTP API takes `false`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -710,8 +717,8 @@
       "description": "The parts of an imported OpenAPI definition that API Gateway ignored.",
       "type": "list<string>",
       "role": "output",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -726,6 +733,7 @@
       "notes": [
         {
           "behaviour": "Only an HTTP API made or changed by ImportApi or ReimportApi has it.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html"
           }
@@ -738,10 +746,10 @@
       "type": "enum",
       "values": ["ipv4", "dualstack"],
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "value": "ipv4",
         "proof": {
           "tests": [
@@ -761,6 +769,7 @@
       "notes": [
         {
           "behaviour": "A value that isn't `ipv4` or `dualstack`, such as `ipv6`, is ignored without an error: CreateApi gives `ipv4`, and UpdateApi keeps the API's value.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -777,9 +786,9 @@
       "name": "Name",
       "description": "The API's name.",
       "type": "string",
-      "constraint": "1 to 700 bytes in UTF-8.",
+      "constraints": "1 to 700 bytes in UTF-8.",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateApi",
           "error": {
@@ -798,12 +807,12 @@
           }
         }
       ],
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "refuses": [
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "rejectedInputs": [
         {
-          "input": "the empty string",
+          "valueOrPattern": "the empty string",
           "calls": ["UpdateApi"],
           "error": {
             "code": "BadRequestException",
@@ -821,7 +830,7 @@
           }
         },
         {
-          "input": "more than 700 bytes in UTF-8",
+          "valueOrPattern": "more than 700 bytes in UTF-8",
           "calls": ["CreateApi"],
           "error": {
             "code": "BadRequestException",
@@ -842,6 +851,7 @@
       "notes": [
         {
           "behaviour": "The API model gives 1 to 128 characters, but a Name of 700 bytes is accepted.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -861,7 +871,7 @@
       "type": "enum",
       "values": ["WEBSOCKET", "HTTP"],
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateApi",
           "proof": {
@@ -869,12 +879,12 @@
           }
         }
       ],
-      "createCall": "CreateApi",
-      "changeCall": null,
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "refuses": [
+      "setOnCreateBy": ["CreateApi"],
+      "createOnly": true,
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "rejectedInputs": [
         {
-          "input": "a value other than `HTTP` and `WEBSOCKET`, such as `REST`",
+          "valueOrPattern": "a value other than `HTTP` and `WEBSOCKET`, such as `REST`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -911,10 +921,10 @@
           ]
         }
       },
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "value": "$request.method $request.path",
         "note": "For an HTTP API. A WebSocket API has no default.",
         "proof": {
@@ -927,9 +937,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value other than `${request.method} ${request.path}` and `$request.method $request.path`",
+          "valueOrPattern": "a value other than `${request.method} ${request.path}` and `$request.method $request.path`",
           "when": {
             "field": "ProtocolType",
             "is": ["HTTP"],
@@ -962,6 +972,7 @@
       "notes": [
         {
           "behaviour": "An HTTP API takes `${request.method} ${request.path}`, with braces, as well as its default, `$request.method $request.path`, without, and stores each as given.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -974,6 +985,7 @@
         },
         {
           "behaviour": "A WebSocket API takes any string, also one that isn't a selection expression.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -986,6 +998,7 @@
         },
         {
           "behaviour": "CreateApi of a WebSocket API without it is refused with `BadRequestException` and the message `Invalid routeSelectionExpression`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1003,9 +1016,9 @@
       "description": "The API's tags.",
       "type": "map<string, string>",
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": ["TagResource", "UntagResource"],
-      "omittedEntries": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["TagResource", "UntagResource"],
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -1017,8 +1030,8 @@
           ]
         }
       },
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis", "GetTags"],
-      "default": {
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis", "GetTags"],
+      "readWhenNeverSet": {
         "value": "{}",
         "proof": {
           "tests": [
@@ -1030,9 +1043,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a key that starts with `aws:`, in any letter case",
+          "valueOrPattern": "a key that starts with `aws:`, in any letter case",
           "calls": ["CreateApi"],
           "error": {
             "code": "BadRequestException",
@@ -1050,7 +1063,7 @@
           }
         },
         {
-          "input": "a key that starts with `aws:`, in any letter case",
+          "valueOrPattern": "a key that starts with `aws:`, in any letter case",
           "calls": ["TagResource"],
           "error": {
             "code": "BadRequestException",
@@ -1068,7 +1081,7 @@
           }
         },
         {
-          "input": "a key of more than 128 characters",
+          "valueOrPattern": "a key of more than 128 characters",
           "calls": ["TagResource"],
           "error": {
             "code": "BadRequestException",
@@ -1086,7 +1099,7 @@
           }
         },
         {
-          "input": "a value of more than 256 characters",
+          "valueOrPattern": "a value of more than 256 characters",
           "calls": ["TagResource"],
           "error": {
             "code": "BadRequestException",
@@ -1107,6 +1120,7 @@
       "notes": [
         {
           "behaviour": "CreateApi's answer has Tags only when the request gave tags. GetApi, UpdateApi and GetApis return `{}` for an API without tags.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1124,6 +1138,7 @@
         },
         {
           "behaviour": "Keys that differ only in letter case are two tags. An empty value is stored.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1136,6 +1151,7 @@
         },
         {
           "behaviour": "The API model documents values of 0 to 1600 characters, but a value of 257 is refused.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1149,6 +1165,7 @@
         },
         {
           "behaviour": "No answer returns the API's ARN, which TagResource, UntagResource and GetTags take. The template `apiArn` of their `ResourceArn` is the one form that they accept, with the region of the client and no account ID. An ARN with another region, a trailing `/` or `/restapis/` is refused with `BadRequestException`, one with the account ID with `AccessDeniedException`, and one with the ID in upper case is `NotFoundException`.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/tags-resource-arn.html",
             "tests": [
@@ -1172,10 +1189,10 @@
       "description": "A version identifier for the API, which API Gateway only stores.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateApi",
-      "changeCall": "UpdateApi",
-      "unsetCall": "UpdateApi",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateApi"],
+      "updatedBy": ["UpdateApi"],
+      "clearedBy": ["UpdateApi"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -1187,8 +1204,8 @@
           ]
         }
       },
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1203,6 +1220,7 @@
       "notes": [
         {
           "behaviour": "The API model gives 1 to 64 characters, but a Version of 1000 is stored.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1221,8 +1239,8 @@
       "description": "The warnings of the import that made or changed the API.",
       "type": "list<string>",
       "role": "output",
-      "readCall": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
-      "default": {
+      "returnedBy": ["GetApi", "CreateApi", "UpdateApi", "GetApis"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1237,6 +1255,7 @@
       "notes": [
         {
           "behaviour": "Only an API made or changed by ImportApi or ReimportApi has it.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html"
           }
@@ -1343,6 +1362,7 @@
       "notes": [
         {
           "behaviour": "Quick create: CreateApi of an HTTP API with Target also makes an integration to the Target, a route with the RouteKey to it, and a `$default` stage with AutoDeploy `true`. Each of them has ApiGatewayManaged `true`. The API's answer doesn't show them. The integration of a URL Target is HTTP_PROXY, with IntegrationMethod `ANY`, PayloadFormatVersion `1.0` and TimeoutInMillis 30000. The API reference gives AWS_PROXY as the type of the integration of a Lambda function ARN Target.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html",
             "tests": [
@@ -1356,6 +1376,7 @@
         },
         {
           "behaviour": "RouteKey or CredentialsArn without Target is refused with `BadRequestException` and the message `Target is a required property in this context`. A Target that is neither a URL nor a Lambda function ARN is refused with the message `Target only supports HTTP Proxy or Lambda Proxy`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1368,6 +1389,7 @@
         },
         {
           "behaviour": "CreateApi of a WebSocket API ignores Target: the API has no route, integration or stage.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1532,7 +1554,7 @@
           }
         ]
       },
-      "omitted": "kept",
+      "onOmittedFields": "kept",
       "notFound": {
         "error": {
           "code": "NotFoundException",
@@ -1552,6 +1574,7 @@
       "notes": [
         {
           "behaviour": "UpdateApi with Target or CredentialsArn changes the integration that quick create made. A RouteKey other than that of the quick create route is refused with `BadRequestException` and the message `The RouteKey cannot be modified for an API created via quick create`, though the API reference says that it replaces the route key. On an HTTP API made without quick create, Target makes a `$default` route and its integration.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1656,10 +1679,10 @@
           "path": "NextToken",
           "type": "string",
           "text": "The token for the next page.",
-          "omittedWhen": "The page is the last one."
+          "omittedFromResponseWhen": "The page is the last one."
         }
       ],
-      "pages": "NextToken",
+      "pageParameter": "NextToken",
       "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis",
       "proof": {
         "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis.html",
@@ -1684,6 +1707,7 @@
       "notes": [
         {
           "behaviour": "A MaxResults that isn't a whole number of 0 or more, such as `abc` or `-1`, is refused with `BadRequestException` and the message `maxResults must be an integer.`. A NextToken that GetApis didn't answer is refused with the message `Invalid position parameter`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1735,6 +1759,7 @@
       "notes": [
         {
           "behaviour": "DeleteCorsConfiguration of an API that has no CORS configuration succeeds.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1758,12 +1783,12 @@
           "template": [
             {
               "value": "arn:aws:apigateway:{region}::/apis/{ApiId}",
-              "function": "apiArn"
+              "builderFunction": "apiArn"
             },
             {
               "value": "arn:aws:apigateway:{region}::/apis/{ApiId}/stages/{StageName}",
-              "resource": "aws/apigatewayv2/stage",
-              "function": "stageArn"
+              "blueprintId": "aws/apigatewayv2/stage",
+              "builderFunction": "stageArn"
             }
           ]
         },
@@ -1819,12 +1844,12 @@
           "template": [
             {
               "value": "arn:aws:apigateway:{region}::/apis/{ApiId}",
-              "function": "apiArn"
+              "builderFunction": "apiArn"
             },
             {
               "value": "arn:aws:apigateway:{region}::/apis/{ApiId}/stages/{StageName}",
-              "resource": "aws/apigatewayv2/stage",
-              "function": "stageArn"
+              "blueprintId": "aws/apigatewayv2/stage",
+              "builderFunction": "stageArn"
             }
           ]
         },
@@ -1885,12 +1910,12 @@
           "template": [
             {
               "value": "arn:aws:apigateway:{region}::/apis/{ApiId}",
-              "function": "apiArn"
+              "builderFunction": "apiArn"
             },
             {
               "value": "arn:aws:apigateway:{region}::/apis/{ApiId}/stages/{StageName}",
-              "resource": "aws/apigatewayv2/stage",
-              "function": "stageArn"
+              "blueprintId": "aws/apigatewayv2/stage",
+              "builderFunction": "stageArn"
             }
           ]
         }
@@ -1936,6 +1961,7 @@
       "notes": [
         {
           "behaviour": "An ARN that isn't an API Gateway resource's, or that ends with `/`, is refused with `BadRequestException` and the message `Invalid input resource arn`, and an ARN of another region with `Invalid input resource arn: expected region {region}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1957,7 +1983,7 @@
   "operations": [
     {
       "name": "create",
-      "steps": [{ "call": "CreateApi" }],
+      "steps": [{ "oneOfCalls": ["CreateApi"] }],
       "readLag": {
         "seconds": 0,
         "proof": {
@@ -1972,13 +1998,13 @@
       },
       "notes": []
     },
-    { "name": "read", "steps": [{ "call": "GetApi" }], "notes": [] },
+    { "name": "read", "steps": [{ "oneOfCalls": ["GetApi"] }], "notes": [] },
     {
       "name": "update",
       "steps": [
         {
-          "call": "UpdateApi",
-          "after": {
+          "oneOfCalls": ["UpdateApi"],
+          "dependsOn": {
             "calls": ["DeleteCorsConfiguration"],
             "proof": {
               "tests": [
@@ -1992,11 +2018,11 @@
           }
         },
         {
-          "call": "DeleteCorsConfiguration",
+          "oneOfCalls": ["DeleteCorsConfiguration"],
           "when": "the CORS configuration is removed, or MaxAge or AllowCredentials is removed from it"
         },
-        { "call": "TagResource", "when": "tags are added or changed" },
-        { "call": "UntagResource", "when": "tags are removed" }
+        { "oneOfCalls": ["TagResource"], "when": "tags are added or changed" },
+        { "oneOfCalls": ["UntagResource"], "when": "tags are removed" }
       ],
       "readLag": {
         "seconds": 0,
@@ -2029,7 +2055,7 @@
     },
     {
       "name": "delete",
-      "steps": [{ "call": "DeleteApi" }],
+      "steps": [{ "oneOfCalls": ["DeleteApi"] }],
       "readLag": {
         "seconds": 0,
         "proof": {
@@ -2045,6 +2071,7 @@
       "notes": [
         {
           "behaviour": "DeleteApi deletes the API's routes, integrations and stages with it: their reads answer `NotFoundException` with the message `Invalid API identifier specified {account}:{ApiId}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2057,7 +2084,7 @@
         }
       ]
     },
-    { "name": "list", "steps": [{ "call": "GetApis" }], "notes": [] }
+    { "name": "list", "steps": [{ "oneOfCalls": ["GetApis"] }], "notes": [] }
   ],
   "errors": [
     {
@@ -2169,7 +2196,7 @@
       "code": "AccessDeniedException",
       "kind": "permission",
       "status": 403,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2187,6 +2214,7 @@
       "notes": [
         {
           "behaviour": "The message is `User: {principal} is not authorized to perform: apigateway:{method} on resource: {resource} because no identity-based policy allows the apigateway:{method} action` for a caller whose policies don't allow the call, and `Cross-account pass role is not allowed.` for a CredentialsArn of another account.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2230,8 +2258,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Tags on one API",
+      "scope": "resource",
+      "measure": "Tags on one API",
       "max": "50 tags",
       "error": {
         "code": "BadRequestException",
@@ -2249,8 +2277,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "Requests to API Gateway's control plane API, together",
+      "scope": "call",
+      "measure": "Requests to API Gateway's control plane API, together",
       "max": "10 requests per second, with bursts of 40",
       "error": { "code": "TooManyRequestsException", "kind": "retry" },
       "adjustable": false,

@@ -3,7 +3,7 @@ import type { Call, Field } from "../../schema/index.d.ts";
 import {
   conditionValuesAreValues,
   discriminantsAreRequired,
-  readsAsVariantsHasVariants,
+  preservesVariantsOnReadHasVariants,
   requiredWhenIsAccepted,
 } from "../../cli/lib/checks/conditions.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
@@ -33,10 +33,10 @@ const bindings = (type: Partial<Field> = {}) =>
           "default",
         ],
         readOnlyValues: { values: ["default"] },
-        required: [{ call: POST }],
+        requiredBy: [{ call: POST }],
         ...type,
       }),
-      field("name", { required: [{ call: POST }] }),
+      field("name", { requiredBy: [{ call: POST }] }),
       field("namespace_id", {
         acceptedWhen: {
           field: BINDINGS,
@@ -68,7 +68,7 @@ const source = field("source", {
     field("provider", {
       type: "enum",
       values: ["aws", "gcs"],
-      required: [{ call: PUT }],
+      requiredBy: [{ call: PUT }],
     }),
     field("region", { requiredWhen: { field: SOURCE, is: ["aws"] } }),
     field("clientEmail", { requiredWhen: { field: SOURCE, not: ["aws"] } }),
@@ -78,8 +78,8 @@ const source = field("source", {
 // `field` and the fields inside it, which POST sets and GET reads.
 const read = (f: Field): Field => ({
   ...f,
-  createCall: POST,
-  readCall: GET,
+  setOnCreateBy: [POST],
+  returnedBy: [GET],
   fields: f.fields?.map(read),
 });
 
@@ -88,16 +88,16 @@ const thing = (fields: Field[], calls?: Call[]) =>
     fields: [field("id"), ...fields.map(read)],
     calls: calls ?? [
       call(POST, {
-        function: "createThing",
+        clientFunction: "createThing",
         sends: [{ path: "bindings", field: "bindings" }],
       }),
       call(GET, {
-        function: "getThing",
+        clientFunction: "getThing",
         sends: [{ path: "id", field: "id", in: "path" }],
         returns: [{ path: "result.bindings", field: "bindings" }],
       }),
       call(PUT, {
-        function: "putSource",
+        clientFunction: "putSource",
         sends: [
           { path: "id", field: "id", in: "path" },
           { path: "bindings", field: "bindings" },
@@ -201,12 +201,12 @@ test("a call that sends an object without requiring its discriminant is warned a
 });
 
 test("a call that leaves out a discriminant with a default isn't warned about", () => {
-  const defaulted = bindings({ default: { value: "ai" } });
+  const defaulted = bindings({ readWhenNeverSet: { value: "ai" } });
   expect(checked([defaulted], discriminantsAreRequired)).toEqual([]);
 });
 
-test("a response whose discriminant has readsAsVariants has the variants, with each of its values, and the resource keeps one type", async () => {
-  const fields = [bindings({ readsAsVariants: {} }), source];
+test("a response whose discriminant has preservesVariantsOnRead has the variants, with each of its values, and the resource keeps one type", async () => {
+  const fields = [bindings({ preservesVariantsOnRead: {} }), source];
   const client = await generate(fields);
   expect(client).toContain(
     [
@@ -228,20 +228,27 @@ test("a response whose discriminant has readsAsVariants has the variants, with e
   );
 });
 
-test("readsAsVariants on a field that isn't a discriminant, or that no call requires, is refused", () => {
+test("preservesVariantsOnRead on a field that isn't a discriminant, or that no call requires, is refused", () => {
   expect(
-    checked([bindings({ readsAsVariants: {} })], readsAsVariantsHasVariants),
+    checked(
+      [bindings({ preservesVariantsOnRead: {} })],
+      preservesVariantsOnReadHasVariants,
+    ),
   ).toEqual([]);
   const [provider, ...rest] = source.fields!;
-  const unrequired = { ...provider!, required: undefined, readsAsVariants: {} };
-  const region = { ...rest[0]!, readsAsVariants: {} };
+  const unrequired = {
+    ...provider!,
+    requiredBy: undefined,
+    preservesVariantsOnRead: {},
+  };
+  const region = { ...rest[0]!, preservesVariantsOnRead: {} };
   expect(
     checked(
       [{ ...source, fields: [unrequired, region, ...rest.slice(1)] }],
-      readsAsVariantsHasVariants,
+      preservesVariantsOnReadHasVariants,
     ),
   ).toEqual([
-    "field source.provider has readsAsVariants, and no call requires it, so no request's type has the variants",
-    "field source.region has readsAsVariants, and isn't a discriminant that its object's fields' requiredWhen or acceptedWhen test",
+    "field source.provider has preservesVariantsOnRead, and no call requires it, so no request's type has the variants",
+    "field source.region has preservesVariantsOnRead, and isn't a discriminant that its object's fields' requiredWhen or acceptedWhen test",
   ]);
 });

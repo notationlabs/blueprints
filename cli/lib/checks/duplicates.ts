@@ -15,12 +15,12 @@ export const uniqueNames: Check = ({ blueprint, fields }) => [
   ...repeats(blueprint.operations.map((op) => op.name)).map(
     (name) => `duplicate operation name: ${name}`,
   ),
-  ...repeats(blueprint.related.map((r) => r.id)).map(
-    (id) => `duplicate related id: ${id}`,
+  ...repeats(blueprint.referencedResources.map((r) => r.id)).map(
+    (id) => `duplicate referenced resource id: ${id}`,
   ),
 ];
 
-// Step `after` entries reference calls by name, so a call can appear in an
+// Step `dependsOn` entries reference calls by name, so a call can appear in an
 // operation only once, even when a step lists multiple alternative calls.
 export const uniqueSteps: Check = ({ blueprint }) =>
   blueprint.operations.flatMap((op) =>
@@ -30,8 +30,8 @@ export const uniqueSteps: Check = ({ blueprint }) =>
   );
 
 // Entries that share a code differ in kind, and at most one of them has no
-// message. The entries of a call describe each error once, including those
-// that a reference such as a field's `refuses` gives a message of its own:
+// message. The entries of a call describe each error once, including those that
+// a reference such as a field's `rejectedInputs` gives a message of its own:
 // two entries with the same code and message must both have a status, and
 // differ in it, because `findErrorEntry` takes an entry without `status` to
 // match any status. This holds for entries without a code too, including two

@@ -19,7 +19,7 @@ import { nestedFields } from "../queries/fields.ts";
 import { isInside, objectDepth } from "../queries/paths.ts";
 import {
   discriminantOf,
-  requiredBy,
+  isRequiredBy,
   type Variant,
   variantsOf,
 } from "../queries/variants.ts";
@@ -27,7 +27,7 @@ import {
 /**
  * Which members of an object type are optional. In the resource, every member
  * is optional. In a call's request, a member is required when the field's
- * `required` names the call, or, for a name that maps no field, when the name
+ * `requiredBy` names the call, or, for a name that maps no field, when the name
  * has `required`. In a response, a member is optional when the
  * read can leave the field out, as `readMayOmit` says.
  *
@@ -126,8 +126,8 @@ function hasDefaultInside(field: Field): boolean {
   if (field.type !== "object") return false;
   return (field.fields ?? []).some(
     (inner) =>
-      inner.default?.value !== undefined ||
-      inner.default?.assigned === true ||
+      inner.readWhenNeverSet?.value !== undefined ||
+      inner.readWhenNeverSet?.assigned === true ||
       hasDefaultInside(inner),
   );
 }
@@ -136,31 +136,32 @@ function hasDefaultInside(field: Field): boolean {
  * Whether a read can leave a field out. `nested` is true for a field inside
  * another field, where "left out" means left out of the outer field's value.
  *
- * A field with `omittedWhen` can be left out, whatever its `default` says.
- * Otherwise the field's `default` says what the read returns when no caller
- * has set the field. Without a `default`:
+ * A field with `omittedFromResponseWhen` can be left out, whatever its
+ * `readWhenNeverSet` says. Otherwise the field's `readWhenNeverSet` says what
+ * the read returns when no caller has set the field. Without a
+ * `readWhenNeverSet`:
  * - The read returns a field that the provider sets.
  * - The read returns an object field when a field inside it has a default
  *   value.
- * - A field with an `unsetCall` can be removed, so the read can leave it out.
- * - Otherwise the read returns the field when every call that sets it
- *   requires it. For a top-level field these are its `createCall`s, because a
- *   `changeCall` that leaves the field out doesn't remove it. A nested field
- *   is written with the outer field's value, so these are its `createCall`s
- *   and its `changeCall`s.
+ * - A field with `clearedBy` can be removed, so the read can leave it out.
+ * - Otherwise the read returns the field when every call that sets it requires
+ *   it. For a top-level field these are the calls in its `setOnCreateBy`,
+ *   because a call in `updatedBy` that leaves the field out doesn't remove it.
+ *   A nested field is written with the outer field's value, so these are the
+ *   calls in its `setOnCreateBy` and its `updatedBy`.
  */
 export function readMayOmit(field: Field, nested: boolean) {
-  if (field.omittedWhen !== undefined) return true;
-  if (field.default) return field.default.omitted === true;
+  if (field.omittedFromResponseWhen !== undefined) return true;
+  if (field.readWhenNeverSet) return field.readWhenNeverSet.omitted === true;
   if (field.role === "output") return false;
   if (hasDefaultInside(field)) return false;
-  if (field.unsetCall) return true;
+  if (field.clearedBy) return true;
   const setters = [
-    ...asArray(field.createCall),
-    ...(nested ? asArray(field.changeCall) : []),
+    ...asArray(field.setOnCreateBy),
+    ...(nested ? asArray(field.updatedBy) : []),
   ];
-  const required = new Set(asArray(field.required).map((r) => r.call));
-  // `required` names calls of this blueprint only, so a setter that another
+  const required = new Set(asArray(field.requiredBy).map((r) => r.call));
+  // `requiredBy` names calls of this blueprint only, so a setter that another
   // blueprint lists doesn't require the field.
   return (
     setters.length === 0 ||
@@ -203,14 +204,14 @@ function takes(field: Field, value: unknown, mode: Mode): boolean {
 
 /**
  * The type of `field` in the request of the call in `mode`, which is `type`.
- * In the field's `unsetCall`, the value that `unsetRequest` sends is added
+ * In the field's `clearedBy`, the value that `clearRequest` sends is added
  * when the type doesn't take it, such as `""` for an enum of `"1.0"` and
  * `"2.0"`, or `null` for a timestamp.
  */
 function withUnsetValue(type: string, field: Field, mode: Mode) {
   if (mode.kind !== "request") return type;
-  if (!asArray(field.unsetCall).includes(mode.call)) return type;
-  const sent = field.unsetRequest?.value;
+  if (!asArray(field.clearedBy).includes(mode.call)) return type;
+  const sent = field.clearRequest?.value;
   if (sent === undefined) return type;
   const value: unknown = JSON.parse(sent);
   return takes(field, value, mode)
@@ -221,7 +222,7 @@ function withUnsetValue(type: string, field: Field, mode: Mode) {
 function isOptional(field: Field, nested: boolean, mode: Mode) {
   if (mode.kind === "resource") return true;
   if (mode.kind === "request") {
-    return !asArray(field.required).some((r) => r.call === mode.call);
+    return !asArray(field.requiredBy).some((r) => r.call === mode.call);
   }
   return readMayOmit(field, nested);
 }
@@ -243,16 +244,16 @@ function sendIsOptional(
  * has no discriminant or the call doesn't require it, which leaves the object
  * one type: a variant needs its discriminant to tell it from the others. A
  * response's object has the variants only when its discriminant has
- * `readsAsVariants`, with each of the discriminant's values.
+ * `preservesVariantsOnRead`, with each of the discriminant's values.
  */
 function requestVariants(fields: Field[], prefix: string, mode: Mode) {
   if (mode.kind === "resource") return undefined;
   const discriminant = discriminantOf(fields, prefix);
   if (!discriminant) return undefined;
-  if (mode.kind === "response" && !discriminant.readsAsVariants) {
+  if (mode.kind === "response" && !discriminant.preservesVariantsOnRead) {
     return undefined;
   }
-  if (mode.kind === "request" && !requiredBy(discriminant, mode.call)) {
+  if (mode.kind === "request" && !isRequiredBy(discriminant, mode.call)) {
     return undefined;
   }
   const values =
@@ -270,7 +271,7 @@ const literalsOf = (variant: Variant) =>
   variant.values.map((v) => JSON.stringify(v)).join(" | ");
 
 // Renders an object type from blueprint fields. Responses include only fields
-// whose `readCall` includes the call. Requests omit `output` fields unless
+// whose `returnedBy` includes the call. Requests omit `output` fields unless
 // they are explicitly listed in `sends`. A request's object with variants is
 // a union of a type for each.
 function objectType(
@@ -281,7 +282,7 @@ function objectType(
 ): string {
   const shown = fields.filter((field) => {
     if (mode.kind === "response") {
-      return asArray(field.readCall).includes(mode.call);
+      return asArray(field.returnedBy).includes(mode.call);
     }
     if (mode.kind === "request" && field.role === "output") {
       return mode.members.has(prefix + field.name);
@@ -356,7 +357,7 @@ function typeOf(
 
 /** The resource's type. Only its identity's fields are required. */
 export function resourceType(blueprint: Blueprint, values: ValueTypes) {
-  const keys = new Set(asArray(blueprint.identity.key));
+  const keys = new Set(asArray(blueprint.identity.fields));
   const members = blueprint.fields.map((field) => {
     const optional = keys.has(field.name) ? "" : "?";
     const type = typeOf(
@@ -677,17 +678,17 @@ function fieldChain(blueprint: Blueprint, fieldPath: string) {
   });
 }
 
-// Whether the read can leave out each object or list on a response path,
-// such as `result.source.provider`, that maps a field, such as
+// Whether the read can leave out each object or list on a response path, such
+// as `result.source.provider`, that maps a field, such as
 // `sippy.source.provider`. The path's segments match the field and the fields
 // that it is inside, from the end: `source` is `sippy.source`, and `result` is
 // `sippy`. A segment that matches a nested field is optional when the read can
 // leave that field out. A segment that stands for the top-level field, such as
 // `previews_base_config` in `result.previews_base_config.env`, is optional only
-// when the field says that it can be omitted, with `omittedWhen` or an omitted
-// default. The answer's first segment is always required, even when it stands
-// for the top-level field, as `result` does for `cors.rules`: a successful
-// answer always has it. So are segments that only wrap the answer.
+// when the field says that it can be omitted, with `omittedFromResponseWhen` or
+// an omitted default. The answer's first segment is always required, even when
+// it stands for the top-level field, as `result` does for `cors.rules`: a
+// successful answer always has it. So are segments that only wrap the answer.
 function responseOptional(blueprint: Blueprint, path: string, field: string) {
   const chain = fieldChain(blueprint, field);
   const segments = segmentsOf(path);
@@ -697,7 +698,9 @@ function responseOptional(blueprint: Blueprint, path: string, field: string) {
     if (j > 0) return readMayOmit(chain[j]!, true);
     const top = chain[0]!;
     return (
-      i > 0 && (top.omittedWhen !== undefined || top.default?.omitted === true)
+      i > 0 &&
+      (top.omittedFromResponseWhen !== undefined ||
+        top.readWhenNeverSet?.omitted === true)
     );
   });
 }
@@ -706,7 +709,7 @@ function responseOptional(blueprint: Blueprint, path: string, field: string) {
 // `source.provider`, that sends a field, such as `sippy.source.provider`. The
 // path's segments match the field and the fields that it is inside, from the
 // end, as in `responseOptional`. A segment is required when its field's
-// `required` names the call. A list field's segment is otherwise optional, as
+// `requiredBy` names the call. A list field's segment is otherwise optional, as
 // a required entry only says what each entry must have. Any other segment is
 // left undecided, so that the object is optional when each of its members is.
 //
@@ -728,7 +731,7 @@ function requestOptional(
     if (!outer) return undefined;
     const list = segment.endsWith("[]") && names[j]!.endsWith("[]");
     if (last && !list) return undefined;
-    if (asArray(outer.required).some((r) => r.call === call)) return false;
+    if (asArray(outer.requiredBy).some((r) => r.call === call)) return false;
     return list ? true : undefined;
   });
 }
@@ -808,8 +811,8 @@ const sourceOf = (send: Mapping | Unmapped) =>
  * `zone_id` in both `path` and `body`) only when every place maps the same
  * field or unmapped type; otherwise this function throws.
  *
- * Whole-body `$` entries map to a required `body` input property (`whole: "raw"`
- * for binary bodies, `"json"` otherwise). Binary multipart parts accept
+ * Whole-body `$` entries map to a required `body` input property (`whole:
+ * "raw"` for binary bodies, `"json"` otherwise). Binary multipart parts accept
  * `Uint8Array | Blob`.
  *
  * `json`-typed parameters sent outside the JSON body are added to `encoded` so
@@ -977,13 +980,13 @@ export function conditionalMembers(blueprint: Blueprint, call: Call) {
 }
 
 /**
- * The type of a call's response, from its `returns`. A member that maps a
- * field is optional when the read can leave it out, as `readMayOmit` says. A
- * member that maps no field is optional when it has `omittedWhen`, and can be
- * `null` when it has `nullWhen`.
+ * The type of a call's response, from its `returns`. A member that maps a field
+ * is optional when the read can leave it out, as `readMayOmit` says. A member
+ * that maps no field is optional when it has `omittedFromResponseWhen`, and can
+ * be `null` when it has `nullWhen`.
  *
- * With `keep`, the type has only those top-level members of the response, or
- * is the type of the member itself when `keep` names one. A member that the
+ * With `keep`, the type has only those top-level members of the response, or is
+ * the type of the member itself when `keep` names one. A member that the
  * returns don't describe is `unknown`.
  */
 export function responseOf(
@@ -1002,7 +1005,8 @@ export function responseOf(
     const { type, field, nested } = mappingType(blueprint, ret, mode, values);
     const optional = field
       ? isOptional(field, !!nested, mode)
-      : "omittedWhen" in ret && ret.omittedWhen !== undefined;
+      : "omittedFromResponseWhen" in ret &&
+        ret.omittedFromResponseWhen !== undefined;
     const outer =
       "field" in ret ? responseOptional(blueprint, ret.path, ret.field) : [];
     const node = nodeOf(ret, call.returns, type, optional);
@@ -1026,7 +1030,8 @@ export function responseOf(
   return render({ kind: "object", members: new Map(kept) }, mode);
 }
 
-// Narrows a rendered TypeScript type to the header parser kind accepted by `answerMethod`.
+// Narrows a rendered TypeScript type to the header parser kind accepted by
+// `answerMethod`.
 const headerType = (type: string) =>
   type === "boolean" ? "boolean" : type === "number" ? "number" : "string";
 
@@ -1036,7 +1041,7 @@ const headerType = (type: string) =>
  *
  * The output type has the shape `{ body: Uint8Array; ...headers }`. A header
  * property is optional when its mapped field may be omitted on read, or when an
- * unmapped header specifies `omittedWhen`.
+ * unmapped header specifies `omittedFromResponseWhen`.
  */
 export function answerOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
   if (!call.returns.some((ret) => isBinaryBody(blueprint, ret))) {
@@ -1050,7 +1055,8 @@ export function answerOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
     const { type, field, nested } = mappingType(blueprint, ret, mode, values);
     const optional = field
       ? isOptional(field, !!nested, mode)
-      : "omittedWhen" in ret && ret.omittedWhen !== undefined;
+      : "omittedFromResponseWhen" in ret &&
+        ret.omittedFromResponseWhen !== undefined;
     headers[ret.path] = headerType(type);
     members.push(`${key(ret.path)}${optional ? "?" : ""}: ${type};`);
   }

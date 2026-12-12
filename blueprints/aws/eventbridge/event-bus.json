@@ -8,7 +8,7 @@
   "title": "EventBridge event bus",
   "summary": "A bus that receives events and sends each one to the targets of the bus's rules that match it.",
   "identity": {
-    "key": "Name",
+    "fields": ["Name"],
     "reuseDelay": {
       "seconds": 0,
       "proof": {
@@ -24,6 +24,7 @@
     "notes": [
       {
         "behaviour": "A name is unique within one account and Region. Names are distinguished by case: a bus whose name differs only in case is another bus, with its own ARN.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -36,7 +37,7 @@
       }
     ]
   },
-  "related": [
+  "referencedResources": [
     {
       "id": "aws/kms/key",
       "name": "Key"
@@ -51,9 +52,9 @@
       "name": "Name",
       "description": "The name of the event bus.",
       "type": "string",
-      "constraint": "1 to 256 characters of A-Z, a-z, 0-9 and . - _. A partner event bus's name is the name of its partner event source, which has `/`; a custom event bus's name has no `/`, doesn't begin with `aws.` and isn't `default`.",
+      "constraints": "1 to 256 characters of A-Z, a-z, 0-9 and . - _. A partner event bus's name is the name of its partner event source, which has `/`; a custom event bus's name has no `/`, doesn't begin with `aws.` and isn't `default`.",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateEventBus",
           "error": {
@@ -78,9 +79,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than 256 characters",
+          "valueOrPattern": "more than 256 characters",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -98,7 +99,7 @@
           }
         },
         {
-          "input": "a character other than A-Z, a-z, 0-9 and . - _ /, such as `*` or `:`, or an empty name",
+          "valueOrPattern": "a character other than A-Z, a-z, 0-9 and . - _ /, such as `*` or `:`, or an empty name",
           "calls": ["CreateEventBus"],
           "error": {
             "code": "ValidationException",
@@ -121,7 +122,7 @@
           }
         },
         {
-          "input": "the bus's ARN",
+          "valueOrPattern": "the bus's ARN",
           "calls": ["UpdateEventBus", "DeleteEventBus"],
           "error": {
             "code": "ValidationException",
@@ -139,7 +140,7 @@
           }
         },
         {
-          "input": "`/`",
+          "valueOrPattern": "`/`",
           "when": {
             "field": "EventSourceName",
             "unset": true
@@ -161,7 +162,7 @@
           }
         },
         {
-          "input": "a name that begins with `aws.`",
+          "valueOrPattern": "a name that begins with `aws.`",
           "when": {
             "field": "EventSourceName",
             "unset": true
@@ -183,7 +184,7 @@
           }
         },
         {
-          "input": "`default`",
+          "valueOrPattern": "`default`",
           "calls": ["CreateEventBus"],
           "error": {
             "code": "ResourceAlreadyExistsException",
@@ -202,9 +203,9 @@
           }
         }
       ],
-      "createCall": "CreateEventBus",
-      "changeCall": null,
-      "readCall": ["DescribeEventBus", "ListEventBuses", "UpdateEventBus"],
+      "setOnCreateBy": ["CreateEventBus"],
+      "createOnly": true,
+      "returnedBy": ["DescribeEventBus", "ListEventBuses", "UpdateEventBus"],
       "notes": []
     },
     {
@@ -212,8 +213,19 @@
       "description": "The ARN of the event bus, `arn:aws:events:{region}:{account}:event-bus/{Name}`.",
       "type": "string",
       "role": "output",
-      "immutable": true,
-      "required": [
+      "immutable": {
+        "note": "UpdateEventBus keeps it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/event-bus/update.test.ts",
+              "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "requiredBy": [
         {
           "call": "TagResource",
           "proof": {
@@ -233,37 +245,23 @@
           }
         }
       ],
-      "readCall": [
+      "returnedBy": [
         "DescribeEventBus",
         "ListEventBuses",
         "CreateEventBus",
         "UpdateEventBus"
       ],
-      "notes": [
-        {
-          "behaviour": "UpdateEventBus keeps it.",
-          "path": "immutable",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-                "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
-        }
-      ]
+      "notes": []
     },
     {
       "name": "EventSourceName",
       "description": "The partner event source that a partner event bus is matched with.",
       "type": "string",
-      "constraint": "1 to 256 characters. Matches `^aws\\.partner(/[\\.\\-_A-Za-z0-9]+){2,}$`. The same as the bus's Name.",
+      "constraints": "1 to 256 characters. Matches `^aws\\.partner(/[\\.\\-_A-Za-z0-9]+){2,}$`. The same as the bus's Name.",
       "role": "input",
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that doesn't match the pattern",
+          "valueOrPattern": "a value that doesn't match the pattern",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -280,7 +278,7 @@
           }
         },
         {
-          "input": "a value other than the bus's Name",
+          "valueOrPattern": "a value other than the bus's Name",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -298,7 +296,7 @@
           }
         },
         {
-          "input": "the name of a partner event source that doesn't exist",
+          "valueOrPattern": "the name of a partner event source that doesn't exist",
           "error": {
             "code": "ResourceNotFoundException",
             "kind": "invalid input",
@@ -315,11 +313,12 @@
           }
         }
       ],
-      "createCall": "CreateEventBus",
-      "changeCall": null,
+      "setOnCreateBy": ["CreateEventBus"],
+      "createOnly": true,
       "notes": [
         {
           "behaviour": "DescribeEventBus reads a partner event bus as it reads a custom bus: its name, ARN, policy and creation time.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DescribeEventBus.html"
           }
@@ -330,11 +329,11 @@
       "name": "Description",
       "description": "The event bus's description.",
       "type": "string",
-      "constraint": "0 to 512 characters.",
+      "constraints": "0 to 512 characters.",
       "role": "input",
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than 512 characters",
+          "valueOrPattern": "more than 512 characters",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -351,10 +350,10 @@
           }
         }
       ],
-      "createCall": "CreateEventBus",
-      "changeCall": "UpdateEventBus",
-      "unsetCall": "UpdateEventBus",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateEventBus"],
+      "updatedBy": ["UpdateEventBus"],
+      "clearedBy": ["UpdateEventBus"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -366,13 +365,13 @@
           ]
         }
       },
-      "readCall": [
+      "returnedBy": [
         "DescribeEventBus",
         "ListEventBuses",
         "CreateEventBus",
         "UpdateEventBus"
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -390,7 +389,7 @@
       "name": "KmsKeyIdentifier",
       "description": "The KMS customer managed key that EventBridge encrypts the bus's events with. EventBridge uses an AWS owned key when there is none.",
       "type": "string",
-      "constraint": "0 to 2,048 characters. Matches `^[a-zA-Z0-9_\\-/:]*$`. A key ARN, key ID, alias name or alias ARN of a symmetric customer managed key, whose policy lets EventBridge (events.amazonaws.com) use kms:DescribeKey, kms:GenerateDataKey and kms:Decrypt.",
+      "constraints": "0 to 2,048 characters. Matches `^[a-zA-Z0-9_\\-/:]*$`. A key ARN, key ID, alias name or alias ARN of a symmetric customer managed key, whose policy lets EventBridge (events.amazonaws.com) use kms:DescribeKey, kms:GenerateDataKey and kms:Decrypt.",
       "role": "input",
       "references": {
         "resource": "aws/kms/key",
@@ -413,9 +412,9 @@
           }
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a key whose policy doesn't let EventBridge use it",
+          "valueOrPattern": "a key whose policy doesn't let EventBridge use it",
           "error": {
             "code": "AccessDeniedException",
             "kind": "invalid input",
@@ -433,7 +432,7 @@
           }
         },
         {
-          "input": "the alias of an AWS managed key, such as `alias/aws/events`",
+          "valueOrPattern": "the alias of an AWS managed key, such as `alias/aws/events`",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -450,10 +449,10 @@
           }
         }
       ],
-      "createCall": "CreateEventBus",
-      "changeCall": "UpdateEventBus",
-      "unsetCall": "UpdateEventBus",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateEventBus"],
+      "updatedBy": ["UpdateEventBus"],
+      "clearedBy": ["UpdateEventBus"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -465,8 +464,8 @@
           ]
         }
       },
-      "readCall": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
-      "default": {
+      "returnedBy": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -481,6 +480,7 @@
       "notes": [
         {
           "behaviour": "CreateEventBus and DescribeEventBus return the key's ARN when CreateEventBus was sent the key's ID.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -493,6 +493,7 @@
         },
         {
           "behaviour": "Schema discovery isn't supported on a bus with a customer managed key: UpdateEventBus refuses a key for a bus with schema discovery on.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_UpdateEventBus.html"
           }
@@ -509,9 +510,9 @@
           "name": "Arn",
           "description": "The ARN of the SQS queue.",
           "type": "string",
-          "constraint": "1 to 1,600 characters. An ARN.",
+          "constraints": "1 to 1,600 characters. An ARN.",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateEventBus",
               "error": {
@@ -563,9 +564,9 @@
               }
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "a string that isn't an ARN",
+              "valueOrPattern": "a string that isn't an ARN",
               "error": {
                 "code": "ValidationException",
                 "kind": "invalid input",
@@ -582,16 +583,20 @@
               }
             }
           ],
-          "createCall": "CreateEventBus",
-          "changeCall": "UpdateEventBus",
-          "readCall": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
+          "setOnCreateBy": ["CreateEventBus"],
+          "updatedBy": ["UpdateEventBus"],
+          "returnedBy": [
+            "DescribeEventBus",
+            "CreateEventBus",
+            "UpdateEventBus"
+          ],
           "notes": []
         }
       ],
-      "createCall": "CreateEventBus",
-      "changeCall": "UpdateEventBus",
-      "unsetCall": "UpdateEventBus",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateEventBus"],
+      "updatedBy": ["UpdateEventBus"],
+      "clearedBy": ["UpdateEventBus"],
+      "clearRequest": {
         "value": "{\"Arn\":\"\"}",
         "proof": {
           "tests": [
@@ -603,8 +608,8 @@
           ]
         }
       },
-      "readCall": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
-      "default": {
+      "returnedBy": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -630,7 +635,7 @@
           "type": "enum",
           "values": ["NONE", "FULL"],
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateEventBus",
               "error": {
@@ -666,9 +671,13 @@
               }
             }
           ],
-          "createCall": "CreateEventBus",
-          "changeCall": "UpdateEventBus",
-          "readCall": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
+          "setOnCreateBy": ["CreateEventBus"],
+          "updatedBy": ["UpdateEventBus"],
+          "returnedBy": [
+            "DescribeEventBus",
+            "CreateEventBus",
+            "UpdateEventBus"
+          ],
           "notes": []
         },
         {
@@ -677,7 +686,7 @@
           "type": "enum",
           "values": ["OFF", "ERROR", "INFO", "TRACE"],
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateEventBus",
               "error": {
@@ -713,16 +722,20 @@
               }
             }
           ],
-          "createCall": "CreateEventBus",
-          "changeCall": "UpdateEventBus",
-          "readCall": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
+          "setOnCreateBy": ["CreateEventBus"],
+          "updatedBy": ["UpdateEventBus"],
+          "returnedBy": [
+            "DescribeEventBus",
+            "CreateEventBus",
+            "UpdateEventBus"
+          ],
           "notes": []
         }
       ],
-      "createCall": "CreateEventBus",
-      "changeCall": "UpdateEventBus",
-      "readCall": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
-      "default": {
+      "setOnCreateBy": ["CreateEventBus"],
+      "updatedBy": ["UpdateEventBus"],
+      "returnedBy": ["DescribeEventBus", "CreateEventBus", "UpdateEventBus"],
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "The bus logs nothing, as with Level OFF.",
         "proof": {
@@ -739,6 +752,7 @@
       "notes": [
         {
           "behaviour": "No call removes LogConfig once it is set. Level OFF and IncludeDetail NONE stop the logs, and DescribeEventBus then returns them.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -751,6 +765,7 @@
         },
         {
           "behaviour": "LogConfig doesn't name where the logs go. The destinations are CloudWatch Logs vended log deliveries of the bus, which need events:AllowVendedLogDeliveryForResource on the bus.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-event-bus-logs.html"
           }
@@ -762,8 +777,8 @@
       "description": "The bus's resource-based policy, as a JSON document, which lets other accounts or organizations send events to the bus.",
       "type": "string",
       "role": "input",
-      "readCall": ["DescribeEventBus", "ListEventBuses"],
-      "default": {
+      "returnedBy": ["DescribeEventBus", "ListEventBuses"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -783,6 +798,7 @@
       "notes": [
         {
           "behaviour": "PutPermission and RemovePermission change the policy. Neither is in a blueprint yet.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutPermission.html",
             "tests": [
@@ -805,9 +821,9 @@
         {
           "name": "Key",
           "type": "string",
-          "constraint": "1 to 128 characters. Doesn't begin with `aws:`.",
+          "constraints": "1 to 128 characters. Doesn't begin with `aws:`.",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateEventBus",
               "proof": {
@@ -821,9 +837,9 @@
               }
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "more than 128 characters",
+              "valueOrPattern": "more than 128 characters",
               "error": {
                 "code": "ValidationException",
                 "kind": "invalid input",
@@ -840,7 +856,7 @@
               }
             },
             {
-              "input": "a key that begins with `aws:`",
+              "valueOrPattern": "a key that begins with `aws:`",
               "error": {
                 "code": "ValidationException",
                 "kind": "invalid input",
@@ -857,15 +873,15 @@
               }
             }
           ],
-          "readCall": "ListTagsForResource",
+          "returnedBy": ["ListTagsForResource"],
           "notes": []
         },
         {
           "name": "Value",
           "type": "string",
-          "constraint": "0 to 256 characters.",
+          "constraints": "0 to 256 characters.",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateEventBus",
               "proof": {
@@ -879,11 +895,11 @@
               }
             }
           ],
-          "readCall": "ListTagsForResource",
+          "returnedBy": ["ListTagsForResource"],
           "notes": []
         }
       ],
-      "required": [
+      "requiredBy": [
         {
           "call": "TagResource",
           "proof": {
@@ -891,9 +907,9 @@
           }
         }
       ],
-      "createCall": "CreateEventBus",
-      "changeCall": ["TagResource", "UntagResource"],
-      "omittedEntries": {
+      "setOnCreateBy": ["CreateEventBus"],
+      "updatedBy": ["TagResource", "UntagResource"],
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -905,8 +921,8 @@
           ]
         }
       },
-      "readCall": "ListTagsForResource",
-      "default": {
+      "returnedBy": ["ListTagsForResource"],
+      "readWhenNeverSet": {
         "value": "[]",
         "proof": {
           "tests": [
@@ -921,6 +937,7 @@
       "notes": [
         {
           "behaviour": "CreateEventBus accepts two tags with the same key, and keeps the last.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -938,33 +955,31 @@
       "description": "The time that the bus was created.",
       "type": "timestamp",
       "role": "output",
-      "immutable": true,
-      "readCall": ["DescribeEventBus", "ListEventBuses"],
-      "notes": [
-        {
-          "behaviour": "UpdateEventBus keeps it.",
-          "path": "immutable",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/eventbridge/event-bus/update.test.ts",
-                "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
-                "verifiedAt": "2026-12-09"
-              }
-            ]
-          }
+      "immutable": {
+        "note": "UpdateEventBus keeps it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/event-bus/update.test.ts",
+              "name": "UpdateEventBus keeps the fields that the request leaves out, answers the bus's Arn, Name and settings, and the next DescribeEventBus returns the change with a later LastModifiedTime",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
         }
-      ]
+      },
+      "returnedBy": ["DescribeEventBus", "ListEventBuses"],
+      "notes": []
     },
     {
       "name": "LastModifiedTime",
       "description": "The time that the bus was last changed.",
       "type": "timestamp",
       "role": "output",
-      "readCall": ["DescribeEventBus", "ListEventBuses"],
+      "returnedBy": ["DescribeEventBus", "ListEventBuses"],
       "notes": [
         {
           "behaviour": "CreateEventBus sets it to CreationTime. UpdateEventBus and PutPermission change it; TagResource and UntagResource don't.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -996,10 +1011,10 @@
       "name": "ManagedBy",
       "description": "The AWS service that manages the bus, for a bus that a service created for the account.",
       "type": "string",
-      "constraint": "1 to 128 characters.",
+      "constraints": "1 to 128 characters.",
       "role": "output",
-      "readCall": ["DescribeEventBus", "ListEventBuses"],
-      "default": {
+      "returnedBy": ["DescribeEventBus", "ListEventBuses"],
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "A bus that the account creates has none.",
         "proof": {
@@ -1256,7 +1271,7 @@
           "field": "LogConfig"
         }
       ],
-      "omitted": "kept",
+      "onOmittedFields": "kept",
       "notFound": {
         "error": {
           "code": "ResourceNotFoundException",
@@ -1388,12 +1403,12 @@
         {
           "path": "NextToken",
           "type": "string",
-          "omittedWhen": "No more pages remain."
+          "omittedFromResponseWhen": "No more pages remain."
         }
       ],
-      "pages": "NextToken",
+      "pageParameter": "NextToken",
       "notFound": {
-        "empty": "EventBuses",
+        "emptyListAt": "EventBuses",
         "proof": {
           "tests": [
             {
@@ -1586,14 +1601,10 @@
   "operations": [
     {
       "name": "create",
-      "steps": [
-        {
-          "call": "CreateEventBus"
-        }
-      ],
-      "whenExists": {
+      "steps": [{ "oneOfCalls": ["CreateEventBus"] }],
+      "onCreateIfExists": {
         "sameInput": "refused",
-        "otherInput": "refused",
+        "differentInput": "refused",
         "error": {
           "code": "ResourceAlreadyExistsException",
           "kind": "already exists",
@@ -1631,12 +1642,8 @@
     {
       "name": "read",
       "steps": [
-        {
-          "call": "DescribeEventBus"
-        },
-        {
-          "call": "ListTagsForResource"
-        }
+        { "oneOfCalls": ["DescribeEventBus"] },
+        { "oneOfCalls": ["ListTagsForResource"] }
       ],
       "notes": []
     },
@@ -1644,17 +1651,14 @@
       "name": "update",
       "steps": [
         {
-          "call": "UpdateEventBus",
+          "oneOfCalls": ["UpdateEventBus"],
           "when": "Description, KmsKeyIdentifier, DeadLetterConfig or LogConfig changes"
         },
         {
-          "call": "TagResource",
+          "oneOfCalls": ["TagResource"],
           "when": "tags are added or their values change"
         },
-        {
-          "call": "UntagResource",
-          "when": "tags are removed"
-        }
+        { "oneOfCalls": ["UntagResource"], "when": "tags are removed" }
       ],
       "readLag": {
         "seconds": 0,
@@ -1682,11 +1686,7 @@
     },
     {
       "name": "delete",
-      "steps": [
-        {
-          "call": "DeleteEventBus"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["DeleteEventBus"] }],
       "readLag": {
         "seconds": 0,
         "proof": {
@@ -1702,6 +1702,7 @@
       "notes": [
         {
           "behaviour": "A program first deletes the bus's rules (aws/eventbridge/rule). Its tags, description, key, dead-letter queue and log config don't need to be removed first.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteEventBus.html",
             "tests": [
@@ -1720,6 +1721,7 @@
         },
         {
           "behaviour": "DeleteEventBus can't delete the account's default bus. The docs give no error code or message for this refusal.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteEventBus.html"
           }
@@ -1728,14 +1730,11 @@
     },
     {
       "name": "list",
-      "steps": [
-        {
-          "call": "ListEventBuses"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["ListEventBuses"] }],
       "notes": [
         {
           "behaviour": "ListEventBuses lists the account's default bus, named `default`, which no program creates and DeleteEventBus can't delete.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListEventBuses.html",
             "tests": [
@@ -1849,7 +1848,7 @@
       "message": "EventBus can't be deleted since it has rules.",
       "status": 400,
       "calls": ["DeleteEventBus"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1878,7 +1877,7 @@
       "message": "The request exceeds the maximum number of tags allowed per resource.",
       "status": 400,
       "calls": ["CreateEventBus", "TagResource"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1907,7 +1906,7 @@
       "message": "Parameter {parameter} is not valid. Reason: User: {principal} is not authorized to perform: {details}",
       "status": 400,
       "calls": ["CreateEventBus", "UpdateEventBus"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1934,7 +1933,7 @@
       "code": "ValidationException",
       "kind": "invalid input",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2030,7 +2029,7 @@
       "kind": "permission",
       "message": "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action_again} action",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2069,7 +2068,7 @@
       "message": "Access to call kms:GenerateDataKey is denied. Reason: events.amazonaws.com is not authorized to perform: kms:GenerateDataKey on {key_arn} because {reason}",
       "status": 400,
       "calls": ["CreateEventBus", "UpdateEventBus"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2098,7 +2097,7 @@
       "message": "UnknownError",
       "status": 500,
       "calls": ["CreateEventBus"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2170,8 +2169,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Event buses in one account and Region",
+      "scope": "resource",
+      "measure": "Event buses in one account and Region",
       "max": "100 by default",
       "error": {
         "code": "LimitExceededException",
@@ -2183,8 +2182,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Tags on one bus",
+      "scope": "resource",
+      "measure": "Tags on one bus",
       "max": "50",
       "error": {
         "code": "ValidationException",
@@ -2204,8 +2203,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "The size of the bus's policy",
+      "scope": "resource",
+      "measure": "The size of the bus's policy",
       "max": "10,240 characters by default",
       "adjustable": true,
       "proof": {
@@ -2213,8 +2212,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "Requests to EventBridge's control plane API, together",
+      "scope": "call",
+      "measure": "Requests to EventBridge's control plane API, together",
       "max": "50 requests per second",
       "adjustable": false,
       "proof": {

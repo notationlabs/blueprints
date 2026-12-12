@@ -6,7 +6,8 @@ import { callProblems } from "../../cli/lib/queries/calls.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
 
-// Loads a valid blueprint and overrides its first field's type for schema validation tests.
+// Loads a valid blueprint and overrides its first field's type for schema
+// validation tests.
 function withType(type: string) {
   const json = JSON.parse(
     fs.readFileSync("blueprints/cloudflare/r2/bucket.json", "utf8"),
@@ -33,13 +34,14 @@ test("the schema takes timestamp and number as a field's type, and as the entrie
 
 const fields = (): Field[] => [
   field("id"),
-  field("created", { type: "timestamp", role: "output", readCall: "GET" }),
-  field("expires", { type: "timestamp", createCall: "PUT" }),
-  field("rate", { type: "number", createCall: "PUT" }),
-  field("rates", { type: "list<number>", createCall: "PUT" }),
+  field("created", { type: "timestamp", role: "output", returnedBy: ["GET"] }),
+  field("expires", { type: "timestamp", setOnCreateBy: ["PUT"] }),
+  field("rate", { type: "number", setOnCreateBy: ["PUT"] }),
+  field("rates", { type: "list<number>", setOnCreateBy: ["PUT"] }),
 ];
 
-// Generates client modules for a timestamp/number fixture with whitespace collapsed.
+// Generates client modules for a timestamp/number fixture with whitespace
+// collapsed.
 async function generate(id: string, put: Call, get: Call) {
   const b = blueprint(id, {
     provider: id.startsWith("aws/") ? "AWS" : "Cloudflare",
@@ -90,7 +92,7 @@ test("a Cloudflare call sends and answers a timestamp as the string of its JSON"
   const generated = await generate(
     "cloudflare/fixture/thing",
     call("PUT /things/{id}", {
-      function: "putThing",
+      clientFunction: "putThing",
       sends: [
         { path: "id", field: "id", in: "path" },
         { path: "expires", field: "expires" },
@@ -98,7 +100,7 @@ test("a Cloudflare call sends and answers a timestamp as the string of its JSON"
       ],
     }),
     call("GET /things/{id}", {
-      function: "getThing",
+      clientFunction: "getThing",
       sends: [{ path: "id", field: "id", in: "path" }],
       returns: [{ path: "result.created", field: "created" }],
     }),
@@ -135,7 +137,7 @@ test("a const of a number takes a fraction, and a const of an integer doesn't", 
   const b = blueprint("cloudflare/fixture/thing");
   const put = (type: string) =>
     call("PUT /things/{id}", {
-      function: "putThing",
+      clientFunction: "putThing",
       sends: [{ path: "rate", type, const: 1.5 }],
     });
   expect(callProblems(b, put("number"))).toEqual([]);

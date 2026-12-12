@@ -13,15 +13,19 @@ const thing = (fields: Field[]) =>
   blueprint("cloudflare/fixture/thing", {
     fields: [
       field("id"),
-      ...fields.map((f) => ({ ...f, createCall: POST, readCall: GET })),
+      ...fields.map((f) => ({
+        ...f,
+        setOnCreateBy: [POST] as [string],
+        returnedBy: [GET] as [string],
+      })),
     ],
     calls: [
       call(POST, {
-        function: "createThing",
+        clientFunction: "createThing",
         sends: fields.map((f) => ({ path: f.name, field: f.name })),
       }),
       call(GET, {
-        function: "listThings",
+        clientFunction: "listThings",
         returns: fields.map((f) => ({
           path: `result[].${f.name}`,
           field: f.name,

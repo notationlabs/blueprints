@@ -32,21 +32,25 @@ const nsPath = [path("account_id"), path("namespace_id")];
 const store = (calls: Call[], parts: Partial<Blueprint> = {}) =>
   blueprint("cloudflare/fixture/value", {
     name: "Value",
-    identity: { key: ["account_id", "namespace_id", "key_name"], notes: [] },
+    identity: { fields: ["account_id", "namespace_id", "key_name"], notes: [] },
     fields: [
       field("account_id"),
       field("namespace_id"),
       field("key_name"),
       field("value", { type: "binary" }),
       field("note"),
-      field("expiration", { type: "integer", default: { omitted: true } }),
+      field("expiration", {
+        type: "integer",
+        readWhenNeverSet: { omitted: true },
+      }),
       field("tags", { type: "list<string>" }),
     ],
     calls,
     ...parts,
   });
 
-// Runs both `pok check` rules and client generation to collect validation errors.
+// Runs both `pok check` rules and client generation to collect validation
+// errors.
 async function problems(calls: Call[], parts: Partial<Blueprint> = {}) {
   const b = store(calls, parts);
   const subject = toSubject(file(b));
@@ -60,7 +64,8 @@ async function problems(calls: Call[], parts: Partial<Blueprint> = {}) {
   };
 }
 
-// Generates the Cloudflare client source with whitespace collapsed for assertion matching.
+// Generates the Cloudflare client source with whitespace collapsed for
+// assertion matching.
 async function source(calls: Call[], parts: Partial<Blueprint> = {}) {
   const b = store(calls, parts);
   const subject = toSubject(file(b));
@@ -71,9 +76,9 @@ async function source(calls: Call[], parts: Partial<Blueprint> = {}) {
 }
 
 const put = (sends: (Mapping | Unmapped)[], returns: Call["returns"] = []) =>
-  call(`PUT ${VALUE}`, { function: "putValue", sends, returns });
+  call(`PUT ${VALUE}`, { clientFunction: "putValue", sends, returns });
 const get = (returns: (AnswerMapping | AnswerUnmapped)[]) =>
-  call(`GET ${VALUE}`, { function: "getValue", sends: keyPath, returns });
+  call(`GET ${VALUE}`, { clientFunction: "getValue", sends: keyPath, returns });
 
 test("a binary $ in a request is the input's body, sent as raw bytes", async () => {
   const client = await source([
@@ -121,7 +126,7 @@ test("a binary $ in a response is the answer as bytes, beside the headers that i
         path: "x-note",
         type: "string",
         in: "header",
-        omittedWhen: "never set",
+        omittedFromResponseWhen: "never set",
       },
     ]),
   ]);
@@ -161,7 +166,7 @@ test("a binary $ in a response is refused beside body names, a header without it
       { path: "expiration", field: "expiration", in: "header" },
     ]),
     call(`DELETE ${VALUE}`, {
-      function: "deleteValue",
+      clientFunction: "deleteValue",
       sends: keyPath,
       returns: [{ path: "$", type: "object" }],
     }),
@@ -202,7 +207,7 @@ test("a call with parts has a method, whose binary parts take a Blob too, and is
 // Bulk write where each array element in the body represents a resource.
 const bulk = (extra: (Mapping | Unmapped)[] = []) =>
   call(`PUT ${BULK}`, {
-    function: "putValues",
+    clientFunction: "putValues",
     sends: [
       ...nsPath,
       { path: "$[].key", field: "key_name" },
@@ -216,7 +221,7 @@ const bulk = (extra: (Mapping | Unmapped)[] = []) =>
 
 test("[] on a mapped field makes each entry of the list one resource, whose required fields are required in each entry, and each entry has its consts", async () => {
   const required = (name: string) => ({
-    required: [{ call: `PUT ${BULK}` }] as [{ call: string }],
+    requiredBy: [{ call: `PUT ${BULK}` }] as [{ call: string }],
     ...(name === "value" ? { type: "binary" } : {}),
   });
   const client = await source([bulk()], {
@@ -246,12 +251,12 @@ test("the whole body is required when each member of its entries is optional", a
 test("a mapped $[] is a body that is a list of the field, and a mapped entry of an unmapped list sends a list of the field beside consts", async () => {
   const client = await source([
     call(`POST ${BULK}/delete`, {
-      function: "deleteValues",
+      clientFunction: "deleteValues",
       sends: [...nsPath, { path: "$[]", field: "key_name" }],
       returns: [],
     }),
     call(`POST ${BULK}/get`, {
-      function: "getValues",
+      clientFunction: "getValues",
       sends: [
         ...nsPath,
         { path: "keys", type: "list<string>", required: true },
@@ -284,7 +289,7 @@ test("a mapped $[] is a body that is a list of the field, and a mapped entry of 
 test("a REST call's [0] sends the field as a list, as an AWS SDK call's does", async () => {
   const client = await source([
     call(`POST ${BULK}/delete`, {
-      function: "deleteValues",
+      clientFunction: "deleteValues",
       sends: [...nsPath, { path: "keys[0]", field: "key_name" }],
       returns: [],
     }),
@@ -337,7 +342,7 @@ test("a const is refused in a response, deeper than an entry of a list, or with 
 test("{field} is refused in a request, and in a response unless it names a string field that the call sends", async () => {
   const { checked } = await problems([
     call(`POST ${BULK}/get`, {
-      function: "getValues",
+      clientFunction: "getValues",
       sends: [...nsPath, { path: "values.{key_name}", field: "value" }],
       returns: [
         { path: "result.{note}.value", type: "string" },
@@ -398,7 +403,7 @@ test("a json field is unknown, and is sent as its JSON text in a part, a query o
         { path: "tags", type: "list<json>", in: "part" },
       ]),
       call(`PUT ${BULK}`, {
-        function: "putValues",
+        clientFunction: "putValues",
         sends: [
           ...nsPath,
           { path: "$[].key", field: "key_name" },
@@ -406,7 +411,7 @@ test("a json field is unknown, and is sent as its JSON text in a part, a query o
         ],
       }),
       call(`GET ${VALUE}/metadata`, {
-        function: "getMetadata",
+        clientFunction: "getMetadata",
         sends: keyPath,
         returns: [{ path: "result", field: "metadata" }],
       }),
@@ -454,7 +459,7 @@ test("a list or map of json is refused in the query or a header, as are a json h
 test("a query list with commaSeparated is named in the request's commaSeparated, and one without it isn't", async () => {
   const client = await source([
     call(`GET ${BULK}`, {
-      function: "listValues",
+      clientFunction: "listValues",
       sends: [
         ...nsPath,
         { path: "tags", field: "tags", in: "query", commaSeparated: true },
@@ -462,7 +467,7 @@ test("a query list with commaSeparated is named in the request's commaSeparated,
       ],
     }),
     call(`GET ${BULK}/tagged`, {
-      function: "listTagged",
+      clientFunction: "listTagged",
       sends: [...nsPath, { path: "tags", type: "list<string>", in: "query" }],
     }),
   ]);
