@@ -62,7 +62,7 @@ A missing property means that the blueprint doesn't record the behaviour. It doe
 
 Don't make a claim from a missing property, or from a test that covers only some of the calls:
 
-- For `neverReturned`, write a test that makes each call that reads or changes the resource, and checks that no answer has the field's name or its value. When an answer shows the value in another form, such as a queue's name inside its URL, say so in `note`.
+- For `neverReturned`, write a test that makes each call that reads or changes the resource, gives the field a value, and checks that no answer has the field's name or that value. A field that is missing from the answers you happened to see isn't proof. When an answer shows the value in another form, such as a queue's name inside its URL, say so in `note`.
 - For `everyCall`, cite an API model that gives the error for each of the blueprint's calls, or tests that get the error from each of them. A docs page of errors that a service "may return" doesn't show this.
 - For `everySetter`, cite tests that send the value with each call in the field's `setOnCreateBy` and `updatedBy`.
 
