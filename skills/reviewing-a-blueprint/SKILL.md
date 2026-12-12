@@ -15,6 +15,8 @@ Checklist:
 6. Each claim has a test or a first-party source. There are no claims that rely solely on third-party sources.
 7. The tests provide actual proof of the blueprint claims that reference them.
 8. Each test proves a behaviour that consumers rely on to manage the resource, and does not duplicate what other tests already prove.
-9. Each `after` in an operation's steps is a real ordering, and its proof shows that the later call fails or behaves differently when made first.
+9. Each `dependsOn` in an operation's steps is a real ordering, and its proof shows that the later call fails or behaves differently when made first.
 10. No value is left out of `values` only because the test account refused it.
-11. Each output with `immutable` has a test that changes the resource and reads the same value after, and no update call, account setting or other resource can change a value that it is built from.
+11. The proof of each output with `immutable` is a test that changes the resource and reads the same value after, and no update call, account setting or other resource can change a value that it is built from.
+12. No input has `createOnly` only because it has no update call in the blueprint, and no output has `immutable` only because it has no `changedBy`.
+13. The `status` of each note matches its proof. A note whose test or source doesn't show the whole behaviour is `assumed`.
