@@ -28,3 +28,38 @@ export function expectError(
     expect(findErrorEntry([entry as ErrorEntry], error), message).toBe(entry);
   }
 }
+
+/**
+ * Asserts that none of `answers` returns one of the `sent` fields: no property
+ * at any depth has the field's name, and no string equals the string that the
+ * request sent. A longer string that contains the value is allowed.
+ */
+export function expectLeftOut(
+  answers: Record<string, unknown>,
+  sent: Record<string, unknown>,
+) {
+  const found: string[] = [];
+  const visit = (value: unknown, at: string) => {
+    for (const [name, text] of Object.entries(sent)) {
+      if (typeof text === "string" && value === text) {
+        found.push(`${at} is the value of ${name}`);
+      }
+    }
+    if (!value || typeof value !== "object" || ArrayBuffer.isView(value)) {
+      return;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      if (!Array.isArray(value) && key in sent) {
+        found.push(`${at}.${key} has the name of a field`);
+      }
+      visit(child, `${at}.${key}`);
+    }
+  };
+  for (const [call, answer] of Object.entries(answers)) {
+    // A call that answers without a body has no answer to check, which the
+    // test should say by leaving the call out.
+    expect(answer, `${call} has an answer`).toBeDefined();
+    visit(answer, call);
+  }
+  expect(found).toEqual([]);
+}
