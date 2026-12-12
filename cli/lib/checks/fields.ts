@@ -63,6 +63,66 @@ export const returningCallsMap: Check = ({ blueprint, fields }, all) =>
     }),
   );
 
+// A field that a call's returns map is returned, so it names a call in
+// `returnedBy`. Without it, the blueprint would say that reads of the field
+// aren't recorded.
+export const mappedFieldsAreReturned: Check = ({ blueprint, fields }) =>
+  fields.flatMap(({ path, field }) => {
+    if (field.returnedBy) return [];
+    const call = blueprint.calls.find((c) =>
+      c.returns.some((m) => "field" in m && m.field === path),
+    );
+    return call
+      ? [
+          `field ${path} has no returnedBy, and the returns of ${call.name} map it`,
+        ]
+      : [];
+  });
+
+// `neverReturned` says that no answer has the field, so the returns of the
+// blueprint's calls don't map the field, or a field inside it.
+export const neverReturnedIsNotMapped: Check = ({ blueprint, fields }) =>
+  fields.flatMap(({ path, field }) =>
+    field.neverReturned
+      ? blueprint.calls
+          .filter((call) =>
+            call.returns.some((m) => "field" in m && isWithin(m.field, path)),
+          )
+          .map(
+            (call) =>
+              `field ${path} has neverReturned, and the returns of ${call.name} map it`,
+          )
+      : [],
+  );
+
+// `everySetter` is about the calls that set the field, or the field that it is
+// inside, so the blueprint must record such a call.
+export const everySetterHasSetters: Check = ({ fields }) =>
+  fields.flatMap(({ path, field }) => {
+    const hasSetter = fields.some(
+      (outer) =>
+        isWithin(path, outer.path) &&
+        (outer.field.setOnCreateBy || outer.field.updatedBy),
+    );
+    if (hasSetter) return [];
+    const claims = [
+      ...asArray(field.rejectedInputs).map((r, i) => ({
+        at: `rejectedInputs[${i}]`,
+        claim: r.everySetter,
+      })),
+      {
+        at: "references.whenMissing",
+        claim: field.references?.whenMissing?.everySetter,
+      },
+    ];
+    return claims
+      .filter(({ claim }) => claim)
+      .map(
+        ({ at }) =>
+          `field ${path}.${at} has everySetter, and no call is recorded to set the field`,
+      );
+  });
+
 // The client generator requires a field on each call that its `requiredBy`
 // names and ignores its conditions, so a nested field with both is required in
 // every entry of its container. A nested field that the provider requires only

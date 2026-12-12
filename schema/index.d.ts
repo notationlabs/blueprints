@@ -1,7 +1,7 @@
 /* Generated from schema/blueprint.ts by `pok schema`. */
 
 /**
- * How a resource is managed through its provider's API.
+ * How a resource is managed through its provider's API. When a property that records a behaviour is missing, the behaviour isn't recorded. It may not have been tested. A behaviour that is known not to occur has a property that says so, such as `neverReturned`, `createOnly`, `immutable` or `cannotClear`.
  */
 export interface Blueprint {
   $schema?: string;
@@ -128,7 +128,7 @@ export type ErrorKind =
  */
 export interface ErrorRef {
   /**
-   * Provider error code. Omit when unknown.
+   * Provider error code.
    */
   code?: string;
   kind: ErrorKind;
@@ -274,9 +274,15 @@ export interface Field {
     whenMissing?: {
       result: "refused" | "accepted";
       /**
-       * Calls with this behaviour. Omit if the behaviour applies to every call that sets the field.
+       * The only calls with this behaviour. Omit when it isn't recorded whether each call that sets the field has it. At least one of them does.
        */
       calls?: [string, ...string[]];
+      /**
+       * Every call that sets the field has this behaviour. The proof shows it for each of them.
+       */
+      everySetter?: {
+        proof: Proof;
+      };
       /**
        * Error returned when the call is refused.
        */
@@ -297,7 +303,7 @@ export interface Field {
    */
   role: "input" | "output";
   /**
-   * Calls that reject requests missing this field, whether to write the field or identify the resource. Unlisted calls treat the field as optional.
+   * Calls that reject requests missing this field, whether to write the field or identify the resource. It isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.
    */
   requiredBy?: [
     {
@@ -441,9 +447,22 @@ export interface Field {
     proof?: Proof;
   };
   /**
-   * Calls that return this field. Omit if the provider never returns the field.
+   * Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. A field that no call returns has `neverReturned` instead.
    */
   returnedBy?: CallRefs;
+  /**
+   * No call returns this field as a value of its own, so a consumer can't read it back to compare it.
+   */
+  neverReturned?: {
+    /**
+     * Where an answer shows the value in another form, such as a queue's name inside its URL.
+     */
+    note?: string;
+    /**
+     * Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource.
+     */
+    proof: Proof;
+  };
   /**
    * What reads return when the field was never set.
    */
@@ -562,9 +581,15 @@ export interface RejectedInput {
    */
   when?: Condition;
   /**
-   * Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.
+   * The only calls that reject these values. Omit when it isn't recorded whether each call that sets the field rejects them. At least one of them does. The `error` names an entry in the `errors` of the blueprint that lists each call.
    */
   calls?: CallRefs;
+  /**
+   * Every call that sets the field rejects these values. The proof shows it for each of them.
+   */
+  everySetter?: {
+    proof: Proof;
+  };
   /**
    * Error returned by the provider.
    */
@@ -887,11 +912,11 @@ export interface Step {
    */
   oneOfCalls: Calls;
   /**
-   * Condition under which this step runs, such as `tags are removed`. Omit if the step always runs.
+   * Condition under which this step runs, such as `tags are removed`. Omit when no condition is recorded. The caller then runs the step.
    */
   when?: string;
   /**
-   * Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit if no ordering is required.
+   * Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit when no required ordering is recorded.
    */
   dependsOn?: {
     /**
@@ -947,9 +972,15 @@ export type Error =
        */
       reason?: string;
       /**
-       * Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.
+       * Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
+      /**
+       * The provider's answer has no error code.
+       */
+      withoutCode?: {
+        proof: Proof;
+      };
       /**
        * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
        */
@@ -959,9 +990,15 @@ export type Error =
        */
       status?: number;
       /**
-       * Calls that can return this error. Omit if any call can return it.
+       * The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead.
        */
       calls?: [string, ...string[]];
+      /**
+       * Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call.
+       */
+      everyCall?: {
+        proof: Proof;
+      };
       /**
        * The error is returned by the provider but missing from its API model.
        */
@@ -992,9 +1029,15 @@ export type Error =
         | "permission"
         | "unknown";
       /**
-       * Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.
+       * Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
+      /**
+       * The provider's answer has no error code.
+       */
+      withoutCode?: {
+        proof: Proof;
+      };
       /**
        * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
        */
@@ -1004,9 +1047,15 @@ export type Error =
        */
       status?: number;
       /**
-       * Calls that can return this error. Omit if any call can return it.
+       * The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead.
        */
       calls?: [string, ...string[]];
+      /**
+       * Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call.
+       */
+      everyCall?: {
+        proof: Proof;
+      };
       /**
        * The error is returned by the provider but missing from its API model.
        */
