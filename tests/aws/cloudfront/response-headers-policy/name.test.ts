@@ -45,6 +45,18 @@ test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name 
   );
 });
 
+test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name that starts with Managed-, in any letter case, with InvalidArgument, and the policy is unchanged", async () => {
+  for (const prefix of ["Managed-", "managed-", "MANAGED-"]) {
+    await refused(
+      { Name: `${prefix}${name("rhp")}` },
+      AwsInvalidInputError,
+      invalid(
+        "The parameter Policy name starts with prefix reserved for managed policies.",
+      ),
+    );
+  }
+});
+
 test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy accept a Name of 128 alphanumerics, dashes and underscores", async () => {
   const Name = `${name("rhp")}-_`.padEnd(128, "a");
   await accepted({ Name });

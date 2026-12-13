@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
 import {
+  AwsUnavailableError,
   CloudFront,
   type CreateResponseHeadersPolicyInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
@@ -14,7 +15,7 @@ export { failure, withoutMetadata } from "../distribution/helpers.ts";
  * too often. A throttled call has no effect, so retrying it doesn't change
  * what the test shows.
  */
-function retryingThrottled<T extends object>(client: T): T {
+export function retryingThrottled<T extends object>(client: T): T {
   return new Proxy(client, {
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
@@ -24,8 +25,11 @@ function retryingThrottled<T extends object>(client: T): T {
           try {
             return await value.apply(target, args);
           } catch (error) {
-            const { code, name } = error as { code?: string; name?: string };
-            const throttled = code === "Throttling" || name === "Throttling";
+            // The generated client throws AwsUnavailableError, and the SDK
+            // an error named Throttling.
+            const throttled =
+              error instanceof AwsUnavailableError ||
+              (error as { name?: string }).name === "Throttling";
             if (!throttled || attempt >= 8) throw error;
             await sleep(1000 * 2 ** Math.min(attempt, 4));
           }

@@ -1,8 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  AwsInvalidInputError,
-  AwsNotFoundError,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { AwsInvalidInputError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { cloudfront, failure, policies } from "./helpers.ts";
 
@@ -82,9 +79,9 @@ test("ListResponseHeadersPolicies with MaxItems 0 answers Quantity 0 without Ite
 test("ListResponseHeadersPolicies with a Marker that is no policy's Id gives NoSuchResponseHeadersPolicy, and with an unknown Type MalformedXML", async () => {
   expectError(
     await failure(cloudfront.listResponseHeadersPolicies({ Marker: "nope" })),
-    AwsNotFoundError,
+    AwsInvalidInputError,
     {
-      kind: "not found",
+      kind: "invalid input",
       code: "NoSuchResponseHeadersPolicy",
       status: 404,
       message:

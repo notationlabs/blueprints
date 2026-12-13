@@ -5,12 +5,18 @@ import {
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { region } from "../helpers.ts";
-import { config, failure, policies, readConfig } from "./helpers.ts";
+import {
+  config,
+  failure,
+  policies,
+  readConfig,
+  retryingThrottled,
+} from "./helpers.ts";
 
 const create = policies();
 
 // The default user in .env, which has no CloudFront permissions.
-const denied = new CloudFront({ region });
+const denied = retryingThrottled(new CloudFront({ region }));
 
 const accessDenied = {
   kind: "permission",

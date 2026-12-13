@@ -94,3 +94,58 @@ test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy accept a heade
     RemoveHeadersConfig: list([{ Header: "x-a" }]),
   });
 });
+
+test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a custom header name of 257 characters with InvalidArgument that quotes the name, and accept one of 256", async () => {
+  const long = `x-${"a".repeat(255)}`;
+  await refused(
+    custom(long),
+    AwsInvalidInputError,
+    invalid(`The parameter CustomHeaders contains ${long} that is too big.`),
+  );
+  await accepted(custom(`x-${"a".repeat(254)}`));
+});
+
+test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a custom header name with a space with InvalidArgument that quotes the name, and the policy is unchanged", async () => {
+  await refused(
+    custom("x a"),
+    AwsInvalidInputError,
+    invalid(
+      "The parameter CustomHeaders contains x a that has illegal characters.",
+    ),
+  );
+});
+
+test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a custom header value of 1784 characters with InvalidArgument, and accept one of 1783 and an empty one", async () => {
+  const valued = (Value: string) => ({
+    CustomHeadersConfig: list([{ Header: "x-a", Value, Override: true }]),
+  });
+  await refused(
+    valued("v".repeat(1784)),
+    AwsInvalidInputError,
+    invalid(
+      "The parameter CustomHeaders contains header value that is too big.",
+    ),
+  );
+  await accepted(valued("v".repeat(1783)));
+  await accepted(valued(""));
+});
+
+test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy accept six custom headers named x-0 to x-5 whose names and values have 10229 characters, and refuse 10230 with InvalidArgument", async () => {
+  // Five values of 1783 characters, the most for one value, and a sixth of
+  // `last` characters. The names have 18 characters.
+  const total = (last: number) => ({
+    CustomHeadersConfig: list(
+      Array.from({ length: 6 }, (_, i) => ({
+        Header: `x-${i}`,
+        Value: "v".repeat(i < 5 ? 1783 : last),
+        Override: true,
+      })),
+    ),
+  });
+  await accepted(total(1296));
+  await refused(
+    total(1297),
+    AwsInvalidInputError,
+    invalid("The parameter CustomHeaders total size is larger than allowed."),
+  );
+});
