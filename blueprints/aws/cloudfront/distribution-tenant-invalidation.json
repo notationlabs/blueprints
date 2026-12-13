@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/distribution-tenant-invalidation",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "Invalidation",
@@ -25,7 +25,24 @@
       "role": "input",
       "references": {
         "resource": "aws/cloudfront/distribution-tenant",
-        "field": "Id"
+        "field": "Id",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["CreateInvalidationForDistributionTenant"],
+          "error": {
+            "code": "EntityNotFound",
+            "kind": "not found"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "each call answers EntityNotFound 404 for a well-formed tenant ID that doesn't exist; for a malformed tenant ID or a distribution ID, Create and List answer InvalidArgument 400 and Get answers EntityNotFound 404",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
       },
       "requiredBy": [
         {
@@ -48,7 +65,57 @@
         }
       ],
       "setOnCreateBy": ["CreateInvalidationForDistributionTenant"],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A tenant can be invalidated whether it is enabled or disabled, and while its domain is inactive because its certificate is pending.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "CreateInvalidationForDistributionTenant answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch and a Location under the tenant, for an enabled and a disabled tenant whose domain is inactive; GetInvalidationForDistributionTenant answers the same until the Status is Completed, within a minute",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "GetInvalidationForDistributionTenant answers a tenant ID that isn't well formed with `EntityNotFound` 404 `DistributionTenantId format is invalid`, and a well-formed one that no tenant has with `EntityNotFound` 404 `The specified distribution tenant doesn't exist.`, as the other two calls do.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "each call answers EntityNotFound 404 for a well-formed tenant ID that doesn't exist; for a malformed tenant ID or a distribution ID, Create and List answer InvalidArgument 400 and Get answers EntityNotFound 404",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "an ID that isn't in the form of a tenant's ID, such as a distribution's ID",
+          "calls": [
+            "CreateInvalidationForDistributionTenant",
+            "ListInvalidationsForDistributionTenant"
+          ],
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "Id format is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "each call answers EntityNotFound 404 for a well-formed tenant ID that doesn't exist; for a malformed tenant ID or a distribution ID, Create and List answer InvalidArgument 400 and Get answers EntityNotFound 404",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Id",
@@ -68,7 +135,22 @@
         "GetInvalidationForDistributionTenant",
         "ListInvalidationsForDistributionTenant"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A tenant's invalidation belongs to that tenant only: GetInvalidation of its multi-tenant distribution answers `NoSuchInvalidation` 404 for its ID, and GetInvalidationForDistributionTenant of another tenant answers `EntityNotFound` 404 `The specified invalidation does not exist.`",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "a tenant's invalidation is the tenant's alone: GetInvalidation of the multi-tenant distribution answers NoSuchInvalidation 404 for it, another tenant answers EntityNotFound 404, and the distribution itself takes no invalidation (CreateInvalidation answers NoSuchDistribution 404) and no ListInvalidations (InvalidArgument 400)",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "constraints": "`I` and 25 characters of A-Z and 0-9."
     },
     {
       "name": "Status",
@@ -80,7 +162,21 @@
         "GetInvalidationForDistributionTenant",
         "ListInvalidationsForDistributionTenant"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A new invalidation is `InProgress` and becomes `Completed` in about 20 seconds.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "CreateInvalidationForDistributionTenant answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch and a Location under the tenant, for an enabled and a disabled tenant whose domain is inactive; GetInvalidationForDistributionTenant answers the same until the Status is Completed, within a minute",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "CreateTime",
@@ -130,7 +226,21 @@
             "CreateInvalidationForDistributionTenant",
             "GetInvalidationForDistributionTenant"
           ],
-          "notes": [],
+          "notes": [
+            {
+              "behaviour": "Reads give the paths in another order than they were sent, so compare them as a set.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                    "name": "CreateInvalidationForDistributionTenant answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch and a Location under the tenant, for an enabled and a disabled tenant whose domain is inactive; GetInvalidationForDistributionTenant answers the same until the Status is Completed, within a minute",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ],
           "createOnly": true
         }
       ],
@@ -169,7 +279,21 @@
         "CreateInvalidationForDistributionTenant",
         "GetInvalidationForDistributionTenant"
       ],
-      "notes": [],
+      "notes": [
+        {
+          "behaviour": "A CallerReference is unique within its tenant: one used before for the tenant answers the earlier invalidation when the paths are the same, in any order, and is refused with `InvalidArgument` 400 when they differ, with a message that names the distribution. Another tenant of the same distribution takes it as a new invalidation.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "CreateInvalidationForDistributionTenant with a CallerReference used before for the tenant answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ; another tenant of the same distribution takes the CallerReference as a new invalidation",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
       "createOnly": true
     }
   ],
@@ -259,6 +383,21 @@
       "permission": "cloudfront:GetInvalidation",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+              "name": "GetInvalidationForDistributionTenant answers EntityNotFound 404, not NoSuchInvalidation, for an invalidation ID that doesn't exist, well-formed or not",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -307,6 +446,12 @@
           "text": "The number of items on the page."
         },
         {
+          "path": "InvalidationList.Items",
+          "type": "list<object>",
+          "text": "The invalidations, newest first.",
+          "omittedFromResponseWhen": "The page has no invalidations, such as when MaxItems is 0 or the Marker is past the last one."
+        },
+        {
           "path": "InvalidationList.Items[].Id",
           "field": "Id"
         },
@@ -323,7 +468,35 @@
       "permission": "cloudfront:ListInvalidations",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "The list is newest first, with at most 100 items a page: a larger `MaxItems` is answered as 100, and a negative one is refused with `InvalidArgument` 400 `MaxItems must be a non-zero positive integer.` `NextMarker` is the ID of the page's last invalidation.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "ListInvalidationsForDistributionTenant lists the newest first and pages with MaxItems and NextMarker; it answers MaxItems 100 for a larger MaxItems, leaves Items out for MaxItems 0 and for an empty page, refuses a negative MaxItems with InvalidArgument 400, and answers an empty page for a Marker that isn't one of the tenant's invalidations",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A `Marker` that isn't one of the tenant's invalidations isn't refused: the call answers an empty last page that echoes it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "ListInvalidationsForDistributionTenant lists the newest first and pages with MaxItems and NextMarker; it answers MaxItems 100 for a larger MaxItems, leaves Items out for MaxItems 0 and for an empty page, refuses a negative MaxItems with InvalidArgument 400, and answers an empty page for a Marker that isn't one of the tenant's invalidations",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "operations": [
@@ -331,10 +504,54 @@
       "name": "create",
       "steps": [
         {
-          "oneOfCalls": ["CreateInvalidationForDistributionTenant"]
+          "oneOfCalls": ["CreateInvalidationForDistributionTenant"],
+          "poll": {
+            "call": "GetInvalidationForDistributionTenant",
+            "field": "Status",
+            "succeedsWhen": ["Completed"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                  "name": "CreateInvalidationForDistributionTenant answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch and a Location under the tenant, for an enabled and a disabled tenant whose domain is inactive; GetInvalidationForDistributionTenant answers the same until the Status is Completed, within a minute",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          }
         }
       ],
-      "notes": []
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+              "name": "CreateInvalidationForDistributionTenant answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch and a Location under the tenant, for an enabled and a disabled tenant whose domain is inactive; GetInvalidationForDistributionTenant answers the same until the Status is Completed, within a minute",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "refused",
+        "error": {
+          "code": "InvalidArgument",
+          "kind": "invalid input",
+          "message": "Your request contains a caller reference that was used for a previous invalidation batch for the same distribution."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+              "name": "CreateInvalidationForDistributionTenant with a CallerReference used before for the tenant answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ; another tenant of the same distribution takes the CallerReference as a new invalidation",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "read",
@@ -388,8 +605,40 @@
         "ListInvalidationsForDistributionTenant"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+            "name": "each call answers EntityNotFound 404 for a well-formed tenant ID that doesn't exist; for a malformed tenant ID or a distribution ID, Create and List answer InvalidArgument 400 and Get answers EntityNotFound 404",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+            "name": "GetInvalidationForDistributionTenant answers EntityNotFound 404, not NoSuchInvalidation, for an invalidation ID that doesn't exist, well-formed or not",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The message is `The specified distribution tenant doesn't exist.` or `DistributionTenantId format is invalid` for the tenant, and `The specified invalidation does not exist.` for the invalidation.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "each call answers EntityNotFound 404 for a well-formed tenant ID that doesn't exist; for a malformed tenant ID or a distribution ID, Create and List answer InvalidArgument 400 and Get answers EntityNotFound 404",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "GetInvalidationForDistributionTenant answers EntityNotFound 404, not NoSuchInvalidation, for an invalidation ID that doesn't exist, well-formed or not",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "kind": "invalid input",
@@ -409,7 +658,24 @@
         "ListInvalidationsForDistributionTenant"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+            "name": "CreateInvalidationForDistributionTenant with a CallerReference used before for the tenant answers the earlier invalidation when the paths are the same in any order, and InvalidArgument 400 when they differ; another tenant of the same distribution takes the CallerReference as a new invalidation",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+            "name": "each call answers EntityNotFound 404 for a well-formed tenant ID that doesn't exist; for a malformed tenant ID or a distribution ID, Create and List answer InvalidArgument 400 and Get answers EntityNotFound 404",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+            "name": "ListInvalidationsForDistributionTenant lists the newest first and pages with MaxItems and NextMarker; it answers MaxItems 100 for a larger MaxItems, leaves Items out for MaxItems 0 and for an empty page, refuses a negative MaxItems with InvalidArgument 400, and answers an empty page for a Marker that isn't one of the tenant's invalidations",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -428,7 +694,22 @@
       "calls": ["GetInvalidationForDistributionTenant"],
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "The model lists it for GetInvalidationForDistributionTenant, but an invalidation ID that doesn't exist, well formed or not, gave `EntityNotFound` 404.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant-invalidation/requests.test.ts",
+                "name": "GetInvalidationForDistributionTenant answers EntityNotFound 404, not NoSuchInvalidation, for an invalidation ID that doesn't exist, well-formed or not",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "kind": "quota",
