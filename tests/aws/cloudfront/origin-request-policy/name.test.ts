@@ -38,7 +38,7 @@ async function refusedBoth(
   overrides: { Name?: string; Comment?: string },
 ) {
   const { Id, OriginRequestPolicyConfig } = policy.OriginRequestPolicy!;
-  return [
+  const errors = [
     await failure(
       createRefused({ Name: name("orp"), ...NOTHING, ...overrides }),
     ),
@@ -53,6 +53,12 @@ async function refusedBoth(
       }),
     ),
   ];
+  // Each update gives a new ETag, so the same ETag shows that the refused
+  // update changed nothing.
+  expect((await cloudfront.getOriginRequestPolicy({ Id })).ETag).toBe(
+    policy.ETag,
+  );
+  return errors;
 }
 
 test("CreateOriginRequestPolicy with the name of an existing policy is refused with OriginRequestPolicyAlreadyExists 409, with the same config or another one", async () => {
@@ -157,7 +163,13 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy accept a name of 1
 
 test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse a name that starts with managed in any letter case with InvalidArgument", async () => {
   const policy = await create();
-  for (const prefix of ["Managed-", "Managed", "managed-"]) {
+  for (const prefix of [
+    "Managed-",
+    "Managed",
+    "managed-",
+    "MANAGED-",
+    "mAnAgEd",
+  ]) {
     const Name = `${prefix}${name("orp")}`;
     for (const error of await refusedBoth(policy, { Name })) {
       expectError(

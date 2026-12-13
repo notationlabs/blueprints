@@ -34,7 +34,7 @@ type Policy = Awaited<ReturnType<typeof create>>;
 // UpdateOriginRequestPolicy of `policy`, and returns both errors.
 async function refusedBoth(policy: Policy, overrides: Overrides) {
   const { Id, OriginRequestPolicyConfig } = policy.OriginRequestPolicy!;
-  return [
+  const errors = [
     await failure(
       createRefused({ Name: name("orp"), ...NOTHING, ...overrides }),
     ),
@@ -49,6 +49,12 @@ async function refusedBoth(policy: Policy, overrides: Overrides) {
       }),
     ),
   ];
+  // Each update gives a new ETag, so the same ETag shows that the refused
+  // update changed nothing.
+  expect((await cloudfront.getOriginRequestPolicy({ Id })).ETag).toBe(
+    policy.ETag,
+  );
+  return errors;
 }
 
 // Creates a policy with `overrides`, then updates `policy` to them, and
@@ -421,11 +427,14 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse a header na
   }
 });
 
-test("CreateOriginRequestPolicy refuses Accept-Encoding, Connection, Cookie, Expect, Proxy-Authorization, TE, Transfer-Encoding, Upgrade, X-Amz-Cf-Id and names that start with X-Amz- or X-Edge- as headers with InvalidArgument, and accepts Authorization, Host, Origin and Via", async () => {
-  const headers = (items: string[]): Overrides => ({
-    HeadersConfig: { HeaderBehavior: "whitelist", Headers: names(items) },
+test("CreateOriginRequestPolicy refuses Accept-Encoding, Connection, Cookie, Expect, Proxy-Authorization, TE, Transfer-Encoding, Upgrade, X-Amz-Cf-Id and names that start with X-Amz- or X-Edge- as headers with InvalidArgument with whitelist, accepts them with allExcept, and accepts Authorization, Host, Origin and Via with whitelist", async () => {
+  const headers = (
+    items: string[],
+    HeaderBehavior: "whitelist" | "allExcept" = "whitelist",
+  ): Overrides => ({
+    HeadersConfig: { HeaderBehavior, Headers: names(items) },
   });
-  for (const header of [
+  const forbidden = [
     "Accept-Encoding",
     "Connection",
     "Cookie",
@@ -437,7 +446,8 @@ test("CreateOriginRequestPolicy refuses Accept-Encoding, Connection, Cookie, Exp
     "X-Amz-Cf-Id",
     "X-Amz-Foo",
     "X-Edge-Foo",
-  ]) {
+  ];
+  for (const header of forbidden) {
     expectError(
       await failure(
         createRefused({ Name: name("orp"), ...NOTHING, ...headers([header]) }),
@@ -446,6 +456,14 @@ test("CreateOriginRequestPolicy refuses Accept-Encoding, Connection, Cookie, Exp
       invalid(`The parameter Headers contains ${header} that is not allowed.`),
     );
   }
+  const excepted = await create(headers(forbidden, "allExcept"));
+  expect(
+    [
+      ...excepted.OriginRequestPolicy!.OriginRequestPolicyConfig!.HeadersConfig!
+        .Headers!.Items!,
+    ].sort(),
+  ).toEqual([...forbidden].sort());
+  await destroy(excepted.OriginRequestPolicy!.Id);
   const accepted = ["Authorization", "Host", "Origin", "Via"];
   const { OriginRequestPolicy } = await create(headers(accepted));
   expect(
