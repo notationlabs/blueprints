@@ -187,3 +187,49 @@ test("UpdateResponseHeadersPolicy without any of the five header configs is refu
   );
   expect(await readConfig(Id)).toEqual(sent);
 });
+
+test("UpdateResponseHeadersPolicy refuses the config that GetResponseHeadersPolicyConfig returns for a policy with only some security headers with MalformedXML, because of the empty objects of the others, and accepts it without them", async () => {
+  const created = await create({
+    SecurityHeadersConfig: {
+      FrameOptions: { Override: true, FrameOption: "DENY" },
+    },
+  });
+  const { Id } = created.ResponseHeadersPolicy;
+  const read = await cloudfront.getResponseHeadersPolicyConfig({ Id });
+  const sent = read.ResponseHeadersPolicyConfig;
+  expect(sent.SecurityHeadersConfig?.ReferrerPolicy).toEqual({});
+
+  const error = await failure(
+    cloudfront.updateResponseHeadersPolicy({
+      Id,
+      IfMatch: read.ETag,
+      ResponseHeadersPolicyConfig: sent,
+    }),
+  );
+  expectError(error, AwsInvalidInputError, {
+    kind: "invalid input",
+    code: "MalformedXML",
+    status: 400,
+    message:
+      "{count} validation errors detected: Value null at 'responseHeadersPolicyConfig.securityHeadersConfig.{path}' failed to satisfy constraint: Member must not be null{rest}",
+  });
+  expect(await cloudfront.getResponseHeadersPolicyConfig({ Id })).toMatchObject(
+    { ETag: read.ETag },
+  );
+
+  // Without the empty objects, the same config is accepted.
+  const updated = await cloudfront.updateResponseHeadersPolicy({
+    Id,
+    IfMatch: read.ETag,
+    ResponseHeadersPolicyConfig: {
+      ...sent,
+      SecurityHeadersConfig: {
+        FrameOptions: sent.SecurityHeadersConfig!.FrameOptions,
+      },
+    },
+  });
+  expect(
+    updated.ResponseHeadersPolicy.ResponseHeadersPolicyConfig
+      .SecurityHeadersConfig?.FrameOptions,
+  ).toEqual({ Override: true, FrameOption: "DENY" });
+});
