@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/connection-function",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "ConnectionFunction",
@@ -39,7 +39,7 @@
             },
             {
               "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-              "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, and PublishConnectionFunction copies the change to LIVE",
+              "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
               "verifiedAt": "2026-12-13"
             }
           ]
@@ -172,7 +172,7 @@
       ],
       "rejectedInputs": [
         {
-          "valueOrPattern": "more than 64 characters, or characters other than a-z, A-Z, 0-9, - and _",
+          "valueOrPattern": "an empty name, more than 64 characters, or characters other than a-z, A-Z, 0-9, - and _, such as `.`, a space, `/` or `@`",
           "calls": ["CreateConnectionFunction"],
           "error": {
             "code": "InvalidArgument",
@@ -346,7 +346,7 @@
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront/connection-function/list.test.ts",
-                    "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
+                    "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, key value store, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
                     "verifiedAt": "2026-12-13"
                   }
                 ]
@@ -455,7 +455,14 @@
               }
             }
           ],
-          "notes": []
+          "notes": [],
+          "returnedBy": [
+            "CreateConnectionFunction",
+            "DescribeConnectionFunction",
+            "UpdateConnectionFunction",
+            "PublishConnectionFunction",
+            "ListConnectionFunctions"
+          ]
         },
         {
           "name": "KeyValueStoreAssociations",
@@ -519,7 +526,21 @@
                     }
                   },
                   "role": "input",
-                  "notes": []
+                  "notes": [
+                    {
+                      "behaviour": "DeleteKeyValueStore of a store that a connection function names is refused with CannotDeleteEntityWhileInUse 409 `Cannot delete KeyValueStore {Name} because it is associated with a function`, and succeeds as soon as UpdateConnectionFunction leaves the store out.",
+                      "status": "verified",
+                      "proof": {
+                        "tests": [
+                          {
+                            "path": "tests/aws/cloudfront/connection-function/key-value-store.test.ts",
+                            "name": "DeleteKeyValueStore of a store that a connection function is associated with is refused with CannotDeleteEntityWhileInUse 409, and succeeds once the function leaves it out",
+                            "verifiedAt": "2026-12-13"
+                          }
+                        ]
+                      }
+                    }
+                  ]
                 }
               ],
               "rejectedInputs": [
@@ -598,6 +619,13 @@
                 ]
               }
             }
+          ],
+          "returnedBy": [
+            "CreateConnectionFunction",
+            "DescribeConnectionFunction",
+            "UpdateConnectionFunction",
+            "PublishConnectionFunction",
+            "ListConnectionFunctions"
           ]
         }
       ],
@@ -776,7 +804,24 @@
                   }
                 }
               ],
-              "notes": []
+              "notes": [],
+              "setOnCreateBy": ["CreateConnectionFunction"],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "TagResource"
+                },
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "UntagResource"
+                }
+              ],
+              "returnedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "ListTagsForResource"
+                }
+              ]
             },
             {
               "name": "Value",
@@ -784,18 +829,48 @@
               "type": "string",
               "constraints": "0 to 256 characters of letters, numbers, spaces and _ . : / = + - @.",
               "role": "input",
-              "notes": []
+              "notes": [],
+              "setOnCreateBy": ["CreateConnectionFunction"],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "TagResource"
+                }
+              ],
+              "returnedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "ListTagsForResource"
+                }
+              ]
             }
           ],
           "role": "input",
-          "notes": []
+          "notes": [],
+          "setOnCreateBy": ["CreateConnectionFunction"],
+          "updatedBy": [
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "TagResource"
+            },
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "UntagResource"
+            }
+          ],
+          "returnedBy": [
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "ListTagsForResource"
+            }
+          ]
         }
       ],
       "role": "input",
       "setOnCreateBy": ["CreateConnectionFunction"],
       "notes": [
         {
-          "behaviour": "CreateConnectionFunction tags the function with Tags, and ListTagsForResource answers them for the function's ARN.",
+          "behaviour": "CreateConnectionFunction sets the tags, ListTagsForResource reads them by the function's ARN, TagResource adds or changes tags, and UntagResource removes them. No answer of the function's own calls has them.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -803,18 +878,38 @@
                 "path": "tests/aws/cloudfront/connection-function/create-read.test.ts",
                 "name": "CreateConnectionFunction with Tags tags the function, as ListTagsForResource answers",
                 "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-function/tags.test.ts",
+                "name": "TagResource adds or changes and UntagResource removes the tags of a connection function by its ARN, as ListTagsForResource answers, and no answer of the function's own calls has them",
+                "verifiedAt": "2026-12-13"
               }
             ]
           }
+        }
+      ],
+      "updatedBy": [
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "TagResource"
+        },
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "UntagResource"
+        }
+      ],
+      "returnedBy": [
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "ListTagsForResource"
         }
       ]
     },
     {
       "name": "Status",
-      "description": "The state of the copy: `UNPUBLISHED` until the first publish, `PUBLISHING` while a publish runs, then `UNASSOCIATED` while no distribution uses the function.",
+      "description": "The state of the copy: `UNPUBLISHED` until the first publish, `PUBLISHING` while a publish runs, `UNASSOCIATED` while no distribution uses the function, `IN_PROGRESS` while a distribution that uses it deploys, and `DEPLOYED` once it has deployed.",
       "type": "string",
       "role": "output",
-      "changedBy": ["PublishConnectionFunction"],
       "returnedBy": [
         "CreateConnectionFunction",
         "DescribeConnectionFunction",
@@ -833,7 +928,25 @@
               },
               {
                 "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, and PublishConnectionFunction copies the change to LIVE",
+                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "When CreateDistribution or UpdateDistribution associates a published function, both copies are `IN_PROGRESS` at once, and `DEPLOYED` once the distribution is deployed. UpdateConnectionFunction of an associated function answers `IN_PROGRESS`. When the distribution is deleted, or UpdateDistribution removes the association, both copies are `UNASSOCIATED` at once.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+                "name": "a published function associated by CreateDistribution is IN_PROGRESS and then DEPLOYED, listed by ID, name and ARN, can't be deleted but can be updated and published, and can be deleted with the distribution",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+                "name": "UpdateDistribution adds the association of a published function, not of an unpublished one, and removes it",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -846,7 +959,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/connection-function/list.test.ts",
-                "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
+                "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, key value store, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1068,6 +1181,19 @@
               {
                 "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
                 "name": "PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "TestConnectionFunction with Stage `LIVE` takes the LIVE copy's ETag, which DescribeConnectionFunction with Stage `LIVE` answers. After an update, the DEVELOPMENT copy's ETag is refused with PreconditionFailed.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
+                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1401,7 +1527,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, and PublishConnectionFunction copies the change to LIVE",
+                "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1458,6 +1584,24 @@
               {
                 "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
                 "name": "DeleteConnectionFunction of a published function deletes both copies",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A function that a distribution's ConnectionFunctionAssociation names can't be deleted. It can be deleted as soon as UpdateDistribution removes the association or the distribution is deleted, without waiting for the distribution to deploy. ListDistributionsByConnectionFunction lists the distributions that name it, by its Id, Name or ARN.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+                "name": "a published function associated by CreateDistribution is IN_PROGRESS and then DEPLOYED, listed by ID, name and ARN, can't be deleted but can be updated and published, and can be deleted with the distribution",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+                "name": "UpdateDistribution adds the association of a published function, not of an unpublished one, and removes it",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1568,7 +1712,8 @@
         },
         {
           "path": "IfMatch",
-          "field": "ETag"
+          "field": "ETag",
+          "text": "The ETag of the copy that Stage names."
         },
         {
           "path": "Stage",
@@ -1580,7 +1725,7 @@
           "path": "ConnectionObject",
           "type": "binary",
           "required": true,
-          "text": "The connection to run the function on, as JSON, such as `{\"connectionId\":\"test\",\"clientIp\":\"203.0.113.42\"}`. Members that it leaves out get test values."
+          "text": "The connection to run the function on, as JSON, such as `{\"connectionId\":\"test\",\"clientIp\":\"203.0.113.42\"}`. Members that it leaves out get test values, such as `clientIp` `127.0.0.1`. One that isn't JSON is refused with InvalidArgument `The test connection object isn't valid. Verify your input and invoke the function again.`"
         }
       ],
       "returns": [
@@ -1602,13 +1747,12 @@
         {
           "path": "ConnectionFunctionTestResult.ConnectionFunctionErrorMessage",
           "type": "string",
-          "text": "Why the function failed, or an empty string."
+          "text": "Why the function failed, such as `The Connection function associated with the CloudFront distribution is invalid or could not run. Error: boom`, or an empty string."
         },
         {
           "path": "ConnectionFunctionTestResult.ConnectionFunctionOutput",
           "type": "string",
-          "text": "The decision, as JSON, such as `{\"connectionStatus\":\"ALLOWED\",\"customLogData\":\"\"}`.",
-          "omittedFromResponseWhen": "the function failed"
+          "text": "The decision, as JSON, such as `{\"connectionStatus\":\"ALLOWED\",\"customLogData\":\"\"}`. When the function throws or doesn't compile, it has no `connectionStatus`: `{\"customLogData\":\"\"}`."
         }
       ],
       "notFound": {
@@ -1639,6 +1783,11 @@
           {
             "path": "tests/aws/cloudfront/connection-function/test-function.test.ts",
             "name": "TestConnectionFunction answers a function that throws with ConnectionFunctionErrorMessage, and refuses a connection object that isn't JSON with InvalidArgument",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
+            "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
             "verifiedAt": "2026-12-13"
           }
         ]
@@ -1714,7 +1863,7 @@
         "tests": [
           {
             "path": "tests/aws/cloudfront/connection-function/list.test.ts",
-            "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
+            "name": "ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, key value store, Stage, CreatedTime and LastModifiedTime without its Comment or Status, and pages with MaxItems and NextMarker",
             "verifiedAt": "2026-12-13"
           },
           {
@@ -1767,10 +1916,22 @@
       ],
       "notes": [
         {
-          "behaviour": "Only a published function can run on a distribution, and a new function is unpublished.",
-          "status": "assumed",
+          "behaviour": "Only a published function can run on a distribution: CreateDistribution and UpdateDistribution refuse a ConnectionFunctionAssociation of an unpublished function with InvalidArgument `The parameter ConnectionFunctionAssociation Id is invalid; {Arn} was not found or is not published.`. A new function is unpublished.",
+          "status": "verified",
           "proof": {
-            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/connection-functions.html"
+            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/connection-functions.html",
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+                "name": "CreateDistribution refuses a ConnectionFunctionAssociation of an unpublished function, without ViewerMtlsConfig, with HTTP/3, or by the function's name or ARN",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+                "name": "UpdateDistribution adds the association of a published function, not of an unpublished one, and removes it",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
           }
         }
       ]
@@ -1814,7 +1975,7 @@
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/connection-function/publish.test.ts",
-                  "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, and PublishConnectionFunction copies the change to LIVE",
+                  "name": "UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE",
                   "verifiedAt": "2026-12-13"
                 }
               ]
@@ -2195,8 +2356,17 @@
       "status": 409,
       "calls": ["DeleteConnectionFunction"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-function/distribution.slow.test.ts",
+            "name": "a published function associated by CreateDistribution is IN_PROGRESS and then DEPLOYED, listed by ID, name and ARN, can't be deleted but can be updated and published, and can be deleted with the distribution",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "reason": "A distribution's ConnectionFunctionAssociation names the function.",
+      "message": "The specified connection function is currently associated with a distribution. You must disassociate the connection function before you can delete it."
     },
     {
       "code": "TestFunctionFailed",
