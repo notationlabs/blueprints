@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/distribution",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "Distribution",
@@ -174,7 +174,28 @@
             "ListDistributionsByTrustStore",
             "ListDistributionsByWebACLId"
           ],
-          "notes": []
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "any alias, while the distribution uses the CloudFront default certificate",
+              "calls": ["CreateDistribution"],
+              "error": {
+                "code": "InvalidViewerCertificate",
+                "kind": "invalid input",
+                "message": "To add an alternate domain name (CNAME) to a CloudFront distribution, you must attach a trusted certificate that validates your authorization to use the domain name. For more details, see: https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html#alternate-domain-names-requirements"
+              },
+              "proof": {
+                "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/CNAMEs.html",
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                    "name": "CreateDistribution refuses Aliases with the CloudFront default certificate",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "role": "input",
@@ -6873,7 +6894,37 @@
             "ListDistributionsByTrustStore",
             "ListDistributionsByWebACLId"
           ],
-          "notes": []
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "the ARN of a certificate that doesn't exist, that is in a region other than us-east-1, or that is pending validation",
+              "calls": ["CreateDistribution"],
+              "error": {
+                "code": "InvalidViewerCertificate",
+                "kind": "invalid input",
+                "message": "The specified SSL certificate doesn't exist, isn't in us-east-1 region, isn't valid, or doesn't include a valid certificate chain."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                    "name": "CreateDistribution refuses an ACM certificate ARN that doesn't exist",
+                    "verifiedAt": "2026-12-13"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                    "name": "CreateDistribution refuses an ACM certificate ARN in a region other than us-east-1",
+                    "verifiedAt": "2026-12-13"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                    "name": "CreateDistribution refuses an ACM certificate that is pending validation",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "SSLSupportMethod",
@@ -9774,7 +9825,22 @@
       "permission": "cloudfront:ListDistributionsByAnycastIpListId",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "An Anycast IP list ID that doesn't exist gives `EntityNotFound` 404 `The specified Anycast IP list does not exist`, and a malformed one `InvalidArgument` 400 `AnycastIpListId format is invalid`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByAnycastIpListId of a missing ID is EntityNotFound 404, and of a malformed ID is InvalidArgument 400 'AnycastIpListId format is invalid'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByConnectionFunction",
@@ -9932,7 +9998,22 @@
       "permission": "cloudfront:ListDistributionsByConnectionFunction",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A connection function that doesn't exist, well formed or not, gives `EntityNotFound` 404 `The specified connection function does not exist.`",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByConnectionFunction of a missing or malformed identifier is EntityNotFound 404 'The specified connection function does not exist.'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByConnectionMode",
@@ -10091,7 +10172,53 @@
       "permission": "cloudfront:ListDistributionsByConnectionMode",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "Answers the summaries of the distributions with the mode. A distribution created without `ConnectionMode` is listed under `direct`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by.test.ts",
+                "name": "ListDistributionsByConnectionMode direct answers the summaries of the distributions with ConnectionMode direct, including one created without ConnectionMode, a page of MaxItems at a time",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "With `MaxItems` 0 the call answers no items, `IsTruncated` true and no `NextMarker`, so a caller that pages until `IsTruncated` is false never stops.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by.test.ts",
+                "name": "ListDistributionsByConnectionMode with MaxItems 0 answers no items, IsTruncated true and no NextMarker",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A value outside `direct` and `tenant-only` gives `MalformedXML` 400, and a `Marker` that isn't a distribution's ID `InvalidArgument` 400 `Marker must be a valid distribution Id`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByConnectionMode of a value outside the enum is MalformedXML 400, which no entry describes",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByConnectionMode with a Marker that isn't a distribution ID is InvalidArgument 400 'Marker must be a valid distribution Id'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByRealtimeLogConfig",
@@ -10253,7 +10380,27 @@
       "permission": "cloudfront:ListDistributionsByRealtimeLogConfig",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A real-time log configuration that doesn't exist, by name or ARN, gives `InvalidArgument` 400 `The specified real-time log configuration does not exist.`, not a not-found error. A malformed ARN, or neither a name nor an ARN, gives `InvalidArgument` 400 too.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByRealtimeLogConfig of a missing name or ARN is InvalidArgument 400 'The specified real-time log configuration does not exist.', not a not-found error",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByRealtimeLogConfig of a malformed ARN, or of neither a name nor an ARN, is InvalidArgument 400",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByTrustStore",
@@ -10411,7 +10558,22 @@
       "permission": "cloudfront:ListDistributionsByTrustStore",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A trust store that doesn't exist, well formed or not, gives `EntityNotFound` 404 `The specified trust store does not exist.`",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByTrustStore of a missing or malformed identifier is EntityNotFound 404 'The specified trust store does not exist.'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByWebACLId",
@@ -10569,7 +10731,40 @@
       "permission": "cloudfront:ListDistributionsByWebACLId",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "The value `null` lists the distributions that have no web ACL.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by.test.ts",
+                "name": "ListDistributionsByWebACLId null answers the summaries of the distributions without a web ACL",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A web ACL that doesn't exist, as a WAFv2 ARN or a WAF Classic ID, and a malformed ID, give an empty list, not an error. An empty ID gives `InvalidAction` 404 `UnknownError`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByWebACLId of a missing WAFv2 ARN, a missing WAF Classic ID or a malformed ID answers an empty list",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByWebACLId of an empty ID is InvalidAction 404 'UnknownError', which no entry describes",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByCachePolicyId",
@@ -10627,7 +10822,35 @@
       "permission": "cloudfront:ListDistributionsByCachePolicyId",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "Answers the IDs of the distributions that use the cache policy, including ones still InProgress, a page of `MaxItems` at a time. `NextMarker` is the ID of the page's last distribution, and the last page has none.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by.test.ts",
+                "name": "ListDistributionsByCachePolicyId answers the IDs of the distributions that use a custom cache policy, a page of MaxItems at a time",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The ID of a managed policy is refused with `InvalidArgument` 400 `CachePolicyId cannot be a managed policy id`, so the call can't find the distributions that use a managed policy. An ID that no policy has, well formed or not, gives `NoSuchCachePolicy` 404.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByCachePolicyId of a missing or malformed ID is NoSuchCachePolicy 404, and of a managed policy's ID is InvalidArgument 400",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByKeyGroup",
@@ -10685,7 +10908,22 @@
       "permission": "cloudfront:ListDistributionsByKeyGroup",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A key group ID that doesn't exist, well formed or not, gives `NoSuchResource` 404 `The specified key group does not exist.`",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByKeyGroup of a missing or malformed ID is NoSuchResource 404 'The specified key group does not exist.'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByOriginRequestPolicyId",
@@ -10743,7 +10981,35 @@
       "permission": "cloudfront:ListDistributionsByOriginRequestPolicyId",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "Answers the IDs of the distributions that use the origin request policy, including ones still InProgress, a page of `MaxItems` at a time. `NextMarker` is the ID of the page's last distribution, and the last page has none.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by.test.ts",
+                "name": "ListDistributionsByOriginRequestPolicyId answers the IDs of the distributions that use a custom origin request policy, a page of MaxItems at a time",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The ID of a managed policy is refused with `InvalidArgument` 400 `OriginRequestPolicyId cannot be a managed policy id`, so the call can't find the distributions that use a managed policy. An ID that no policy has, well formed or not, gives `NoSuchOriginRequestPolicy` 404.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByOriginRequestPolicyId of a missing or malformed ID is NoSuchOriginRequestPolicy 404, and of a managed policy's ID is InvalidArgument 400",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByResponseHeadersPolicyId",
@@ -10801,7 +11067,35 @@
       "permission": "cloudfront:ListDistributionsByResponseHeadersPolicyId",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "Answers the IDs of the distributions that use the response headers policy, including ones still InProgress, a page of `MaxItems` at a time. `NextMarker` is the ID of the page's last distribution, and the last page has none.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by.test.ts",
+                "name": "ListDistributionsByResponseHeadersPolicyId answers the IDs of the distributions that use a custom response headers policy, a page of MaxItems at a time",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The ID of a managed policy is refused with `InvalidArgument` 400 `ResponseHeadersPolicyId cannot be a managed policy id`, so the call can't find the distributions that use a managed policy. An ID that no policy has, well formed or not, gives `NoSuchResponseHeadersPolicy` 404.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByResponseHeadersPolicyId of a missing or malformed ID is NoSuchResponseHeadersPolicy 404, and of a managed policy's ID is InvalidArgument 400",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByVpcOriginId",
@@ -10859,7 +11153,22 @@
       "permission": "cloudfront:ListDistributionsByVpcOriginId",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A VPC origin ID that doesn't exist gives `EntityNotFound` 404 `The specified vpc origin does not exist`, and a malformed one `InvalidArgument` 400 `VpcOriginId format is invalid`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByVpcOriginId of a missing ID is EntityNotFound 404, and of a malformed ID is InvalidArgument 400 'VpcOriginId format is invalid'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionsByOwnedResource",
@@ -10922,7 +11231,50 @@
       "permission": "cloudfront:ListDistributionsByOwnedResource",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "Only a VPC origin's ARN is taken. The ARN of another CloudFront resource type, such as a distribution or a cache policy, is refused with `InvalidArgument` 400 `Invalid parameter received. Resource Type`; a malformed ARN, an unknown type or another service's ARN with `InvalidArgument` 400 `Resource has invalid syntax: ...`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by.test.ts",
+                "name": "ListDistributionsByOwnedResource refuses a distribution's ARN and a custom cache policy's ARN with InvalidArgument 'Invalid parameter received. Resource Type'",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByOwnedResource refuses the ARN of a CloudFront resource type other than a VPC origin with InvalidArgument 'Invalid parameter received. Resource Type'",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByOwnedResource refuses a malformed ARN, an unknown resource type and another service's ARN with InvalidArgument 400 'Resource has invalid syntax: ...'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The ARN of a VPC origin of the account that doesn't exist gives `EntityNotFound` 404 `The specified resource doesn't exist. Update your request and try again.`, and an ARN in another account `AccessDenied` 403 `Access Denied.`",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByOwnedResource of a missing VPC origin's ARN in the account is EntityNotFound 404",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/list-by-not-found.test.ts",
+                "name": "ListDistributionsByOwnedResource of an ARN in another account is AccessDenied 403 'Access Denied.'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "CopyDistribution",
@@ -11286,7 +11638,46 @@
       "permission": "cloudfront:AssociateAlias",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A distribution ID that doesn't exist gives `NoSuchDistribution` 404 `The specified distribution does not exist.`, and a malformed one `NoSuchDistribution` 404 with `TargetDistributionId format is invalid`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                "name": "ListConflictingAliases and AssociateAlias answer NoSuchDistribution for a malformed distribution ID",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                "name": "ListConflictingAliases and AssociateAlias answer NoSuchDistribution for a well-formed ID that no distribution has, and refuse an alias that the distribution's default certificate doesn't cover",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An alias that the distribution's certificate doesn't cover is refused with `InvalidArgument` 400 and the message that CreateDistribution gives for aliases without a trusted certificate.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                "name": "ListConflictingAliases and AssociateAlias answer NoSuchDistribution for a well-formed ID that no distribution has, and refuse an alias that the distribution's default certificate doesn't cover",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "What the call answers or does for an alias that the distribution's certificate covers isn't recorded.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "Proving it needs an issued ACM certificate, which needs a DNS record in a zone that the test credentials can edit. The Cloudflare token of the test zone can't read or write its DNS records."
+        }
+      ]
     },
     {
       "name": "ListConflictingAliases",
@@ -11351,7 +11742,46 @@
       "permission": "cloudfront:ListConflictingAliases",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "A distribution ID that doesn't exist gives `NoSuchDistribution` 404 `The specified distribution does not exist.`, and a malformed one `NoSuchDistribution` 404 with `DistributionId format is invalid`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                "name": "ListConflictingAliases and AssociateAlias answer NoSuchDistribution for a malformed distribution ID",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                "name": "ListConflictingAliases and AssociateAlias answer NoSuchDistribution for a well-formed ID that no distribution has, and refuse an alias that the distribution's default certificate doesn't cover",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An alias that the distribution's certificate doesn't cover is refused with `InvalidArgument` 400 and the message that CreateDistribution gives for aliases without a trusted certificate.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/aliases.test.ts",
+                "name": "ListConflictingAliases and AssociateAlias answer NoSuchDistribution for a well-formed ID that no distribution has, and refuse an alias that the distribution's default certificate doesn't cover",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "What the call answers or does for an alias that the distribution's certificate covers isn't recorded.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "Proving it needs an issued ACM certificate, which needs a DNS record in a zone that the test credentials can edit. The Cloudflare token of the test zone can't read or write its DNS records."
+        }
+      ]
     },
     {
       "name": "AssociateDistributionWebACL",
