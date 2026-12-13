@@ -16,7 +16,7 @@ import {
 const key = publicKeys();
 const group = keyGroups();
 
-test("CreateKeyGroup and UpdateKeyGroup with the Name of another group are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted", async () => {
+test("CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted", async () => {
   const pk = (await key()).PublicKey!.Id;
   const first = await group({ Items: [pk] });
   const second = await group({ Items: [pk] });
@@ -28,13 +28,18 @@ test("CreateKeyGroup and UpdateKeyGroup with the Name of another group are refus
     message:
       "Another key group with the same name already exists within the aws account.",
   };
-  expectError(
-    await failure(
-      cloudfront.createKeyGroup({ KeyGroupConfig: { Name, Items: [pk] } }),
-    ),
-    AwsAlreadyExistsError,
-    exists,
-  );
+  // The same input as the first group's, and an input that differs from it
+  // in Comment.
+  for (const KeyGroupConfig of [
+    { Name, Items: [pk] },
+    { Name, Items: [pk], Comment: "other" },
+  ]) {
+    expectError(
+      await failure(cloudfront.createKeyGroup({ KeyGroupConfig })),
+      AwsAlreadyExistsError,
+      exists,
+    );
+  }
   expectError(
     await failure(
       cloudfront.updateKeyGroup({

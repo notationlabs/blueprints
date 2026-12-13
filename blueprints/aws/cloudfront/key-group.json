@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/key-group",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "KeyGroup",
@@ -198,7 +198,7 @@
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                  "name": "CreateKeyGroup and UpdateKeyGroup with the Name of another group are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
+                  "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
                   "verifiedAt": "2026-12-13"
                 }
               ]
@@ -223,7 +223,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-group/name.test.ts",
-                "name": "CreateKeyGroup and UpdateKeyGroup with the Name of another group are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
+                "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -247,7 +247,7 @@
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                  "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument",
+                  "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
                   "verifiedAt": "2026-12-13"
                 }
               ]
@@ -262,7 +262,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument",
+                "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -320,7 +320,7 @@
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                  "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument",
+                  "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
                   "verifiedAt": "2026-12-13"
                 }
               ]
@@ -331,14 +331,15 @@
           "valueOrPattern": "more than 5 IDs",
           "error": {
             "code": "TooManyPublicKeysInKeyGroup",
-            "kind": "quota"
+            "kind": "quota",
+            "message": "Your request contains more public keys in the Key Group than are allowed."
           },
           "everySetter": {
             "proof": {
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                  "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup and UpdateKeyGroup",
+                  "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
                   "verifiedAt": "2026-12-13"
                 }
               ]
@@ -369,13 +370,13 @@
       },
       "notes": [
         {
-          "behaviour": "CloudFront keeps one of each ID, in an order of its own: the answers and reads return an ID that the request sent twice once, and needn't return the IDs in the order sent. The reads keep the order that the answer gave. Compare the IDs as a set.",
+          "behaviour": "The answers and reads return an ID that the request sent twice once, and the reads return the IDs in the order of the answer. Compare the IDs as a set.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-group/items.test.ts",
-                "name": "the answers and reads return each ID of Items once, in an order of their own that the reads keep",
+                "name": "the answers and reads of CreateKeyGroup and UpdateKeyGroup return each ID of Items once, and the reads keep the order of the answer",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -575,7 +576,7 @@
       ],
       "notes": [
         {
-          "behaviour": "The ETag counts the group's versions and isn't unique to the group: every new group has the same first ETag, `E23ZP02F085DFQ` in the test, and each UpdateKeyGroup answers a new one, even when it changes nothing.",
+          "behaviour": "The ETag isn't unique to the group: every new group has the same first ETag. Each UpdateKeyGroup answers a new one, even when it changes nothing.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -898,7 +899,7 @@
         {
           "path": "MaxItems",
           "type": "integer",
-          "text": "The most groups to answer. 100 by default."
+          "text": "The most groups to answer."
         }
       ],
       "returns": [
@@ -977,7 +978,25 @@
           ]
         }
       },
-      "notes": []
+      "notes": [],
+      "onCreateIfExists": {
+        "sameInput": "refused",
+        "differentInput": "refused",
+        "error": {
+          "code": "KeyGroupAlreadyExists",
+          "kind": "already exists",
+          "message": "Another key group with the same name already exists within the aws account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-group/name.test.ts",
+              "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "read",
@@ -1008,25 +1027,6 @@
         }
       },
       "notes": [
-        {
-          "behaviour": "UpdateKeyGroup replaces the group's whole config: a field that the request leaves out is removed, or refused when it is required.",
-          "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateKeyGroup.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-group/update.test.ts",
-                "name": "UpdateKeyGroup replaces Name, Items and Comment and answers the group with a later LastModifiedTime and the same Id, and the reads return the change",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/key-group/update.test.ts",
-                "name": "UpdateKeyGroup without Comment, or with an empty Comment, removes it, though the answer to an empty Comment has it",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        },
         {
           "behaviour": "UpdateKeyGroup changes a group that a distribution trusts.",
           "status": "verified",
@@ -1085,7 +1085,7 @@
           "tests": [
             {
               "path": "tests/aws/cloudfront/key-group/items.test.ts",
-              "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument",
+              "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
               "verifiedAt": "2026-12-13"
             },
             {
@@ -1100,7 +1100,7 @@
         "tests": [
           {
             "path": "tests/aws/cloudfront/key-group/items.test.ts",
-            "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument",
+            "name": "CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group",
             "verifiedAt": "2026-12-13"
           },
           {
@@ -1140,7 +1140,7 @@
           "tests": [
             {
               "path": "tests/aws/cloudfront/key-group/name.test.ts",
-              "name": "CreateKeyGroup and UpdateKeyGroup with the Name of another group are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
+              "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
               "verifiedAt": "2026-12-13"
             }
           ]
@@ -1150,7 +1150,7 @@
         "tests": [
           {
             "path": "tests/aws/cloudfront/key-group/name.test.ts",
-            "name": "CreateKeyGroup and UpdateKeyGroup with the Name of another group are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
+            "name": "CreateKeyGroup with the Name of another group, with the same or different input, and UpdateKeyGroup with it, are refused with KeyGroupAlreadyExists, and the Name can be used again at once after that group is deleted",
             "verifiedAt": "2026-12-13"
           }
         ]
@@ -1176,7 +1176,7 @@
           "tests": [
             {
               "path": "tests/aws/cloudfront/key-group/items.test.ts",
-              "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup and UpdateKeyGroup",
+              "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
               "verifiedAt": "2026-12-13"
             }
           ]
@@ -1186,11 +1186,12 @@
         "tests": [
           {
             "path": "tests/aws/cloudfront/key-group/items.test.ts",
-            "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup and UpdateKeyGroup",
+            "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
             "verifiedAt": "2026-12-13"
           }
         ]
-      }
+      },
+      "message": "Your request contains more public keys in the Key Group than are allowed."
     },
     {
       "code": "InvalidIfMatchVersion",
@@ -1360,7 +1361,8 @@
       "max": "5",
       "error": {
         "code": "TooManyPublicKeysInKeyGroup",
-        "kind": "quota"
+        "kind": "quota",
+        "message": "Your request contains more public keys in the Key Group than are allowed."
       },
       "adjustable": true,
       "proof": {
@@ -1368,7 +1370,7 @@
         "tests": [
           {
             "path": "tests/aws/cloudfront/key-group/items.test.ts",
-            "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup and UpdateKeyGroup",
+            "name": "a group of 5 public keys is accepted, and 6 are refused with TooManyPublicKeysInKeyGroup by CreateKeyGroup, which makes no group, and by UpdateKeyGroup, which keeps the 5",
             "verifiedAt": "2026-12-13"
           }
         ]

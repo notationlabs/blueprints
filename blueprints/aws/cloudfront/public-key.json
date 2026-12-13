@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/public-key",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "PublicKey",
@@ -154,7 +154,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument",
+                "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument, and the refused creates make no key",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -172,14 +172,14 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument",
+                "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument, and the refused creates make no key",
                 "verifiedAt": "2026-12-13"
               }
             ]
           }
         },
         {
-          "valueOrPattern": "the CallerReference of another public key of the account",
+          "valueOrPattern": "the CallerReference of another public key of the account, with a Name that no key has",
           "calls": ["CreatePublicKey"],
           "error": {
             "code": "PublicKeyAlreadyExists",
@@ -190,7 +190,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey with the CallerReference of another key is refused with PublicKeyAlreadyExists, even when the rest of the input is the same",
+                "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -223,22 +223,7 @@
         "GetPublicKeyConfig",
         "UpdatePublicKey"
       ],
-      "notes": [
-        {
-          "behaviour": "CreatePublicKey isn't idempotent: a second request with the same CallerReference is refused with PublicKeyAlreadyExists even when the rest of its input is the same, and doesn't answer the existing key.",
-          "appliesTo": "rejectedInputs",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/name.test.ts",
-                "name": "CreatePublicKey with the CallerReference of another key is refused with PublicKeyAlreadyExists, even when the rest of the input is the same",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ]
+      "notes": []
     },
     {
       "name": "Name",
@@ -392,7 +377,7 @@
       "name": "EncodedKey",
       "description": "The public key, in PEM.",
       "type": "string",
-      "constraints": "An RSA 2048-bit key or an ECDSA P-256 key, in PEM, as a SubjectPublicKeyInfo (`BEGIN PUBLIC KEY`) or, for RSA, PKCS #1 (`BEGIN RSA PUBLIC KEY`), with nothing before or after the armour.",
+      "constraints": "An RSA 2048-bit key or an ECDSA P-256 key, in PEM, as a SubjectPublicKeyInfo (`BEGIN PUBLIC KEY`) or, for RSA, PKCS #1 (`BEGIN RSA PUBLIC KEY`), with no spaces before the armour.",
       "role": "input",
       "requiredBy": [
         {
@@ -421,7 +406,7 @@
       ],
       "rejectedInputs": [
         {
-          "valueOrPattern": "an empty value, an RSA key of another size, such as 1024, 3072 or 4096 bits, an ECDSA key on another curve, such as P-384, a key without its PEM armour, or a PEM with whitespace before or after it",
+          "valueOrPattern": "an empty value, an RSA key of another size, such as 1024, 3072 or 4096 bits, an ECDSA key on another curve, such as P-384, a key without its PEM armour, or a PEM with spaces before it",
           "calls": ["CreatePublicKey"],
           "error": {
             "code": "InvalidArgument",
@@ -432,7 +417,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
-                "name": "CreatePublicKey refuses with InvalidArgument an RSA key of 1024, 3072 or 4096 bits, an ECDSA P-384 key, a key without its PEM armour, and a PEM with whitespace around it",
+                "name": "CreatePublicKey refuses with InvalidArgument an RSA key of 1024, 3072 or 4096 bits, an ECDSA P-384 key, a key without its PEM armour, and a PEM with spaces before it",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -468,7 +453,7 @@
       ],
       "notes": [
         {
-          "behaviour": "The answers and reads return a SubjectPublicKeyInfo PEM as it was sent. A PKCS #1 RSA key is stored as SubjectPublicKeyInfo: they return the SubjectPublicKeyInfo PEM of the key, not the PEM that was sent.",
+          "behaviour": "The answers and reads return a SubjectPublicKeyInfo PEM as it was sent, without a newline before it or spaces and newlines after its final newline. A PKCS #1 RSA key is stored as SubjectPublicKeyInfo: they return the SubjectPublicKeyInfo PEM of the key, not the PEM that was sent.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -480,6 +465,11 @@
               {
                 "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
                 "name": "an RSA 2048-bit key in PEM as PKCS #1 is accepted, and the answers and reads return it as SubjectPublicKeyInfo",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/public-key/encoded-key.test.ts",
+                "name": "CreatePublicKey accepts a PEM with a newline before it, or with spaces or newlines after it, and the answers and reads return the PEM without them",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -564,7 +554,7 @@
       },
       "notes": [
         {
-          "behaviour": "UpdatePublicKey with an empty Comment clears it too. A key without a comment has an empty Comment in the answers of CreatePublicKey, GetPublicKey, GetPublicKeyConfig and UpdatePublicKey, and ListPublicKeys leaves Comment out.",
+          "behaviour": "UpdatePublicKey with an empty Comment clears it too.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -695,7 +685,7 @@
       ],
       "notes": [
         {
-          "behaviour": "The ETag counts the key's versions and isn't unique to the key: every new key has the same first ETag, `E23ZP02F085DFQ` in the test, and each UpdatePublicKey answers a new one, even when it changes nothing.",
+          "behaviour": "The ETag isn't unique to the key: every new key has the same first ETag. Each UpdatePublicKey answers a new one, even when it changes nothing.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1042,7 +1032,7 @@
         {
           "path": "MaxItems",
           "type": "integer",
-          "text": "The most keys to answer, from 0 to 100. 100 by default, and a larger value is answered as 100."
+          "text": "The most keys to answer. A value above 100 is answered as 100."
         }
       ],
       "returns": [
@@ -1101,7 +1091,7 @@
       },
       "notes": [
         {
-          "behaviour": "ListPublicKeys leaves out each key's CallerReference, and the Comment of a key that has none.",
+          "behaviour": "ListPublicKeys leaves out each key's CallerReference.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1141,7 +1131,29 @@
           ]
         }
       },
-      "notes": []
+      "notes": [],
+      "onCreateIfExists": {
+        "sameInput": "refused",
+        "differentInput": "refused",
+        "error": {
+          "code": "PublicKeyAlreadyExists",
+          "kind": "already exists"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/public-key/name.test.ts",
+              "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
+              "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/public-key/name.test.ts",
+              "name": "CreatePublicKey with the Name of another key is refused with PublicKeyAlreadyExists, and the Name can be used again at once after that key is deleted",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "read",
@@ -1171,27 +1183,7 @@
           ]
         }
       },
-      "notes": [
-        {
-          "behaviour": "UpdatePublicKey replaces the key's whole config: the request must repeat CallerReference, Name and EncodedKey unchanged, and only Comment can change.",
-          "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdatePublicKey.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/public-key/update.test.ts",
-                "name": "UpdatePublicKey refuses a new Name or EncodedKey with CannotChangeImmutablePublicKeyFields and a new CallerReference with IllegalUpdate, and the key is unchanged",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/public-key/update.test.ts",
-                "name": "UpdatePublicKey without Comment, or with an empty Comment, sets Comment to an empty string",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ]
+      "notes": []
     },
     {
       "name": "delete",
@@ -1238,6 +1230,11 @@
               "path": "tests/aws/cloudfront/public-key/update.test.ts",
               "name": "a Comment of 128 characters is accepted, and 129 is refused with InvalidArgument by CreatePublicKey and UpdatePublicKey",
               "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/public-key/name.test.ts",
+              "name": "a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument, and the refused creates make no key",
+              "verifiedAt": "2026-12-13"
             }
           ]
         }
@@ -1277,7 +1274,7 @@
           },
           {
             "path": "tests/aws/cloudfront/public-key/name.test.ts",
-            "name": "CreatePublicKey with the CallerReference of another key is refused with PublicKeyAlreadyExists, even when the rest of the input is the same",
+            "name": "CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference",
             "verifiedAt": "2026-12-13"
           }
         ]
@@ -1482,7 +1479,7 @@
           "behaviour": "CloudFront refuses calls above the account's rate with Throttling 400 `Rate exceeded`. The SDK retries it before it throws. The calls of every CloudFront resource of the account count towards the same rate.",
           "status": "unverified",
           "testBlockedBy": "would-exhaust-shared-rate-limit",
-          "testBlockReason": "Exceeding the rate on purpose would fail the tests of the other CloudFront blueprints that share the account. A run of the public key tests got it from CreateKeyGroup while other sessions used the account."
+          "testBlockReason": "Exceeding the rate on purpose would fail the tests of the other CloudFront blueprints that share the account. Runs of the CloudFront tests got it while other sessions used the account."
         }
       ]
     },
@@ -1521,7 +1518,6 @@
         "code": "TooManyPublicKeys",
         "kind": "quota"
       },
-      "adjustable": true,
       "proof": {
         "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
       }

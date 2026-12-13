@@ -47,7 +47,7 @@ test("an RSA 2048-bit key in PEM as PKCS #1 is accepted, and the answers and rea
   await key.destroy(Id);
 });
 
-test("CreatePublicKey refuses with InvalidArgument an RSA key of 1024, 3072 or 4096 bits, an ECDSA P-384 key, a key without its PEM armour, and a PEM with whitespace around it", async () => {
+test("CreatePublicKey refuses with InvalidArgument an RSA key of 1024, 3072 or 4096 bits, an ECDSA P-384 key, a key without its PEM armour, and a PEM with spaces before it", async () => {
   const pem = rsaKey();
   const bare = pem
     .split("\n")
@@ -59,7 +59,7 @@ test("CreatePublicKey refuses with InvalidArgument an RSA key of 1024, 3072 or 4
     rsaKey(4096),
     ecKey("secp384r1"),
     bare,
-    `  ${pem}\n\n`,
+    `  ${pem}`,
     "",
   ]) {
     expectError(
@@ -86,4 +86,21 @@ test("two keys can have the same EncodedKey", async () => {
   expect(b.PublicKey!.PublicKeyConfig.EncodedKey).toBe(EncodedKey);
   await key.destroy(a.PublicKey!.Id);
   await key.destroy(b.PublicKey!.Id);
+});
+
+test("CreatePublicKey accepts a PEM with a newline before it, or with spaces or newlines after it, and the answers and reads return the PEM without them", async () => {
+  const pem = rsaKey();
+  for (const EncodedKey of [`\n${pem}`, `${pem}  `, `${pem}\n\n`]) {
+    const created = await key({ EncodedKey });
+    const Id = created.PublicKey!.Id;
+    expect(created.PublicKey!.PublicKeyConfig.EncodedKey).toBe(pem);
+    expect(
+      (await cloudfront.getPublicKey({ Id })).PublicKey!.PublicKeyConfig
+        .EncodedKey,
+    ).toBe(pem);
+    expect(
+      (await cloudfront.getPublicKeyConfig({ Id })).PublicKeyConfig!.EncodedKey,
+    ).toBe(pem);
+    await key.destroy(Id);
+  }
 });

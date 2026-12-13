@@ -15,6 +15,18 @@ import {
 
 const key = publicKeys();
 
+// Every key of the account, from every page of ListPublicKeys.
+async function allKeys() {
+  const items = [];
+  let Marker: string | undefined;
+  do {
+    const { PublicKeyList } = await cloudfront.listPublicKeys({ Marker });
+    items.push(...(PublicKeyList!.Items ?? []));
+    Marker = PublicKeyList!.NextMarker;
+  } while (Marker);
+  return items;
+}
+
 const alreadyExists = {
   kind: "already exists",
   code: "PublicKeyAlreadyExists",
@@ -37,16 +49,16 @@ test("CreatePublicKey with the Name of another key is refused with PublicKeyAlre
   await key.destroy(again.PublicKey!.Id);
 });
 
-test("CreatePublicKey with the CallerReference of another key is refused with PublicKeyAlreadyExists, even when the rest of the input is the same", async () => {
+test("CreatePublicKey with the same input as another key is refused with PublicKeyAlreadyExists of the name, and with that key's CallerReference and another Name with PublicKeyAlreadyExists of the caller reference", async () => {
   const first = await key();
   const config = first.PublicKey!.PublicKeyConfig;
-  // The same input, which a retry of the request would send, is refused with
-  // the message of the name, and another name with the message of the
-  // caller reference.
   const same = await failure(
     cloudfront.createPublicKey({ PublicKeyConfig: config }),
   );
   expectError(same, AwsAlreadyExistsError, alreadyExists);
+  expect(same.message).toBe(
+    "The name that you are using to create a CloudFront public key is associated with another public key in your account.",
+  );
   const other = await failure(
     cloudfront.createPublicKey({
       PublicKeyConfig: { ...config, Name: name("pk") },
@@ -101,37 +113,39 @@ test("a Name of 1 to 128 characters of a-z A-Z 0-9 - _ is accepted, and a longer
   }
 });
 
-test("a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument", async () => {
+test("a CallerReference of 128 characters is accepted, and 129 or an empty one is refused with InvalidArgument, and the refused creates make no key", async () => {
   const CallerReference = "r".repeat(120) + name("").slice(-8);
   const created = await key({ CallerReference });
   expect(created.PublicKey!.PublicKeyConfig.CallerReference).toBe(
     CallerReference,
   );
   await key.destroy(created.PublicKey!.Id);
+  const tooBig = keyConfig({ CallerReference: "r".repeat(129) });
   expectError(
-    await failure(
-      cloudfront.createPublicKey({
-        PublicKeyConfig: keyConfig({ CallerReference: "r".repeat(129) }),
-      }),
-    ),
+    await failure(cloudfront.createPublicKey({ PublicKeyConfig: tooBig })),
     AwsInvalidInputError,
     {
       ...invalidArgument,
       message: "The parameter CallerReference is too big.",
     },
   );
+  const empty = keyConfig({ CallerReference: "" });
   expectError(
-    await failure(
-      cloudfront.createPublicKey({
-        PublicKeyConfig: keyConfig({ CallerReference: "" }),
-      }),
-    ),
+    await failure(cloudfront.createPublicKey({ PublicKeyConfig: empty })),
     AwsInvalidInputError,
     {
       ...invalidArgument,
       message: "The parameter CallerReference is too small or empty.",
     },
   );
+  // ListPublicKeys leaves out the CallerReference, so the keys are looked for
+  // by their EncodedKey, which no other key has.
+  const keys = await allKeys();
+  for (const config of [tooBig, empty]) {
+    expect(keys.map((item) => item.EncodedKey)).not.toContain(
+      config.EncodedKey,
+    );
+  }
 });
 
 test("CreatePublicKey without CallerReference, Name or EncodedKey is refused with MalformedXML that the member must not be null", async () => {
