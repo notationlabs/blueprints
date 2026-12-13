@@ -9,7 +9,44 @@
   "summary": "A set of domains that a multi-tenant distribution serves with its configuration, the tenant's parameter values and the settings that the tenant overrides.",
   "identity": {
     "fields": ["Id"],
-    "notes": []
+    "notes": [
+      {
+        "behaviour": "CloudFront assigns the Id. GetDistributionTenant, GetManagedCertificateDetails and VerifyDnsConfiguration also find the tenant by its Name or its Arn.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+              "name": "GetDistributionTenant reads the tenant at once by its Id, Name and Arn as CreateDistributionTenant answered it, ListDistributionTenants lists it with its ETag, also with an AssociationFilter of its distribution or its connection group, and GetDistributionTenantByDomain doesn't find it by its inactive domain",
+              "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+              "name": "GetManagedCertificateDetails reads the certificate that CloudFront requested for a tenant's domains, by the tenant's Id, Name or Arn: its ARN, the status pending-validation, the ValidationTokenHost self-hosted and, for each domain, the URL that serves the validation token and the URL to redirect it to, and ACM has the certificate, managed by CloudFront",
+              "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+              "name": "VerifyDnsConfiguration of a domain of the tenant, by the tenant's Id, Name or Arn, answers the domain with the status unknown-configuration when no DNS record points it to CloudFront, refuses a request without Domain or with a domain that the tenant doesn't have with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "A deleted tenant's Name and domains can be used again at once, by a tenant with another Id.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "a deleted tenant's Name and domain can be used again at once, by a tenant with another Id",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
+    ]
   },
   "referencedResources": [
     {
@@ -45,13 +82,26 @@
         "AssociateDistributionTenantWebACL",
         "DisassociateDistributionTenantWebACL"
       ],
-      "notes": []
+      "notes": [],
+      "constraints": "`dt_` and 27 letters and digits.",
+      "immutable": {
+        "note": "The test changes the tenant with UpdateDistributionTenant and reads it with GetDistributionTenant by the same Id.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "Name",
-      "description": "The distribution tenant's name, unique in the account.",
+      "description": "The distribution tenant's name, unique in the account. Names that differ only in case are different names.",
       "type": "string",
-      "constraints": "3 to 128 characters of a-z, A-Z, 0-9, `-` and `.`, beginning and ending with a letter or digit. Matches `^[a-zA-Z0-9][a-zA-Z0-9-.]{1,126}[a-zA-Z0-9]$`.",
+      "constraints": "3 to 128 letters, digits, `-` and `.`, beginning and ending with a letter or digit.",
       "role": "input",
       "setOnCreateBy": ["CreateDistributionTenant"],
       "returnedBy": [
@@ -62,7 +112,71 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateDistributionTenant has no Name member, so the name can't be changed. The test reads the same Name after UpdateDistributionTenant.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "createOnly": true,
+      "requiredBy": [
+        {
+          "call": "CreateDistributionTenant",
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "Name format is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant accepts a Name of 3 and of 128 characters of letters, digits, - and ., and refuses one of 2 or 129 characters, one with _, a space or another character, one that begins with - or ends with ., one that begins with dt_, an empty one and a missing one with InvalidArgument 'Name format is invalid'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "fewer than 3 or more than 128 characters, a character other than letters, digits, `-` and `.`, such as `_`, a space or `é`, or a name that begins with `-` or ends with `.`",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                  "name": "CreateDistributionTenant accepts a Name of 3 and of 128 characters of letters, digits, - and ., and refuses one of 2 or 129 characters, one with _, a space or another character, one that begins with - or ends with ., one that begins with dt_, an empty one and a missing one with InvalidArgument 'Name format is invalid'",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "Name format is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant accepts a Name of 3 and of 128 characters of letters, digits, - and ., and refuses one of 2 or 129 characters, one with _, a space or another character, one that begins with - or ends with ., one that begins with dt_, an empty one and a missing one with InvalidArgument 'Name format is invalid'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Arn",
@@ -77,7 +191,19 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [],
+      "immutable": {
+        "note": "The test changes the tenant with UpdateDistributionTenant and reads it with GetDistributionTenant.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "DistributionId",
@@ -85,7 +211,35 @@
       "type": "string",
       "references": {
         "resource": "aws/cloudfront/distribution",
-        "field": "Id"
+        "field": "Id",
+        "whenMissing": {
+          "result": "refused",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                  "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "EntityNotFound",
+            "kind": "not found",
+            "message": "The specified distribution does not exist."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
       },
       "role": "input",
       "setOnCreateBy": ["CreateDistributionTenant"],
@@ -98,7 +252,106 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateDistributionTenant moves the tenant to another multi-tenant distribution.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant moves the tenant to another multi-tenant distribution",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "requiredBy": [
+        {
+          "call": "CreateDistributionTenant",
+          "error": {
+            "code": "EntityNotFound",
+            "kind": "not found",
+            "message": "The specified distribution does not exist."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "the ID of a standard distribution, one whose ConnectionMode isn't `tenant-only`",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                  "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "The specified distribution is an invalid type for the request."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "the ID of a disabled multi-tenant distribution",
+          "calls": ["CreateDistributionTenant"],
+          "error": {
+            "code": "InvalidAssociation",
+            "kind": "refused",
+            "message": "The specified multi-tenant distribution is disabled."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "an empty string",
+          "calls": ["CreateDistributionTenant"],
+          "error": {
+            "code": "EntityNotFound",
+            "kind": "not found",
+            "message": "The specified distribution does not exist."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Domains",
@@ -120,7 +373,45 @@
             "ListDistributionTenants",
             "ListDistributionTenantsByCustomization"
           ],
-          "notes": []
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value that isn't a domain name, such as `not a domain`",
+              "calls": ["CreateDistributionTenant"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The provided Domain Name is not valid. Failed Domain Name correctnesss check."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                    "name": "CreateDistributionTenant refuses a request without Domains with MalformedXML, a domain that isn't a domain name or is a wildcard with InvalidArgument, a domain without a managed certificate request or a certificate with InvalidArgument, and a domain that doesn't point to CloudFront with a certificate whose token CloudFront hosts with InvalidArgument",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            },
+            {
+              "valueOrPattern": "a wildcard domain, such as `*.example.com`",
+              "calls": ["CreateDistributionTenant"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The provided Domain Name is not valid. No wildcard Domain Names are allowed."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                    "name": "CreateDistributionTenant refuses a request without Domains with MalformedXML, a domain that isn't a domain name or is a wildcard with InvalidArgument, a domain without a managed certificate request or a certificate with InvalidArgument, and a domain that doesn't point to CloudFront with a certificate whose token CloudFront hosts with InvalidArgument",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "ServeOn",
@@ -138,7 +429,33 @@
             "ListDistributionTenants",
             "ListDistributionTenantsByCustomization"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "UpdateDistributionTenant keeps the ServeOn and Status of each domain that it sends without them.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                    "name": "UpdateDistributionTenant replaces Domains with the list that it sends, keeps the ServeOn and Status of each domain, and takes an empty list, after which the tenant has no domains",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ],
+          "readWhenNeverSet": {
+            "value": "any",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                  "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "Status",
@@ -154,7 +471,32 @@
             "ListDistributionTenants",
             "ListDistributionTenantsByCustomization"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "A new domain is inactive while the tenant's certificate doesn't cover it, such as while the managed certificate is pending validation.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                    "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+                    "verifiedAt": "2026-12-13"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                    "name": "GetManagedCertificateDetails reads the certificate that CloudFront requested for a tenant's domains, by the tenant's Id, Name or Arn: its ARN, the status pending-validation, the ValidationTokenHost self-hosted and, for each domain, the URL that serves the validation token and the URL to redirect it to, and ACM has the certificate, managed by CloudFront",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            },
+            {
+              "behaviour": "A domain becomes active once the certificate that covers it is issued.",
+              "status": "unverified",
+              "testBlockedBy": "credentials-lack-permission",
+              "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+            }
+          ]
         }
       ],
       "role": "input",
@@ -168,7 +510,119 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "CreateDistributionTenant refuses a domain without a ManagedCertificateRequest or a Customizations.Certificate with InvalidArgument `The request contains an invalid domain name.` A tenant can have no domains, and then needs neither.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant refuses a request without Domains with MalformedXML, a domain that isn't a domain name or is a wildcard with InvalidArgument, a domain without a managed certificate request or a certificate with InvalidArgument, and a domain that doesn't point to CloudFront with a certificate whose token CloudFront hosts with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant takes an empty Domains without a certificate, answers a domain sent in capitals in lower case, a domain sent twice once, and the domains in alphabetical order",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The answers give a domain sent in capitals in lower case, a domain sent twice once, and the domains in alphabetical order.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant takes an empty Domains without a certificate, answers a domain sent in capitals in lower case, a domain sent twice once, and the domains in alphabetical order",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "several tenants can have the same inactive domain, with OnDomainTakeover allow or without it, and each keeps it, while GetDistributionTenantByDomain finds none of them",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "UpdateDistributionTenant without Domains keeps them. With Domains it replaces the list, and an empty list leaves the tenant without domains.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant replaces Domains with the list that it sends, keeps the ServeOn and Status of each domain, and takes an empty list, after which the tenant has no domains",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Several tenants of the account can have the same inactive domain, whether or not their request sends OnDomainTakeover `allow`, and each keeps it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "several tenants can have the same inactive domain, with OnDomainTakeover allow or without it, and each keeps it, while GetDistributionTenantByDomain finds none of them",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "When UpdateDistributionTenant changes the domains of a tenant with a managed certificate, CloudFront requests a new certificate of all the tenant's domains, even when the request has no ManagedCertificateRequest. The previous certificate stays in ACM.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "UpdateDistributionTenant that adds a domain, without a ManagedCertificateRequest, makes CloudFront request a new certificate for all the tenant's domains, and the previous certificate stays in ACM",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "requiredBy": [
+        {
+          "call": "CreateDistributionTenant",
+          "error": {
+            "code": "MalformedXML",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'domains' failed to satisfy constraint: Member must not be null"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant refuses a request without Domains with MalformedXML, a domain that isn't a domain name or is a wildcard with InvalidArgument, a domain without a managed certificate request or a certificate with InvalidArgument, and a domain that doesn't point to CloudFront with a certificate whose token CloudFront hosts with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "onOmittedEntries": {
+        "entries": "removed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant replaces Domains with the list that it sends, keeps the ServeOn and Status of each domain, and takes an empty list, after which the tenant has no domains",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "Parameters",
@@ -203,7 +657,27 @@
             "GetDistributionTenantByDomain",
             "UpdateDistributionTenant"
           ],
-          "notes": []
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "an empty string",
+              "calls": ["CreateDistributionTenant"],
+              "error": {
+                "code": "MalformedXML",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '' at 'parameters.{index}.member.value' failed to satisfy constraint: Member must have length greater than or equal to 1"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                    "name": "CreateDistributionTenant refuses Parameters without a parameter that the distribution requires or with a name twice with InvalidArgument, a parameter with an empty Value with MalformedXML, and takes a parameter that the distribution doesn't define, answering the parameters in alphabetical order",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "role": "input",
@@ -215,7 +689,127 @@
         "GetDistributionTenantByDomain",
         "UpdateDistributionTenant"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "The answers give the parameters in alphabetical order of Name. A parameter that the distribution doesn't define is accepted and kept. An optional parameter that the request leaves out isn't answered, though the distribution gives it a default.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant refuses Parameters without a parameter that the distribution requires or with a name twice with InvalidArgument, a parameter with an empty Value with MalformedXML, and takes a parameter that the distribution doesn't define, answering the parameters in alphabetical order",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "UpdateDistributionTenant without Parameters keeps them. With Parameters it replaces the list.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant replaces Parameters with the list that it sends, and refuses a list without a parameter that the distribution requires with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "ListDistributionTenants leaves Parameters out of its entries.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "GetDistributionTenant reads the tenant at once by its Id, Name and Arn as CreateDistributionTenant answered it, ListDistributionTenants lists it with its ETag, also with an AssociationFilter of its distribution or its connection group, and GetDistributionTenantByDomain doesn't find it by its inactive domain",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "onOmittedEntries": {
+        "entries": "removed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant replaces Parameters with the list that it sends, and refuses a list without a parameter that the distribution requires with InvalidArgument",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a list without a parameter that the distribution's TenantConfig requires, or no Parameters",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                  "name": "CreateDistributionTenant refuses Parameters without a parameter that the distribution requires or with a name twice with InvalidArgument, a parameter with an empty Value with MalformedXML, and takes a parameter that the distribution doesn't define, answering the parameters in alphabetical order",
+                  "verifiedAt": "2026-12-13"
+                },
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                  "name": "UpdateDistributionTenant replaces Parameters with the list that it sends, and refuses a list without a parameter that the distribution requires with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "A parameter referenced in the multi-tenant distribution configuration is missing. Specify the parameter and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant refuses Parameters without a parameter that the distribution requires or with a name twice with InvalidArgument, a parameter with an empty Value with MalformedXML, and takes a parameter that the distribution doesn't define, answering the parameters in alphabetical order",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant replaces Parameters with the list that it sends, and refuses a list without a parameter that the distribution requires with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "a list with a Name twice",
+          "calls": ["CreateDistributionTenant"],
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "The parameter list contains duplicate parameter keys. Delete the duplicates and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant refuses Parameters without a parameter that the distribution requires or with a name twice with InvalidArgument, a parameter with an empty Value with MalformedXML, and takes a parameter that the distribution doesn't define, answering the parameters in alphabetical order",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Customizations",
@@ -243,7 +837,56 @@
                 "ListDistributionTenants",
                 "ListDistributionTenantsByCustomization"
               ],
-              "notes": []
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "CreateDistributionTenant",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input",
+                    "message": "1 validation error detected: Value null at 'customizations.webAcl.action' failed to satisfy constraint: Member must not be null"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                        "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a WebAcl with the action override without an Arn, with the action disable and an Arn, or with an Arn of no web ACL with InvalidArgument, and one without an Action with MalformedXML",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "UpdateDistributionTenant",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input",
+                    "message": "1 validation error detected: Value null at 'customizations.webAcl.action' failed to satisfy constraint: Member must not be null"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                        "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a WebAcl with the action override without an Arn, with the action disable and an Arn, or with an Arn of no web ACL with InvalidArgument, and one without an Action with MalformedXML",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "clearedBy": ["DisassociateDistributionTenantWebACL"],
+              "clearRequest": {
+                "removes": true,
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                      "name": "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl that CreateDistributionTenant set, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
+                      "verifiedAt": "2026-12-13"
+                    }
+                  ]
+                }
+              }
             },
             {
               "name": "Arn",
@@ -251,7 +894,45 @@
               "type": "string",
               "references": {
                 "resource": "aws/wafv2/web-acl",
-                "field": "ARN"
+                "field": "ARN",
+                "whenMissing": {
+                  "result": "refused",
+                  "everySetter": {
+                    "proof": {
+                      "tests": [
+                        {
+                          "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                          "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+                          "verifiedAt": "2026-12-13"
+                        },
+                        {
+                          "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                          "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a WebAcl with the action override without an Arn, with the action disable and an Arn, or with an Arn of no web ACL with InvalidArgument, and one without an Action with MalformedXML",
+                          "verifiedAt": "2026-12-13"
+                        }
+                      ]
+                    }
+                  },
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The specified web ACL isn't valid. Specify a web ACL that was previously validated and try again."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                        "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+                        "verifiedAt": "2026-12-13"
+                      },
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                        "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a WebAcl with the action override without an Arn, with the action disable and an Arn, or with an Arn of no web ACL with InvalidArgument, and one without an Action with MalformedXML",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
               },
               "role": "input",
               "setOnCreateBy": ["CreateDistributionTenant"],
@@ -271,8 +952,80 @@
               "notes": [],
               "clearedBy": ["DisassociateDistributionTenantWebACL"],
               "clearRequest": {
-                "removes": true
-              }
+                "removes": true,
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                      "name": "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl that CreateDistributionTenant set, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
+                      "verifiedAt": "2026-12-13"
+                    }
+                  ]
+                }
+              },
+              "requiredWhen": {
+                "field": "Customizations.WebAcl.Action",
+                "is": ["override"],
+                "error": {
+                  "code": "InvalidArgument",
+                  "kind": "invalid input",
+                  "message": "The distribution tenant contains one or more customizations where a value is missing for an override action."
+                },
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                      "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a WebAcl with the action override without an Arn, with the action disable and an Arn, or with an Arn of no web ACL with InvalidArgument, and one without an Action with MalformedXML",
+                      "verifiedAt": "2026-12-13"
+                    }
+                  ]
+                }
+              },
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "any web ACL",
+                  "when": {
+                    "field": "Customizations.WebAcl.Action",
+                    "is": ["disable"]
+                  },
+                  "calls": [
+                    "CreateDistributionTenant",
+                    "UpdateDistributionTenant"
+                  ],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The distribution tenant contains one or more customizations where a value is specified for a customization that you want to disable."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                        "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a WebAcl with the action override without an Arn, with the action disable and an Arn, or with an Arn of no web ACL with InvalidArgument, and one without an Action with MalformedXML",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "a value that isn't the ARN of a web ACL of scope CLOUDFRONT, such as `not-an-arn`, an empty string or a `regional` ARN",
+                  "calls": ["AssociateDistributionTenantWebACL"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The specified web ACL isn't valid. Specify a web ACL that was previously validated and try again."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                        "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ],
           "role": "input",
@@ -286,7 +1039,26 @@
             "ListDistributionTenants",
             "ListDistributionTenantsByCustomization"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "AssociateDistributionTenantWebACL sets the WebAcl to the Action `override` and its web ACL, replacing a web ACL that the tenant has, and keeps the other customizations. DisassociateDistributionTenantWebACL removes the whole WebAcl, including its Action, and keeps the other customizations. It also succeeds on a tenant without a WebAcl.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                    "name": "AssociateDistributionTenantWebACL sets the tenant's Customizations.WebAcl to the action override and the web ACL, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id, the web ACL and the new ETag, replaces a web ACL that the tenant has, and ListDistributionTenantsByCustomization lists the tenant under its current web ACL only",
+                    "verifiedAt": "2026-12-13"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                    "name": "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl that CreateDistributionTenant set, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Certificate",
@@ -299,7 +1071,25 @@
               "type": "string",
               "references": {
                 "resource": "aws/acm/certificate",
-                "field": "CertificateArn"
+                "field": "CertificateArn",
+                "whenMissing": {
+                  "result": "refused",
+                  "calls": ["CreateDistributionTenant"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The specified SSL certificate doesn't exist, isn't in us-east-1 region, isn't valid, or doesn't include a valid certificate chain."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                        "name": "CreateDistributionTenant refuses a Certificate Arn that no certificate has or that isn't an ARN, a Certificate with a managed certificate request, a PrimaryDomainName that isn't one of the domains and a request without ValidationTokenHost",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
               },
               "role": "input",
               "setOnCreateBy": ["CreateDistributionTenant"],
@@ -312,7 +1102,56 @@
                 "ListDistributionTenants",
                 "ListDistributionTenantsByCustomization"
               ],
-              "notes": []
+              "notes": [
+                {
+                  "behaviour": "A tenant takes an issued ACM certificate in us-east-1 that covers its domains, and ListDistributionTenantsByCustomization with its CertificateArn lists the tenant.",
+                  "status": "unverified",
+                  "testBlockedBy": "credentials-lack-permission",
+                  "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+                }
+              ],
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "a value that isn't a certificate ARN, such as `nope`",
+                  "calls": ["CreateDistributionTenant"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The specified SSL certificate doesn't exist, isn't in us-east-1 region, isn't valid, or doesn't include a valid certificate chain."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                        "name": "CreateDistributionTenant refuses a Certificate Arn that no certificate has or that isn't an ARN, a Certificate with a managed certificate request, a PrimaryDomainName that isn't one of the domains and a request without ValidationTokenHost",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "any certificate",
+                  "when": {
+                    "field": "ManagedCertificateRequest",
+                    "set": true
+                  },
+                  "calls": ["CreateDistributionTenant"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "You can't activate the CloudFront managed ACM certificate and update a managed certificate request at the same time."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                        "name": "CreateDistributionTenant refuses a Certificate Arn that no certificate has or that isn't an ARN, a Certificate with a managed certificate request, a PrimaryDomainName that isn't one of the domains and a request without ValidationTokenHost",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ],
           "role": "input",
@@ -366,7 +1205,81 @@
                 "ListDistributionTenants",
                 "ListDistributionTenantsByCustomization"
               ],
-              "notes": []
+              "notes": [
+                {
+                  "behaviour": "A location sent twice is kept twice.",
+                  "status": "verified",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                        "name": "CreateDistributionTenant refuses GeoRestrictions of type whitelist without Locations or of type none with Locations, and Locations that aren't upper-case country codes, with InvalidArgument, and keeps a location sent twice",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "requiredWhen": {
+                "field": "Customizations.GeoRestrictions.RestrictionType",
+                "is": ["whitelist"],
+                "error": {
+                  "code": "InvalidArgument",
+                  "kind": "invalid input",
+                  "message": "Your request contains invalid Restriction parameters."
+                },
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                      "name": "CreateDistributionTenant refuses GeoRestrictions of type whitelist without Locations or of type none with Locations, and Locations that aren't upper-case country codes, with InvalidArgument, and keeps a location sent twice",
+                      "verifiedAt": "2026-12-13"
+                    }
+                  ]
+                }
+              },
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "any list",
+                  "when": {
+                    "field": "Customizations.GeoRestrictions.RestrictionType",
+                    "is": ["none"]
+                  },
+                  "calls": ["CreateDistributionTenant"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "Your request contains invalid Restriction parameters."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                        "name": "CreateDistributionTenant refuses GeoRestrictions of type whitelist without Locations or of type none with Locations, and Locations that aren't upper-case country codes, with InvalidArgument, and keeps a location sent twice",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "a value that isn't an upper-case ISO 3166-1 alpha-2 country code, such as `XX` or `gb`",
+                  "calls": ["CreateDistributionTenant"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "Your request contains one or more invalid location codes."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                        "name": "CreateDistributionTenant refuses GeoRestrictions of type whitelist without Locations or of type none with Locations, and Locations that aren't upper-case country codes, with InvalidArgument, and keeps a location sent twice",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ],
           "role": "input",
@@ -394,7 +1307,38 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateDistributionTenant without Customizations keeps them. With Customizations it replaces the whole object: a request with only GeoRestrictions removes the WebAcl, and an empty Customizations removes them all, after which reads leave the field out.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant replaces the whole of Customizations: GeoRestrictions alone replaces GeoRestrictions, and an empty Customizations removes them",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+              "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "ConnectionGroupId",
@@ -402,7 +1346,35 @@
       "type": "string",
       "references": {
         "resource": "aws/cloudfront/connection-group",
-        "field": "Id"
+        "field": "Id",
+        "whenMissing": {
+          "result": "refused",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                  "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "EntityNotFound",
+            "kind": "not found",
+            "message": "The specified connection group does not exist."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
       },
       "role": "input",
       "setOnCreateBy": ["CreateDistributionTenant"],
@@ -415,7 +1387,113 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateDistributionTenant moves the tenant to another connection group, and back to the default group by its ID. An empty ConnectionGroupId is refused, so the field can't be removed.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant moves the tenant to another connection group and back to the default one, and a ConnectionGroupId of '' is refused with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "assigned": true,
+        "note": "The ID of the account's default connection group, which CloudFront creates with the account's first tenant that names no group.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+              "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a value that isn't a connection group ID, such as `abc` or an empty string",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                  "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                },
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                  "name": "UpdateDistributionTenant moves the tenant to another connection group and back to the default one, and a ConnectionGroupId of '' is refused with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "ConnectionGroupId format is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant moves the tenant to another connection group and back to the default one, and a ConnectionGroupId of '' is refused with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "the ID of a disabled connection group",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                  "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "InvalidAssociation",
+            "kind": "refused",
+            "message": "The specified connection group is disabled."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "cannotClear": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant moves the tenant to another connection group and back to the default one, and a ConnectionGroupId of '' is refused with InvalidArgument",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "ManagedCertificateRequest",
@@ -430,7 +1508,46 @@
           "role": "input",
           "setOnCreateBy": ["CreateDistributionTenant"],
           "updatedBy": ["UpdateDistributionTenant"],
-          "notes": []
+          "notes": [],
+          "requiredBy": [
+            {
+              "call": "CreateDistributionTenant",
+              "error": {
+                "code": "MalformedXML",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value null at 'managedCertificateRequest.validationTokenHost' failed to satisfy constraint: Member must not be null"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                    "name": "CreateDistributionTenant refuses a Certificate Arn that no certificate has or that isn't an ARN, a Certificate with a managed certificate request, a PrimaryDomainName that isn't one of the domains and a request without ValidationTokenHost",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "`cloudfront`, while a domain of the request doesn't point to CloudFront",
+              "calls": ["CreateDistributionTenant"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The provided Domain Name is not valid. Could not verify Domain Name ownership. It may not be pointing to a valid CloudFront resource."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                    "name": "CreateDistributionTenant refuses a request without Domains with MalformedXML, a domain that isn't a domain name or is a wildcard with InvalidArgument, a domain without a managed certificate request or a certificate with InvalidArgument, and a domain that doesn't point to CloudFront with a certificate whose token CloudFront hosts with InvalidArgument",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "PrimaryDomainName",
@@ -439,7 +1556,27 @@
           "role": "input",
           "setOnCreateBy": ["CreateDistributionTenant"],
           "updatedBy": ["UpdateDistributionTenant"],
-          "notes": []
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a domain that isn't one of the tenant's domains",
+              "calls": ["CreateDistributionTenant"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The specified Primary Domain Name is not valid. Either is is not part of the Domain Names of the Distribution Tenant or it is too long."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                    "name": "CreateDistributionTenant refuses a Certificate Arn that no certificate has or that isn't an ARN, a Certificate with a managed certificate request, a PrimaryDomainName that isn't one of the domains and a request without ValidationTokenHost",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "CertificateTransparencyLoggingPreference",
@@ -455,7 +1592,44 @@
       "role": "input",
       "setOnCreateBy": ["CreateDistributionTenant"],
       "updatedBy": ["UpdateDistributionTenant"],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "CreateDistributionTenant, GetDistributionTenant, UpdateDistributionTenant, ListDistributionTenants and GetManagedCertificateDetails leave out the ManagedCertificateRequest, its PrimaryDomainName and its CertificateTransparencyLoggingPreference. GetManagedCertificateDetails gives the requested certificate's ARN, status and ValidationTokenHost.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "no answer of CreateDistributionTenant, GetDistributionTenant, UpdateDistributionTenant or ListDistributionTenants has OnDomainTakeover, or the PrimaryDomainName and CertificateTransparencyLoggingPreference of the ManagedCertificateRequest",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "GetManagedCertificateDetails reads the certificate that CloudFront requested for a tenant's domains, by the tenant's Id, Name or Arn: its ARN, the status pending-validation, the ValidationTokenHost self-hosted and, for each domain, the URL that serves the validation token and the URL to redirect it to, and ACM has the certificate, managed by CloudFront",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "CloudFront requests the certificate in ACM in us-east-1, managed by CloudFront, for the tenant's domains. DeleteDistributionTenant leaves it in ACM, so the caller deletes it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "GetManagedCertificateDetails reads the certificate that CloudFront requested for a tenant's domains, by the tenant's Id, Name or Arn: its ARN, the status pending-validation, the ValidationTokenHost self-hosted and, for each domain, the URL that serves the validation token and the URL to redirect it to, and ACM has the certificate, managed by CloudFront",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Enabled",
@@ -472,7 +1646,33 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled. UpdateDistributionTenant can disable the tenant and DeleteDistributionTenant delete it at once, while its Status is still InProgress.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "true",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+              "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "OnDomainTakeover",
@@ -482,7 +1682,27 @@
       "role": "input",
       "setOnCreateBy": ["CreateDistributionTenant"],
       "updatedBy": ["UpdateDistributionTenant"],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "No answer gives OnDomainTakeover: CreateDistributionTenant, GetDistributionTenant, UpdateDistributionTenant and ListDistributionTenants leave it out.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "no answer of CreateDistributionTenant, GetDistributionTenant, UpdateDistributionTenant or ListDistributionTenants has OnDomainTakeover, or the PrimaryDomainName and CertificateTransparencyLoggingPreference of the ManagedCertificateRequest",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "OnDomainTakeover `allow` moves an active domain from the standard distribution or tenant that has it to this tenant, and `reject` refuses the request.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+        }
+      ]
     },
     {
       "name": "Tags",
@@ -503,11 +1723,39 @@
               "setOnCreateBy": ["CreateDistributionTenant"],
               "returnedBy": [
                 "CreateDistributionTenant",
-                "GetDistributionTenant",
                 "GetDistributionTenantByDomain",
-                "UpdateDistributionTenant"
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "ListTagsForResource"
+                }
               ],
-              "notes": []
+              "notes": [],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "TagResource"
+                }
+              ],
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "a key that begins with `aws:`",
+                  "calls": ["CreateDistributionTenant"],
+                  "error": {
+                    "code": "InvalidTagging",
+                    "kind": "invalid input",
+                    "message": "Tag key cannot start with 'aws:'."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                        "name": "CreateDistributionTenant refuses a tag key that begins with aws: and a tag key sent twice with InvalidTagging",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Value",
@@ -518,38 +1766,109 @@
               "setOnCreateBy": ["CreateDistributionTenant"],
               "returnedBy": [
                 "CreateDistributionTenant",
-                "GetDistributionTenant",
                 "GetDistributionTenantByDomain",
-                "UpdateDistributionTenant"
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "ListTagsForResource"
+                }
               ],
-              "notes": []
+              "notes": [],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "TagResource"
+                }
+              ]
             }
           ],
           "role": "input",
           "setOnCreateBy": ["CreateDistributionTenant"],
           "returnedBy": [
             "CreateDistributionTenant",
-            "GetDistributionTenant",
             "GetDistributionTenantByDomain",
-            "UpdateDistributionTenant"
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "ListTagsForResource"
+            }
           ],
-          "notes": []
+          "notes": [],
+          "updatedBy": [
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "TagResource"
+            },
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "UntagResource"
+            }
+          ],
+          "uniqueBy": [
+            {
+              "fields": ["Key"],
+              "error": {
+                "code": "InvalidTagging",
+                "kind": "invalid input",
+                "message": "Duplicate tag key: '{key}'."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+                    "name": "CreateDistributionTenant refuses a tag key that begins with aws: and a tag key sent twice with InvalidTagging",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "role": "input",
       "setOnCreateBy": ["CreateDistributionTenant"],
       "returnedBy": [
         "CreateDistributionTenant",
-        "GetDistributionTenant",
         "GetDistributionTenantByDomain",
-        "UpdateDistributionTenant"
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "ListTagsForResource"
+        }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "The API model gives each call's DistributionTenant a Tags member, but CreateDistributionTenant's answer has the tags and GetDistributionTenant, UpdateDistributionTenant and ListDistributionTenants leave them out. ListTagsForResource of the tenant's Arn reads them, and TagResource and UntagResource change them.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "CreateDistributionTenant with Tags answers them, and GetDistributionTenant, UpdateDistributionTenant and ListDistributionTenants leave them out, while ListTagsForResource of the tenant's Arn reads them, and TagResource and UntagResource change them",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "GetDistributionTenantByDomain answers the tenant's tags, as the API model says.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+        }
+      ],
+      "updatedBy": [
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "TagResource"
+        },
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "UntagResource"
+        }
+      ]
     },
     {
       "name": "Status",
       "description": "Whether the distribution tenant's latest change is deployed: `InProgress` or `Deployed`.",
-      "type": "string",
+      "type": "enum",
       "role": "output",
       "returnedBy": [
         "CreateDistributionTenant",
@@ -559,7 +1878,22 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateDistributionTenant sets the Status to InProgress.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "values": ["InProgress", "Deployed"]
     },
     {
       "name": "CreatedTime",
@@ -574,7 +1908,19 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [],
+      "immutable": {
+        "note": "The test changes the tenant with UpdateDistributionTenant and reads it with GetDistributionTenant.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "LastModifiedTime",
@@ -589,7 +1935,41 @@
         "ListDistributionTenants",
         "ListDistributionTenantsByCustomization"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "CreateDistributionTenant answers a LastModifiedTime equal to the CreatedTime. UpdateDistributionTenant, AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL make it later.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "AssociateDistributionTenantWebACL sets the tenant's Customizations.WebAcl to the action override and the web ACL, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id, the web ACL and the new ETag, replaces a web ACL that the tenant has, and ListDistributionTenantsByCustomization lists the tenant under its current web ACL only",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl that CreateDistributionTenant set, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "changedBy": [
+        "UpdateDistributionTenant",
+        "AssociateDistributionTenantWebACL",
+        "DisassociateDistributionTenantWebACL"
+      ]
     },
     {
       "name": "ETag",
@@ -606,7 +1986,151 @@
         "AssociateDistributionTenantWebACL",
         "DisassociateDistributionTenantWebACL"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "An IfMatch that isn't the ETag of any version of the tenant is refused with InvalidIfMatchVersion. An ETag of an earlier version is refused with PreconditionFailed. Neither changes the tenant.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "ListDistributionTenants and ListDistributionTenantsByCustomization give each tenant's ETag, and AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL answer the new one.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "GetDistributionTenant reads the tenant at once by its Id, Name and Arn as CreateDistributionTenant answered it, ListDistributionTenants lists it with its ETag, also with an AssociationFilter of its distribution or its connection group, and GetDistributionTenantByDomain doesn't find it by its inactive domain",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "AssociateDistributionTenantWebACL sets the tenant's Customizations.WebAcl to the action override and the web ACL, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id, the web ACL and the new ETag, replaces a web ACL that the tenant has, and ListDistributionTenantsByCustomization lists the tenant under its current web ACL only",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl that CreateDistributionTenant set, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "changedBy": [
+        "UpdateDistributionTenant",
+        "AssociateDistributionTenantWebACL",
+        "DisassociateDistributionTenantWebACL"
+      ],
+      "requiredBy": [
+        {
+          "call": "UpdateDistributionTenant",
+          "error": {
+            "code": "MalformedXML",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "call": "DeleteDistributionTenant",
+          "error": {
+            "code": "MalformedXML",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+                "name": "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "call": "AssociateDistributionTenantWebACL",
+          "error": {
+            "code": "InvalidIfMatchVersion",
+            "kind": "invalid input",
+            "message": "The If-Match version is missing or not valid for the resource."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "call": "DisassociateDistributionTenantWebACL",
+          "error": {
+            "code": "InvalidIfMatchVersion",
+            "kind": "invalid input",
+            "message": "The If-Match version is missing or not valid for the resource."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "precondition": {
+        "calls": [
+          "UpdateDistributionTenant",
+          "DeleteDistributionTenant",
+          "AssociateDistributionTenantWebACL",
+          "DisassociateDistributionTenantWebACL"
+        ],
+        "error": {
+          "code": "PreconditionFailed",
+          "kind": "refused",
+          "message": "Your request is missing requirements for this operation. Update your request and try again."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+              "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+              "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     }
   ],
   "calls": [
@@ -715,7 +2239,14 @@
       ],
       "permission": "cloudfront:CreateDistributionTenant",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -724,7 +2255,7 @@
         {
           "path": "Identifier",
           "field": "Id",
-          "text": "The tenant's ID. The call also takes its name or ARN."
+          "text": "The tenant's Id, Name or Arn."
         }
       ],
       "returns": [
@@ -747,10 +2278,6 @@
         {
           "path": "DistributionTenant.Domains",
           "field": "Domains"
-        },
-        {
-          "path": "DistributionTenant.Tags",
-          "field": "Tags"
         },
         {
           "path": "DistributionTenant.Customizations",
@@ -788,7 +2315,30 @@
       ],
       "permission": "cloudfront:GetDistributionTenant",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -862,8 +2412,62 @@
       ],
       "permission": "cloudfront:GetDistributionTenantByDomain",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+              "name": "GetDistributionTenant reads the tenant at once by its Id, Name and Arn as CreateDistributionTenant answered it, ListDistributionTenants lists it with its ETag, also with an AssociationFilter of its distribution or its connection group, and GetDistributionTenantByDomain doesn't find it by its inactive domain",
+              "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+              "name": "several tenants can have the same inactive domain, with OnDomainTakeover allow or without it, and each keeps it, while GetDistributionTenantByDomain finds none of them",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "GetDistributionTenantByDomain doesn't find a tenant by an inactive domain: it answers EntityNotFound.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "GetDistributionTenant reads the tenant at once by its Id, Name and Arn as CreateDistributionTenant answered it, ListDistributionTenants lists it with its ETag, also with an AssociationFilter of its distribution or its connection group, and GetDistributionTenantByDomain doesn't find it by its inactive domain",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "several tenants can have the same inactive domain, with OnDomainTakeover allow or without it, and each keeps it, while GetDistributionTenantByDomain finds none of them",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "GetDistributionTenantByDomain finds a tenant by an active domain.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+        }
+      ]
     },
     {
       "name": "UpdateDistributionTenant",
@@ -931,10 +2535,6 @@
           "field": "Domains"
         },
         {
-          "path": "DistributionTenant.Tags",
-          "field": "Tags"
-        },
-        {
           "path": "DistributionTenant.Customizations",
           "field": "Customizations"
         },
@@ -970,8 +2570,37 @@
       ],
       "permission": "cloudfront:UpdateDistributionTenant",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+            "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "onOmittedFields": "kept"
     },
     {
       "name": "DeleteDistributionTenant",
@@ -988,7 +2617,30 @@
       "returns": [],
       "permission": "cloudfront:DeleteDistributionTenant",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -1078,9 +2730,36 @@
       ],
       "permission": "cloudfront:ListDistributionTenants",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/list.test.ts",
+            "name": "ListDistributionTenants with MaxItems 1 answers one tenant and a NextMarker, and the pages that the markers give list each tenant of the distribution once, the last without NextMarker",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       },
-      "pageParameter": "Marker"
+      "pageParameter": "Marker",
+      "notes": [
+        {
+          "behaviour": "ListDistributionTenants refuses an AssociationFilter with both a DistributionId and a ConnectionGroupId with InvalidArgument `Exactly one association filter must be set.` and a Marker that it didn't give with EntityNotFound. It answers no tenants to a filter of a distribution or group that doesn't exist, or of a value that isn't an ID.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/list.test.ts",
+                "name": "ListDistributionTenants refuses an AssociationFilter with both a DistributionId and a ConnectionGroupId with InvalidArgument and a Marker that it didn't give with EntityNotFound, and answers no tenants to a filter of a distribution or a group that doesn't exist or of a value that isn't an ID",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListDistributionTenantsByCustomization",
@@ -1164,9 +2843,46 @@
       ],
       "permission": "cloudfront:ListDistributionTenantsByCustomization",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "AssociateDistributionTenantWebACL sets the tenant's Customizations.WebAcl to the action override and the web ACL, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id, the web ACL and the new ETag, replaces a web ACL that the tenant has, and ListDistributionTenantsByCustomization lists the tenant under its current web ACL only",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "ListDistributionTenantsByCustomization with MaxItems 1 answers one tenant and a NextMarker, and the pages that the markers give list each tenant of the web ACL once, the last without NextMarker, with the fields that ListDistributionTenants gives",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       },
-      "pageParameter": "Marker"
+      "pageParameter": "Marker",
+      "notes": [
+        {
+          "behaviour": "ListDistributionTenantsByCustomization refuses a request with neither or both of WebACLArn and CertificateArn with InvalidArgument `Exactly one customization filter must be set.` and a Marker that it didn't give with EntityNotFound. It answers no tenants to an ARN that no tenant uses or that isn't an ARN, and the same entries as ListDistributionTenants.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "ListDistributionTenantsByCustomization refuses a request with neither or both of WebACLArn and CertificateArn with InvalidArgument, answers no tenants for a web ACL or certificate that no tenant uses or that isn't an ARN, and refuses a Marker that it didn't give with EntityNotFound",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+                "name": "ListDistributionTenantsByCustomization with MaxItems 1 answers one tenant and a NextMarker, and the pages that the markers give list each tenant of the web ACL once, the last without NextMarker, with the fields that ListDistributionTenants gives",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "AssociateDistributionTenantWebACL",
@@ -1201,7 +2917,35 @@
       ],
       "permission": "cloudfront:AssociateDistributionTenantWebACL",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "AssociateDistributionTenantWebACL sets the tenant's Customizations.WebAcl to the action override and the web ACL, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id, the web ACL and the new ETag, replaces a web ACL that the tenant has, and ListDistributionTenantsByCustomization lists the tenant under its current web ACL only",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -1229,7 +2973,35 @@
       ],
       "permission": "cloudfront:DisassociateDistributionTenantWebACL",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl that CreateDistributionTenant set, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -1238,7 +3010,7 @@
         {
           "path": "Identifier",
           "field": "Id",
-          "text": "The tenant's ID. The call also takes its name or ARN."
+          "text": "The tenant's Id, Name or Arn."
         }
       ],
       "returns": [
@@ -1290,8 +3062,70 @@
       ],
       "permission": "cloudfront:GetManagedCertificateDetails",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+            "name": "GetManagedCertificateDetails reads the certificate that CloudFront requested for a tenant's domains, by the tenant's Id, Name or Arn: its ARN, the status pending-validation, the ValidationTokenHost self-hosted and, for each domain, the URL that serves the validation token and the URL to redirect it to, and ACM has the certificate, managed by CloudFront",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "GetManagedCertificateDetails of a tenant without a managed certificate, such as one without domains, is refused with EntityNotFound `The specified CloudFront managed ACM certificate doesn't exist. Specify another certificate and try again.`",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "GetManagedCertificateDetails of a tenant without domains is refused with EntityNotFound",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "For a self-hosted token, each domain's RedirectFrom is `{Domain}/.well-known/pki-validation/{token}.txt` and its RedirectTo is `validation.us-east-1.acm-validations.aws/{account}/.well-known/pki-validation/{token}.txt`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "GetManagedCertificateDetails reads the certificate that CloudFront requested for a tenant's domains, by the tenant's Id, Name or Arn: its ARN, the status pending-validation, the ValidationTokenHost self-hosted and, for each domain, the URL that serves the validation token and the URL to redirect it to, and ACM has the certificate, managed by CloudFront",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "CertificateStatus changes from pending-validation to issued once ACM validates the certificate.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+        }
+      ]
     },
     {
       "name": "VerifyDnsConfiguration",
@@ -1299,12 +3133,13 @@
         {
           "path": "Identifier",
           "field": "Id",
-          "text": "The tenant's ID. The call also takes its name or ARN."
+          "text": "The tenant's Id, Name or Arn."
         },
         {
           "path": "Domain",
           "type": "string",
-          "text": "The domain of the tenant to check. The call checks each of the tenant's domains when it is left out."
+          "text": "The domain of the tenant to check.",
+          "required": true
         }
       ],
       "returns": [
@@ -1336,8 +3171,71 @@
       ],
       "permission": "cloudfront:VerifyDnsConfiguration",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+            "name": "VerifyDnsConfiguration of a domain of the tenant, by the tenant's Id, Name or Arn, answers the domain with the status unknown-configuration when no DNS record points it to CloudFront, refuses a request without Domain or with a domain that the tenant doesn't have with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified distribution tenant doesn't exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "VerifyDnsConfiguration refuses a request without Domain with InvalidArgument `Invalid parameter received.`, though the API model makes Domain optional. It refuses a domain that the tenant doesn't have with InvalidArgument.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "VerifyDnsConfiguration of a domain of the tenant, by the tenant's Id, Name or Arn, answers the domain with the status unknown-configuration when no DNS record points it to CloudFront, refuses a request without Domain or with a domain that the tenant doesn't have with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
+                "verifiedAt": "2026-12-13"
+              }
+            ],
+            "contradicts": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_VerifyDnsConfiguration.html"
+          }
+        },
+        {
+          "behaviour": "A domain that no DNS record points to CloudFront has the Status `unknown-configuration`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "VerifyDnsConfiguration of a domain of the tenant, by the tenant's Id, Name or Arn, answers the domain with the status unknown-configuration when no DNS record points it to CloudFront, refuses a request without Domain or with a domain that the tenant doesn't have with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A domain whose DNS record points to the routing endpoint of the tenant's connection group has the Status `valid-configuration`.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+        }
+      ]
     },
     {
       "name": "ListDomainConflicts",
@@ -1411,9 +3309,42 @@
       ],
       "permission": "cloudfront:ListDomainConflicts",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+            "name": "ListDomainConflicts refuses a tenant whose certificate isn't issued, a multi-tenant distribution, both or neither of a tenant and a distribution with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       },
-      "pageParameter": "Marker"
+      "pageParameter": "Marker",
+      "notes": [
+        {
+          "behaviour": "ListDomainConflicts refuses a tenant whose managed certificate isn't issued with InvalidArgument `There must be at least one certificate in the distribution tenant or distribution, or there must be a managed certificate request`, a multi-tenant distribution's ID with InvalidArgument, a DomainControlValidationResource with both or neither of DistributionId and DistributionTenantId with InvalidArgument, and a tenant that doesn't exist with EntityNotFound.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "ListDomainConflicts refuses a tenant whose certificate isn't issued, a multi-tenant distribution, both or neither of a tenant and a distribution with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "ListDomainConflicts lists the resources that have a domain that a tenant's issued certificate covers.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+        }
+      ]
     },
     {
       "name": "UpdateDomainAssociation",
@@ -1465,8 +3396,41 @@
       ],
       "permission": "cloudfront:UpdateDomainAssociation",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+            "name": "UpdateDomainAssociation of an inactive domain is refused with EntityNotFound, before it checks IfMatch",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "UpdateDomainAssociation refuses an inactive domain with EntityNotFound `The provided Domain Name is not associated with any Resource.`, before it checks IfMatch, and doesn't change the target.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "UpdateDomainAssociation of an inactive domain is refused with EntityNotFound, before it checks IfMatch",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "UpdateDomainAssociation moves an active domain to the target tenant or standard distribution.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+        }
+      ]
     }
   ],
   "operations": [
@@ -1477,7 +3441,55 @@
           "oneOfCalls": ["CreateDistributionTenant"]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A new tenant's Status is InProgress, and changes to Deployed without any other change to the tenant. The tenant can be updated and deleted before then.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "a new tenant's Status changes from InProgress to Deployed, and nothing else of it changes",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "onCreateIfExists": {
+        "differentInput": "refused",
+        "error": {
+          "code": "EntityAlreadyExists",
+          "kind": "already exists",
+          "message": "A distribution tenant with the same name already exists in this AWS account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+              "name": "CreateDistributionTenant refuses the Name of another tenant of the account with EntityAlreadyExists, and takes one that differs only in case",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+              "name": "GetDistributionTenant reads the tenant at once by its Id, Name and Arn as CreateDistributionTenant answered it, ListDistributionTenants lists it with its ETag, also with an AssociationFilter of its distribution or its connection group, and GetDistributionTenantByDomain doesn't find it by its inactive domain",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "read",
@@ -1498,7 +3510,19 @@
           "oneOfCalls": ["UpdateDistributionTenant"]
         }
       ],
-      "notes": []
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+              "name": "UpdateDistributionTenant with only Enabled keeps Domains, Parameters, Customizations and ConnectionGroupId, answers the tenant as GetDistributionTenant then reads it, and keeps Id, Name, Arn, DistributionId and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "delete",
@@ -1508,10 +3532,53 @@
           "when": "the distribution tenant is enabled"
         },
         {
-          "oneOfCalls": ["DeleteDistributionTenant"]
+          "oneOfCalls": ["DeleteDistributionTenant"],
+          "dependsOn": {
+            "calls": ["UpdateDistributionTenant"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                  "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          }
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "DeleteDistributionTenant leaves the tenant's managed certificate in ACM, pending validation and managed by CloudFront, and so do the earlier certificates that CloudFront requested when the tenant's domains changed. The caller deletes them with ACM's DeleteCertificate.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+                "name": "UpdateDistributionTenant that adds a domain, without a ManagedCertificateRequest, makes CloudFront request a new certificate for all the tenant's domains, and the previous certificate stays in ACM",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "list",
@@ -1549,23 +3616,26 @@
       "code": "AccessDenied",
       "kind": "permission",
       "status": 403,
-      "calls": [
-        "CreateDistributionTenant",
-        "GetDistributionTenant",
-        "GetDistributionTenantByDomain",
-        "UpdateDistributionTenant",
-        "DeleteDistributionTenant",
-        "ListDistributionTenants",
-        "ListDistributionTenantsByCustomization",
-        "AssociateDistributionTenantWebACL",
-        "DisassociateDistributionTenantWebACL",
-        "GetManagedCertificateDetails",
-        "VerifyDnsConfiguration",
-        "ListDomainConflicts",
-        "UpdateDomainAssociation"
-      ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "everyCall": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+              "name": "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -1583,8 +3653,16 @@
       "status": 409,
       "calls": ["CreateDistributionTenant", "UpdateDistributionTenant"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant refuses the Name of another tenant of the account with EntityAlreadyExists, and takes one that differs only in case",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "A distribution tenant with the same name already exists in this AWS account."
     },
     {
       "code": "EntityLimitExceeded",
@@ -1620,7 +3698,29 @@
         "UpdateDomainAssociation"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+            "name": "GetManagedCertificateDetails of a tenant without domains is refused with EntityNotFound",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -1639,7 +3739,29 @@
         "UpdateDomainAssociation"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant accepts a Name of 3 and of 128 characters of letters, digits, - and ., and refuses one of 2 or 129 characters, one with _, a space or another character, one that begins with - or ends with ., one that begins with dt_, an empty one and a missing one with InvalidArgument 'Name format is invalid'",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant refuses a request without Domains with MalformedXML, a domain that isn't a domain name or is a wildcard with InvalidArgument, a domain without a managed certificate request or a certificate with InvalidArgument, and a domain that doesn't point to CloudFront with a certificate whose token CloudFront hosts with InvalidArgument",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
+            "name": "VerifyDnsConfiguration of a domain of the tenant, by the tenant's Id, Name or Arn, answers the domain with the status unknown-configuration when no DNS record points it to CloudFront, refuses a request without Domain or with a domain that the tenant doesn't have with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -1652,8 +3774,22 @@
         "UpdateDomainAssociation"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a ConnectionGroupId that no group has with EntityNotFound and a disabled group with InvalidAssociation, and CreateDistributionTenant one that isn't a group ID with InvalidArgument",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "The specified {resource} is disabled.",
+      "reason": "The connection group or multi-tenant distribution is disabled."
     },
     {
       "code": "InvalidTagging",
@@ -1661,7 +3797,14 @@
       "status": 400,
       "calls": ["CreateDistributionTenant"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant refuses a tag key that begins with aws: and a tag key sent twice with InvalidTagging",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -1676,8 +3819,21 @@
         "UpdateDomainAssociation"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+            "name": "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "The If-Match version is missing or not valid for the resource."
     },
     {
       "code": "PreconditionFailed",
@@ -1691,8 +3847,21 @@
         "UpdateDomainAssociation"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+            "name": "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "AssociateDistributionTenantWebACL and DisassociateDistributionTenantWebACL refuse a request without IfMatch or with one that no version has with InvalidIfMatchVersion and one with an earlier ETag with PreconditionFailed, and AssociateDistributionTenantWebACL refuses a web ACL that doesn't exist, isn't an ARN, is empty or is regional with InvalidArgument, and the tenant is unchanged",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "Your request is missing requirements for this operation. Update your request and try again."
     },
     {
       "code": "ResourceNotDisabled",
@@ -1700,8 +3869,17 @@
       "status": 409,
       "calls": ["DeleteDistributionTenant"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "DeleteDistributionTenant refuses an enabled tenant with ResourceNotDisabled, deletes it once UpdateDistributionTenant disables it, while its Status is still InProgress, and the tenant is gone from GetDistributionTenant and ListDistributionTenants at once, while the certificate that CloudFront requested for it stays in ACM",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "You must disable the distribution tenant before you can delete it.",
+      "reason": "The tenant is enabled."
     },
     {
       "code": "IllegalUpdate",
@@ -1716,8 +3894,31 @@
       "code": "MalformedXML",
       "kind": "invalid input",
       "status": 400,
-      "calls": ["UpdateDistributionTenant", "DeleteDistributionTenant"],
-      "missingFromApiModel": true
+      "calls": [
+        "CreateDistributionTenant",
+        "UpdateDistributionTenant",
+        "DeleteDistributionTenant"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/update.test.ts",
+            "name": "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/validation.test.ts",
+            "name": "CreateDistributionTenant refuses a request without Domains with MalformedXML, a domain that isn't a domain name or is a wildcard with InvalidArgument, a domain without a managed certificate request or a certificate with InvalidArgument, and a domain that doesn't point to CloudFront with a certificate whose token CloudFront hosts with InvalidArgument",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
+            "name": "CreateDistributionTenant and UpdateDistributionTenant refuse a WebAcl with the action override without an Arn, with the action disable and an Arn, or with an Arn of no web ACL with InvalidArgument, and one without an Action with MalformedXML",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      }
     },
     {
       "code": "Throttling",

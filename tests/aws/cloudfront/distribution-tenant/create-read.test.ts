@@ -126,7 +126,7 @@ test(
 );
 
 test(
-  "CreateDistributionTenant with Tags answers them, and GetDistributionTenant, UpdateDistributionTenant and ListDistributionTenants leave them out, while ListTagsForResource of the tenant's Arn reads them",
+  "CreateDistributionTenant with Tags answers them, and GetDistributionTenant, UpdateDistributionTenant and ListDistributionTenants leave them out, while ListTagsForResource of the tenant's Arn reads them, and TagResource and UntagResource change them",
   { tags: ["cost"] },
   async () => {
     const Tags = { Items: [{ Key: "bp", Value: "one" }] };
@@ -153,6 +153,19 @@ test(
       cloudfront.listTagsForResource({ Resource: Arn }),
     );
     expect(listed.Tags).toEqual(Tags);
+    await retrying(() =>
+      cloudfront.tagResource({
+        Resource: Arn,
+        Tags: { Items: [{ Key: "added", Value: "two" }] },
+      }),
+    );
+    await retrying(() =>
+      cloudfront.untagResource({ Resource: Arn, TagKeys: { Items: ["bp"] } }),
+    );
+    const changed = await retrying(() =>
+      cloudfront.listTagsForResource({ Resource: Arn }),
+    );
+    expect(changed.Tags).toEqual({ Items: [{ Key: "added", Value: "two" }] });
   },
 );
 

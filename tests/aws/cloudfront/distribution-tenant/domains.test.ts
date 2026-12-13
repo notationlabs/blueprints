@@ -55,7 +55,9 @@ test(
       answers.push(
         withoutMetadata(
           await retrying(() =>
-            cloudfront.getManagedCertificateDetails({ Identifier: Identifier! }),
+            cloudfront.getManagedCertificateDetails({
+              Identifier: Identifier!,
+            }),
           ),
         ),
       );
@@ -75,7 +77,11 @@ test(
       domains,
     );
     const account = Arn!.split(":")[4];
-    for (const { Domain, RedirectFrom, RedirectTo } of details.ValidationTokenDetails!) {
+    for (const {
+      Domain,
+      RedirectFrom,
+      RedirectTo,
+    } of details.ValidationTokenDetails!) {
       const token = RedirectFrom!.match(
         /^(.+)\/\.well-known\/pki-validation\/([0-9a-f]+\.txt)$/,
       );
@@ -280,7 +286,9 @@ test(
       ],
       [
         { DistributionId },
-        invalid("The specified distribution is an invalid type for the request."),
+        invalid(
+          "The specified distribution is an invalid type for the request.",
+        ),
       ],
       [
         { DistributionId, DistributionTenantId: Id },

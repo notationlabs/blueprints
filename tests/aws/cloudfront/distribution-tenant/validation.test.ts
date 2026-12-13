@@ -2,7 +2,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { beforeAll, expect, test } from "vitest";
 import {
   AwsAlreadyExistsError,
-  AwsError,
   AwsInvalidInputError,
   AwsNotFoundError,
   AwsPreconditionError,
@@ -133,7 +132,7 @@ test(
 );
 
 test(
-  "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, and that of a standard distribution or of a disabled multi-tenant one with InvalidArgument",
+  "CreateDistributionTenant and UpdateDistributionTenant refuse a DistributionId that no distribution has, an empty or a missing one with EntityNotFound, that of a standard distribution with InvalidArgument, and CreateDistributionTenant that of a disabled multi-tenant distribution with InvalidAssociation",
   { tags: ["cost"] },
   async () => {
     const notFound = {
@@ -159,9 +158,16 @@ test(
       AwsInvalidInputError,
       invalidType,
     );
-    const disabledError = await refusal({ DistributionId: disabled });
-    console.log("disabled", disabledError.code, disabledError.message);
-    expect(disabledError).toBeInstanceOf(AwsError);
+    expectError(
+      await refusal({ DistributionId: disabled }),
+      AwsPreconditionError,
+      {
+        kind: "refused",
+        code: "InvalidAssociation",
+        status: 409,
+        message: "The specified multi-tenant distribution is disabled.",
+      },
+    );
     const created = await tenant("dist", { DistributionId, Enabled: false });
     const { Id } = created.DistributionTenant!;
     const IfMatch = created.ETag;
@@ -366,7 +372,7 @@ test(
 );
 
 test(
-  "CreateDistributionTenant refuses GeoRestrictions of type whitelist without Locations or of type none with Locations, and Locations that aren't upper-case country codes, with InvalidArgument, and keeps a location sent twice",
+  "CreateDistributionTenant refuses GeoRestrictions without RestrictionType with MalformedXML, of type whitelist without Locations or of type none with Locations, and Locations that aren't upper-case country codes, with InvalidArgument, and keeps a location sent twice",
   { tags: ["cost"] },
   async () => {
     for (const GeoRestrictions of [
@@ -379,6 +385,13 @@ test(
         invalid("Your request contains invalid Restriction parameters."),
       );
     }
+    expectError(
+      await refusal({
+        Customizations: { GeoRestrictions: { Locations: ["GB"] } as never },
+      }),
+      AwsInvalidInputError,
+      malformed("customizations.geoRestrictions.restrictionType"),
+    );
     for (const Locations of [["XX"], ["gb", "FR"]]) {
       expectError(
         await refusal({

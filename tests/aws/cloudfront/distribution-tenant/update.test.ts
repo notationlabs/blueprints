@@ -288,7 +288,7 @@ test(
 );
 
 test(
-  "UpdateDistributionTenant and DeleteDistributionTenant refuse a request with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
+  "UpdateDistributionTenant and DeleteDistributionTenant refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the tenant is unchanged",
   { tags: ["cost"] },
   async () => {
     const created = await tenant("if-match", {
@@ -304,6 +304,29 @@ test(
       }),
     );
     const before = await read(Id);
+    for (const error of [
+      await failure(
+        cloudfront.updateDistributionTenant({
+          Id,
+          IfMatch: undefined as never,
+          Enabled: true,
+        }),
+      ),
+      await failure(
+        cloudfront.deleteDistributionTenant({
+          Id,
+          IfMatch: undefined as never,
+        }),
+      ),
+    ]) {
+      expectError(error, AwsInvalidInputError, {
+        kind: "invalid input",
+        code: "MalformedXML",
+        status: 400,
+        message:
+          "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null",
+      });
+    }
     for (const error of [
       await failure(
         cloudfront.updateDistributionTenant({

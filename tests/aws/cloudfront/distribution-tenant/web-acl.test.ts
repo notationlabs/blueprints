@@ -100,7 +100,7 @@ const notValid = {
 };
 
 test(
-  "AssociateDistributionTenantWebACL sets the tenant's Customizations.WebAcl to the action override and the web ACL, keeps its GeoRestrictions, answers the tenant's Id, the web ACL and the new ETag, replaces a web ACL that the tenant has, and ListDistributionTenantsByCustomization lists the tenant under its current web ACL only",
+  "AssociateDistributionTenantWebACL sets the tenant's Customizations.WebAcl to the action override and the web ACL, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id, the web ACL and the new ETag, replaces a web ACL that the tenant has, and ListDistributionTenantsByCustomization lists the tenant under its current web ACL only",
   { tags: ["cost"] },
   async () => {
     const GeoRestrictions = {
@@ -126,6 +126,9 @@ test(
     expect(associated.WebACLArn).toBe(first);
     const afterFirst = await read(Id);
     expect(afterFirst.ETag).toBe(associated.ETag);
+    expect(
+      afterFirst.DistributionTenant!.LastModifiedTime!.getTime(),
+    ).toBeGreaterThan(created.DistributionTenant!.LastModifiedTime!.getTime());
     expect(afterFirst.DistributionTenant!.Customizations).toEqual({
       GeoRestrictions,
       WebAcl: { Action: "override", Arn: first },
@@ -148,7 +151,7 @@ test(
 );
 
 test(
-  "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl, set by AssociateDistributionTenantWebACL or by UpdateDistributionTenant, keeps its GeoRestrictions, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
+  "DisassociateDistributionTenantWebACL removes the tenant's Customizations.WebAcl that CreateDistributionTenant set, keeps its GeoRestrictions, makes its LastModifiedTime later, answers the tenant's Id and the new ETag, and succeeds on a tenant without a web ACL",
   { tags: ["cost"] },
   async () => {
     const GeoRestrictions = {
@@ -174,8 +177,12 @@ test(
     );
     expect(Object.keys(removed).sort()).toEqual(["ETag", "Id"]);
     expect(removed.Id).toBe(Id);
+    const beforeRemove = created.DistributionTenant!.LastModifiedTime!;
     const afterRemove = await read(Id);
     expect(afterRemove.ETag).toBe(removed.ETag);
+    expect(
+      afterRemove.DistributionTenant!.LastModifiedTime!.getTime(),
+    ).toBeGreaterThan(beforeRemove.getTime());
     expect(afterRemove.DistributionTenant!.Customizations).toEqual({
       GeoRestrictions,
     });
@@ -372,9 +379,14 @@ test(
   async () => {
     const certificate =
       "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000";
-    for (const filter of [{}, { WebACLArn: first, CertificateArn: certificate }]) {
+    for (const filter of [
+      {},
+      { WebACLArn: first, CertificateArn: certificate },
+    ]) {
       expectError(
-        await failure(cloudfront.listDistributionTenantsByCustomization(filter)),
+        await failure(
+          cloudfront.listDistributionTenantsByCustomization(filter),
+        ),
         AwsInvalidInputError,
         {
           kind: "invalid input",
@@ -445,7 +457,9 @@ test(
     expect(new Set(seen).size).toBe(seen.length);
     const byCustomization = (
       await retrying(() =>
-        cloudfront.listDistributionTenantsByCustomization({ WebACLArn: second }),
+        cloudfront.listDistributionTenantsByCustomization({
+          WebACLArn: second,
+        }),
       )
     ).DistributionTenantList!.find((item) => item.Id === ids[0]);
     const byDistribution = (
