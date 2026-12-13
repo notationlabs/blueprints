@@ -126,7 +126,7 @@ test("CreateAnycastIpList with IpAddressType ipv6 and no IpamCidrConfigs is Inva
   }
 });
 
-test("CreateAnycastIpList with an IpamCidrConfigs entry whose CIDR the IPAM pool doesn't have is InvalidArgument 400 'The parameter IpamCidrConfigs Invalid CIDR(s): {cidr}.'", async () => {
+test("CreateAnycastIpList with an IpamCidrConfigs entry whose IpamPoolArn names another account's pool is InvalidArgument 400 'The parameter IpamCidrConfigs Invalid CIDR(s): {cidr}.'", async () => {
   const error = await failure(() =>
     cloudfront.createAnycastIpList({
       Name: fresh("aip-cidr"),

@@ -17,6 +17,7 @@ export const values = {
     "failed-withdraw",
     "withdrawing",
   ],
+  Status: ["Deploying", "Deployed", "Failed"],
 } as const;
 
 /** The values of `IpAddressType`. */
@@ -25,6 +26,9 @@ export type AnycastIpListIpAddressType = (typeof values.IpAddressType)[number];
 /** The values of `IpamCidrConfigs[].Status`. */
 export type AnycastIpListIpamCidrConfigsStatus =
   (typeof values)["IpamCidrConfigs[].Status"][number];
+
+/** The values of `Status`. */
+export type AnycastIpListStatus = (typeof values.Status)[number];
 
 /** The CloudFront Anycast static IP list, with the fields of all of its calls. */
 export type AnycastIpList = {
@@ -40,7 +44,7 @@ export type AnycastIpList = {
     Status?: AnycastIpListIpamCidrConfigsStatus;
   }>;
   Tags?: { Items?: Array<{ Key?: string; Value?: string }> };
-  Status?: string;
+  Status?: AnycastIpListStatus;
   AnycastIps?: Array<string>;
   LastModifiedTime?: Date;
   ETag?: string;
