@@ -98,13 +98,22 @@ export function policies() {
   return create;
 }
 
-/** Deletes a policy by its Id. Ignores one that doesn't exist. */
+/**
+ * Deletes a policy by its Id, retrying when CloudFront throttles. Ignores one
+ * that doesn't exist.
+ */
 export async function destroy(Id: string) {
-  try {
-    const { ETag } = await sdk.getCachePolicy({ Id });
-    await sdk.deleteCachePolicy({ Id, IfMatch: ETag });
-  } catch (error) {
-    if ((error as { name?: string }).name !== "NoSuchCachePolicy") throw error;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { ETag } = await sdk.getCachePolicy({ Id });
+      await sdk.deleteCachePolicy({ Id, IfMatch: ETag });
+      return;
+    } catch (error) {
+      const code = (error as { name?: string }).name;
+      if (code === "NoSuchCachePolicy") return;
+      if (code !== "Throttling" || attempt === 5) throw error;
+      await sleep(2_000 * attempt);
+    }
   }
 }
 
