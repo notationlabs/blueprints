@@ -9,7 +9,7 @@ import type { Check } from "./subject.ts";
 // the fields inside it.
 export const requiredCallsSend: Check = ({ blueprint, fields }) =>
   fields.flatMap(({ path, field }) =>
-    asArray(field.required).flatMap((entry, i) => {
+    asArray(field.requiredBy).flatMap((entry, i) => {
       const call = blueprint.calls.find((c) => c.name === entry.call);
       if (!call) return [];
       const sent = call.sends.some(
@@ -18,7 +18,7 @@ export const requiredCallsSend: Check = ({ blueprint, fields }) =>
       );
       if (sent) return [];
       return [
-        `field ${path}.required[${i}].call names ${entry.call}, and its sends don't map the field`,
+        `field ${path}.requiredBy[${i}].call names ${entry.call}, and its sends don't map the field`,
       ];
     }),
   );
@@ -36,16 +36,16 @@ export const uniqueByFieldsExist: Check = ({ fields, fieldPaths }) =>
     ),
   );
 
-// A read call's returns map the field, a field that contains it, or a field
-// inside it. The returns of a call of another blueprint map that blueprint's
-// fields, so they map a field of the same path.
-export const readCallsMap: Check = ({ blueprint, fields }, all) =>
+// The returns of a call in `returnedBy` map the field, a field that contains
+// it, or a field inside it. The returns of a call of another blueprint map that
+// blueprint's fields, so they map a field of the same path.
+export const returningCallsMap: Check = ({ blueprint, fields }, all) =>
   fields.flatMap(({ path, field }) =>
-    callsAt(blueprint.id, field.readCall).flatMap((ref) => {
+    callsAt(blueprint.id, field.returnedBy).flatMap((ref) => {
       const owner =
-        ref.blueprint === blueprint.id
+        ref.blueprintId === blueprint.id
           ? blueprint
-          : all.find((s) => s.blueprint.id === ref.blueprint)?.blueprint;
+          : all.find((s) => s.blueprint.id === ref.blueprintId)?.blueprint;
       const call = owner?.calls.find((c) => c.name === ref.call);
       if (!call) return [];
       const mapped = call.returns.some(
@@ -54,33 +54,33 @@ export const readCallsMap: Check = ({ blueprint, fields }, all) =>
       );
       if (mapped) return [];
       const name =
-        ref.blueprint === blueprint.id
+        ref.blueprintId === blueprint.id
           ? ref.call
-          : `${ref.call} of ${ref.blueprint}`;
+          : `${ref.call} of ${ref.blueprintId}`;
       return [
-        `field ${path}.readCall names ${name}, and its returns don't map the field`,
+        `field ${path}.returnedBy names ${name}, and its returns don't map the field`,
       ];
     }),
   );
 
-// The client generator requires a field on each call that its `required`
+// The client generator requires a field on each call that its `requiredBy`
 // names and ignores its conditions, so a nested field with both is required in
 // every entry of its container. A nested field that the provider requires only
 // under a condition says so with `requiredWhen` alone. A top-level field can
-// have both, because its `required` can name a call that sets only that field,
-// such as PutRetentionPolicy for a log group's retentionInDays, while its
-// condition limits the values that the other calls accept.
+// have both, because its `requiredBy` can name a call that sets only that
+// field, such as PutRetentionPolicy for a log group's retentionInDays, while
+// its condition limits the values that the other calls accept.
 export const conditionalFieldsAreNotRequired: Check = ({ fields }) =>
   fields
     .filter(({ path }) => path.includes("."))
     .flatMap(({ path, field }) => {
-      if (asArray(field.required).length === 0) return [];
+      if (asArray(field.requiredBy).length === 0) return [];
       const conditions = (["requiredWhen", "acceptedWhen"] as const).filter(
         (key) => field[key] !== undefined,
       );
       if (conditions.length === 0) return [];
       return [
-        `nested field ${path} has required and ${conditions.join(" and ")}, so the client requires it on each call that required names. Give a nested field that the provider requires only under a condition requiredWhen and no required.`,
+        `nested field ${path} has requiredBy and ${conditions.join(" and ")}, so the client requires it on each call that requiredBy names. Give a nested field that the provider requires only under a condition requiredWhen and no requiredBy.`,
       ];
     });
 
@@ -102,4 +102,27 @@ export const readOnlyValuesAreValues: Check = ({ fields }) =>
       : [
           `field ${path}.readOnlyValues names values that aren't in its values: ${missing.join(", ")}`,
         ];
+  });
+
+// A field inside a list or map changes when a call replaces the entries, and
+// a field inside an object that a call can remove goes with the object.
+export const immutableIsNotReplaced: Check = ({ fields }) =>
+  fields.flatMap(({ path, field }) => {
+    if (!field.immutable) return [];
+    if (path.includes("[]")) {
+      return [
+        `field ${path} has immutable, and is inside a list or map, whose entries can be replaced`,
+      ];
+    }
+    return fields
+      .filter(
+        (outer) =>
+          outer.path !== path &&
+          isWithin(path, outer.path) &&
+          outer.field.clearedBy,
+      )
+      .map(
+        (outer) =>
+          `field ${path} has immutable, and is inside ${outer.path}, which a call in its clearedBy removes`,
+      );
   });

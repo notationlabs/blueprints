@@ -12,59 +12,59 @@ const UPDATE = "PATCH /things/{id}";
 const thing = (description: Partial<Field>) =>
   blueprint("cloudflare/fixture/thing", {
     fields: [
-      field("id", { required: [{ call: UPDATE }, { call: GET }] }),
+      field("id", { requiredBy: [{ call: UPDATE }, { call: GET }] }),
       field("description", {
-        createCall: CREATE,
-        changeCall: UPDATE,
-        readCall: GET,
+        setOnCreateBy: [CREATE],
+        updatedBy: [UPDATE],
+        returnedBy: [GET],
         ...description,
       }),
     ],
     calls: [
       call(CREATE, {
-        function: "createThing",
+        clientFunction: "createThing",
         sends: [{ path: "description", field: "description" }],
         returns: [{ path: "result.id", field: "id" }],
       }),
       call(UPDATE, {
-        function: "updateThing",
+        clientFunction: "updateThing",
         sends: [
           { path: "id", field: "id", in: "path" },
           { path: "description", field: "description" },
         ],
       }),
       call(GET, {
-        function: "getThing",
+        clientFunction: "getThing",
         sends: [{ path: "id", field: "id", in: "path" }],
         returns: [{ path: "result.description", field: "description" }],
       }),
     ],
   });
 
-const unsetReplaces = { proof: { source: "https://example.com/model" } };
+const cannotClear = { proof: { source: "https://example.com/model" } };
 const message =
-  "`unsetReplaces` says that no call removes the field's value, so a field with it has no `unsetCall`.";
+  "`cannotClear` says that no call removes the field's value, so a field with it has no `clearedBy`.";
 
-test("a field with unsetReplaces passes, and one that has an unsetCall too is refused", () => {
-  expect(schemaErrors(thing({ unsetReplaces }))).not.toContainEqual(
+test("a field with cannotClear passes, and one that has clearedBy too is refused", () => {
+  expect(schemaErrors(thing({ cannotClear }))).not.toContainEqual(
     expect.stringContaining(message),
   );
   expect(
     schemaErrors(
       thing({
-        unsetReplaces,
-        unsetCall: UPDATE,
-        unsetRequest: { value: '""' },
+        cannotClear,
+        clearedBy: [UPDATE],
+        clearRequest: { value: '""' },
       }),
     ),
   ).toContainEqual(`fields[1]: ${message}`);
 });
 
-test("unsetReplaces leaves the client's types as they are", async () => {
+test("cannotClear leaves the client's types as they are", async () => {
   const generate = async (description: Partial<Field>) => {
     const { generated, failed } = await clients([file(thing(description))]);
     expect(failed).toEqual(new Map());
     return [...generated.values()];
   };
-  expect(await generate({ unsetReplaces })).toEqual(await generate({}));
+  expect(await generate({ cannotClear })).toEqual(await generate({}));
 });

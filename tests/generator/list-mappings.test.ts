@@ -14,7 +14,7 @@ const checked = (fields: Field[], calls: Call[]) => {
         operations: [
           {
             name: "list",
-            steps: [{ call: ["ListFunctions", "GET /domains"] }],
+            steps: [{ oneOfCalls: ["ListFunctions", "GET /domains"] }],
             notes: [],
           },
         ],

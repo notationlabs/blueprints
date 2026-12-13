@@ -5,7 +5,6 @@ import type {
   Step,
   Unmapped,
 } from "../../../schema/index.d.ts";
-import { asArray } from "../../utils/array.ts";
 import { nestedFields } from "./fields.ts";
 import {
   isInside,
@@ -28,7 +27,7 @@ export const operationKey = (operation: string) =>
  * Returns the candidate call names for an operation step (for example, a
  * single-resource delete call and a batch delete call).
  */
-export const callsOfStep = (step: Step) => asArray(step.call);
+export const callsOfStep = (step: Step): string[] => step.oneOfCalls;
 
 /** Returns true if `path` refers to the whole body (`$`) or a path inside it (such as `$[].key`). */
 export const isWholeBody = (path: string) => /^\$(\[|$)/.test(path);
@@ -72,8 +71,9 @@ export function batchList(call: Call) {
  * the request type.
  *
  * In `returns`, a name that maps a field may be inside an unmapped `object`
- * only when the object has `omittedWhen`. Such an object is an envelope that
- * the answer can leave out, and `omittedWhen` makes it optional.
+ * only when the object has `omittedFromResponseWhen`. Such an object is an
+ * envelope that the answer can leave out, and `omittedFromResponseWhen` makes
+ * it optional.
  */
 export function memberProblems(
   side: "sends" | "returns",
@@ -113,10 +113,10 @@ export function memberProblems(
         side === "returns" &&
         "field" in name &&
         outer.type === "object" &&
-        outer.omittedWhen === undefined
+        outer.omittedFromResponseWhen === undefined
       ) {
         problems.push(
-          `${at}, which maps a field, inside ${outer.path}, an unmapped object without omittedWhen. An unmapped object holds names that map fields only when the answer can leave it out, which its omittedWhen says.`,
+          `${at}, which maps a field, inside ${outer.path}, an unmapped object without omittedFromResponseWhen. An unmapped object holds names that map fields only when the answer can leave it out, which its omittedFromResponseWhen says.`,
         );
       }
     }
@@ -156,7 +156,8 @@ const SCALARS = new Set([
   "enum",
 ]);
 
-// Returns true if a `const` value matches the entry's declared type and enum values.
+// Returns true if a `const` value matches the entry's declared type and enum
+// values.
 function fits(value: string | number | boolean, name: Unmapped) {
   switch (name.type) {
     case "string":
@@ -331,7 +332,7 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
         );
       }
     }
-    for (const key of asArray(blueprint.identity.key)) {
+    for (const key of blueprint.identity.fields) {
       const maps = call.sends.filter(
         (s): s is Mapping => "field" in s && s.field === key,
       );

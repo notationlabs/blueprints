@@ -55,7 +55,7 @@ async function generate(fields: Field[]) {
     fields: [field("id"), ...fields],
     calls: [
       call(GET, {
-        function: "getThing",
+        clientFunction: "getThing",
         sends: [{ path: "id", field: "id", in: "path" }],
         returns: fields.map((f) => ({
           path: `result.${f.name}`,
@@ -63,7 +63,7 @@ async function generate(fields: Field[]) {
         })),
       }),
       call(PUT, {
-        function: "putThing",
+        clientFunction: "putThing",
         sends: [
           { path: "id", field: "id", in: "path" },
           ...fields.map((f) => ({ path: f.name, field: f.name })),
@@ -86,9 +86,9 @@ test("a map of maps is a record of records in the resource, a request and a resp
   const { client, resource } = await generate([
     field("responses", {
       type: "map<string, map<string, string>>",
-      readCall: GET,
-      createCall: PUT,
-      default: { omitted: true },
+      returnedBy: [GET],
+      setOnCreateBy: [PUT],
+      readWhenNeverSet: { omitted: true },
     }),
   ]);
   expect(resource).toContain(
@@ -107,12 +107,12 @@ test("the values of a map of maps type its innermost entries, and the objects of
     field("modes", {
       type: "map<string, map<string, enum>>",
       values: ["on", "off"],
-      readCall: GET,
+      returnedBy: [GET],
     }),
     field("limits", {
       type: "map<string, map<string, object>>",
-      readCall: GET,
-      fields: [field("max", { type: "integer", readCall: GET })],
+      returnedBy: [GET],
+      fields: [field("max", { type: "integer", returnedBy: [GET] })],
     }),
   ]);
   expect(resource).toContain('modes: ["on", "off"]');
@@ -130,7 +130,7 @@ test("a map of maps of json is refused in the query, as a list or map of json is
     callProblems(
       b,
       call(PUT, {
-        function: "putThing",
+        clientFunction: "putThing",
         sends: [
           { path: "id", field: "id", in: "path" },
           { path: "meta", type: "map<string, map<string, json>>", in: "query" },

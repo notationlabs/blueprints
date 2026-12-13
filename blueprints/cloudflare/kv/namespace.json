@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/kv/namespace",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "provider": "Cloudflare",
   "service": "KV",
   "name": "Namespace",
   "title": "Workers KV namespace",
   "summary": "A key-value store of an account, which Workers read and write through a binding.",
   "identity": {
-    "key": ["account_id", "id"],
+    "fields": ["account_id", "id"],
     "reuseDelay": {
       "seconds": 0,
       "proof": {
@@ -28,14 +28,14 @@
     },
     "notes": []
   },
-  "related": [],
+  "referencedResources": [],
   "fields": [
     {
       "name": "account_id",
       "description": "The account that owns the namespace. It is a path parameter of every call.",
       "type": "string",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/storage/kv/namespaces",
           "proof": {
@@ -67,8 +67,8 @@
           }
         }
       ],
-      "createCall": "POST /accounts/{account_id}/storage/kv/namespaces",
-      "changeCall": null,
+      "setOnCreateBy": ["POST /accounts/{account_id}/storage/kv/namespaces"],
+      "createOnly": true,
       "notes": []
     },
     {
@@ -76,8 +76,20 @@
       "description": "The identifier that Cloudflare gives the namespace. Calls that address the namespace send it as the path parameter `namespace_id`.",
       "type": "string",
       "role": "output",
-      "constraint": "32 hexadecimal characters.",
-      "required": [
+      "immutable": {
+        "note": "A PUT that renames the namespace keeps it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/kv/namespace/update.test.ts",
+              "name": "a PUT renames the namespace, keeps its id, and the next GET and the list show the new title",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "constraints": "32 hexadecimal characters.",
+      "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
           "proof": {
@@ -97,9 +109,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value with characters that aren't hexadecimal",
+          "valueOrPattern": "a value with characters that aren't hexadecimal",
           "calls": [
             "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
             "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
@@ -121,7 +133,7 @@
           }
         }
       ],
-      "readCall": [
+      "returnedBy": [
         "POST /accounts/{account_id}/storage/kv/namespaces",
         "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
         "GET /accounts/{account_id}/storage/kv/namespaces"
@@ -133,8 +145,8 @@
       "description": "The namespace's name, unique in the account.",
       "type": "string",
       "role": "input",
-      "constraint": "1 to 512 Unicode code points. The limit counts code points, not bytes, UTF-16 code units or graphemes: `€` and `😀` are 1 each, and a family emoji such as `👨‍👩‍👧`, 3 emoji joined by 2 zero-width joiners, is 5.",
-      "required": [
+      "constraints": "1 to 512 Unicode code points. The limit counts code points, not bytes, UTF-16 code units or graphemes: `€` and `😀` are 1 each, and a family emoji such as `👨‍👩‍👧`, 3 emoji joined by 2 zero-width joiners, is 5.",
+      "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/storage/kv/namespaces",
           "error": {
@@ -170,9 +182,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "an empty string",
+          "valueOrPattern": "an empty string",
           "error": {
             "code": "10019",
             "kind": "invalid input",
@@ -194,7 +206,7 @@
           }
         },
         {
-          "input": "more than 512 Unicode code points",
+          "valueOrPattern": "more than 512 Unicode code points",
           "error": {
             "code": "10010",
             "kind": "invalid input",
@@ -232,7 +244,7 @@
           }
         },
         {
-          "input": "a title that another namespace of the account has, in any jurisdiction",
+          "valueOrPattern": "a title that another namespace of the account has, in any jurisdiction",
           "error": {
             "code": "10014",
             "kind": "already exists",
@@ -254,7 +266,7 @@
           }
         },
         {
-          "input": "a number",
+          "valueOrPattern": "a number",
           "calls": ["POST /accounts/{account_id}/storage/kv/namespaces"],
           "error": {
             "code": "10019",
@@ -272,9 +284,11 @@
           }
         }
       ],
-      "createCall": "POST /accounts/{account_id}/storage/kv/namespaces",
-      "changeCall": "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-      "readCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/storage/kv/namespaces"],
+      "updatedBy": [
+        "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
+      ],
+      "returnedBy": [
         "POST /accounts/{account_id}/storage/kv/namespaces",
         "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
         "GET /accounts/{account_id}/storage/kv/namespaces"
@@ -282,6 +296,7 @@
       "notes": [
         {
           "behaviour": "Titles that differ only by case are different titles, so both can exist in the account.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -294,6 +309,7 @@
         },
         {
           "behaviour": "Leading and trailing whitespace and line breaks are kept as sent.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -306,6 +322,7 @@
         },
         {
           "behaviour": "A rename to a title that isn't a string, such as a number or an object, succeeds. The PUT's answer echoes the value as sent, and the namespace stores its JSON text, such as `\"5\"`, which GET and the list return.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -324,9 +341,9 @@
       "type": "enum",
       "role": "input",
       "values": ["eu", "fedramp", "us"],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that isn't one of `values`",
+          "valueOrPattern": "a value that isn't one of `values`",
           "error": {
             "code": "10010",
             "kind": "invalid input",
@@ -343,7 +360,7 @@
           }
         },
         {
-          "input": "`null`",
+          "valueOrPattern": "`null`",
           "error": {
             "code": "10010",
             "kind": "invalid input",
@@ -360,14 +377,14 @@
           }
         }
       ],
-      "createCall": "POST /accounts/{account_id}/storage/kv/namespaces",
-      "changeCall": null,
-      "readCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/storage/kv/namespaces"],
+      "createOnly": true,
+      "returnedBy": [
         "POST /accounts/{account_id}/storage/kv/namespaces",
         "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
         "GET /accounts/{account_id}/storage/kv/namespaces"
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "A namespace created without a jurisdiction has none, and the answers leave the key out.",
         "proof": {
@@ -393,9 +410,9 @@
       "type": "enum",
       "role": "input",
       "values": ["instant"],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value other than `instant`, including `null` and an empty string",
+          "valueOrPattern": "any value other than `instant`, including `null` and an empty string",
           "error": {
             "code": "10010",
             "kind": "invalid input",
@@ -412,11 +429,12 @@
           }
         }
       ],
-      "createCall": "POST /accounts/{account_id}/storage/kv/namespaces",
-      "changeCall": null,
+      "setOnCreateBy": ["POST /accounts/{account_id}/storage/kv/namespaces"],
+      "createOnly": true,
       "notes": [
         {
           "behaviour": "KV Instant is in private beta. An account without it is refused `instant` with 403, code 10062, and nothing is created.",
+          "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/kv/platform/limits/",
             "tests": [
@@ -435,12 +453,12 @@
       "description": "Whether the calls on the namespace's keys URL-decode a key name in the URL before they use it.",
       "type": "boolean",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "POST /accounts/{account_id}/storage/kv/namespaces",
         "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
         "GET /accounts/{account_id}/storage/kv/namespaces"
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "true",
         "note": "Every namespace that the tests created had `true`.",
         "proof": {
@@ -464,7 +482,7 @@
   "calls": [
     {
       "name": "POST /accounts/{account_id}/storage/kv/namespaces",
-      "function": "createNamespace",
+      "clientFunction": "createNamespace",
       "sends": [
         {
           "path": "account_id",
@@ -560,6 +578,7 @@
       "notes": [
         {
           "behaviour": "The call ignores a body property that it doesn't know.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -574,7 +593,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/storage/kv/namespaces",
-      "function": "listNamespaces",
+      "clientFunction": "listNamespaces",
       "sends": [
         {
           "path": "account_id",
@@ -608,7 +627,7 @@
           "text": "The direction of the sort. `asc` by default."
         }
       ],
-      "pages": "page",
+      "pageParameter": "page",
       "returns": [
         {
           "path": "success",
@@ -743,7 +762,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-      "function": "getNamespace",
+      "clientFunction": "getNamespace",
       "sends": [
         {
           "path": "account_id",
@@ -859,7 +878,7 @@
     },
     {
       "name": "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-      "function": "updateNamespace",
+      "clientFunction": "updateNamespace",
       "sends": [
         {
           "path": "account_id",
@@ -968,6 +987,7 @@
       "notes": [
         {
           "behaviour": "The call ignores body properties other than `title`. A PUT that sends a `jurisdiction` renames the namespace and leaves its jurisdiction as it was.",
+          "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/kv/reference/data-location/",
             "tests": [
@@ -981,6 +1001,7 @@
         },
         {
           "behaviour": "A rename to the namespace's own title succeeds and changes nothing. It isn't refused as a taken title.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -995,7 +1016,7 @@
     },
     {
       "name": "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
-      "function": "deleteNamespace",
+      "clientFunction": "deleteNamespace",
       "sends": [
         {
           "path": "account_id",
@@ -1092,9 +1113,7 @@
     {
       "name": "create",
       "steps": [
-        {
-          "call": "POST /accounts/{account_id}/storage/kv/namespaces"
-        }
+        { "oneOfCalls": ["POST /accounts/{account_id}/storage/kv/namespaces"] }
       ],
       "readLag": {
         "seconds": 0,
@@ -1114,7 +1133,9 @@
       "name": "read",
       "steps": [
         {
-          "call": "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
+          ]
         }
       ],
       "notes": []
@@ -1123,7 +1144,9 @@
       "name": "update",
       "steps": [
         {
-          "call": "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
+          ],
           "when": "title changes"
         }
       ],
@@ -1145,7 +1168,9 @@
       "name": "delete",
       "steps": [
         {
-          "call": "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
+          ]
         }
       ],
       "readLag": {
@@ -1163,6 +1188,7 @@
       "notes": [
         {
           "behaviour": "A namespace that has keys can be deleted without emptying it first, and its keys go with it. The calls on its keys answer 404, code 10013, `get namespace: 'namespace not found'` only some time after the delete: just after it, they still return the keys. In the tests' runs that lasted 15 to 45 seconds.",
+          "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/api/resources/kv/subresources/namespaces/",
             "tests": [
@@ -1176,6 +1202,7 @@
         },
         {
           "behaviour": "A namespace created with the title of a deleted one gets a new id and has none of the deleted namespace's keys.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1188,6 +1215,7 @@
         },
         {
           "behaviour": "A namespace that a deployed Worker binds can be deleted. The Worker's binding still names the deleted id, and the Workers API then refuses an upload of the Worker with that binding with 400, code 10041.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1203,9 +1231,7 @@
     {
       "name": "list",
       "steps": [
-        {
-          "call": "GET /accounts/{account_id}/storage/kv/namespaces"
-        }
+        { "oneOfCalls": ["GET /accounts/{account_id}/storage/kv/namespaces"] }
       ],
       "notes": []
     }
@@ -1216,7 +1242,7 @@
       "kind": "permission",
       "status": 401,
       "message": "Authentication error",
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1261,6 +1287,7 @@
       "notes": [
         {
           "behaviour": "A token without the call's KV permission gets this error also for a namespace that doesn't exist, so the error doesn't show whether the namespace exists.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1287,7 +1314,7 @@
         "POST /accounts/{account_id}/storage/kv/namespaces",
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1330,7 +1357,7 @@
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
         "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1358,6 +1385,7 @@
       "notes": [
         {
           "behaviour": "GET's message is `get namespace: 'namespace not found'`. The message of PUT and DELETE is `namespace not found`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1379,7 +1407,7 @@
         "POST /accounts/{account_id}/storage/kv/namespaces",
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1416,7 +1444,7 @@
         "POST /accounts/{account_id}/storage/kv/namespaces",
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1491,6 +1519,7 @@
       "notes": [
         {
           "behaviour": "A create whose `Content-Type` isn't `application/json` is refused with `could not parse Namespace from request body, ensure your Content-Type is set to application/json`, even when its body is JSON. A JSON body that isn't an object is refused with `could not parse Namespace from request body`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1514,7 +1543,7 @@
       "status": 400,
       "message": "Invalid JSON body",
       "calls": ["POST /accounts/{account_id}/storage/kv/namespaces"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1543,7 +1572,7 @@
       "status": 403,
       "message": "this account is not allowed to create Instant namespaces",
       "calls": ["POST /accounts/{account_id}/storage/kv/namespaces"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1576,7 +1605,7 @@
         "PUT /accounts/{account_id}/storage/kv/namespaces/{namespace_id}",
         "DELETE /accounts/{account_id}/storage/kv/namespaces/{namespace_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1593,7 +1622,7 @@
       "status": 400,
       "message": "please provide a positive page argument",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1610,7 +1639,7 @@
       "status": 400,
       "message": "{reason}",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1632,7 +1661,7 @@
       "status": 400,
       "message": "order must be one of {orders}",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1649,7 +1678,7 @@
       "status": 400,
       "message": "direction must be one of {directions}",
       "calls": ["GET /accounts/{account_id}/storage/kv/namespaces"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1663,8 +1692,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Namespaces per account",
+      "scope": "resource",
+      "measure": "Namespaces per account",
       "max": "1,000. A paid plan can have more, at a monthly charge for each namespace above 1,000.",
       "proof": {
         "source": "https://developers.cloudflare.com/kv/platform/limits/"

@@ -1,17 +1,18 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/apigatewayv2/integration",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "provider": "AWS",
   "service": "API Gateway V2",
   "name": "Integration",
   "title": "API Gateway v2 integration",
   "summary": "An integration of an HTTP or WebSocket API: the backend, such as a Lambda function, an HTTP endpoint or an AWS service action, that a route sends its requests to.",
   "identity": {
-    "key": ["ApiId", "IntegrationId"],
+    "fields": ["ApiId", "IntegrationId"],
     "notes": [
       {
         "behaviour": "API Gateway assigns the IntegrationId, seven lowercase letters and digits, which is unique within the API. Nothing else about an integration is unique: an API can have several integrations with the same values.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -29,7 +30,7 @@
       }
     ]
   },
-  "related": [
+  "referencedResources": [
     {
       "id": "aws/apigatewayv2/api",
       "name": "Api"
@@ -49,7 +50,7 @@
       "description": "The ID of the API that the integration belongs to.",
       "type": "string",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "GetIntegration",
           "proof": {
@@ -81,8 +82,8 @@
           }
         }
       ],
-      "createCall": "CreateIntegration",
-      "changeCall": null,
+      "setOnCreateBy": ["CreateIntegration"],
+      "createOnly": true,
       "notes": [],
       "references": {
         "resource": "aws/apigatewayv2/api",
@@ -107,6 +108,7 @@
         },
         "whenDeleted": {
           "behaviour": "Deleting the API deletes its integrations. A call with the deleted API's ID is refused with `NotFoundException` and the message `Invalid API identifier specified {AccountId}:{ApiId}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -124,7 +126,19 @@
       "description": "The integration's ID, which API Gateway assigns.",
       "type": "string",
       "role": "output",
-      "required": [
+      "immutable": {
+        "note": "UpdateIntegration keeps it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/apigatewayv2/integration/update.test.ts",
+              "name": "UpdateIntegration changes only the members it is sent, answers the whole integration, and GetIntegration reads the change at once",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "requiredBy": [
         {
           "call": "GetIntegration",
           "proof": {
@@ -144,7 +158,7 @@
           }
         }
       ],
-      "readCall": [
+      "returnedBy": [
         "CreateIntegration",
         "GetIntegration",
         "UpdateIntegration",
@@ -153,6 +167,7 @@
       "notes": [
         {
           "behaviour": "A route names the integration as its `Target`, in the form `integrations/{IntegrationId}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -175,7 +190,7 @@
       "description": "Whether API Gateway manages the integration, which it does for the integration that quick create makes.",
       "type": "boolean",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -184,6 +199,7 @@
       "notes": [
         {
           "behaviour": "The integration that CreateApi makes from its quick create members (`Target`) has `ApiGatewayManaged` `true`. UpdateIntegration changes its members and it stays managed.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-integrations-integrationid.html",
             "tests": [
@@ -196,7 +212,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -214,9 +230,9 @@
       "description": "The ID of the VPC link of a private integration. Supported only for HTTP APIs.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -225,6 +241,7 @@
       "notes": [
         {
           "behaviour": "The error of a request that leaves out ConnectionId when it is required is `BadRequestException` with the message `ConnectionId must be set to vpcLinkId for ConnectionType VPC_LINK`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -249,9 +266,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -272,7 +289,7 @@
           }
         },
         {
-          "input": "the ID of a VPC link that the account doesn't have",
+          "valueOrPattern": "the ID of a VPC link that the account doesn't have",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -289,7 +306,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -301,7 +318,7 @@
           ]
         }
       },
-      "constraint": "1 to 1024 characters, as the API model gives."
+      "constraints": "1 to 1024 characters, as the API model gives."
     },
     {
       "name": "ConnectionType",
@@ -309,16 +326,16 @@
       "type": "enum",
       "values": ["INTERNET", "VPC_LINK"],
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
         "GetIntegrations"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "value": "INTERNET",
         "proof": {
           "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-integrations.html#CreateIntegration",
@@ -348,9 +365,9 @@
       "type": "enum",
       "values": ["CONVERT_TO_BINARY", "CONVERT_TO_TEXT"],
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -359,6 +376,7 @@
       "notes": [
         {
           "behaviour": "A WebSocket API keeps the value.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -370,9 +388,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value, on an HTTP API",
+          "valueOrPattern": "any value, on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -389,7 +407,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -407,9 +425,9 @@
       "description": "The ARN of the IAM role that API Gateway assumes to call the integration.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -418,6 +436,7 @@
       "notes": [
         {
           "behaviour": "The API reference gives `arn:aws:iam::*:user/*` as the value that passes the caller's identity through. An HTTP API refuses it.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-integrations.html#CreateIntegration",
             "tests": [
@@ -431,6 +450,7 @@
         },
         {
           "behaviour": "Without CredentialsArn, an integration with an IntegrationSubtype is refused with `BadRequestException` and the message `Role ARN must be specified for AWS integration configuration with Subtype: {IntegrationSubtype}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -458,9 +478,9 @@
           }
         }
       },
-      "constraint": "An IAM role ARN of the same account.",
-      "unsetCall": "UpdateIntegration",
-      "unsetRequest": {
+      "constraints": "An IAM role ARN of the same account.",
+      "clearedBy": ["UpdateIntegration"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -472,9 +492,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that isn't a role ARN, including `arn:aws:iam::*:user/*`, on an HTTP API",
+          "valueOrPattern": "a value that isn't a role ARN, including `arn:aws:iam::*:user/*`, on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -491,7 +511,7 @@
           }
         },
         {
-          "input": "the ARN of a role of another account",
+          "valueOrPattern": "the ARN of a role of another account",
           "error": {
             "code": "AccessDeniedException",
             "kind": "invalid input",
@@ -508,7 +528,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -539,9 +559,9 @@
       "description": "The integration's description.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -550,6 +570,7 @@
       "notes": [
         {
           "behaviour": "A description of 1025 characters is accepted and kept whole, although the API model limits it to 1024.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -562,8 +583,8 @@
           }
         }
       ],
-      "unsetCall": "UpdateIntegration",
-      "unsetRequest": {
+      "clearedBy": ["UpdateIntegration"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -575,7 +596,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -593,9 +614,9 @@
       "description": "The HTTP method that API Gateway calls the integration with.",
       "type": "enum",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -604,6 +625,7 @@
       "notes": [
         {
           "behaviour": "The error of a request that leaves out IntegrationMethod when it is required is `BadRequestException` with the message `HttpMethod parameter method must be specified for integrationType {type}`, where `{type}` is `HTTPPROXY` or `HTTP`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -621,6 +643,7 @@
         },
         {
           "behaviour": "An AWS_PROXY Lambda integration keeps another method, such as GET.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -633,6 +656,7 @@
         },
         {
           "behaviour": "A WebSocket API's AWS integration without IntegrationMethod gets `POST`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -662,9 +686,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that isn't one of the values",
+          "valueOrPattern": "a value that isn't one of the values",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -681,7 +705,7 @@
           }
         },
         {
-          "input": "an empty string",
+          "valueOrPattern": "an empty string",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -699,7 +723,7 @@
           "calls": ["UpdateIntegration"]
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "The read leaves it out of an integration with an IntegrationSubtype and of a MOCK integration. API Gateway assigns `POST` to an AWS_PROXY integration that has an IntegrationUri.",
         "proof": {
@@ -743,7 +767,7 @@
       "description": "The expression that selects the integration response of a WebSocket API's HTTP, AWS or MOCK integration.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -752,6 +776,7 @@
       "notes": [
         {
           "behaviour": "UpdateIntegration that changes the type to a proxy type drops it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -763,7 +788,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "API Gateway assigns `${integration.response.statuscode}` for a WebSocket API's HTTP and MOCK integrations, `${integration.response.body.errorMessage}` for its AWS integrations, and leaves it out of proxy integrations and of an HTTP API's integrations.",
         "proof": {
@@ -792,9 +817,9 @@
       "description": "The AWS service action that an HTTP API's AWS_PROXY integration calls, such as `SQS-SendMessage`. Supported only for HTTP APIs.",
       "type": "enum",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -803,6 +828,7 @@
       "notes": [
         {
           "behaviour": "An integration with an IntegrationSubtype has no IntegrationUri or IntegrationMethod. Its RequestParameters give the action's parameters, such as `QueueUrl` and `MessageBody` of SQS-SendMessage, which the subtype reference lists for each subtype. API Gateway doesn't check that the role or the resources that the parameters name exist when it creates the integration.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-aws-services-reference.html",
             "tests": [
@@ -820,9 +846,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -843,7 +869,7 @@
           }
         },
         {
-          "input": "a value that isn't one of the values, including one of them in other letter case",
+          "valueOrPattern": "a value that isn't one of the values, including one of them in other letter case",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -861,7 +887,7 @@
           }
         },
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -882,7 +908,7 @@
           }
         },
         {
-          "input": "any value, without the request parameters that the action needs, such as QueueUrl and MessageBody for SQS-SendMessage",
+          "valueOrPattern": "any value, without the request parameters that the action needs, such as QueueUrl and MessageBody for SQS-SendMessage",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -900,7 +926,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -931,7 +957,7 @@
       "type": "enum",
       "values": ["AWS", "HTTP", "MOCK", "HTTP_PROXY", "AWS_PROXY"],
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateIntegration",
           "proof": {
@@ -939,9 +965,9 @@
           }
         }
       ],
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -950,6 +976,7 @@
       "notes": [
         {
           "behaviour": "UpdateIntegration changes the type, such as HTTP_PROXY to AWS_PROXY on an HTTP API or MOCK to HTTP to HTTP_PROXY on a WebSocket API.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -966,9 +993,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "`AWS`, `HTTP` or `MOCK`, on an HTTP API",
+          "valueOrPattern": "`AWS`, `HTTP` or `MOCK`, on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -996,9 +1023,9 @@
       "description": "The backend: a Lambda function's ARN or invocation URI, a URL, or, for a private integration, the ARN of a load balancer listener or Cloud Map service.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -1007,6 +1034,7 @@
       "notes": [
         {
           "behaviour": "An AWS_PROXY integration without an IntegrationSubtype needs an IntegrationUri: without one it is refused with `BadRequestException` and the message `Invalid integration URI specified`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1019,6 +1047,7 @@
         },
         {
           "behaviour": "A Lambda integration takes the function's ARN, a qualified ARN, or the invocation URI `arn:aws:apigateway:{region}:lambda:path/2015-03-31/functions/{FunctionArn}/invocations`, and the read returns the value as it was sent.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1036,6 +1065,7 @@
         },
         {
           "behaviour": "The integration doesn't let API Gateway invoke the function. Until a Lambda permission lets `apigateway.amazonaws.com` invoke it, a request to the route is answered with status 500 and `{\"message\":\"Internal Server Error\"}`.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html",
             "tests": [
@@ -1065,6 +1095,7 @@
         },
         "whenDeleted": {
           "behaviour": "Deleting the function leaves the integration as it was, and UpdateIntegration still changes it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1076,9 +1107,9 @@
           }
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that isn't an ARN, such as a function's name",
+          "valueOrPattern": "a value that isn't an ARN, such as a function's name",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1099,7 +1130,7 @@
           }
         },
         {
-          "input": "a URL without a scheme",
+          "valueOrPattern": "a URL without a scheme",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1120,7 +1151,7 @@
           }
         },
         {
-          "input": "an empty string on UpdateIntegration",
+          "valueOrPattern": "an empty string on UpdateIntegration",
           "calls": ["UpdateIntegration"],
           "error": {
             "code": "BadRequestException",
@@ -1138,7 +1169,7 @@
           }
         },
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1159,7 +1190,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1176,7 +1207,7 @@
           ]
         }
       },
-      "constraint": "1 to 2048 characters, as the API model gives."
+      "constraints": "1 to 2048 characters, as the API model gives."
     },
     {
       "name": "PassthroughBehavior",
@@ -1184,9 +1215,9 @@
       "type": "enum",
       "values": ["WHEN_NO_MATCH", "NEVER", "WHEN_NO_TEMPLATES"],
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -1195,6 +1226,7 @@
       "notes": [
         {
           "behaviour": "An HTTP API accepts the field and doesn't keep it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1207,6 +1239,7 @@
         },
         {
           "behaviour": "A WebSocket API accepts a value that isn't one of the values and keeps `WHEN_NO_MATCH`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1218,7 +1251,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "The read leaves it out on an HTTP API. API Gateway assigns `WHEN_NO_MATCH` on a WebSocket API.",
         "proof": {
@@ -1242,9 +1275,9 @@
       "description": "The format of the payload that API Gateway sends to the integration: `1.0`, or `2.0` for an HTTP API's Lambda integration.",
       "type": "enum",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -1253,6 +1286,7 @@
       "notes": [
         {
           "behaviour": "An HTTP API refuses an integration without PayloadFormatVersion with `BadRequestException` and the message `PayloadFormatVersion is a required parameter for integration`.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-integrations.html#CreateIntegration",
             "tests": [
@@ -1271,9 +1305,9 @@
         }
       ],
       "values": ["1.0", "2.0"],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "`2.0`",
+          "valueOrPattern": "`2.0`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1294,7 +1328,7 @@
           }
         },
         {
-          "input": "`2.0` on a WebSocket API, and a value other than `1.0` and `2.0`",
+          "valueOrPattern": "`2.0` on a WebSocket API, and a value other than `1.0` and `2.0`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1316,7 +1350,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "assigned": true,
         "note": "`1.0` on a WebSocket API. An HTTP API has no default.",
         "proof": {
@@ -1335,9 +1369,9 @@
       "description": "How API Gateway changes the request before it sends it to the integration, or, with an IntegrationSubtype, the parameters of the AWS service action.",
       "type": "map<string, string>",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -1346,6 +1380,7 @@
       "notes": [
         {
           "behaviour": "UpdateIntegration with an entry whose value is an empty string removes that entry, and an empty map changes nothing. Removing every entry leaves the read without RequestParameters.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1357,10 +1392,10 @@
           }
         }
       ],
-      "constraint": "On an HTTP API without an IntegrationSubtype, each key is `<action>:<header|querystring|path>[.<name>]` with the action `append`, `overwrite` or `remove`. On a WebSocket API, each key is `integration.request.{location}.{name}`. Values are 1 to 512 characters.",
-      "refuses": [
+      "constraints": "On an HTTP API without an IntegrationSubtype, each key is `<action>:<header|querystring|path>[.<name>]` with the action `append`, `overwrite` or `remove`. On a WebSocket API, each key is `integration.request.{location}.{name}`. Values are 1 to 512 characters.",
+      "rejectedInputs": [
         {
-          "input": "a key that isn't in the form of the API's protocol",
+          "valueOrPattern": "a key that isn't in the form of the API's protocol",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1383,7 +1418,7 @@
           }
         }
       ],
-      "omittedEntries": {
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -1395,7 +1430,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1413,9 +1448,9 @@
       "description": "The Velocity templates that a WebSocket API applies to the request payload, by content type. Supported only for WebSocket APIs.",
       "type": "map<string, string>",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -1424,6 +1459,7 @@
       "notes": [
         {
           "behaviour": "UpdateIntegration with an entry whose value is an empty string removes that entry.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1435,9 +1471,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value, on an HTTP API",
+          "valueOrPattern": "any value, on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1454,7 +1490,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1466,7 +1502,7 @@
           ]
         }
       },
-      "omittedEntries": {
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -1478,19 +1514,24 @@
           ]
         }
       },
-      "constraint": "Each template is 0 to 32768 characters, as the API model gives."
+      "constraints": "Each template is 0 to 32768 characters, as the API model gives."
     },
     {
       "name": "ResponseParameters",
       "description": "How API Gateway changes the integration's response before it returns it to the client, by the response's status code. Each status code maps to the mappings that apply to a response with that code.",
       "type": "map<string, map<string, string>>",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": ["GetIntegration", "CreateIntegration", "UpdateIntegration"],
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
+        "GetIntegration",
+        "CreateIntegration",
+        "UpdateIntegration"
+      ],
       "notes": [
         {
           "behaviour": "UpdateIntegration removes a mapping that it is sent with the value `\"\"`, and a status code that it is sent as `{}`, with its mappings. A status code whose last mapping is removed is removed too. Once no status code is left, the reads return `{}`, not an absent field.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1507,10 +1548,10 @@
           }
         }
       ],
-      "constraint": "Each key is a status code from 200 to 599. Each key of its map is `overwrite:statuscode`, or `append:header.{name}`, `overwrite:header.{name}` or `remove:header.{name}`. Supported only for HTTP APIs.",
-      "refuses": [
+      "constraints": "Each key is a status code from 200 to 599. Each key of its map is `overwrite:statuscode`, or `append:header.{name}`, `overwrite:header.{name}` or `remove:header.{name}`. Supported only for HTTP APIs.",
+      "rejectedInputs": [
         {
-          "input": "a status code outside 200 to 599, or that isn't a number",
+          "valueOrPattern": "a status code outside 200 to 599, or that isn't a number",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1527,7 +1568,7 @@
           }
         },
         {
-          "input": "a mapping other than `overwrite:statuscode` or an action on a header, such as `overwrite:querystring.a`",
+          "valueOrPattern": "a mapping other than `overwrite:statuscode` or an action on a header, such as `overwrite:querystring.a`",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1544,7 +1585,7 @@
           }
         },
         {
-          "input": "any value, on an integration of a WebSocket API",
+          "valueOrPattern": "any value, on an integration of a WebSocket API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1561,7 +1602,7 @@
           }
         }
       ],
-      "omittedEntries": {
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -1573,7 +1614,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1591,9 +1632,9 @@
       "description": "The expression that selects a WebSocket API's request template. Supported only for WebSocket APIs.",
       "type": "string",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -1602,6 +1643,7 @@
       "notes": [
         {
           "behaviour": "A WebSocket API keeps the value.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1613,9 +1655,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value, on an HTTP API",
+          "valueOrPattern": "any value, on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1632,7 +1674,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1649,20 +1691,20 @@
       "name": "TimeoutInMillis",
       "description": "How long API Gateway waits for the integration, in milliseconds.",
       "type": "integer",
-      "constraint": "50 to 30000 on an HTTP API, and 50 to 29000 on a WebSocket API.",
+      "constraints": "50 to 30000 on an HTTP API, and 50 to 29000 on a WebSocket API.",
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
         "GetIntegrations"
       ],
       "notes": [],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "less than 50 or more than 30000, on an HTTP API",
+          "valueOrPattern": "less than 50 or more than 30000, on an HTTP API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1679,7 +1721,7 @@
           }
         },
         {
-          "input": "more than 29000, on a WebSocket API",
+          "valueOrPattern": "more than 29000, on a WebSocket API",
           "error": {
             "code": "BadRequestException",
             "kind": "invalid input",
@@ -1696,7 +1738,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "assigned": true,
         "note": "30000 on an HTTP API and 29000 on a WebSocket API.",
         "proof": {
@@ -1732,21 +1774,21 @@
           "type": "string",
           "role": "input",
           "notes": [],
-          "createCall": "CreateIntegration",
-          "changeCall": "UpdateIntegration",
-          "readCall": [
+          "setOnCreateBy": ["CreateIntegration"],
+          "updatedBy": ["UpdateIntegration"],
+          "returnedBy": [
             "GetIntegration",
             "CreateIntegration",
             "UpdateIntegration",
             "GetIntegrations"
           ],
-          "constraint": "1 to 512 characters, as the API model gives."
+          "constraints": "1 to 512 characters, as the API model gives."
         }
       ],
       "role": "input",
-      "createCall": "CreateIntegration",
-      "changeCall": "UpdateIntegration",
-      "readCall": [
+      "setOnCreateBy": ["CreateIntegration"],
+      "updatedBy": ["UpdateIntegration"],
+      "returnedBy": [
         "GetIntegration",
         "CreateIntegration",
         "UpdateIntegration",
@@ -1755,6 +1797,7 @@
       "notes": [
         {
           "behaviour": "An integration with ConnectionType INTERNET accepts TlsConfig and doesn't keep it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1766,7 +1809,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -2266,7 +2309,7 @@
           }
         ]
       },
-      "omitted": "kept",
+      "onOmittedFields": "kept",
       "notFound": {
         "error": {
           "code": "NotFoundException",
@@ -2332,6 +2375,7 @@
       "notes": [
         {
           "behaviour": "DeleteIntegration of an integration with `ApiGatewayManaged` `true` answers success and doesn't delete it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2443,10 +2487,10 @@
           "path": "NextToken",
           "type": "string",
           "text": "The token for the next page.",
-          "omittedWhen": "The page is the last one."
+          "omittedFromResponseWhen": "The page is the last one."
         }
       ],
-      "pages": "NextToken",
+      "pageParameter": "NextToken",
       "permission": "apigateway:GET on arn:aws:apigateway:{region}::/apis/{ApiId}/integrations",
       "proof": {
         "source": "https://docs.aws.amazon.com/apigatewayv2/latest/api-reference/apis-apiid-integrations.html#GetIntegrations",
@@ -2466,6 +2510,7 @@
       "notes": [
         {
           "behaviour": "The integrations are in the order of their IDs, and each is as CreateIntegration answered it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2482,14 +2527,11 @@
   "operations": [
     {
       "name": "create",
-      "steps": [
-        {
-          "call": "CreateIntegration"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["CreateIntegration"] }],
       "notes": [
         {
           "behaviour": "Each CreateIntegration makes a new integration with a new ID, even with the same values as an existing one, so a retried create can leave a second integration.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2516,20 +2558,12 @@
     },
     {
       "name": "read",
-      "steps": [
-        {
-          "call": "GetIntegration"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["GetIntegration"] }],
       "notes": []
     },
     {
       "name": "update",
-      "steps": [
-        {
-          "call": "UpdateIntegration"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["UpdateIntegration"] }],
       "notes": [],
       "readLag": {
         "seconds": 0,
@@ -2546,14 +2580,11 @@
     },
     {
       "name": "delete",
-      "steps": [
-        {
-          "call": "DeleteIntegration"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["DeleteIntegration"] }],
       "notes": [
         {
           "behaviour": "A program deletes or retargets the routes whose Target names the integration before it deletes the integration.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2580,11 +2611,7 @@
     },
     {
       "name": "list",
-      "steps": [
-        {
-          "call": "GetIntegrations"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["GetIntegrations"] }],
       "notes": []
     }
   ],
@@ -2621,7 +2648,7 @@
       "message": "Cross-account pass role is not allowed.",
       "status": 403,
       "calls": ["CreateIntegration", "UpdateIntegration"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2639,7 +2666,7 @@
       "message": "Cannot delete Integration because it is referenced by the following Routes with Ids: [{RouteIds}]",
       "status": 409,
       "calls": ["DeleteIntegration"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2713,7 +2740,7 @@
       "message": "Internal server error",
       "status": 500,
       "calls": ["GetIntegrations"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -2726,6 +2753,7 @@
       "notes": [
         {
           "behaviour": "GetIntegrations answers it for a NextToken that it didn't give.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2749,8 +2777,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Integrations per HTTP API",
+      "scope": "resource",
+      "measure": "Integrations per HTTP API",
       "max": "300",
       "adjustable": false,
       "proof": {
@@ -2758,8 +2786,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Integrations per WebSocket API",
+      "scope": "resource",
+      "measure": "Integrations per WebSocket API",
       "max": "300",
       "adjustable": true,
       "proof": {
@@ -2767,8 +2795,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "Requests to the API Gateway control plane per account, together",
+      "scope": "call",
+      "measure": "Requests to the API Gateway control plane per account, together",
       "max": "10 requests per second, with bursts of 40",
       "adjustable": false,
       "error": {

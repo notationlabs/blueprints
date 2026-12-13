@@ -20,7 +20,7 @@ const tagging = (
   parts: Record<string, unknown> = {},
 ): Call =>
   call(name, {
-    function: name === PUT ? "putTags" : "getTags",
+    clientFunction: name === PUT ? "putTags" : "getTags",
     sends: [
       { path: "ref", type: "string", required: true, template, ...parts },
     ],
@@ -40,11 +40,11 @@ const part = blueprint("cloudflare/fixture/part", {
 });
 
 const forms: Templates = [
-  { value: "ref:{region}:{account}/things/{id}", function: "thingRef" },
+  { value: "ref:{region}:{account}/things/{id}", builderFunction: "thingRef" },
   {
     value: "ref:{region}:{account}/things/{id}/parts/{name}",
-    resource: "cloudflare/fixture/part",
-    function: "partRef",
+    blueprintId: "cloudflare/fixture/part",
+    builderFunction: "partRef",
   },
 ];
 
@@ -57,12 +57,15 @@ test("the schema takes a template on a name, with a function name", () => {
     .sends.find((s) => s.path === "ResourceArn")!;
   if ("field" in send) throw new Error("GetTags's ResourceArn maps a field");
   send.template = [
-    { value: "arn:aws:apigateway:{region}::/apis/{ApiId}", function: "apiArn" },
+    {
+      value: "arn:aws:apigateway:{region}::/apis/{ApiId}",
+      builderFunction: "apiArn",
+    },
   ];
   expect(schemaErrors(json)).toEqual([]);
-  send.template[0]!.function = "Api-Arn";
+  send.template[0]!.builderFunction = "Api-Arn";
   expect(schemaErrors(json)).toEqual([
-    expect.stringMatching(/template\[0\]\.function: Invalid string/),
+    expect.stringMatching(/template\[0\]\.builderFunction: Invalid string/),
   ]);
 });
 
@@ -72,12 +75,16 @@ test("a template's placeholders name a field of its resource, of a scalar type, 
 
   const bad = thing([
     tagging(PUT, [
-      { value: "ref/{missing}", function: "a" },
-      { value: "ref/{name}", function: "b" },
-      { value: "ref/{id}/{size}", function: "c" },
-      { value: "ref/{id", function: "d" },
-      { value: "ref/{id}", resource: "cloudflare/other/x", function: "e" },
-      { value: "ref/{meta}", function: "f" },
+      { value: "ref/{missing}", builderFunction: "a" },
+      { value: "ref/{name}", builderFunction: "b" },
+      { value: "ref/{id}/{size}", builderFunction: "c" },
+      { value: "ref/{id", builderFunction: "d" },
+      {
+        value: "ref/{id}",
+        blueprintId: "cloudflare/other/x",
+        builderFunction: "e",
+      },
+      { value: "ref/{meta}", builderFunction: "f" },
     ]),
   ]);
   bad.fields.push(field("meta", { type: "json" }));
@@ -93,7 +100,7 @@ test("a template's placeholders name a field of its resource, of a scalar type, 
 test("a template is only on a string in sends, without const", () => {
   const b = thing([
     call(PUT, {
-      function: "putTags",
+      clientFunction: "putTags",
       sends: [
         { path: "n", type: "integer", template: [forms[0]!] },
         { path: "c", type: "string", const: "x", template: [forms[0]!] },
@@ -111,7 +118,7 @@ test("a template is only on a string in sends, without const", () => {
 test("pok check refuses two forms of a service with one function name", () => {
   const b = thing([
     tagging(PUT, forms),
-    tagging(GET, [{ value: "other/{id}", function: "thingRef" }]),
+    tagging(GET, [{ value: "other/{id}", builderFunction: "thingRef" }]),
   ]);
   const subjects = [b, part].map((x) => toSubject(file(x)));
   expect(templatesFit(subjects[0]!, subjects)).toEqual([
@@ -124,7 +131,10 @@ test("pok check refuses two forms of a service with one function name", () => {
 
 test("the client exports a function for each form, which builds the value from the fields and the context", async () => {
   const b = thing([
-    tagging(PUT, [...forms, { value: "`a`\\*/${size}", function: "sizeRef" }]),
+    tagging(PUT, [
+      ...forms,
+      { value: "`a`\\*/${size}", builderFunction: "sizeRef" },
+    ]),
     tagging(GET, forms),
   ]);
   const { generated, failed } = await clients([file(b), file(part)]);
@@ -146,7 +156,7 @@ test("the client exports a function for each form, which builds the value from t
 test("the client isn't generated when two forms have one function name", async () => {
   const b = thing([
     tagging(PUT, forms),
-    tagging(GET, [{ value: "other/{id}", function: "thingRef" }]),
+    tagging(GET, [{ value: "other/{id}", builderFunction: "thingRef" }]),
   ]);
   const { failed } = await clients([file(b), file(part)]);
   expect(failed.get("blueprints/cloudflare/fixture.ts")).toBe(

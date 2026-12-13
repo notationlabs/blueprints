@@ -23,7 +23,11 @@ const invalid = {
 const fixture = (fields: Parameters<typeof field>[1][]) =>
   blueprint("cloudflare/fixture/thing", {
     fields: fields.map((parts, i) =>
-      field(`f${i}`, { createCall: CREATE, changeCall: UPDATE, ...parts }),
+      field(`f${i}`, {
+        setOnCreateBy: [CREATE],
+        updatedBy: [UPDATE],
+        ...parts,
+      }),
     ),
     calls: [call(CREATE), call(UPDATE), call(GET)],
     errors: [invalid],
@@ -35,12 +39,12 @@ const messages = (b: ReturnType<typeof fixture>, name: string) =>
     b.calls.find((c) => c.name === name)!,
   ).map((e) => e.message);
 
-test("a refusal's message comes before the entry in errors, with the entry's status", () => {
+test("a rejected input's message comes before the entry in errors, with the entry's status", () => {
   const b = fixture([
     {
-      refuses: [
+      rejectedInputs: [
         {
-          input: "x",
+          valueOrPattern: "x",
           error: { code: "1", kind: "invalid input", message: "Invalid: x" },
         },
       ],
@@ -52,16 +56,16 @@ test("a refusal's message comes before the entry in errors, with the entry's sta
   ]);
 });
 
-test("a refusal without calls applies to the calls that set the field, and a refusal with calls to those calls", () => {
+test("a rejected input without calls applies to the calls that set the field, and a rejected input with calls to those calls", () => {
   const b = fixture([
     {
-      refuses: [
+      rejectedInputs: [
         {
-          input: "x",
+          valueOrPattern: "x",
           error: { code: "1", kind: "invalid input", message: "Invalid: x" },
         },
         {
-          input: "y",
+          valueOrPattern: "y",
           calls: [UPDATE],
           error: { code: "1", kind: "invalid input", message: "Invalid: y" },
         },
@@ -77,7 +81,7 @@ test("a refusal without calls applies to the calls that set the field, and a ref
   expect(messages(b, GET)).toEqual([invalid.message]);
 });
 
-test("a refusal, uniqueBy rule or whenMissing of a nested field without setting calls applies to the calls that set the field it is inside", () => {
+test("a rejected input, uniqueBy rule or whenMissing of a nested field without setting calls applies to the calls that set the field it is inside", () => {
   const error = (message: string) => ({
     code: "1",
     kind: "invalid input" as const,
@@ -86,11 +90,11 @@ test("a refusal, uniqueBy rule or whenMissing of a nested field without setting 
   const b = fixture([
     {
       type: "list<object>",
-      createCall: undefined,
-      changeCall: UPDATE,
+      setOnCreateBy: undefined,
+      updatedBy: [UPDATE],
       fields: [
         field("name", {
-          refuses: [{ input: "x", error: error("Invalid: x") }],
+          rejectedInputs: [{ valueOrPattern: "x", error: error("Invalid: x") }],
           references: {
             resource: "other",
             field: "id",
@@ -118,9 +122,9 @@ test("a refusal, uniqueBy rule or whenMissing of a nested field without setting 
 test("a reference applies only to the calls that its entry in errors lists", () => {
   const b = fixture([
     {
-      refuses: [
+      rejectedInputs: [
         {
-          input: "x",
+          valueOrPattern: "x",
           error: { code: "1", kind: "invalid input", message: "Invalid: x" },
         },
       ],
@@ -134,8 +138,10 @@ test("a reference applies only to the calls that its entry in errors lists", () 
 test("a reference without a message, or with the message of its entry, adds no entry", () => {
   const b = fixture([
     {
-      required: [{ call: CREATE, error: { code: "1", kind: "invalid input" } }],
-      refuses: [{ input: "x", error: { ...invalid } }],
+      requiredBy: [
+        { call: CREATE, error: { code: "1", kind: "invalid input" } },
+      ],
+      rejectedInputs: [{ valueOrPattern: "x", error: { ...invalid } }],
     },
   ]);
   expect(messages(b, CREATE)).toEqual([invalid.message]);
@@ -148,7 +154,7 @@ test("the same message from two references gives one entry", () => {
     message: "Invalid: x",
   } as const;
   const b = fixture([
-    { refuses: [{ input: "x", error: ref }] },
+    { rejectedInputs: [{ valueOrPattern: "x", error: ref }] },
     { uniqueBy: [{ fields: ["a"], error: ref }] },
   ]);
   expect(messages(b, CREATE)).toEqual(["Invalid: x", invalid.message]);
@@ -158,7 +164,7 @@ test("required, uniqueBy, precondition and whenMissing errors apply to their cal
   const ref = (message: string) =>
     ({ code: "1", kind: "invalid input", message }) as const;
   const b = fixture([
-    { required: [{ call: UPDATE, error: ref("required") }] },
+    { requiredBy: [{ call: UPDATE, error: ref("required") }] },
     { uniqueBy: [{ fields: ["a"], error: ref("unique") }] },
     { precondition: { calls: [UPDATE], error: ref("precondition") } },
     {
@@ -179,12 +185,12 @@ test("required, uniqueBy, precondition and whenMissing errors apply to their cal
   ]);
 });
 
-test("a call's notFound error, the create operation's whenExists and reuseDelay errors, and a limit's error apply to their calls", () => {
+test("a call's notFound error, the create operation's onCreateIfExists and reuseDelay errors, and a limit's error apply to their calls", () => {
   const notFound = { code: "2", kind: "not found", status: 404 } as const;
   const exists = { code: "3", kind: "already exists", status: 409 } as const;
   const b = blueprint("cloudflare/fixture/thing", {
     identity: {
-      key: "id",
+      fields: ["id"],
       notes: [],
       reuseDelay: {
         seconds: 60,
@@ -200,8 +206,8 @@ test("a call's notFound error, the create operation's whenExists and reuseDelay 
     operations: [
       {
         name: "create",
-        steps: [{ call: CREATE }],
-        whenExists: {
+        steps: [{ oneOfCalls: [CREATE] }],
+        onCreateIfExists: {
           error: { code: "3", kind: "already exists", message: "taken" },
         },
         notes: [],
@@ -209,8 +215,8 @@ test("a call's notFound error, the create operation's whenExists and reuseDelay 
     ],
     limits: [
       {
-        kind: "resource",
-        what: "things",
+        scope: "resource",
+        measure: "things",
         max: "1",
         error: { code: "1", kind: "invalid input", message: "too many" },
       },
@@ -238,14 +244,14 @@ test("a call's notFound error, the create operation's whenExists and reuseDelay 
   ]);
 });
 
-test("an entry has callMayHaveApplied when its error in errors gives it, and a refusal's entry has its error's", () => {
+test("an entry has callMayHaveApplied when its error in errors gives it, and a rejected input's entry has its error's", () => {
   const b = blueprint("cloudflare/fixture/thing", {
     fields: [
       field("f0", {
-        createCall: CREATE,
-        refuses: [
+        setOnCreateBy: [CREATE],
+        rejectedInputs: [
           {
-            input: "x",
+            valueOrPattern: "x",
             error: { code: "1", kind: "invalid input", message: "Invalid: x" },
           },
         ],
@@ -301,9 +307,9 @@ test("two entries with the same code, status and message are refused on a call t
 test("an entry that a reference gives a message of its own is refused when another entry of its calls has the same code, status and message, once for all those calls", () => {
   const b = fixture([
     {
-      refuses: [
+      rejectedInputs: [
         {
-          input: "x",
+          valueOrPattern: "x",
           error: { code: "1", kind: "invalid input", message: "Invalid: x" },
         },
       ],
@@ -383,10 +389,10 @@ test("a requiredWhen error applies to the calls that set the field, or to those 
     ({ code: "1", kind: "invalid input", message }) as const;
   const when = { field: "f1[].kind", is: ["a"] };
   const b = fixture([
-    { requiredWhen: { ...when, error: ref("top") }, changeCall: undefined },
+    { requiredWhen: { ...when, error: ref("top") }, updatedBy: undefined },
     {
       type: "list<object>",
-      createCall: undefined,
+      setOnCreateBy: undefined,
       fields: [
         field("kind"),
         field("name", { requiredWhen: { ...when, error: ref("nested") } }),
@@ -410,7 +416,7 @@ test("a requiredWhen error must name an entry in errors", () => {
         },
       },
     ]);
-    b.identity.key = "f0";
+    b.identity.fields = ["f0"];
     const subject = toSubject(file(b));
     return referencesResolve(subject, [subject]);
   };

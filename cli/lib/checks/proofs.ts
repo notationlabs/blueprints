@@ -7,14 +7,16 @@ import { listCitations } from "../queries/citations.ts";
 import { idFromPath } from "../files/blueprints.ts";
 import type { Check } from "./subject.ts";
 
-// A note's `path` names a property of the object that holds the note.
-export const notePathsExist: Check = ({ blueprint }) => {
+// A note's `appliesTo` names a property of the object that holds the note.
+export const noteTargetsExist: Check = ({ blueprint }) => {
   const errors: string[] = [];
   walkObjects(blueprint, (object, pointer) => {
     const notes: Note[] = Array.isArray(object.notes) ? object.notes : [];
     for (const note of notes) {
-      if (note.path && getPath(object, note.path) === undefined) {
-        errors.push(`${pointer}: note path does not exist: ${note.path}`);
+      if (note.appliesTo && getPath(object, note.appliesTo) === undefined) {
+        errors.push(
+          `${pointer}: note's appliesTo does not exist: ${note.appliesTo}`,
+        );
       }
     }
   });

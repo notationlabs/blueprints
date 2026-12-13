@@ -18,14 +18,14 @@ type Placed = { ref: ErrorRef; calls: CallAt[] | undefined; from: string };
 
 const orEvery = (calls: CallAt[]) => (calls.length > 0 ? calls : undefined);
 
-// The schema says that a refusal or rule without `calls` applies to every call
-// that sets the field. `requiredWhen` names no call, so its error applies to
-// those calls too. A nested field without a `createCall` or `changeCall` is set
-// by the calls that set the field that it is inside.
+// The schema says that a rejected input or rule without `calls` applies to
+// every call that sets the field. `requiredWhen` names no call, so its error
+// applies to those calls too. A nested field without a `setOnCreateBy` or
+// `updatedBy` is set by the calls that set the field that it is inside.
 function settingCalls(from: string, field: Field, outer: CallAt[] | undefined) {
   const own = [
-    ...callsAt(from, field.createCall),
-    ...callsAt(from, field.changeCall),
+    ...callsAt(from, field.setOnCreateBy),
+    ...callsAt(from, field.updatedBy),
   ];
   return own.length > 0 ? own : outer;
 }
@@ -37,15 +37,15 @@ function fieldRefs(
 ): Omit<Placed, "from">[] {
   const at = (calls: Parameters<typeof callsAt>[1]) => callsAt(from, calls);
   return [
-    ...asArray(field.required).flatMap((entry) =>
-      entry.error ? [{ ref: entry.error, calls: at(entry.call) }] : [],
+    ...asArray(field.requiredBy).flatMap((entry) =>
+      entry.error ? [{ ref: entry.error, calls: at([entry.call]) }] : [],
     ),
     ...(field.requiredWhen?.error
       ? [{ ref: field.requiredWhen.error, calls: setters }]
       : []),
-    ...asArray(field.refuses).map((refusal) => ({
-      ref: refusal.error,
-      calls: refusal.calls ? at(refusal.calls) : setters,
+    ...asArray(field.rejectedInputs).map((rejected) => ({
+      ref: rejected.error,
+      calls: rejected.calls ? at(rejected.calls) : setters,
     })),
     ...asArray(field.uniqueBy).flatMap((rule) =>
       rule.error ? [{ ref: rule.error, calls: setters }] : [],
@@ -105,10 +105,10 @@ function placedRefs(blueprint: Blueprint): Placed[] {
         : [],
     ),
     ...blueprint.operations.flatMap((op) =>
-      op.whenExists?.error
+      op.onCreateIfExists?.error
         ? [
             {
-              ref: op.whenExists.error,
+              ref: op.onCreateIfExists.error,
               calls: orEvery(at(op.steps.flatMap(callsOfStep))),
             },
           ]
@@ -148,25 +148,25 @@ const entryOf = (error: SchemaError, message = error.message): ErrorEntry => ({
 });
 
 /**
- * The entries of `errors` for one call, in the order in which
- * `findErrorEntry` prefers them when two match an error equally well:
+ * The entries of `errors` for one call, in the order in which `findErrorEntry`
+ * prefers them when two match an error equally well:
  *
  * 1. The errors that another part of the blueprint, such as a field's
- *    `refuses`, or a field of another blueprint of `service` that names the
- *    call, gives a message of its own. Such an entry has the kind and code
+ *    `rejectedInputs`, or a field of another blueprint of `service` that names
+ *    the call, gives a message of its own. Such an entry has the kind and code
  *    of the reference, the status and `callMayHaveApplied` of the entry in
  *    `errors` that the reference names, and the reference's message. A
- *    reference describes a case of that entry, so what the entry says about
- *    the call holds for the case too. The entry applies to the calls of the part
+ *    reference describes a case of that entry, so what the entry says about the
+ *    call holds for the case too. The entry applies to the calls of the part
  *    that references it, and only to those of them that the entry in `errors`
  *    lists.
  * 2. The entries in `errors` that name the call.
  * 3. The entries in `errors` for every call.
  *
- * A reference without a message, or with the message of its entry in
- * `errors`, adds nothing. An entry that is the same as an earlier one is left
- * out. `service` is the blueprints of the call's service, whose fields can
- * name the call although another blueprint lists it.
+ * A reference without a message, or with the message of its entry in `errors`,
+ * adds nothing. An entry that is the same as an earlier one is left out.
+ * `service` is the blueprints of the call's service, whose fields can name the
+ * call although another blueprint lists it.
  */
 export function callErrors(
   blueprint: Blueprint,

@@ -1,14 +1,14 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/eventbridge/rule",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "provider": "AWS",
   "service": "EventBridge",
   "name": "Rule",
   "title": "EventBridge rule",
   "summary": "A rule of an event bus that matches the bus's events to an event pattern, or, on the default bus, fires on a schedule, and sends them to the rule's targets.",
   "identity": {
-    "key": ["EventBusName", "Name"],
+    "fields": ["EventBusName", "Name"],
     "reuseDelay": {
       "seconds": 0,
       "proof": {
@@ -24,6 +24,7 @@
     "notes": [
       {
         "behaviour": "A rule's name is unique on its bus only. A rule of the same name on another bus is another rule, with its own ARN, and deleting one leaves the other.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -36,7 +37,7 @@
       }
     ]
   },
-  "related": [
+  "referencedResources": [
     {
       "id": "aws/eventbridge/event-bus",
       "name": "EventBus"
@@ -51,9 +52,9 @@
       "name": "Name",
       "description": "The name of the rule, unique on its event bus.",
       "type": "string",
-      "constraint": "1 to 64 characters of A-Z, a-z, 0-9 and . - _.",
+      "constraints": "1 to 64 characters of A-Z, a-z, 0-9 and . - _.",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "PutRule",
           "error": {
@@ -145,9 +146,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than 64 characters",
+          "valueOrPattern": "more than 64 characters",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -169,7 +170,7 @@
           }
         },
         {
-          "input": "a character other than A-Z, a-z, 0-9 and . - _, such as a space or `/`",
+          "valueOrPattern": "a character other than A-Z, a-z, 0-9 and . - _, such as a space or `/`",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -186,16 +187,16 @@
           }
         }
       ],
-      "createCall": "PutRule",
-      "changeCall": null,
-      "readCall": ["DescribeRule", "ListRules"],
+      "setOnCreateBy": ["PutRule"],
+      "createOnly": true,
+      "returnedBy": ["DescribeRule", "ListRules"],
       "notes": []
     },
     {
       "name": "EventBusName",
       "description": "The name or ARN of the rule's event bus.",
       "type": "string",
-      "constraint": "1 to 1,600 characters. A bus's name, or its ARN, `arn:aws:events:{region}:{account}:event-bus/{name}`.",
+      "constraints": "1 to 1,600 characters. A bus's name, or its ARN, `arn:aws:events:{region}:{account}:event-bus/{name}`.",
       "role": "input",
       "references": {
         "resource": "aws/eventbridge/event-bus",
@@ -219,10 +220,10 @@
           }
         }
       },
-      "createCall": "PutRule",
-      "changeCall": null,
-      "readCall": ["DescribeRule", "ListRules"],
-      "default": {
+      "setOnCreateBy": ["PutRule"],
+      "createOnly": true,
+      "returnedBy": ["DescribeRule", "ListRules"],
+      "readWhenNeverSet": {
         "value": "default",
         "note": "The account's default event bus.",
         "proof": {
@@ -238,6 +239,7 @@
       "notes": [
         {
           "behaviour": "Every call of the rule accepts the bus's ARN as well as its name, and both address the same rule. DescribeRule and ListRules return the bus's name, also when the rule was created with the ARN.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -254,7 +256,7 @@
       "name": "EventPattern",
       "description": "The event pattern, a JSON document, that the events that the rule matches fit.",
       "type": "string",
-      "constraint": "A JSON event pattern of at most 4,096 characters.",
+      "constraints": "A JSON event pattern of at most 4,096 characters.",
       "role": "input",
       "requiredWhen": {
         "field": "ScheduleExpression",
@@ -269,9 +271,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "an empty string, which counts as no EventPattern",
+          "valueOrPattern": "an empty string, which counts as no EventPattern",
           "when": {
             "field": "ScheduleExpression",
             "unset": true
@@ -292,7 +294,7 @@
           }
         },
         {
-          "input": "a string that isn't JSON, or a JSON document that isn't an event pattern, such as `{\"source\":\"x\"}`",
+          "valueOrPattern": "a string that isn't JSON, or a JSON document that isn't an event pattern, such as `{\"source\":\"x\"}`",
           "error": {
             "code": "InvalidEventPatternException",
             "kind": "invalid input",
@@ -309,7 +311,7 @@
           }
         },
         {
-          "input": "more than 4,096 characters",
+          "valueOrPattern": "more than 4,096 characters",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -326,10 +328,10 @@
           }
         }
       ],
-      "createCall": "PutRule",
-      "changeCall": "PutRule",
-      "unsetCall": "PutRule",
-      "unsetRequest": {
+      "setOnCreateBy": ["PutRule"],
+      "updatedBy": ["PutRule"],
+      "clearedBy": ["PutRule"],
+      "clearRequest": {
         "omit": true,
         "proof": {
           "tests": [
@@ -341,8 +343,8 @@
           ]
         }
       },
-      "readCall": ["DescribeRule", "ListRules"],
-      "default": {
+      "returnedBy": ["DescribeRule", "ListRules"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -362,6 +364,7 @@
       "notes": [
         {
           "behaviour": "DescribeRule and ListRules return the pattern exactly as it was sent, with its whitespace and the order of its keys and values. A program that compares patterns compares them as JSON, or sends them in the form that it compares.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -378,7 +381,7 @@
       "name": "ScheduleExpression",
       "description": "The schedule on which the rule sends an event to its targets, such as `rate(5 minutes)` or `cron(0 20 * * ? *)`.",
       "type": "string",
-      "constraint": "0 to 256 characters. A `rate(...)` or `cron(...)` expression.",
+      "constraints": "0 to 256 characters. A `rate(...)` or `cron(...)` expression.",
       "role": "input",
       "requiredWhen": {
         "field": "EventPattern",
@@ -393,9 +396,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a string that isn't a valid rate or cron expression, such as `rate(1 minutes)` or `every day`",
+          "valueOrPattern": "a string that isn't a valid rate or cron expression, such as `rate(1 minutes)` or `every day`",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -412,7 +415,7 @@
           }
         },
         {
-          "input": "any expression, when the rule's bus is a custom bus, by its name or its ARN, also with an EventPattern. The condition covers the default bus's name only: the default bus's ARN, `arn:aws:events:{region}:{account}:event-bus/default`, is accepted too",
+          "valueOrPattern": "any expression, when the rule's bus is a custom bus, by its name or its ARN, also with an EventPattern. The condition covers the default bus's name only: the default bus's ARN, `arn:aws:events:{region}:{account}:event-bus/default`, is accepted too",
           "when": {
             "field": "EventBusName",
             "not": ["default"]
@@ -434,10 +437,10 @@
           }
         }
       ],
-      "createCall": "PutRule",
-      "changeCall": "PutRule",
-      "unsetCall": "PutRule",
-      "unsetRequest": {
+      "setOnCreateBy": ["PutRule"],
+      "updatedBy": ["PutRule"],
+      "clearedBy": ["PutRule"],
+      "clearRequest": {
         "omit": true,
         "proof": {
           "tests": [
@@ -449,8 +452,8 @@
           ]
         }
       },
-      "readCall": ["DescribeRule", "ListRules"],
-      "default": {
+      "returnedBy": ["DescribeRule", "ListRules"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -474,9 +477,9 @@
         "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS"
       ],
       "role": "input",
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that isn't one of the values",
+          "valueOrPattern": "a value that isn't one of the values",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -493,10 +496,10 @@
           }
         }
       ],
-      "createCall": "PutRule",
-      "changeCall": ["PutRule", "EnableRule", "DisableRule"],
-      "readCall": ["DescribeRule", "ListRules"],
-      "default": {
+      "setOnCreateBy": ["PutRule"],
+      "updatedBy": ["PutRule", "EnableRule", "DisableRule"],
+      "returnedBy": ["DescribeRule", "ListRules"],
+      "readWhenNeverSet": {
         "value": "ENABLED",
         "proof": {
           "tests": [
@@ -516,6 +519,7 @@
       "notes": [
         {
           "behaviour": "EnableRule sets `ENABLED`, also on a rule whose State is `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`, so only PutRule sets that value. EnableRule and DisableRule succeed when the rule already has the State that they set.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -537,11 +541,11 @@
       "name": "Description",
       "description": "The rule's description.",
       "type": "string",
-      "constraint": "0 to 512 characters.",
+      "constraints": "0 to 512 characters.",
       "role": "input",
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than 512 characters",
+          "valueOrPattern": "more than 512 characters",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -558,10 +562,10 @@
           }
         }
       ],
-      "createCall": "PutRule",
-      "changeCall": "PutRule",
-      "unsetCall": "PutRule",
-      "unsetRequest": {
+      "setOnCreateBy": ["PutRule"],
+      "updatedBy": ["PutRule"],
+      "clearedBy": ["PutRule"],
+      "clearRequest": {
         "omit": true,
         "proof": {
           "tests": [
@@ -573,8 +577,8 @@
           ]
         }
       },
-      "readCall": ["DescribeRule", "ListRules"],
-      "default": {
+      "returnedBy": ["DescribeRule", "ListRules"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -592,7 +596,7 @@
       "name": "RoleArn",
       "description": "The ARN of the IAM role that the rule uses, which events.amazonaws.com must be able to assume.",
       "type": "string",
-      "constraint": "1 to 1,600 characters. The ARN of a role whose trust policy lets events.amazonaws.com assume it.",
+      "constraints": "1 to 1,600 characters. The ARN of a role whose trust policy lets events.amazonaws.com assume it.",
       "role": "input",
       "references": {
         "resource": "aws/iam/role",
@@ -615,9 +619,9 @@
           }
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "the ARN of a role whose trust policy doesn't let events.amazonaws.com assume it",
+          "valueOrPattern": "the ARN of a role whose trust policy doesn't let events.amazonaws.com assume it",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -634,7 +638,7 @@
           }
         },
         {
-          "input": "a string that isn't an ARN, such as `not-an-arn`",
+          "valueOrPattern": "a string that isn't an ARN, such as `not-an-arn`",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -651,10 +655,10 @@
           }
         }
       ],
-      "createCall": "PutRule",
-      "changeCall": "PutRule",
-      "unsetCall": "PutRule",
-      "unsetRequest": {
+      "setOnCreateBy": ["PutRule"],
+      "updatedBy": ["PutRule"],
+      "clearedBy": ["PutRule"],
+      "clearRequest": {
         "omit": true,
         "proof": {
           "tests": [
@@ -666,8 +670,8 @@
           ]
         }
       },
-      "readCall": ["DescribeRule", "ListRules"],
-      "default": {
+      "returnedBy": ["DescribeRule", "ListRules"],
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -690,9 +694,9 @@
         {
           "name": "Key",
           "type": "string",
-          "constraint": "1 to 128 characters.",
+          "constraints": "1 to 128 characters.",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "PutRule",
               "proof": {
@@ -705,9 +709,9 @@
         {
           "name": "Value",
           "type": "string",
-          "constraint": "0 to 256 characters.",
+          "constraints": "0 to 256 characters.",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "PutRule",
               "proof": {
@@ -718,10 +722,11 @@
           "notes": []
         }
       ],
-      "createCall": "PutRule",
+      "setOnCreateBy": ["PutRule"],
       "notes": [
         {
           "behaviour": "No answer of the rule's calls returns the tags. ListTagsForResource, with the rule's Arn, reads them, and TagResource and UntagResource change them. Those calls are in the aws/eventbridge/event-bus blueprint, since a call can be in one blueprint of a service only.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutRule.html",
             "tests": [
@@ -735,6 +740,7 @@
         },
         {
           "behaviour": "PutRule sets Tags only when it creates the rule. PutRule of an existing rule ignores Tags: it doesn't add, change or remove a tag, whether the request has other Tags or none.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutRule.html",
             "tests": [
@@ -753,7 +759,19 @@
       "description": "The ARN of the rule: `arn:aws:events:{region}:{account}:rule/{name}` on the default bus, and `arn:aws:events:{region}:{account}:rule/{bus}/{name}` on a custom bus.",
       "type": "string",
       "role": "output",
-      "readCall": ["DescribeRule", "ListRules", "PutRule"],
+      "immutable": {
+        "note": "A PutRule that changes the rule keeps it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/eventbridge/rule/update.test.ts",
+              "name": "PutRule of an existing rule with other values changes EventPattern, State and Description at once, with the same RuleArn, on the default bus and on a custom bus",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "returnedBy": ["DescribeRule", "ListRules", "PutRule"],
       "notes": []
     },
     {
@@ -761,8 +779,8 @@
       "description": "The AWS service that manages the rule, for a rule that a service created.",
       "type": "string",
       "role": "output",
-      "readCall": ["DescribeRule", "ListRules"],
-      "default": {
+      "returnedBy": ["DescribeRule", "ListRules"],
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "A rule that the account created.",
         "proof": {
@@ -787,7 +805,7 @@
       "description": "The ID of the account that created the rule.",
       "type": "string",
       "role": "output",
-      "readCall": ["DescribeRule"],
+      "returnedBy": ["DescribeRule"],
       "notes": []
     }
   ],
@@ -875,7 +893,7 @@
           }
         ]
       },
-      "omitted": "removed"
+      "onOmittedFields": "removed"
     },
     {
       "name": "DescribeRule",
@@ -1175,7 +1193,7 @@
         {
           "path": "NextToken",
           "type": "string",
-          "omittedWhen": "No more pages remain."
+          "omittedFromResponseWhen": "No more pages remain."
         }
       ],
       "permission": "events:ListRules",
@@ -1199,9 +1217,9 @@
           }
         ]
       },
-      "pages": "NextToken",
+      "pageParameter": "NextToken",
       "notFound": {
-        "empty": "Rules",
+        "emptyListAt": "Rules",
         "proof": {
           "tests": [
             {
@@ -1215,6 +1233,7 @@
       "notes": [
         {
           "behaviour": "ListRules lists the rules of one bus, the default bus when the request leaves EventBusName out, in the order of their names.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_ListRules.html",
             "tests": [
@@ -1232,14 +1251,10 @@
   "operations": [
     {
       "name": "create",
-      "steps": [
-        {
-          "call": "PutRule"
-        }
-      ],
-      "whenExists": {
+      "steps": [{ "oneOfCalls": ["PutRule"] }],
+      "onCreateIfExists": {
         "sameInput": "kept",
-        "otherInput": "changed",
+        "differentInput": "changed",
         "proof": {
           "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutRule.html",
           "tests": [
@@ -1272,20 +1287,12 @@
     },
     {
       "name": "read",
-      "steps": [
-        {
-          "call": "DescribeRule"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["DescribeRule"] }],
       "notes": []
     },
     {
       "name": "update",
-      "steps": [
-        {
-          "call": "PutRule"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["PutRule"] }],
       "readLag": {
         "seconds": 0,
         "proof": {
@@ -1302,11 +1309,7 @@
     },
     {
       "name": "delete",
-      "steps": [
-        {
-          "call": "DeleteRule"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["DeleteRule"] }],
       "readLag": {
         "seconds": 0,
         "proof": {
@@ -1322,6 +1325,7 @@
       "notes": [
         {
           "behaviour": "The rule's targets are a separate resource, in the aws/eventbridge/target blueprint, and their delete operations complete before this one, since DeleteRule refuses a rule that has targets.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteRule.html",
             "tests": [
@@ -1335,15 +1339,7 @@
         }
       ]
     },
-    {
-      "name": "list",
-      "steps": [
-        {
-          "call": "ListRules"
-        }
-      ],
-      "notes": []
-    }
+    { "name": "list", "steps": [{ "oneOfCalls": ["ListRules"] }], "notes": [] }
   ],
   "errors": [
     {
@@ -1386,7 +1382,7 @@
       "code": "ValidationException",
       "kind": "invalid input",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1455,7 +1451,7 @@
       "reason": "The rule has targets.",
       "message": "Rule can't be deleted since it has targets.",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "calls": ["DeleteRule"],
       "proof": {
         "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_DeleteRule.html",
@@ -1542,7 +1538,7 @@
       "kind": "permission",
       "message": "User: {principal_arn} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/CommonErrors.html",
         "tests": [
@@ -1591,7 +1587,7 @@
       "kind": "permission",
       "message": "The security token included in the request is invalid.",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -1621,7 +1617,7 @@
       "code": "ThrottlingException",
       "kind": "retry",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "source": "https://docs.aws.amazon.com/eventbridge/latest/APIReference/CommonErrors.html"
       }
@@ -1646,8 +1642,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Rules on one event bus",
+      "scope": "resource",
+      "measure": "Rules on one event bus",
       "max": "300, or 100 in af-south-1 and eu-south-1",
       "error": {
         "code": "LimitExceededException",
@@ -1659,8 +1655,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Rules on one event bus whose event patterns have wildcards",
+      "scope": "resource",
+      "measure": "Rules on one event bus whose event patterns have wildcards",
       "max": "30",
       "adjustable": false,
       "proof": {
@@ -1668,8 +1664,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Characters of the event pattern",
+      "scope": "resource",
+      "measure": "Characters of the event pattern",
       "max": "2,048 by default, and 4,096 at most",
       "error": {
         "code": "InvalidEventPatternException",
@@ -1689,8 +1685,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "Requests to EventBridge's control plane API, together",
+      "scope": "call",
+      "measure": "Requests to EventBridge's control plane API, together",
       "max": "50 requests per second",
       "error": {
         "code": "ThrottlingException",

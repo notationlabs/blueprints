@@ -13,7 +13,7 @@ function errorsOf(filePath: string): Record<string, ErrorEntry[]> {
   const blueprint: Blueprint = readJson(filePath);
   return Object.fromEntries(
     blueprint.calls.map((call) => [
-      call.function ?? call.name,
+      call.clientFunction ?? call.name,
       callErrors(blueprint, call),
     ]),
   );

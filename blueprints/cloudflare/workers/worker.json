@@ -1,17 +1,18 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers/worker",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "provider": "Cloudflare",
   "service": "Workers",
   "name": "Worker",
   "title": "Worker",
   "summary": "A Worker of the Workers API: the named container of a Worker's versions and deployments, which holds the settings that apply to every version, such as its workers.dev subdomain, logs and tail consumers.",
   "identity": {
-    "key": ["account_id", "id"],
+    "fields": ["account_id", "id"],
     "notes": [
       {
         "behaviour": "The `worker_id` path parameter takes the Worker's `id` or its `name`. A `worker_id` with an upper-case letter is refused with error 10003, as if it were missing.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -29,6 +30,7 @@
       },
       {
         "behaviour": "A PATCH with a new `name` renames the Worker. It keeps its `id`, versions and schedules; the old name is then not found, and the `/workers/scripts` calls take the new name.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -41,15 +43,17 @@
       }
     ]
   },
-  "related": [{ "id": "cloudflare/workers/worker", "name": "Worker" }],
+  "referencedResources": [
+    { "id": "cloudflare/workers/worker", "name": "Worker" }
+  ],
   "fields": [
     {
       "name": "account_id",
       "description": "The account that owns the Worker. It is a path parameter of every call.",
       "type": "string",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": null,
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "createOnly": true,
       "notes": []
     },
     {
@@ -57,7 +61,19 @@
       "description": "The Worker's immutable identifier, which Cloudflare assigns.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "immutable": {
+        "note": "A PATCH that renames the Worker keeps it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/rename.test.ts",
+              "name": "a PATCH with a new name renames the Worker and keeps its id, versions and schedules",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
+      "returnedBy": [
         "POST /accounts/{account_id}/workers/workers",
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
@@ -69,18 +85,19 @@
       "description": "The name of the Worker. The `/workers/scripts` calls address the Worker by this name.",
       "type": "string",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "updatedBy": [
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
       "notes": [
         {
           "behaviour": "An underscore and a trailing dash are accepted. The OpenAPI model gives no length limit.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -97,8 +114,8 @@
           }
         }
       ],
-      "constraint": "Lower-case letters, digits, underscores and dashes, not starting with a dash; 1 to 256 characters. Unique in the account.",
-      "required": [
+      "constraints": "Lower-case letters, digits, underscores and dashes, not starting with a dash; 1 to 256 characters. Unique in the account.",
+      "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/workers/workers",
           "error": {
@@ -123,9 +140,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a name with an upper-case letter, a dot or a space, a name that starts with a dash, or a name longer than 256 characters",
+          "valueOrPattern": "a name with an upper-case letter, a dot or a space, a name that starts with a dash, or a name longer than 256 characters",
           "error": {
             "code": "10016",
             "kind": "invalid input",
@@ -156,7 +173,7 @@
           ]
         },
         {
-          "input": "the name of another Worker of the account",
+          "valueOrPattern": "the name of another Worker of the account",
           "calls": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
@@ -183,12 +200,12 @@
       "description": "Subdomain settings for the Worker.",
       "type": "object",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "updatedBy": [
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
@@ -198,17 +215,17 @@
           "description": "Whether the *.workers.dev subdomain is enabled for the Worker.",
           "type": "boolean",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "false",
             "proof": {
               "tests": [
@@ -220,9 +237,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "`true` for a Worker whose name is longer than 63 characters",
+              "valueOrPattern": "`true` for a Worker whose name is longer than 63 characters",
               "error": {
                 "code": "100132",
                 "kind": "invalid input",
@@ -245,13 +262,14 @@
           "description": "The host suffix of the Worker's *.workers.dev [preview URLs](https://developers.cloudflare.com/workers/configuration/previews/): a version or preview prefix before it forms a preview URL, such as `https://<prefix>-my-worker.my-subdomain.workers.dev`.",
           "type": "string",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
           "notes": [
             {
               "behaviour": "Returned also while `previews_enabled` is false.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -264,31 +282,33 @@
             },
             {
               "behaviour": "A read leaves `preview_url_suffix` out only when the account has no workers.dev subdomain.",
-              "path": "omittedWhen",
+              "appliesTo": "omittedFromResponseWhen",
+              "status": "verified",
               "proof": {
                 "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
               }
             }
           ],
-          "omittedWhen": "the account has no workers.dev subdomain"
+          "omittedFromResponseWhen": "the account has no workers.dev subdomain"
         },
         {
           "name": "previews_enabled",
           "description": "Whether [preview URLs](https://developers.cloudflare.com/workers/configuration/previews/) are enabled for the Worker.",
           "type": "boolean",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
           "notes": [
             {
               "behaviour": "It is set apart from `subdomain.enabled`, on create and by a PATCH. A PATCH whose `subdomain` leaves out `previews_enabled` keeps it.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -305,7 +325,7 @@
               }
             }
           ],
-          "default": {
+          "readWhenNeverSet": {
             "value": "false",
             "proof": {
               "tests": [
@@ -317,9 +337,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "`true` for a Worker whose name is longer than 54 characters",
+              "valueOrPattern": "`true` for a Worker whose name is longer than 54 characters",
               "error": {
                 "code": "100315",
                 "kind": "invalid input",
@@ -342,13 +362,14 @@
           "description": "The address the Worker would serve on once its *.workers.dev subdomain is enabled.",
           "type": "string",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
           "notes": [
             {
               "behaviour": "`https://<name>.<account subdomain>.workers.dev`, also while the subdomain is disabled. The account subdomain is the one that `GET /accounts/{account_id}/workers/subdomain` returns.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -366,18 +387,20 @@
             },
             {
               "behaviour": "A read leaves `url` out only when the account has no workers.dev subdomain.",
-              "path": "omittedWhen",
+              "appliesTo": "omittedFromResponseWhen",
+              "status": "verified",
               "proof": {
                 "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json"
               }
             }
           ],
-          "omittedWhen": "the account has no workers.dev subdomain"
+          "omittedFromResponseWhen": "the account has no workers.dev subdomain"
         }
       ],
       "notes": [
         {
           "behaviour": "The legacy `GET /accounts/{account_id}/workers/scripts/{script_name}/subdomain` reads the same setting as `subdomain.enabled`, and shows a change made with the Worker's PATCH.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -400,17 +423,17 @@
       "description": "Whether logpush is enabled for the Worker.",
       "type": "boolean",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "updatedBy": [
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "value": "false",
         "proof": {
           "tests": [
@@ -428,12 +451,12 @@
       "description": "Observability settings for the Worker.",
       "type": "object",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "updatedBy": [
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
@@ -443,17 +466,17 @@
           "description": "Whether observability is enabled for the Worker.",
           "type": "boolean",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "false",
             "proof": {
               "tests": [
@@ -471,18 +494,18 @@
           "description": "The share of the requests that are sampled for observability, from 0 to 1.",
           "type": "number",
           "role": "input",
-          "constraint": "0 to 1, such as 0.1 for 10%.",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "constraints": "0 to 1, such as 0.1 for 10%.",
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "1",
             "proof": {
               "tests": [
@@ -494,9 +517,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "a rate below 0 or above 1",
+              "valueOrPattern": "a rate below 0 or above 1",
               "error": {
                 "code": "100308",
                 "kind": "invalid input",
@@ -519,12 +542,12 @@
           "description": "Real-time Issues settings for the Worker.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -534,12 +557,12 @@
               "description": "Whether real-time Issues are enabled for the Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -547,7 +570,7 @@
             }
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -565,12 +588,12 @@
           "description": "Log settings for the Worker.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -580,17 +603,17 @@
               "description": "A list of destinations where logs will be exported to.",
               "type": "list<string>",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "[]",
                 "proof": {
                   "tests": [
@@ -608,17 +631,17 @@
               "description": "Whether logs are enabled for the Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "false",
                 "proof": {
                   "tests": [
@@ -636,18 +659,18 @@
               "description": "The share of the requests whose logs are kept, from 0 to 1.",
               "type": "number",
               "role": "input",
-              "constraint": "0 to 1, such as 0.1 for 10%.",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "constraints": "0 to 1, such as 0.1 for 10%.",
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "1",
                 "proof": {
                   "tests": [
@@ -659,9 +682,9 @@
                   ]
                 }
               },
-              "refuses": [
+              "rejectedInputs": [
                 {
-                  "input": "a rate below 0 or above 1",
+                  "valueOrPattern": "a rate below 0 or above 1",
                   "error": {
                     "code": "100308",
                     "kind": "invalid input",
@@ -684,17 +707,17 @@
               "description": "Whether [invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs) are enabled for the Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "true",
                 "proof": {
                   "tests": [
@@ -712,14 +735,16 @@
               "description": "Whether log persistence is enabled for the Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "true",
                 "proof": {
                   "tests": [
@@ -740,17 +765,17 @@
           "description": "Whether query strings are removed from request URLs in logs and traces.",
           "type": "boolean",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "false",
             "proof": {
               "tests": [
@@ -768,9 +793,11 @@
           "description": "Trace settings for the Worker.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-          "readCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
+            "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+          ],
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -780,14 +807,16 @@
               "description": "A list of destinations where traces will be exported to.",
               "type": "list<string>",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "[]",
                 "proof": {
                   "tests": [
@@ -805,14 +834,16 @@
               "description": "Whether traces are enabled for the Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "false",
                 "proof": {
                   "tests": [
@@ -830,15 +861,17 @@
               "description": "The share of the requests that are traced, from 0 to 1.",
               "type": "number",
               "role": "input",
-              "constraint": "0 to 1, such as 0.1 for 10%.",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-              "readCall": [
+              "constraints": "0 to 1, such as 0.1 for 10%.",
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "1",
                 "proof": {
                   "tests": [
@@ -856,14 +889,16 @@
               "description": "Whether trace persistence is enabled for the Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
               "notes": [],
-              "default": {
+              "readWhenNeverSet": {
                 "value": "true",
                 "proof": {
                   "tests": [
@@ -882,9 +917,11 @@
               "type": "enum",
               "values": ["authenticated", "accept"],
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
+                "PUT /accounts/{account_id}/workers/workers/{worker_id}"
+              ],
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -897,6 +934,7 @@
       "notes": [
         {
           "behaviour": "A PATCH ignores `traces` (also an out-of-range rate in it) and `logs.persist`, which only create and PUT set. A PATCH that sets `enabled: true` without `logs` turns `logs.enabled` on too.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -925,12 +963,12 @@
       "description": "Other Workers that should consume logs from the Worker.",
       "type": "list<object>",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "updatedBy": [
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
@@ -940,12 +978,12 @@
           "description": "Name of the consumer Worker.",
           "type": "string",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -971,7 +1009,7 @@
               }
             }
           },
-          "required": [
+          "requiredBy": [
             {
               "call": "POST /accounts/{account_id}/workers/workers",
               "error": {
@@ -1030,17 +1068,18 @@
           "description": "Name of the consumer Worker, which a read returns beside `name`.",
           "type": "string",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
-          "unlisted": true,
+          "missingFromApiModel": true,
           "notes": []
         }
       ],
       "notes": [
         {
           "behaviour": "An entry names its consumer with `name`. A `service` sent beside `name` is ignored, and a read returns each entry with `name` and `service`, both set to the consumer's name.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1052,7 +1091,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "[]",
         "proof": {
           "tests": [
@@ -1070,18 +1109,19 @@
       "description": "Tags associated with the Worker.",
       "type": "list<string>",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "updatedBy": [
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
       "notes": [
         {
           "behaviour": "A Worker has at most 10 tags, counting duplicates: 10 are accepted and 11 are refused with error 100103, whose message also says 10. The model says at most 8, as a set. Tags are read back as sent, in order and with duplicates.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1104,7 +1144,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "[]",
         "proof": {
           "tests": [
@@ -1116,10 +1156,10 @@
           ]
         }
       },
-      "constraint": "At most 10 tags, without `,` or `&`. Duplicates and empty tags are kept.",
-      "refuses": [
+      "constraints": "At most 10 tags, without `,` or `&`. Duplicates and empty tags are kept.",
+      "rejectedInputs": [
         {
-          "input": "more than 10 tags, duplicates included",
+          "valueOrPattern": "more than 10 tags, duplicates included",
           "error": {
             "code": "100103",
             "kind": "quota",
@@ -1141,7 +1181,7 @@
           }
         },
         {
-          "input": "a tag with `,` or `&`",
+          "valueOrPattern": "a tag with `,` or `&`",
           "error": {
             "code": "100134",
             "kind": "invalid input",
@@ -1158,7 +1198,7 @@
           }
         }
       ],
-      "omittedEntries": {
+      "onOmittedEntries": {
         "entries": "removed",
         "proof": {
           "tests": [
@@ -1176,12 +1216,12 @@
       "description": "Template configuration used when creating new Previews for this Worker.",
       "type": "object",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/workers/workers",
-      "changeCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+      "updatedBy": [
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
@@ -1191,12 +1231,12 @@
           "description": "Cache options used when creating new Previews.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1206,12 +1246,12 @@
               "description": "Whether cached responses are shared across Worker version uploads.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1222,12 +1262,12 @@
               "description": "Whether caching is enabled for this Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1241,12 +1281,12 @@
           "description": "Bindings used when creating new Previews, keyed by binding name.",
           "type": "map<string, object>",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1256,12 +1296,12 @@
               "description": "The kind of resource that the binding provides.",
               "type": "string",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1275,12 +1315,12 @@
           "description": "Resource limits enforced at runtime for newly created Previews.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1290,12 +1330,12 @@
               "description": "The amount of CPU time this Worker can use in milliseconds.",
               "type": "integer",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1306,12 +1346,12 @@
               "description": "The number of subrequests this Worker can make per request.",
               "type": "integer",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1325,12 +1365,12 @@
           "description": "Whether logpush is enabled when creating new Previews.",
           "type": "boolean",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1341,12 +1381,12 @@
           "description": "Observability settings used when creating new Previews.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1356,12 +1396,12 @@
               "description": "Whether observability is enabled for the Worker.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1372,13 +1412,13 @@
               "description": "The share of the requests that are sampled for observability, from 0 to 1.",
               "type": "number",
               "role": "input",
-              "constraint": "0 to 1, such as 0.1 for 10%.",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "constraints": "0 to 1, such as 0.1 for 10%.",
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1389,12 +1429,12 @@
               "description": "Real-time Issues settings for the Worker.",
               "type": "object",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1404,12 +1444,14 @@
                   "description": "Whether real-time Issues are enabled for the Worker.",
                   "type": "boolean",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1423,12 +1465,12 @@
               "description": "Log settings for the Worker.",
               "type": "object",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1438,12 +1480,14 @@
                   "description": "A list of destinations where logs will be exported to.",
                   "type": "list<string>",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1454,12 +1498,14 @@
                   "description": "Whether logs are enabled for the Worker.",
                   "type": "boolean",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1470,13 +1516,15 @@
                   "description": "The share of the requests whose logs are kept, from 0 to 1.",
                   "type": "number",
                   "role": "input",
-                  "constraint": "0 to 1, such as 0.1 for 10%.",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "constraints": "0 to 1, such as 0.1 for 10%.",
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1487,12 +1535,14 @@
                   "description": "Whether [invocation logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#invocation-logs) are enabled for the Worker.",
                   "type": "boolean",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1503,12 +1553,14 @@
                   "description": "Whether log persistence is enabled for the Worker.",
                   "type": "boolean",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1522,12 +1574,12 @@
               "description": "Whether query strings are removed from request URLs in logs and traces.",
               "type": "boolean",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1538,12 +1590,12 @@
               "description": "Trace settings for the Worker.",
               "type": "object",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1553,12 +1605,14 @@
                   "description": "A list of destinations where traces will be exported to.",
                   "type": "list<string>",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1569,12 +1623,14 @@
                   "description": "Whether traces are enabled for the Worker.",
                   "type": "boolean",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1585,13 +1641,15 @@
                   "description": "The share of the requests that are traced, from 0 to 1.",
                   "type": "number",
                   "role": "input",
-                  "constraint": "0 to 1, such as 0.1 for 10%.",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "constraints": "0 to 1, such as 0.1 for 10%.",
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1602,12 +1660,14 @@
                   "description": "Whether trace persistence is enabled for the Worker.",
                   "type": "boolean",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1619,12 +1679,14 @@
                   "type": "enum",
                   "values": ["authenticated", "accept"],
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1641,12 +1703,12 @@
           "description": "Placement configuration used when creating new Previews.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1657,12 +1719,12 @@
               "type": "enum",
               "values": ["smart", "targeted"],
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1673,12 +1735,12 @@
               "description": "Cloud region for targeted placement in format 'provider:region'.",
               "type": "string",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1689,12 +1751,12 @@
               "description": "HTTP hostname for targeted placement.",
               "type": "string",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1705,12 +1767,12 @@
               "description": "TCP host and port for targeted placement.",
               "type": "string",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1721,12 +1783,12 @@
               "description": "Array of placement targets (currently limited to single target).",
               "type": "list<object>",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1736,12 +1798,14 @@
                   "description": "Cloud region in format 'provider:region'.",
                   "type": "string",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1752,12 +1816,14 @@
                   "description": "HTTP hostname for targeted placement.",
                   "type": "string",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1768,12 +1834,14 @@
                   "description": "TCP host:port for targeted placement.",
                   "type": "string",
                   "role": "input",
-                  "createCall": "POST /accounts/{account_id}/workers/workers",
-                  "changeCall": [
+                  "setOnCreateBy": [
+                    "POST /accounts/{account_id}/workers/workers"
+                  ],
+                  "updatedBy": [
                     "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                     "PUT /accounts/{account_id}/workers/workers/{worker_id}"
                   ],
-                  "readCall": [
+                  "returnedBy": [
                     "GET /accounts/{account_id}/workers/workers/{worker_id}",
                     "GET /accounts/{account_id}/workers/workers"
                   ],
@@ -1790,12 +1858,12 @@
           "description": "Other Workers that should consume logs from newly created Previews.",
           "type": "list<object>",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/workers/workers",
-          "changeCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+          "updatedBy": [
             "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
             "PUT /accounts/{account_id}/workers/workers/{worker_id}"
           ],
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1805,12 +1873,12 @@
               "description": "Name of the consumer Worker.",
               "type": "string",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/workers/workers",
-              "changeCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/workers/workers"],
+              "updatedBy": [
                 "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
                 "PUT /accounts/{account_id}/workers/workers/{worker_id}"
               ],
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1821,7 +1889,7 @@
         }
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1839,7 +1907,7 @@
       "description": "Other resources that reference the Worker and depend on it existing.",
       "type": "object",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
@@ -1849,7 +1917,7 @@
           "description": "Other Workers that reference the Worker as an outbound for a dispatch namespace.",
           "type": "list<object>",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1859,7 +1927,7 @@
               "description": "ID of the dispatch namespace.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1870,7 +1938,7 @@
               "description": "Name of the dispatch namespace.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1881,7 +1949,7 @@
               "description": "ID of the Worker using the dispatch namespace.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1892,7 +1960,7 @@
               "description": "Name of the Worker using the dispatch namespace.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1906,7 +1974,7 @@
           "description": "Custom domains connected to the Worker.",
           "type": "list<object>",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1916,7 +1984,7 @@
               "description": "ID of the TLS certificate issued for the custom domain.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1927,7 +1995,7 @@
               "description": "Full hostname of the custom domain, including the zone name.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1938,7 +2006,7 @@
               "description": "ID of the custom domain.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1949,7 +2017,7 @@
               "description": "ID of the zone.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1960,7 +2028,7 @@
               "description": "Name of the zone.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1974,7 +2042,7 @@
           "description": "Workers that bind a Durable Object namespace that the Worker hosts, the Worker itself included when it binds its own class.",
           "type": "list<object>",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -1984,7 +2052,7 @@
               "description": "ID of the Durable Object namespace being used.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -1995,7 +2063,7 @@
               "description": "Name of the Durable Object namespace being used.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2006,7 +2074,7 @@
               "description": "ID of the Worker using the Durable Object implementation.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2017,7 +2085,7 @@
               "description": "Name of the Worker using the Durable Object implementation.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2027,6 +2095,7 @@
           "notes": [
             {
               "behaviour": "There is one entry for each Worker that binds a namespace of the Worker, the Worker itself included when it binds its own class. A class that no Worker binds has no entry.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -2049,7 +2118,7 @@
           "description": "Queues that send messages to the Worker.",
           "type": "list<object>",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -2059,7 +2128,7 @@
               "description": "ID of the queue consumer configuration.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2070,7 +2139,7 @@
               "description": "ID of the queue.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2081,7 +2150,7 @@
               "description": "Name of the queue.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2095,7 +2164,7 @@
           "description": "Other Workers that reference the Worker using [service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/).",
           "type": "list<object>",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/workers/{worker_id}",
             "GET /accounts/{account_id}/workers/workers"
           ],
@@ -2105,7 +2174,7 @@
               "description": "ID of the referencing Worker.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2116,7 +2185,7 @@
               "description": "Name of the referencing Worker.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GET /accounts/{account_id}/workers/workers/{worker_id}",
                 "GET /accounts/{account_id}/workers/workers"
               ],
@@ -2133,7 +2202,19 @@
       "description": "When the Worker was created.",
       "type": "timestamp",
       "role": "output",
-      "readCall": [
+      "immutable": {
+        "note": "A PATCH and a deployed version keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers/worker/timestamps.test.ts",
+              "name": "a deployed version sets deployed_on and leaves updated_on, which a PATCH changes",
+              "verifiedAt": "2026-12-10"
+            }
+          ]
+        }
+      },
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
@@ -2144,7 +2225,7 @@
       "description": "When the Worker was most recently updated.",
       "type": "timestamp",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
@@ -2155,13 +2236,14 @@
       "description": "When the Worker's most recent deployment was created.",
       "type": "timestamp",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/workers/{worker_id}",
         "GET /accounts/{account_id}/workers/workers"
       ],
       "notes": [
         {
           "behaviour": "A deployed version sets it; a version that isn't deployed doesn't. `updated_on` changes with a PATCH, not with a version.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2173,7 +2255,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "null",
         "proof": {
           "tests": [
@@ -2191,8 +2273,10 @@
       "description": "The Worker's Cron Triggers.",
       "type": "list<object>",
       "role": "input",
-      "changeCall": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
-      "omittedEntries": {
+      "updatedBy": [
+        "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+      ],
+      "onOmittedEntries": {
         "entries": "removed",
         "proof": {
           "tests": [
@@ -2204,8 +2288,10 @@
           ]
         }
       },
-      "unsetCall": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
-      "unsetRequest": {
+      "clearedBy": [
+        "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+      ],
+      "clearRequest": {
         "value": "[]",
         "proof": {
           "tests": [
@@ -2217,13 +2303,14 @@
           ]
         }
       },
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
         "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
       ],
       "notes": [
         {
           "behaviour": "A Worker with no version can't take schedules: `updateSchedules` fails with error 10007 (404), as if the Worker didn't exist.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2236,6 +2323,7 @@
         },
         {
           "behaviour": "A deployed version and a PUT of the Worker keep the schedules.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2253,7 +2341,7 @@
           "description": "A cron expression.",
           "type": "string",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
               "error": {
@@ -2272,15 +2360,17 @@
               }
             }
           ],
-          "changeCall": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
-          "readCall": [
+          "updatedBy": [
+            "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+          ],
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
             "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
           ],
           "notes": [],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "an invalid cron expression, such as `61 * * * *`",
+              "valueOrPattern": "an invalid cron expression, such as `61 * * * *`",
               "error": {
                 "code": "10100",
                 "kind": "invalid input",
@@ -2305,7 +2395,7 @@
           "name": "created_on",
           "type": "timestamp",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
             "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
           ],
@@ -2315,14 +2405,14 @@
           "name": "modified_on",
           "type": "timestamp",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
             "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
           ],
           "notes": []
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "[]",
         "proof": {
           "tests": [
@@ -2339,7 +2429,7 @@
   "calls": [
     {
       "name": "POST /accounts/{account_id}/workers/workers",
-      "function": "createWorker",
+      "clientFunction": "createWorker",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "name", "field": "name" },
@@ -2637,7 +2727,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/workers/workers/{worker_id}",
-      "function": "getWorker",
+      "clientFunction": "getWorker",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "worker_id", "in": "path", "field": "id" }
@@ -2945,7 +3035,7 @@
     },
     {
       "name": "PUT /accounts/{account_id}/workers/workers/{worker_id}",
-      "function": "replaceWorker",
+      "clientFunction": "replaceWorker",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "worker_id", "in": "path", "field": "id" },
@@ -3231,7 +3321,7 @@
         { "path": "result.updated_on", "field": "updated_on" },
         { "path": "result.deployed_on", "field": "deployed_on" }
       ],
-      "omitted": "removed",
+      "onOmittedFields": "removed",
       "proof": {
         "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
         "tests": [
@@ -3261,7 +3351,7 @@
     },
     {
       "name": "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
-      "function": "editWorker",
+      "clientFunction": "editWorker",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "worker_id", "in": "path", "field": "id" },
@@ -3547,7 +3637,7 @@
         { "path": "result.updated_on", "field": "updated_on" },
         { "path": "result.deployed_on", "field": "deployed_on" }
       ],
-      "omitted": "kept",
+      "onOmittedFields": "kept",
       "proof": {
         "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
         "tests": [
@@ -3577,7 +3667,7 @@
     },
     {
       "name": "DELETE /accounts/{account_id}/workers/workers/{worker_id}",
-      "function": "deleteWorker",
+      "clientFunction": "deleteWorker",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "worker_id", "in": "path", "field": "id" },
@@ -3626,7 +3716,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/workers/workers",
-      "function": "listWorkers",
+      "clientFunction": "listWorkers",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "page", "in": "query", "type": "integer" },
@@ -3923,10 +4013,11 @@
         { "path": "result_info.count", "type": "integer" },
         { "path": "result_info.total_count", "type": "integer" }
       ],
-      "pages": "page",
+      "pageParameter": "page",
       "notes": [
         {
           "behaviour": "`per_page` above 100 is read as 100, and 0 as 1. A page past the end returns an empty list. The answer's `result_info` has no `total_pages`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3951,7 +4042,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules",
-      "function": "getSchedules",
+      "clientFunction": "getSchedules",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "script_name", "in": "path", "field": "name" }
@@ -4003,7 +4094,7 @@
     },
     {
       "name": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
-      "function": "updateSchedules",
+      "clientFunction": "updateSchedules",
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "script_name", "in": "path", "field": "name" },
@@ -4056,7 +4147,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/workers/subdomain",
-      "function": "getAccountSubdomain",
+      "clientFunction": "getAccountSubdomain",
       "sends": [{ "path": "account_id", "in": "path", "field": "account_id" }],
       "returns": [
         { "path": "success", "type": "boolean" },
@@ -4086,8 +4177,8 @@
     },
     {
       "name": "GET /accounts/{account_id}/workers/tails/by-consumer/{script_name}",
-      "function": "listTailProducers",
-      "unlisted": true,
+      "clientFunction": "listTailProducers",
+      "missingFromApiModel": true,
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "script_name", "in": "path", "field": "name" }
@@ -4150,8 +4241,8 @@
     },
     {
       "name": "GET /accounts/{account_id}/workers/scripts/{script_name}/references",
-      "function": "getScriptReferences",
-      "unlisted": true,
+      "clientFunction": "getScriptReferences",
+      "missingFromApiModel": true,
       "sends": [
         { "path": "account_id", "in": "path", "field": "account_id" },
         { "path": "script_name", "in": "path", "field": "name" }
@@ -4202,7 +4293,7 @@
           "path": "result.services.pages_function",
           "type": "boolean",
           "text": "Whether a deployment of a Pages project has a service binding to the Worker. A project's config that binds the Worker isn't enough, and the project isn't listed in `incoming`.",
-          "omittedWhen": "no Pages project's deployment binds the Worker"
+          "omittedFromResponseWhen": "no Pages project's deployment binds the Worker"
         },
         {
           "path": "result.domains",
@@ -4213,7 +4304,7 @@
           "path": "result.durable_objects",
           "type": "list<object>",
           "text": "The Durable Object bindings, of any Worker and the Worker itself too, to a namespace that the Worker hosts.",
-          "omittedWhen": "no Worker binds a namespace that the Worker hosts"
+          "omittedFromResponseWhen": "no Worker binds a namespace that the Worker hosts"
         },
         {
           "path": "result.durable_objects[].name",
@@ -4281,11 +4372,13 @@
   "operations": [
     {
       "name": "create",
-      "steps": [{ "call": "POST /accounts/{account_id}/workers/workers" }],
+      "steps": [
+        { "oneOfCalls": ["POST /accounts/{account_id}/workers/workers"] }
+      ],
       "notes": [],
-      "whenExists": {
+      "onCreateIfExists": {
         "sameInput": "refused",
-        "otherInput": "refused",
+        "differentInput": "refused",
         "error": {
           "code": "10040",
           "kind": "already exists",
@@ -4317,9 +4410,15 @@
     {
       "name": "read",
       "steps": [
-        { "call": "GET /accounts/{account_id}/workers/workers/{worker_id}" },
         {
-          "call": "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/workers/workers/{worker_id}"
+          ]
+        },
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+          ]
         }
       ],
       "notes": []
@@ -4327,15 +4426,22 @@
     {
       "name": "update",
       "steps": [
-        { "call": "PATCH /accounts/{account_id}/workers/workers/{worker_id}" },
         {
-          "call": "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules",
+          "oneOfCalls": [
+            "PATCH /accounts/{account_id}/workers/workers/{worker_id}"
+          ]
+        },
+        {
+          "oneOfCalls": [
+            "PUT /accounts/{account_id}/workers/scripts/{script_name}/schedules"
+          ],
           "when": "schedules change"
         }
       ],
       "notes": [
         {
           "behaviour": "A version, deployed or not, doesn't carry the Worker's settings (`subdomain`, `logpush`, `observability`, `tail_consumers`, `tags`), and a deployed version leaves them as they were. Only the Worker's PATCH and PUT change them.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4351,11 +4457,16 @@
     {
       "name": "delete",
       "steps": [
-        { "call": "DELETE /accounts/{account_id}/workers/workers/{worker_id}" }
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/workers/workers/{worker_id}"
+          ]
+        }
       ],
       "notes": [
         {
           "behaviour": "Deleting a Worker deletes the Durable Object namespaces that it hosts, with their objects. The delete refuses a Worker that other Workers bind with a service binding (error 10142) or a Durable Object binding (error 10064), or name in their `tail_consumers` (error 100109); `force=true` deletes it anyway, and removes it from those Workers' `tail_consumers`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4385,7 +4496,9 @@
     },
     {
       "name": "list",
-      "steps": [{ "call": "GET /accounts/{account_id}/workers/workers" }],
+      "steps": [
+        { "oneOfCalls": ["GET /accounts/{account_id}/workers/workers"] }
+      ],
       "notes": []
     }
   ],
@@ -4652,7 +4765,7 @@
       "status": 403,
       "message": "script still in use by a shared durable object namespace",
       "calls": ["DELETE /accounts/{account_id}/workers/workers/{worker_id}"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
         "proof": {
@@ -4682,7 +4795,7 @@
       "status": 422,
       "message": "Cannot delete this Worker as it is a Tail Worker consumer for other Workers.",
       "calls": ["DELETE /accounts/{account_id}/workers/workers/{worker_id}"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
         "proof": {
@@ -4785,7 +4898,7 @@
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
         "proof": {
@@ -4818,7 +4931,7 @@
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "callMayHaveApplied": {
         "value": false,
         "proof": {
@@ -4851,7 +4964,7 @@
         "PATCH /accounts/{account_id}/workers/workers/{worker_id}",
         "PUT /accounts/{account_id}/workers/workers/{worker_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -4870,7 +4983,7 @@
       "calls": [
         "GET /accounts/{account_id}/workers/tails/by-consumer/{script_name}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -4884,23 +4997,23 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Workers per account",
+      "scope": "resource",
+      "measure": "Workers per account",
       "max": "100 on the Free plan, 500 on the Paid plan",
       "proof": {
         "source": "https://developers.cloudflare.com/workers/platform/limits/"
       }
     },
     {
-      "kind": "resource",
-      "what": "Cron Triggers per account",
+      "scope": "resource",
+      "measure": "Cron Triggers per account",
       "max": "5 on the Free plan, 1,000 on the Paid plan",
       "proof": {
         "source": "https://developers.cloudflare.com/workers/platform/limits/"
       }
     }
   ],
-  "otherCalls": [
+  "nonLifecycleCalls": [
     {
       "call": "GET /accounts/{account_id}/workers/subdomain",
       "description": "Reads the account's workers.dev subdomain, which ends the Worker's `subdomain.url` and `subdomain.preview_url_suffix`. The subdomain belongs to the account, not to the Worker."

@@ -1,14 +1,14 @@
 import type { Condition } from "../../../schema/index.d.ts";
 import { asArray } from "../../utils/array.ts";
 import { isWithin } from "../queries/fields.ts";
-import { discriminantOf, matching, requiredBy } from "../queries/variants.ts";
+import { discriminantOf, isRequiredBy, matching } from "../queries/variants.ts";
 import type { Check } from "./subject.ts";
 
 // Each condition of a field, with where it is in the field.
 const conditionsOf = (field: {
   requiredWhen?: Condition;
   acceptedWhen?: Condition;
-  refuses?: { when?: Condition }[];
+  rejectedInputs?: { when?: Condition }[];
 }) => [
   ...(field.requiredWhen
     ? [["requiredWhen", field.requiredWhen] as const]
@@ -16,8 +16,10 @@ const conditionsOf = (field: {
   ...(field.acceptedWhen
     ? [["acceptedWhen", field.acceptedWhen] as const]
     : []),
-  ...(field.refuses ?? []).flatMap((refusal, i) =>
-    refusal.when ? [[`refuses[${i}].when`, refusal.when] as const] : [],
+  ...(field.rejectedInputs ?? []).flatMap((rejected, i) =>
+    rejected.when
+      ? [[`rejectedInputs[${i}].when`, rejected.when] as const]
+      : [],
   ),
 ];
 
@@ -64,18 +66,18 @@ export const requiredWhenIsAccepted: Check = ({ fields }) => {
   });
 };
 
-// The client generator gives a request's object variants on its
-// discriminant only when the call requires the discriminant, and otherwise
-// types the object as one object whose conditional fields are all optional.
-// A warning, because a call can leave the discriminant out. A discriminant
-// with a `default` is left out of the warning: a call that leaves it out gets
-// the default, so the one type is correct.
+// The client generator gives a request's object variants on its discriminant
+// only when the call requires the discriminant, and otherwise types the object
+// as one object whose conditional fields are all optional. A warning, because a
+// call can leave the discriminant out. A discriminant with `readWhenNeverSet`
+// is left out of the warning: a call that leaves it out gets that value, so the
+// one type is correct.
 export const discriminantsAreRequired: Check = ({ blueprint, fields }) =>
   fields.flatMap(({ path, field }) => {
     if (!field.fields) return [];
     const entries = /^(list|map)</.test(field.type) ? "[]" : "";
     const discriminant = discriminantOf(field.fields, `${path}${entries}.`);
-    if (!discriminant || discriminant.default) return [];
+    if (!discriminant || discriminant.readWhenNeverSet) return [];
     return blueprint.calls
       .filter(
         (call) =>
@@ -83,7 +85,7 @@ export const discriminantsAreRequired: Check = ({ blueprint, fields }) =>
             (s) =>
               "field" in s &&
               (isWithin(s.field, path) || isWithin(path, s.field)),
-          ) && !requiredBy(discriminant, call.name),
+          ) && !isRequiredBy(discriminant, call.name),
       )
       .map(
         (call) =>
@@ -92,25 +94,25 @@ export const discriminantsAreRequired: Check = ({ blueprint, fields }) =>
   });
 
 // The client generator gives a response's object variants on a field with
-// `readsAsVariants` only when the field is the object's discriminant and some
-// call requires it, which are when a request's type has the variants.
-export const readsAsVariantsHasVariants: Check = ({ fields }) =>
+// `preservesVariantsOnRead` only when the field is the object's discriminant
+// and some call requires it, which are when a request's type has the variants.
+export const preservesVariantsOnReadHasVariants: Check = ({ fields }) =>
   fields.flatMap(({ path, field }) => {
     if (!field.fields) return [];
     const entries = /^(list|map)</.test(field.type) ? "[]" : "";
     const discriminant = discriminantOf(field.fields, `${path}${entries}.`);
     return field.fields
-      .filter((member) => member.readsAsVariants)
+      .filter((member) => member.preservesVariantsOnRead)
       .flatMap((member) => {
         const at = `${path}${entries}.${member.name}`;
         if (member !== discriminant) {
           return [
-            `field ${at} has readsAsVariants, and isn't a discriminant that its object's fields' requiredWhen or acceptedWhen test`,
+            `field ${at} has preservesVariantsOnRead, and isn't a discriminant that its object's fields' requiredWhen or acceptedWhen test`,
           ];
         }
-        if (!asArray(member.required).length) {
+        if (!asArray(member.requiredBy).length) {
           return [
-            `field ${at} has readsAsVariants, and no call requires it, so no request's type has the variants`,
+            `field ${at} has preservesVariantsOnRead, and no call requires it, so no request's type has the variants`,
           ];
         }
         return [];

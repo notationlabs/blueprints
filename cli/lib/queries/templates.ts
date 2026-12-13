@@ -28,7 +28,7 @@ export type Form = Template & {
   owner: Blueprint;
   call: Call;
   path: string;
-  /** The blueprint that `resource` names, or the owner. */
+  /** The blueprint that `blueprintId` names, or the owner. */
   of: Blueprint | undefined;
 };
 
@@ -44,8 +44,8 @@ export function formsOf(blueprints: Blueprint[]): Form[] {
             owner,
             call,
             path: send.path,
-            of: template.resource
-              ? blueprints.find((b) => b.id === template.resource)
+            of: template.blueprintId
+              ? blueprints.find((b) => b.id === template.blueprintId)
               : owner,
           })),
         ),
@@ -87,13 +87,13 @@ export function templateProblems(
       );
     }
     for (const template of send.template) {
-      const at = `sends ${send.path} with the template ${template.function}`;
-      const of = template.resource
-        ? service.find((b) => b.id === template.resource)
+      const at = `sends ${send.path} with the template ${template.builderFunction}`;
+      const of = template.blueprintId
+        ? service.find((b) => b.id === template.blueprintId)
         : blueprint;
       if (!of) {
         problems.push(
-          `${at} of ${template.resource}, which is no blueprint of the service`,
+          `${at} of ${template.blueprintId}, which is no blueprint of the service`,
         );
         continue;
       }
@@ -127,14 +127,14 @@ export function templateProblems(
 export function templateFunctions(blueprints: Blueprint[]) {
   const functions = new Map<string, Form & { calls: string[] }>();
   for (const form of formsOf(blueprints)) {
-    const seen = functions.get(form.function);
+    const seen = functions.get(form.builderFunction);
     if (!seen) {
-      functions.set(form.function, { ...form, calls: [form.call.name] });
+      functions.set(form.builderFunction, { ...form, calls: [form.call.name] });
       continue;
     }
     if (seen.value !== form.value || seen.of !== form.of) {
       throw new Error(
-        `the template ${form.function} of ${form.call.name}'s ${form.path} differs from the one of ${seen.call.name}'s ${seen.path}. A function builds one form.`,
+        `the template ${form.builderFunction} of ${form.call.name}'s ${form.path} differs from the one of ${seen.call.name}'s ${seen.path}. A function builds one form.`,
       );
     }
     if (!seen.calls.includes(form.call.name)) seen.calls.push(form.call.name);

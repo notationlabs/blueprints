@@ -1,17 +1,18 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/tokens/account-token",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "provider": "Cloudflare",
   "service": "Tokens",
   "name": "AccountToken",
   "title": "Account API token",
   "summary": "An API token that the account owns, with policies that grant permission groups on resources, and a secret value that authenticates calls to Cloudflare's API.",
   "identity": {
-    "key": ["account_id", "id"],
+    "fields": ["account_id", "id"],
     "notes": [
       {
         "behaviour": "Cloudflare assigns `id`. A token's name isn't unique: a create with the name of a token that exists makes another token with its own `id`. A create whose outcome is unknown can't be checked by its name alone, and a retried create can make a second token.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -24,14 +25,14 @@
       }
     ]
   },
-  "related": [],
+  "referencedResources": [],
   "fields": [
     {
       "name": "account_id",
       "description": "The account that owns the token. It is a path parameter of every call.",
       "type": "string",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/tokens"
         },
@@ -54,8 +55,8 @@
           "call": "GET /accounts/{account_id}/tokens/permission_groups"
         }
       ],
-      "createCall": "POST /accounts/{account_id}/tokens",
-      "changeCall": null,
+      "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+      "createOnly": true,
       "notes": []
     },
     {
@@ -63,7 +64,24 @@
       "description": "The token's identifier, which Cloudflare assigns. It is the `{token_id}` path parameter of the calls that address one token.",
       "type": "string",
       "role": "output",
-      "required": [
+      "immutable": {
+        "note": "A PUT and a roll keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+              "name": "a PUT with only a name renames the token and keeps its policies, condition, expires_on, not_before and status",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+              "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "requiredBy": [
         {
           "call": "GET /accounts/{account_id}/tokens/{token_id}"
         },
@@ -77,7 +95,7 @@
           "call": "DELETE /accounts/{account_id}/tokens/{token_id}"
         }
       ],
-      "readCall": [
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -85,14 +103,14 @@
         "DELETE /accounts/{account_id}/tokens/{token_id}"
       ],
       "notes": [],
-      "constraint": "32 characters. A GET of a `{token_id}` of another length gets no route: it fails with 400 and code 7003."
+      "constraints": "32 characters. A GET of a `{token_id}` of another length gets no route: it fails with 400 and code 7003."
     },
     {
       "name": "name",
       "description": "The token's name.",
       "type": "string",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/tokens",
           "error": {
@@ -116,9 +134,9 @@
           }
         }
       ],
-      "createCall": "POST /accounts/{account_id}/tokens",
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "readCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+      "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -127,6 +145,7 @@
       "notes": [
         {
           "behaviour": "Cloudflare removes whitespace at the start and end of the name. The POST and the reads return the name without it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -139,6 +158,7 @@
         },
         {
           "behaviour": "A name of only whitespace is accepted, and the POST, GET and the list then return `name` as `null`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -151,6 +171,7 @@
         },
         {
           "behaviour": "A PUT with a name of only whitespace is accepted and keeps the token's name: its answer and the next GET give the name from before. On a token whose name is `null`, a PUT without a name or with a name of only whitespace answers with `name` `null`, and the name stays `null`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -168,6 +189,7 @@
         },
         {
           "behaviour": "A name with non-ASCII characters and emoji is stored and returned as sent.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -179,10 +201,10 @@
           }
         }
       ],
-      "constraint": "1 to 120 characters.",
-      "refuses": [
+      "constraints": "1 to 120 characters.",
+      "rejectedInputs": [
         {
-          "input": "a value that isn't a string, including `null` in a PUT",
+          "valueOrPattern": "a value that isn't a string, including `null` in a PUT",
           "error": {
             "code": "400",
             "kind": "invalid input",
@@ -204,7 +226,7 @@
           }
         },
         {
-          "input": "an empty string, or a string of more than 120 characters",
+          "valueOrPattern": "an empty string, or a string of more than 120 characters",
           "error": {
             "code": "400",
             "kind": "invalid input",
@@ -228,7 +250,7 @@
       "description": "The access policies of the token. Each one allows or denies the permission groups on the resources.",
       "type": "list<object>",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "POST /accounts/{account_id}/tokens",
           "error": {
@@ -247,9 +269,9 @@
           }
         }
       ],
-      "createCall": "POST /accounts/{account_id}/tokens",
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "readCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+      "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -258,6 +280,7 @@
       "notes": [
         {
           "behaviour": "A create with `policies: []` makes a token with no policies. A PUT with `policies: []` changes nothing: the token keeps its policies.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -275,6 +298,7 @@
         },
         {
           "behaviour": "The POST returns the policies in the order sent. GET and the list return them in the reverse order.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -292,7 +316,7 @@
           "description": "The policy's identifier, which Cloudflare assigns.",
           "type": "string",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "POST /accounts/{account_id}/tokens",
             "GET /accounts/{account_id}/tokens/{token_id}",
             "GET /accounts/{account_id}/tokens",
@@ -301,6 +325,7 @@
           "notes": [
             {
               "behaviour": "In a PUT, a policy with the `id` of one of the token's policies keeps that `id` and is changed in place, and a policy without an `id` gets a new one, even when it is the same as a policy that the token has.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -317,9 +342,9 @@
               }
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "any value",
+              "valueOrPattern": "any value",
               "calls": ["POST /accounts/{account_id}/tokens"],
               "error": {
                 "code": "1001",
@@ -337,7 +362,7 @@
               }
             },
             {
-              "input": "the `id` of a policy that isn't one of the token's, such as a policy of another token",
+              "valueOrPattern": "the `id` of a policy that isn't one of the token's, such as a policy of another token",
               "calls": ["PUT /accounts/{account_id}/tokens/{token_id}"],
               "error": {
                 "code": "1001",
@@ -362,7 +387,7 @@
           "type": "enum",
           "values": ["allow", "deny"],
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "POST /accounts/{account_id}/tokens",
               "error": {
@@ -398,18 +423,18 @@
               }
             }
           ],
-          "createCall": "POST /accounts/{account_id}/tokens",
-          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-          "readCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+          "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+          "returnedBy": [
             "POST /accounts/{account_id}/tokens",
             "GET /accounts/{account_id}/tokens/{token_id}",
             "GET /accounts/{account_id}/tokens",
             "PUT /accounts/{account_id}/tokens/{token_id}"
           ],
           "notes": [],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "any other value",
+              "valueOrPattern": "any other value",
               "error": {
                 "code": "400",
                 "kind": "invalid input",
@@ -437,7 +462,7 @@
           "description": "The permission groups that the policy allows or denies.",
           "type": "list<object>",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "POST /accounts/{account_id}/tokens",
               "error": {
@@ -473,9 +498,9 @@
               }
             }
           ],
-          "createCall": "POST /accounts/{account_id}/tokens",
-          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-          "readCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+          "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+          "returnedBy": [
             "POST /accounts/{account_id}/tokens",
             "GET /accounts/{account_id}/tokens/{token_id}",
             "GET /accounts/{account_id}/tokens",
@@ -484,6 +509,7 @@
           "notes": [
             {
               "behaviour": "A permission group listed twice in a policy is kept once.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -496,6 +522,7 @@
             },
             {
               "behaviour": "The reads return each policy's permission groups in one order, whatever order they were sent in.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -508,6 +535,7 @@
             },
             {
               "behaviour": "A permission group scoped to zones, such as Zone Read, is accepted on the account's resource.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -525,7 +553,7 @@
               "description": "The permission group's identifier, as `GET /accounts/{account_id}/tokens/permission_groups` lists it.",
               "type": "string",
               "role": "input",
-              "required": [
+              "requiredBy": [
                 {
                   "call": "POST /accounts/{account_id}/tokens",
                   "error": {
@@ -561,19 +589,19 @@
                   }
                 }
               ],
-              "createCall": "POST /accounts/{account_id}/tokens",
-              "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+              "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+              "returnedBy": [
                 "POST /accounts/{account_id}/tokens",
                 "GET /accounts/{account_id}/tokens/{token_id}",
                 "GET /accounts/{account_id}/tokens",
                 "PUT /accounts/{account_id}/tokens/{token_id}"
               ],
               "notes": [],
-              "constraint": "32 characters.",
-              "refuses": [
+              "constraints": "32 characters.",
+              "rejectedInputs": [
                 {
-                  "input": "a string that isn't 32 characters",
+                  "valueOrPattern": "a string that isn't 32 characters",
                   "error": {
                     "code": "400",
                     "kind": "invalid input",
@@ -590,7 +618,7 @@
                   }
                 },
                 {
-                  "input": "the id of Account API Tokens Write, when the caller is a token created through the API",
+                  "valueOrPattern": "the id of Account API Tokens Write, when the caller is a token created through the API",
                   "calls": ["POST /accounts/{account_id}/tokens"],
                   "error": {
                     "code": "1001",
@@ -608,7 +636,7 @@
                   }
                 },
                 {
-                  "input": "a 32-character ID of no permission group",
+                  "valueOrPattern": "a 32-character ID of no permission group",
                   "error": {
                     "code": "1001",
                     "kind": "invalid input",
@@ -636,7 +664,7 @@
               "description": "The permission group's name, such as `Workers KV Storage Read`.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "POST /accounts/{account_id}/tokens",
                 "GET /accounts/{account_id}/tokens/{token_id}",
                 "GET /accounts/{account_id}/tokens",
@@ -645,9 +673,9 @@
               "notes": []
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "an empty list",
+              "valueOrPattern": "an empty list",
               "error": {
                 "code": "400",
                 "kind": "invalid input",
@@ -671,7 +699,7 @@
           "description": "The resources that the policy applies to, keyed by resource name, such as `com.cloudflare.api.account.<account id>`. Each value is `*`, or a map of resource names below the key whose values are `*`.",
           "type": "map<string, json>",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "POST /accounts/{account_id}/tokens",
               "error": {
@@ -707,9 +735,9 @@
               }
             }
           ],
-          "createCall": "POST /accounts/{account_id}/tokens",
-          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-          "readCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+          "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+          "returnedBy": [
             "POST /accounts/{account_id}/tokens",
             "GET /accounts/{account_id}/tokens/{token_id}",
             "GET /accounts/{account_id}/tokens",
@@ -718,6 +746,7 @@
           "notes": [
             {
               "behaviour": "A value is either `*` or a map of resource names, as in `{ \"com.cloudflare.api.account.<account id>\": { \"com.cloudflare.api.account.zone.*\": \"*\" } }`, which grants the policy on every zone of the account. The POST and GET return either form as sent.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -734,10 +763,10 @@
               }
             }
           ],
-          "constraint": "At least one entry. Each key is a resource name, such as `com.cloudflare.api.account.<account id>` or `com.cloudflare.api.account.zone.<zone id>`. Each value is `*`, or a map with at least one entry, whose keys are resource names below the key and whose values are `*`, such as `{ \"com.cloudflare.api.account.zone.*\": \"*\" }`.",
-          "refuses": [
+          "constraints": "At least one entry. Each key is a resource name, such as `com.cloudflare.api.account.<account id>` or `com.cloudflare.api.account.zone.<zone id>`. Each value is `*`, or a map with at least one entry, whose keys are resource names below the key and whose values are `*`, such as `{ \"com.cloudflare.api.account.zone.*\": \"*\" }`.",
+          "rejectedInputs": [
             {
-              "input": "an empty map",
+              "valueOrPattern": "an empty map",
               "error": {
                 "code": "400",
                 "kind": "invalid input",
@@ -755,7 +784,7 @@
               "calls": ["POST /accounts/{account_id}/tokens"]
             },
             {
-              "input": "a key that isn't a resource name",
+              "valueOrPattern": "a key that isn't a resource name",
               "error": {
                 "code": "1001",
                 "kind": "invalid input",
@@ -773,7 +802,7 @@
               "calls": ["POST /accounts/{account_id}/tokens"]
             },
             {
-              "input": "a value other than `*` or a map, such as `\"read\"` or `1`, whether it is the value of a key or a value inside a map",
+              "valueOrPattern": "a value other than `*` or a map, such as `\"read\"` or `1`, whether it is the value of a key or a value inside a map",
               "error": {
                 "code": "1001",
                 "kind": "invalid input",
@@ -791,7 +820,7 @@
               "calls": ["POST /accounts/{account_id}/tokens"]
             },
             {
-              "input": "a map inside a map, such as a map as the value of `com.cloudflare.api.account.zone.*` under the account's resource",
+              "valueOrPattern": "a map inside a map, such as a map as the value of `com.cloudflare.api.account.zone.*` under the account's resource",
               "error": {
                 "code": "1001",
                 "kind": "invalid input",
@@ -809,7 +838,7 @@
               "calls": ["POST /accounts/{account_id}/tokens"]
             },
             {
-              "input": "an empty map as the value of a key",
+              "valueOrPattern": "an empty map as the value of a key",
               "error": {
                 "code": "500",
                 "kind": "unknown",
@@ -827,7 +856,7 @@
               "calls": ["POST /accounts/{account_id}/tokens"]
             },
             {
-              "input": "the name of a zone that doesn't exist",
+              "valueOrPattern": "the name of a zone that doesn't exist",
               "error": {
                 "code": "1001",
                 "kind": "invalid input",
@@ -845,7 +874,7 @@
               "calls": ["POST /accounts/{account_id}/tokens"]
             },
             {
-              "input": "the name of an account other than the one in the path",
+              "valueOrPattern": "the name of an account other than the one in the path",
               "error": {
                 "code": "1001",
                 "kind": "invalid input",
@@ -863,7 +892,7 @@
               "calls": ["POST /accounts/{account_id}/tokens"]
             },
             {
-              "input": "`com.cloudflare.api.account.zone.*` as a key, not nested under the account",
+              "valueOrPattern": "`com.cloudflare.api.account.zone.*` as a key, not nested under the account",
               "error": {
                 "code": "1001",
                 "kind": "invalid input",
@@ -883,9 +912,9 @@
           ]
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value that isn't a list, including `null` in a PUT",
+          "valueOrPattern": "a value that isn't a list, including `null` in a PUT",
           "error": {
             "code": "400",
             "kind": "invalid input",
@@ -907,7 +936,7 @@
           }
         }
       ],
-      "omittedEntries": {
+      "onOmittedEntries": {
         "entries": "removed",
         "proof": {
           "tests": [
@@ -925,9 +954,9 @@
       "description": "The conditions under which Cloudflare accepts the token.",
       "type": "object",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/tokens",
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "readCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+      "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -936,6 +965,7 @@
       "notes": [
         {
           "behaviour": "A condition of `{}` is the same as none: the POST and the reads leave the member out. A PUT with `condition: null` also removes the condition.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -953,6 +983,7 @@
         },
         {
           "behaviour": "A PUT's condition replaces the whole condition. A `request_ip` with only `in` drops a stored `not_in`, and the other way round.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -970,9 +1001,9 @@
           "description": "The client IP ranges that may or may not use the token.",
           "type": "object",
           "role": "input",
-          "createCall": "POST /accounts/{account_id}/tokens",
-          "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-          "readCall": [
+          "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+          "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+          "returnedBy": [
             "POST /accounts/{account_id}/tokens",
             "GET /accounts/{account_id}/tokens/{token_id}",
             "GET /accounts/{account_id}/tokens",
@@ -981,6 +1012,7 @@
           "notes": [
             {
               "behaviour": "Cloudflare refuses a call made with the token's value from an address outside `in` or inside `not_in`, with 401 and code 10000, `Authentication error`.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -998,6 +1030,7 @@
             },
             {
               "behaviour": "An empty `in` or `not_in` doesn't restrict the token: a call made with the value of a token whose `request_ip` is `{ \"in\": [] }`, `{ \"not_in\": [] }`, or both, is accepted, as a call made with a token without a condition is. An empty `in` doesn't refuse every address.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -1015,9 +1048,9 @@
               "description": "The IPv4 and IPv6 ranges, in CIDR notation, from which the token may be used.",
               "type": "list<string>",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/tokens",
-              "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+              "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+              "returnedBy": [
                 "POST /accounts/{account_id}/tokens",
                 "GET /accounts/{account_id}/tokens/{token_id}",
                 "GET /accounts/{account_id}/tokens",
@@ -1026,6 +1059,7 @@
               "notes": [
                 {
                   "behaviour": "The ranges are stored as sent. Host bits and upper-case letters are kept, so `10.1.2.3/8` isn't made `10.0.0.0/8`. An empty list is stored and returned as `[]`. A list that isn't sent isn't added.",
+                  "status": "verified",
                   "proof": {
                     "tests": [
                       {
@@ -1053,6 +1087,7 @@
                 },
                 {
                   "behaviour": "The error names only the first entry that isn't valid.",
+                  "status": "verified",
                   "proof": {
                     "tests": [
                       {
@@ -1064,10 +1099,10 @@
                   }
                 }
               ],
-              "constraint": "IPv4 or IPv6 ranges in CIDR notation, with a prefix of at least 8 bits.",
-              "refuses": [
+              "constraints": "IPv4 or IPv6 ranges in CIDR notation, with a prefix of at least 8 bits.",
+              "rejectedInputs": [
                 {
-                  "input": "an entry that isn't a range in CIDR notation, such as an address without a prefix length, or a range with a prefix shorter than 8 bits, such as `0.0.0.0/0` or `::/0`",
+                  "valueOrPattern": "an entry that isn't a range in CIDR notation, such as an address without a prefix length, or a range with a prefix shorter than 8 bits, such as `0.0.0.0/0` or `::/0`",
                   "error": {
                     "code": "1001",
                     "kind": "invalid input",
@@ -1096,9 +1131,9 @@
               "description": "The IPv4 and IPv6 ranges, in CIDR notation, from which the token may not be used.",
               "type": "list<string>",
               "role": "input",
-              "createCall": "POST /accounts/{account_id}/tokens",
-              "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-              "readCall": [
+              "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+              "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+              "returnedBy": [
                 "POST /accounts/{account_id}/tokens",
                 "GET /accounts/{account_id}/tokens/{token_id}",
                 "GET /accounts/{account_id}/tokens",
@@ -1107,6 +1142,7 @@
               "notes": [
                 {
                   "behaviour": "The ranges are stored as sent. Host bits and upper-case letters are kept, so `10.1.2.3/8` isn't made `10.0.0.0/8`. An empty list is stored and returned as `[]`. A list that isn't sent isn't added.",
+                  "status": "verified",
                   "proof": {
                     "tests": [
                       {
@@ -1134,6 +1170,7 @@
                 },
                 {
                   "behaviour": "The error names only the first entry that isn't valid.",
+                  "status": "verified",
                   "proof": {
                     "tests": [
                       {
@@ -1145,10 +1182,10 @@
                   }
                 }
               ],
-              "constraint": "IPv4 or IPv6 ranges in CIDR notation, with a prefix of at least 8 bits.",
-              "refuses": [
+              "constraints": "IPv4 or IPv6 ranges in CIDR notation, with a prefix of at least 8 bits.",
+              "rejectedInputs": [
                 {
-                  "input": "an entry that isn't a range in CIDR notation, such as an address without a prefix length, or a range with a prefix shorter than 8 bits, such as `0.0.0.0/0` or `::/0`",
+                  "valueOrPattern": "an entry that isn't a range in CIDR notation, such as an address without a prefix length, or a range with a prefix shorter than 8 bits, such as `0.0.0.0/0` or `::/0`",
                   "error": {
                     "code": "1001",
                     "kind": "invalid input",
@@ -1175,8 +1212,8 @@
           ]
         }
       ],
-      "unsetCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "unsetRequest": {
+      "clearedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "clearRequest": {
         "value": "{}",
         "proof": {
           "tests": [
@@ -1188,7 +1225,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1200,9 +1237,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "`request_ip` without `in` or `not_in`",
+          "valueOrPattern": "`request_ip` without `in` or `not_in`",
           "error": {
             "code": "1001",
             "kind": "invalid input",
@@ -1230,9 +1267,9 @@
       "description": "The time from which Cloudflare refuses the token, in ISO 8601 format.",
       "type": "timestamp",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/tokens",
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "readCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+      "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1241,6 +1278,7 @@
       "notes": [
         {
           "behaviour": "A PUT with `\"\"` also removes the time. A create with `null` is the same as none.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1258,6 +1296,7 @@
         },
         {
           "behaviour": "The time is returned as sent.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1270,6 +1309,7 @@
         },
         {
           "behaviour": "A create with an `expires_on` in the past succeeds. It answers the token with `status` `expired` and a value. GET then fails with 404 and code 1003, and the list leaves the token out, also with `include_expired=true`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1282,6 +1322,7 @@
         },
         {
           "behaviour": "Within seconds after `expires_on` passes, Cloudflare refuses the value with 401 and code 10000, and GET reports `status` `expired`. The default list then leaves the token out.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1299,6 +1340,7 @@
         },
         {
           "behaviour": "A `not_before` after `expires_on`, or equal to it, is accepted.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1310,9 +1352,9 @@
           }
         }
       ],
-      "constraint": "A time in UTC in the form `2005-12-30T01:02:03Z`, without fractions of a second.",
-      "unsetCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "unsetRequest": {
+      "constraints": "A time in UTC in the form `2005-12-30T01:02:03Z`, without fractions of a second.",
+      "clearedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "clearRequest": {
         "value": "null",
         "proof": {
           "tests": [
@@ -1324,7 +1366,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1336,9 +1378,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a time in another form, such as one with milliseconds, an offset, no zone, or only a date",
+          "valueOrPattern": "a time in another form, such as one with milliseconds, an offset, no zone, or only a date",
           "error": {
             "code": "400",
             "kind": "invalid input",
@@ -1360,7 +1402,7 @@
           }
         },
         {
-          "input": "a time in the past",
+          "valueOrPattern": "a time in the past",
           "calls": ["PUT /accounts/{account_id}/tokens/{token_id}"],
           "error": {
             "code": "1001",
@@ -1384,9 +1426,9 @@
       "description": "The time before which Cloudflare refuses the token, in ISO 8601 format.",
       "type": "timestamp",
       "role": "input",
-      "createCall": "POST /accounts/{account_id}/tokens",
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "readCall": [
+      "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
+      "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1395,6 +1437,7 @@
       "notes": [
         {
           "behaviour": "A PUT with `\"\"` also removes the time. A create with `null` is the same as none.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1412,6 +1455,7 @@
         },
         {
           "behaviour": "The time is returned as sent.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1424,6 +1468,7 @@
         },
         {
           "behaviour": "A `not_before` in the past is accepted, and the token is active.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1436,6 +1481,7 @@
         },
         {
           "behaviour": "Before `not_before`, GET reports `status` `active`, but Cloudflare refuses the value with 401 and code 10000.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1447,9 +1493,9 @@
           }
         }
       ],
-      "constraint": "A time in UTC in the form `2005-12-30T01:02:03Z`, without fractions of a second.",
-      "unsetCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "unsetRequest": {
+      "constraints": "A time in UTC in the form `2005-12-30T01:02:03Z`, without fractions of a second.",
+      "clearedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "clearRequest": {
         "value": "null",
         "proof": {
           "tests": [
@@ -1461,7 +1507,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1473,9 +1519,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a time in another form, such as one with milliseconds, an offset, no zone, or only a date",
+          "valueOrPattern": "a time in another form, such as one with milliseconds, an offset, no zone, or only a date",
           "error": {
             "code": "400",
             "kind": "invalid input",
@@ -1500,8 +1546,8 @@
       "type": "enum",
       "values": ["active", "disabled", "expired"],
       "role": "input",
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "readCall": [
+      "updatedBy": ["PUT /accounts/{account_id}/tokens/{token_id}"],
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1510,6 +1556,7 @@
       "notes": [
         {
           "behaviour": "A PUT of `expired` succeeds and sets the status to `active`. Only Cloudflare sets `expired`, when `expires_on` passes.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1527,6 +1574,7 @@
         },
         {
           "behaviour": "Within seconds of a PUT of `disabled`, Cloudflare refuses the value with 401 and code 10000, `Authentication error`, and within seconds of a PUT of `active` it accepts the value again.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1538,7 +1586,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "active",
         "proof": {
           "tests": [
@@ -1555,9 +1603,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any other value, including `null`",
+          "valueOrPattern": "any other value, including `null`",
           "calls": ["PUT /accounts/{account_id}/tokens/{token_id}"],
           "error": {
             "code": "400",
@@ -1587,14 +1635,15 @@
       "type": "string",
       "role": "output",
       "sensitive": true,
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}/value",
-      "readCall": [
+      "changedBy": ["PUT /accounts/{account_id}/tokens/{token_id}/value"],
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "PUT /accounts/{account_id}/tokens/{token_id}/value"
       ],
       "notes": [
         {
           "behaviour": "Only the create and the roll return the value. GET and the list never do.",
+          "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/",
             "tests": [
@@ -1613,6 +1662,7 @@
         },
         {
           "behaviour": "Cloudflare refuses a new value with 401 and code 10000, `Authentication error`, right after the create, and accepts it within seconds.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1625,6 +1675,7 @@
         },
         {
           "behaviour": "Within seconds of a roll, Cloudflare accepts the new value and refuses the old one.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1637,6 +1688,7 @@
         },
         {
           "behaviour": "A PUT keeps the value.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1649,6 +1701,7 @@
         },
         {
           "behaviour": "Within seconds of a delete, Cloudflare refuses the value with status 401.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1660,14 +1713,14 @@
           }
         }
       ],
-      "constraint": "53 characters, starting with `cfat_`."
+      "constraints": "53 characters, starting with `cfat_`."
     },
     {
       "name": "token_prefix",
       "description": "The part of the value before its first underscore, such as `cfat`.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1680,7 +1733,7 @@
       "description": "The last 4 characters of the value.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1689,6 +1742,7 @@
       "notes": [
         {
           "behaviour": "A roll sets it to the last 4 characters of the new value. A PUT keeps it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1705,14 +1759,31 @@
           }
         }
       ],
-      "changeCall": "PUT /accounts/{account_id}/tokens/{token_id}/value"
+      "changedBy": ["PUT /accounts/{account_id}/tokens/{token_id}/value"]
     },
     {
       "name": "issued_on",
       "description": "The time at which the token was created.",
       "type": "timestamp",
       "role": "output",
-      "readCall": [
+      "immutable": {
+        "note": "A PUT and a roll keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+              "name": "a PUT with only a name renames the token and keeps its policies, condition, expires_on, not_before and status",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+              "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1725,7 +1796,7 @@
       "description": "The time at which the token was last changed.",
       "type": "timestamp",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1734,6 +1805,7 @@
       "notes": [
         {
           "behaviour": "Every PUT that succeeds sets it, also one that changes nothing, such as a PUT with an empty body. A roll sets it too. The time has a resolution of one second.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1755,7 +1827,7 @@
           }
         }
       ],
-      "changeCall": [
+      "changedBy": [
         "PUT /accounts/{account_id}/tokens/{token_id}",
         "PUT /accounts/{account_id}/tokens/{token_id}/value"
       ]
@@ -1765,7 +1837,7 @@
       "description": "The time at which the token was last used.",
       "type": "timestamp",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1774,6 +1846,7 @@
       "notes": [
         {
           "behaviour": "A call of `GET /accounts/{account_id}/tokens/verify` with the value set it, within 4 minutes, to the time of that call. A call with the value to another API, the list of KV namespaces, made before it, didn't set it in the same time.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1785,7 +1858,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "null",
         "proof": {
           "tests": [
@@ -1809,7 +1882,24 @@
       "description": "The email address of the user who created the token, as it was when the token was created.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "immutable": {
+        "note": "A PUT and a roll keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+              "name": "a PUT with only a name renames the token and keeps its policies, condition, expires_on, not_before and status",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+              "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens",
@@ -1822,12 +1912,12 @@
       "description": "The type of service that provisioned the token, such as `com.cloudflare.api.oauthtoken`.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "The model says that only a token provisioned by a service, such as an OAuth client, has it.",
         "proof": {
@@ -1847,12 +1937,12 @@
       "description": "The identifier of the service that provisioned the token, such as an OAuth client's identifier.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "The model says that only a token provisioned by a service, such as an OAuth client, has it.",
         "proof": {
@@ -1871,7 +1961,7 @@
   "calls": [
     {
       "name": "POST /accounts/{account_id}/tokens",
-      "function": "createAccountToken",
+      "clientFunction": "createAccountToken",
       "sends": [
         {
           "path": "account_id",
@@ -2031,6 +2121,7 @@
       "notes": [
         {
           "behaviour": "Members that the call doesn't take, such as `status`, are ignored.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2050,7 +2141,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/tokens/{token_id}",
-      "function": "getAccountToken",
+      "clientFunction": "getAccountToken",
       "sends": [
         {
           "path": "account_id",
@@ -2216,7 +2307,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/tokens",
-      "function": "listAccountTokens",
+      "clientFunction": "listAccountTokens",
       "sends": [
         {
           "path": "account_id",
@@ -2376,7 +2467,7 @@
           "type": "integer"
         }
       ],
-      "pages": "page",
+      "pageParameter": "page",
       "permission": "Account API Tokens Read or Account API Tokens Write",
       "proof": {
         "source": "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/",
@@ -2411,6 +2502,7 @@
       "notes": [
         {
           "behaviour": "`per_page` accepts 1 to 1000, though the API model gives 5 to 50. A `per_page` of 0, or one that isn't a number, gives the default of 20. A `per_page` below 1 or above 1000 is refused with 400 and code 6008.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2439,6 +2531,7 @@
         },
         {
           "behaviour": "A `page` of 0 gives page 1, a page past the last gives no tokens, and a negative page is refused with 400 and code 6008.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2457,6 +2550,7 @@
         },
         {
           "behaviour": "The tokens are in the order of their names, ignoring case. `direction` doesn't change the order. Tokens with the same name have no fixed order.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2474,6 +2568,7 @@
         },
         {
           "behaviour": "Disabled tokens are listed.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2486,6 +2581,7 @@
         },
         {
           "behaviour": "The list leaves out tokens whose `expires_on` has passed. With `include_expired=true` it lists them, with `status` `expired`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2499,6 +2595,7 @@
         },
         {
           "behaviour": "The model says that a caller with only the `list_self` permission gets only the tokens it created.",
+          "status": "verified",
           "proof": {
             "source": "https://github.com/cloudflare/api-schemas/blob/main/openapi.json"
           }
@@ -2507,7 +2604,7 @@
     },
     {
       "name": "PUT /accounts/{account_id}/tokens/{token_id}",
-      "function": "updateAccountToken",
+      "clientFunction": "updateAccountToken",
       "sends": [
         {
           "path": "account_id",
@@ -2671,6 +2768,7 @@
       "notes": [
         {
           "behaviour": "Every member of the body is optional, though the API model requires `name` and `policies`. A PUT with `{}`, or with no body, succeeds and changes nothing but `modified_on`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2689,6 +2787,7 @@
         },
         {
           "behaviour": "Unknown members and the read-only members `id`, `issued_on`, `modified_on` and `token_suffix` are ignored.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2701,6 +2800,7 @@
         },
         {
           "behaviour": "The same body sent twice gives the same token, except for `modified_on` and the ids of policies sent without an id.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2712,7 +2812,7 @@
           }
         }
       ],
-      "omitted": "kept",
+      "onOmittedFields": "kept",
       "notFound": {
         "error": {
           "code": "1003",
@@ -2732,7 +2832,7 @@
     },
     {
       "name": "PUT /accounts/{account_id}/tokens/{token_id}/value",
-      "function": "rollAccountToken",
+      "clientFunction": "rollAccountToken",
       "sends": [
         {
           "path": "account_id",
@@ -2808,6 +2908,7 @@
       "notes": [
         {
           "behaviour": "The call takes no body. A body of `{}` is accepted too.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2825,6 +2926,7 @@
         },
         {
           "behaviour": "The roll changes only the value, `token_suffix` and `modified_on`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2855,7 +2957,7 @@
     },
     {
       "name": "DELETE /accounts/{account_id}/tokens/{token_id}",
-      "function": "deleteAccountToken",
+      "clientFunction": "deleteAccountToken",
       "sends": [
         {
           "path": "account_id",
@@ -2943,7 +3045,7 @@
     },
     {
       "name": "GET /accounts/{account_id}/tokens/permission_groups",
-      "function": "listPermissionGroups",
+      "clientFunction": "listPermissionGroups",
       "sends": [
         {
           "path": "account_id",
@@ -3083,6 +3185,7 @@
       "notes": [
         {
           "behaviour": "Two groups can have the same name and differ by `scopes`, such as the `Logs Read` that is scoped to the account and the `Logs Read` that is scoped to zones. A program that looks up a group by its name chooses among the groups with that name by their `scopes`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3095,6 +3198,7 @@
         },
         {
           "behaviour": "The list isn't paged: one answer has every group, without `result_info`, and `page` and `per_page` are ignored.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3112,6 +3216,7 @@
         },
         {
           "behaviour": "`is_selectable` is exactly whether a create can grant the group: a create that grants a group with `is_selectable: false` on the account's resource is refused with 400 and code 1001, and a create that grants groups with `true` on the account's resource is accepted, for every such group.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3128,11 +3233,7 @@
   "operations": [
     {
       "name": "create",
-      "steps": [
-        {
-          "call": "POST /accounts/{account_id}/tokens"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["POST /accounts/{account_id}/tokens"] }],
       "notes": [],
       "readLag": {
         "seconds": 0,
@@ -3150,9 +3251,7 @@
     {
       "name": "read",
       "steps": [
-        {
-          "call": "GET /accounts/{account_id}/tokens/{token_id}"
-        }
+        { "oneOfCalls": ["GET /accounts/{account_id}/tokens/{token_id}"] }
       ],
       "notes": []
     },
@@ -3160,11 +3259,11 @@
       "name": "update",
       "steps": [
         {
-          "call": "PUT /accounts/{account_id}/tokens/{token_id}",
+          "oneOfCalls": ["PUT /accounts/{account_id}/tokens/{token_id}"],
           "when": "name, policies, condition, expires_on, not_before or status change"
         },
         {
-          "call": "PUT /accounts/{account_id}/tokens/{token_id}/value",
+          "oneOfCalls": ["PUT /accounts/{account_id}/tokens/{token_id}/value"],
           "when": "the value is rolled"
         }
       ],
@@ -3185,9 +3284,7 @@
     {
       "name": "delete",
       "steps": [
-        {
-          "call": "DELETE /accounts/{account_id}/tokens/{token_id}"
-        }
+        { "oneOfCalls": ["DELETE /accounts/{account_id}/tokens/{token_id}"] }
       ],
       "notes": [],
       "readLag": {
@@ -3205,15 +3302,11 @@
     },
     {
       "name": "list",
-      "steps": [
-        {
-          "call": "GET /accounts/{account_id}/tokens"
-        }
-      ],
+      "steps": [{ "oneOfCalls": ["GET /accounts/{account_id}/tokens"] }],
       "notes": []
     }
   ],
-  "otherCalls": [
+  "nonLifecycleCalls": [
     {
       "call": "GET /accounts/{account_id}/tokens/permission_groups",
       "description": "Lists the permission groups that a token's policies can grant, to find by its name the ID that a policy's `permission_groups[].id` takes."
@@ -3229,7 +3322,7 @@
         "POST /accounts/{account_id}/tokens",
         "PUT /accounts/{account_id}/tokens/{token_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3289,6 +3382,7 @@
       "notes": [
         {
           "behaviour": "The message lists the rules that the request breaks, one line each, after the value that broke them, such as ``- These rules must pass for `{ \"name\": \"x\" }`\\n  - policies must be present``. The first line begins `- These rules must pass for` or `- All of the required rules must pass for`. For a rule of a policy or a permission group, the value is the policy or the group.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3316,6 +3410,7 @@
         },
         {
           "behaviour": "A request's own members are checked before its policies. When a member such as `name` breaks a rule, the error gives only that member's rules.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3336,7 +3431,7 @@
         "POST /accounts/{account_id}/tokens",
         "PUT /accounts/{account_id}/tokens/{token_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3425,7 +3520,8 @@
       },
       "notes": [
         {
-          "behaviour": "The message depends on the value refused. The `refuses` of each field give them.",
+          "behaviour": "The message depends on the value refused. The `rejectedInputs` of each field give them.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3454,7 +3550,7 @@
       "message": "sub-token is not allowed to have permissions to manage other tokens",
       "status": 400,
       "calls": ["POST /accounts/{account_id}/tokens"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3483,7 +3579,7 @@
       "message": "unhandled server error",
       "status": 500,
       "calls": ["POST /accounts/{account_id}/tokens"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3504,7 +3600,7 @@
         "PUT /accounts/{account_id}/tokens/{token_id}/value",
         "DELETE /accounts/{account_id}/tokens/{token_id}"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3534,7 +3630,7 @@
       "code": "9109",
       "kind": "permission",
       "status": 403,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3589,6 +3685,7 @@
       "notes": [
         {
           "behaviour": "The message is `Unauthorized to access requested resource` for a token without the permission, `Invalid access token` for a bearer token that isn't a token, and `Invalid account identifier` for an account that isn't the token's.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3621,7 +3718,7 @@
       "kind": "permission",
       "message": "Missing X-Auth-Email header",
       "status": 403,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3634,6 +3731,7 @@
       "notes": [
         {
           "behaviour": "A call without an `Authorization` header gets two errors: this one, and code 9107, `Missing X-Auth-Key header`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3654,7 +3752,7 @@
         "GET /accounts/{account_id}/tokens/{token_id}",
         "GET /accounts/{account_id}/tokens/permission_groups"
       ],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3672,6 +3770,7 @@
       "notes": [
         {
           "behaviour": "A `{token_id}` that isn't 32 characters gets this error, followed by code 7000, `No route for that URI`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3684,6 +3783,7 @@
         },
         {
           "behaviour": "The status is 400 for GET item and 404 for `GET /accounts/{account_id}/tokens/permission_groups`, whose `{account_id}` isn't an account ID.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3707,7 +3807,7 @@
       "message": "Invalid request parameters",
       "status": 400,
       "calls": ["GET /accounts/{account_id}/tokens"],
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -3725,6 +3825,7 @@
       "notes": [
         {
           "behaviour": "The error has an `error_chain` with the cause, such as code 11000, `per_page variable must be a number between 1 and 1000`, or code 11001, `page variable must be a number greater than 0`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3745,8 +3846,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "account API tokens per account",
+      "scope": "resource",
+      "measure": "account API tokens per account",
       "max": "500",
       "adjustable": true,
       "proof": {
@@ -3754,8 +3855,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "calls to Cloudflare's API per token",
+      "scope": "call",
+      "measure": "calls to Cloudflare's API per token",
       "max": "1,200 per 5 minutes",
       "proof": {
         "source": "https://developers.cloudflare.com/fundamentals/api/reference/limits/"

@@ -1,17 +1,18 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/lambda/function",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "provider": "AWS",
   "service": "Lambda",
   "name": "Function",
   "title": "Lambda function",
   "summary": "A function that Lambda runs in response to events, with its code, its runtime settings and its execution role.",
   "identity": {
-    "key": "FunctionName",
+    "fields": ["FunctionName"],
     "notes": [
       {
         "behaviour": "Names are case-sensitive: names that differ only in letter case are two functions, with their own ARNs.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -24,6 +25,7 @@
       },
       {
         "behaviour": "The calls that take `FunctionName` take the name, the ARN, or the partial ARN `{account}:function:{name}`.",
+        "status": "verified",
         "proof": {
           "tests": [
             {
@@ -36,6 +38,7 @@
       },
       {
         "behaviour": "A function's name is unique within one account and Region.",
+        "status": "verified",
         "proof": {
           "source": "https://docs.aws.amazon.com/lambda/latest/api/API_CreateFunction.html",
           "tests": [
@@ -61,7 +64,7 @@
       }
     }
   },
-  "related": [
+  "referencedResources": [
     { "id": "aws/iam/role", "name": "Role" },
     { "id": "aws/lambda/code-signing-config", "name": "CodeSigningConfig" },
     { "id": "aws/lambda/layer-version", "name": "LayerVersion" },
@@ -73,9 +76,9 @@
       "name": "FunctionName",
       "description": "The function's name.",
       "type": "string",
-      "constraint": "1 to 64 characters of a-z, A-Z, 0-9, - and _.",
+      "constraints": "1 to 64 characters of a-z, A-Z, 0-9, - and _.",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateFunction",
           "proof": {
@@ -173,9 +176,9 @@
           }
         }
       ],
-      "createCall": "CreateFunction",
-      "changeCall": null,
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "createOnly": true,
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -184,9 +187,9 @@
         "ListFunctions"
       ],
       "notes": [],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than 64 characters",
+          "valueOrPattern": "more than 64 characters",
           "calls": ["CreateFunction"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -209,7 +212,7 @@
           }
         },
         {
-          "input": "a character other than a-z, A-Z, 0-9, - and _, such as a space or a dot",
+          "valueOrPattern": "a character other than a-z, A-Z, 0-9, - and _, such as a space or a dot",
           "calls": ["CreateFunction"],
           "error": {
             "code": "ValidationException",
@@ -232,9 +235,21 @@
       "name": "FunctionArn",
       "description": "The function's ARN.",
       "type": "string",
-      "constraint": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:function:[a-zA-Z0-9-_\\.]+(:(\\$LATEST(\\.PUBLISHED)?|[a-zA-Z0-9-_]+))?$`.",
+      "constraints": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:function:[a-zA-Z0-9-_\\.]+(:(\\$LATEST(\\.PUBLISHED)?|[a-zA-Z0-9-_]+))?$`.",
       "role": "output",
-      "required": [
+      "immutable": {
+        "note": "UpdateFunctionConfiguration, UpdateFunctionCode, and the calls that set concurrency, recursion, runtime management and tags keep it.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/lambda/function/immutable.test.ts",
+              "name": "FunctionArn stays the same when UpdateFunctionConfiguration, UpdateFunctionCode, with Publish too, and the calls that set concurrency, recursion, runtime management and tags change the function",
+              "verifiedAt": "2026-12-12"
+            }
+          ]
+        }
+      },
+      "requiredBy": [
         {
           "call": "TagResource",
           "proof": {
@@ -254,7 +269,7 @@
           }
         }
       ],
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -263,9 +278,9 @@
         "ListFunctions"
       ],
       "notes": [],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "the function's name, rather than its ARN",
+          "valueOrPattern": "the function's name, rather than its ARN",
           "calls": ["ListTags"],
           "error": {
             "code": "ValidationException",
@@ -343,9 +358,9 @@
         "custom"
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -356,6 +371,7 @@
       "notes": [
         {
           "behaviour": "A zip function created without Runtime is refused with `InvalidParameterValueException` and the message `Value 'runtime' is required, none supplied`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -368,6 +384,7 @@
         },
         {
           "behaviour": "A change of runtime keeps the code and gives the function a new RuntimeVersionArn.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -392,9 +409,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a deprecated runtime, such as `nodejs12.x` or `python2.7`",
+          "valueOrPattern": "a deprecated runtime, such as `nodejs12.x` or `python2.7`",
           "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -417,9 +434,9 @@
       "name": "Role",
       "description": "The function's execution role.",
       "type": "string",
-      "constraint": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z-]*)?:iam::\\d{12}:role/?[a-zA-Z_0-9+=,.@\\-_/]+$`.",
+      "constraints": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z-]*)?:iam::\\d{12}:role/?[a-zA-Z_0-9+=,.@\\-_/]+$`.",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateFunction",
           "proof": {
@@ -427,9 +444,9 @@
           }
         }
       ],
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -440,6 +457,7 @@
       "notes": [
         {
           "behaviour": "For some seconds after a role is created, Lambda can't assume it, and CreateFunction is refused with `InvalidParameterValueException` and the same message as for a role that doesn't exist or doesn't trust Lambda. A program that has just created the role retries; the message alone doesn't tell the cases apart.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -483,9 +501,9 @@
           }
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a role whose trust policy doesn't let `lambda.amazonaws.com` assume it",
+          "valueOrPattern": "a role whose trust policy doesn't let `lambda.amazonaws.com` assume it",
           "calls": ["CreateFunction"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -503,7 +521,7 @@
           }
         },
         {
-          "input": "a string that isn't the ARN of a role, such as `not-an-arn` or `arn:aws:iam::123:role/x`",
+          "valueOrPattern": "a string that isn't the ARN of a role, such as `not-an-arn` or `arn:aws:iam::123:role/x`",
           "calls": ["CreateFunction"],
           "error": {
             "code": "ValidationException",
@@ -526,11 +544,11 @@
       "name": "Handler",
       "description": "The function that Lambda calls to begin running your function.",
       "type": "string",
-      "constraint": "0 to 128 characters. Matches `^[^\\s]+$`.",
+      "constraints": "0 to 128 characters. Matches `^[^\\s]+$`.",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -541,6 +559,7 @@
       "notes": [
         {
           "behaviour": "A zip function created with a Runtime and without Handler is refused with `InvalidParameterValueException` and the message `Runtime and Handler are mandatory parameters for functions created with deployment packages.`",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -576,11 +595,12 @@
           "description": "The base64-encoded contents of the deployment package.",
           "type": "binary",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionCode",
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionCode"],
           "notes": [
             {
               "behaviour": "No call returns the package: GetFunction's `Code.Location` is a URL to download it, and `CodeSha256` and `CodeSize` describe it.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -597,9 +617,9 @@
               }
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "bytes that aren't a zip archive",
+              "valueOrPattern": "bytes that aren't a zip archive",
               "error": {
                 "code": "InvalidParameterValueException",
                 "kind": "invalid input",
@@ -621,14 +641,14 @@
           "name": "S3Bucket",
           "description": "An Amazon S3 bucket in the same Amazon Web Services Region as your function.",
           "type": "string",
-          "constraint": "3 to 63 characters. Matches `^[0-9A-Za-z\\.\\-_]*(?<!\\.)$`.",
+          "constraints": "3 to 63 characters. Matches `^[0-9A-Za-z\\.\\-_]*(?<!\\.)$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionCode",
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionCode"],
           "notes": [],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "a bucket that doesn't exist",
+              "valueOrPattern": "a bucket that doesn't exist",
               "calls": ["CreateFunction"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -651,20 +671,20 @@
           "name": "S3Key",
           "description": "The Amazon S3 key of the deployment package.",
           "type": "string",
-          "constraint": "1 to 1024 characters. Matches `^.*$`.",
+          "constraints": "1 to 1024 characters. Matches `^.*$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionCode",
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionCode"],
           "notes": []
         },
         {
           "name": "S3ObjectVersion",
           "description": "For versioned objects, the version of the deployment package object to use.",
           "type": "string",
-          "constraint": "1 to 1024 characters. Matches `^.*$`.",
+          "constraints": "1 to 1024 characters. Matches `^.*$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionCode",
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionCode"],
           "notes": []
         },
         {
@@ -673,11 +693,12 @@
           "type": "enum",
           "values": ["COPY", "REFERENCE"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionCode",
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionCode"],
           "notes": [
             {
               "behaviour": "With `REFERENCE`, an object that can't be found is refused with `InvalidParameterValueException` and the message `The specified S3 object does not exist: s3://{S3Bucket}/{S3Key}. Verify the object exists in the bucket.`, where `COPY` gives S3's own error.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -700,11 +721,11 @@
           "description": "URI of a container image in the Amazon ECR registry.",
           "type": "string",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionCode",
-          "readCall": "GetFunction",
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionCode"],
+          "returnedBy": ["GetFunction"],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -716,9 +737,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "any image",
+              "valueOrPattern": "any image",
               "when": {
                 "field": "PackageType",
                 "is": ["Zip"],
@@ -754,13 +775,13 @@
           "name": "SourceKMSKeyArn",
           "description": "The ARN of the Key Management Service (KMS) customer managed key that's used to encrypt your function's .zip deployment package.",
           "type": "string",
-          "constraint": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
+          "constraints": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionCode",
-          "readCall": "GetFunction",
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionCode"],
+          "returnedBy": ["GetFunction"],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -778,9 +799,9 @@
           "description": "The service that's hosting the file.",
           "type": "string",
           "role": "output",
-          "readCall": "GetFunction",
+          "returnedBy": ["GetFunction"],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "S3",
             "proof": {
               "tests": [
@@ -797,13 +818,14 @@
           "name": "Location",
           "description": "A presigned URL that you can use to download the deployment package.",
           "type": "string",
-          "constraint": "0 to 10000 characters.",
+          "constraints": "0 to 10000 characters.",
           "sensitive": true,
           "role": "output",
-          "readCall": "GetFunction",
+          "returnedBy": ["GetFunction"],
           "notes": [
             {
               "behaviour": "A presigned URL of the deployment package, valid for about 10 minutes.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -821,9 +843,9 @@
           "description": "The resolved URI for the image.",
           "type": "string",
           "role": "output",
-          "readCall": "GetFunction",
+          "returnedBy": ["GetFunction"],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -845,34 +867,34 @@
               "name": "S3Bucket",
               "description": "The Amazon S3 bucket that contains the deployment package.",
               "type": "string",
-              "constraint": "3 to 63 characters. Matches `^[0-9A-Za-z\\.\\-_]*(?<!\\.)$`.",
+              "constraints": "3 to 63 characters. Matches `^[0-9A-Za-z\\.\\-_]*(?<!\\.)$`.",
               "role": "output",
-              "readCall": "GetFunction",
+              "returnedBy": ["GetFunction"],
               "notes": []
             },
             {
               "name": "S3Key",
               "description": "The Amazon S3 key of the deployment package.",
               "type": "string",
-              "constraint": "1 to 1024 characters. Matches `^.*$`.",
+              "constraints": "1 to 1024 characters. Matches `^.*$`.",
               "role": "output",
-              "readCall": "GetFunction",
+              "returnedBy": ["GetFunction"],
               "notes": []
             },
             {
               "name": "S3ObjectVersion",
               "description": "The version of the deployment package object.",
               "type": "string",
-              "constraint": "1 to 1024 characters. Matches `^.*$`.",
+              "constraints": "1 to 1024 characters. Matches `^.*$`.",
               "role": "output",
-              "readCall": "GetFunction",
+              "returnedBy": ["GetFunction"],
               "notes": []
             }
           ],
           "role": "output",
-          "readCall": "GetFunction",
+          "returnedBy": ["GetFunction"],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -895,7 +917,7 @@
               "description": "The error code that identifies why Lambda failed to retrieve the deployment package.",
               "type": "string",
               "role": "output",
-              "readCall": "GetFunction",
+              "returnedBy": ["GetFunction"],
               "notes": []
             },
             {
@@ -903,14 +925,14 @@
               "description": "The human-readable message that describes why Lambda failed to retrieve the deployment package.",
               "type": "string",
               "role": "output",
-              "readCall": "GetFunction",
+              "returnedBy": ["GetFunction"],
               "notes": []
             }
           ],
           "role": "output",
-          "readCall": "GetFunction",
+          "returnedBy": ["GetFunction"],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -925,7 +947,7 @@
         }
       ],
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "CreateFunction",
           "proof": {
@@ -933,19 +955,19 @@
           }
         }
       ],
-      "createCall": "CreateFunction",
+      "setOnCreateBy": ["CreateFunction"],
       "notes": [],
-      "readCall": "GetFunction"
+      "returnedBy": ["GetFunction"]
     },
     {
       "name": "Description",
       "description": "The function's description.",
       "type": "string",
-      "constraint": "0 to 256 characters.",
+      "constraints": "0 to 256 characters.",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -954,7 +976,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -971,9 +993,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than 256 characters",
+          "valueOrPattern": "more than 256 characters",
           "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "ValidationException",
@@ -991,8 +1013,8 @@
           }
         }
       ],
-      "unsetCall": "UpdateFunctionConfiguration",
-      "unsetRequest": {
+      "clearedBy": ["UpdateFunctionConfiguration"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -1009,11 +1031,11 @@
       "name": "Timeout",
       "description": "The amount of time in seconds that Lambda allows a function to run before stopping it.",
       "type": "integer",
-      "constraint": "1 to 1,800 seconds. The API model gives 1 to 5,400, which the docs give for Lambda Managed Instances functions invoked asynchronously or by an event source mapping.",
+      "constraints": "1 to 1,800 seconds. The API model gives 1 to 5,400, which the docs give for Lambda Managed Instances functions invoked asynchronously or by an event source mapping.",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -1024,6 +1046,7 @@
       "notes": [
         {
           "behaviour": "The docs' function configuration page gave 900 seconds as the most; 901 and 1800 are accepted.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1037,6 +1060,7 @@
         },
         {
           "behaviour": "A function created with a DurableConfig and no Timeout gets the DurableConfig's ExecutionTimeout as its Timeout, up to 900. A Timeout in the request is kept.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1048,7 +1072,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "3",
         "proof": {
           "tests": [
@@ -1065,9 +1089,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "0",
+          "valueOrPattern": "0",
           "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "ValidationException",
@@ -1085,7 +1109,7 @@
           }
         },
         {
-          "input": "more than 1800",
+          "valueOrPattern": "more than 1800",
           "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "ValidationException",
@@ -1108,11 +1132,11 @@
       "name": "MemorySize",
       "description": "The amount of memory available to the function at runtime.",
       "type": "integer",
-      "constraint": "128 to 10,240 MB, in 1-MB steps, up to the account's quota, which is lower for a new account.",
+      "constraints": "128 to 10,240 MB, in 1-MB steps, up to the account's quota, which is lower for a new account.",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -1123,6 +1147,7 @@
       "notes": [
         {
           "behaviour": "The test account's memory quota is 3,008 MB.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1134,7 +1159,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "128",
         "proof": {
           "tests": [
@@ -1151,9 +1176,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "less than 128",
+          "valueOrPattern": "less than 128",
           "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "ValidationException",
@@ -1171,7 +1196,7 @@
           }
         },
         {
-          "input": "more than the account's memory quota",
+          "valueOrPattern": "more than the account's memory quota",
           "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "ValidationException",
@@ -1196,9 +1221,9 @@
       "type": "enum",
       "values": ["Zip", "Image"],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": null,
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "createOnly": true,
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -1207,7 +1232,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "value": "Zip",
         "proof": {
           "tests": [
@@ -1234,11 +1259,11 @@
           "name": "SubnetIds",
           "description": "A list of VPC subnet IDs.",
           "type": "list<string>",
-          "constraint": "0 to 16 entries. Each entry: 0 to 1024 characters. Matches `^subnet-[0-9a-z]*$`.",
+          "constraints": "0 to 16 entries. Each entry: 0 to 1024 characters. Matches `^subnet-[0-9a-z]*$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -1247,9 +1272,9 @@
             "ListFunctions"
           ],
           "notes": [],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "a subnet that doesn't exist",
+              "valueOrPattern": "a subnet that doesn't exist",
               "calls": ["CreateFunction"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -1272,11 +1297,11 @@
           "name": "SecurityGroupIds",
           "description": "A list of VPC security group IDs.",
           "type": "list<string>",
-          "constraint": "0 to 5 entries. Each entry: 0 to 1024 characters. Matches `^sg-[0-9a-zA-Z]*$`.",
+          "constraints": "0 to 5 entries. Each entry: 0 to 1024 characters. Matches `^sg-[0-9a-zA-Z]*$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -1285,9 +1310,9 @@
             "ListFunctions"
           ],
           "notes": [],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "a security group that doesn't exist",
+              "valueOrPattern": "a security group that doesn't exist",
               "calls": ["CreateFunction"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -1305,7 +1330,7 @@
               }
             },
             {
-              "input": "an ID of `sg-` and 17 hex digits that isn't well formed",
+              "valueOrPattern": "an ID of `sg-` and 17 hex digits that isn't well formed",
               "calls": ["CreateFunction"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -1329,9 +1354,9 @@
           "description": "Allows outbound IPv6 traffic on VPC functions that are connected to dual-stack subnets.",
           "type": "boolean",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -1340,7 +1365,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "false",
             "proof": {
               "tests": [
@@ -1358,7 +1383,7 @@
           "description": "The ID of the VPC.",
           "type": "string",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -1370,9 +1395,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -1383,6 +1408,7 @@
       "notes": [
         {
           "behaviour": "Lambda looks up the security groups, then the subnets, then checks that both are given: a missing ID is refused with EC2's error before the pair is checked.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1400,6 +1426,7 @@
         },
         {
           "behaviour": "For some seconds after the execution role is given `ec2:CreateNetworkInterface`, CreateFunction and UpdateFunctionConfiguration with `VpcConfig` are still refused with `The provided execution role does not have permissions to call CreateNetworkInterface on EC2` (in the tests, for about 8 to 17 seconds for CreateFunction, and about 15 for UpdateFunctionConfiguration), so a program that has just changed the role retries with backoff, as for `sqs:SendMessage` on a dead-letter queue.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1417,6 +1444,7 @@
         },
         {
           "behaviour": "Once UpdateFunctionConfiguration removes the VPC, each read answers `VpcConfig` with empty `SubnetIds` and `SecurityGroupIds`, `VpcId` `\"\"` and `Ipv6AllowedForDualStack` `false`, where a function that never had a VPC has no `VpcConfig`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1428,8 +1456,8 @@
           }
         }
       ],
-      "unsetCall": "UpdateFunctionConfiguration",
-      "unsetRequest": {
+      "clearedBy": ["UpdateFunctionConfiguration"],
+      "clearRequest": {
         "value": "{\"SubnetIds\": [], \"SecurityGroupIds\": []}",
         "proof": {
           "tests": [
@@ -1441,7 +1469,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1453,9 +1481,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "security groups without subnets, or subnets without security groups",
+          "valueOrPattern": "security groups without subnets, or subnets without security groups",
           "error": {
             "code": "InvalidParameterValueException",
             "kind": "invalid input",
@@ -1472,7 +1500,7 @@
           }
         },
         {
-          "input": "a subnet and security group, when the execution role may not create network interfaces",
+          "valueOrPattern": "a subnet and security group, when the execution role may not create network interfaces",
           "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -1505,11 +1533,11 @@
           "name": "TargetArn",
           "description": "The Amazon Resource Name (ARN) of an Amazon SQS queue or Amazon SNS topic.",
           "type": "string",
-          "constraint": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
+          "constraints": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -1520,12 +1548,14 @@
           "notes": [
             {
               "behaviour": "The ARN of an SQS queue or an SNS topic.",
+              "status": "verified",
               "proof": {
                 "source": "https://docs.aws.amazon.com/lambda/latest/dg/invocation-async-retain-records.html"
               }
             },
             {
               "behaviour": "For some seconds after the execution role is given `sqs:SendMessage` on the queue, CreateFunction is still refused with `The provided execution role does not have permissions to call SendMessage on SQS`. A program that has just changed the role retries with backoff: in the test the refusal cleared after about 15 seconds, and the retry created the function.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -1537,9 +1567,9 @@
               }
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "an SQS queue that the execution role may not send to",
+              "valueOrPattern": "an SQS queue that the execution role may not send to",
               "calls": ["CreateFunction"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -1557,7 +1587,7 @@
               }
             },
             {
-              "input": "an SQS queue that doesn't exist",
+              "valueOrPattern": "an SQS queue that doesn't exist",
               "calls": ["CreateFunction"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -1578,9 +1608,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -1591,6 +1621,7 @@
       "notes": [
         {
           "behaviour": "After `TargetArn` `\"\"` the read leaves `DeadLetterConfig` out.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1602,7 +1633,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1614,8 +1645,8 @@
           ]
         }
       },
-      "unsetCall": "UpdateFunctionConfiguration",
-      "unsetRequest": {
+      "clearedBy": ["UpdateFunctionConfiguration"],
+      "clearRequest": {
         "value": "{\"TargetArn\": \"\"}",
         "proof": {
           "tests": [
@@ -1639,9 +1670,9 @@
           "type": "map<string, string>",
           "sensitive": true,
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -1652,6 +1683,7 @@
           "notes": [
             {
               "behaviour": "The docs say only that a key starts with a letter. A key of one letter is refused.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -1664,8 +1696,8 @@
               }
             }
           ],
-          "constraint": "Keys match `[a-zA-Z]([a-zA-Z0-9_])+`, so a key has at least 2 characters. All keys and values together are at most 4 KB.",
-          "omittedEntries": {
+          "constraints": "Keys match `[a-zA-Z]([a-zA-Z0-9_])+`, so a key has at least 2 characters. All keys and values together are at most 4 KB.",
+          "onOmittedEntries": {
             "entries": "removed",
             "proof": {
               "tests": [
@@ -1677,9 +1709,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "keys and values of more than 4 KB in total",
+              "valueOrPattern": "keys and values of more than 4 KB in total",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -1697,7 +1729,7 @@
               }
             },
             {
-              "input": "a key that Lambda reserves, such as `AWS_REGION`",
+              "valueOrPattern": "a key that Lambda reserves, such as `AWS_REGION`",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -1715,7 +1747,7 @@
               }
             },
             {
-              "input": "a key that isn't a letter followed by one or more letters, digits or underscores, such as `A`, `a-b`, `1AB` or `_AB`",
+              "valueOrPattern": "a key that isn't a letter followed by one or more letters, digits or underscores, such as `A`, `a-b`, `1AB` or `_AB`",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "ValidationException",
@@ -1744,7 +1776,7 @@
               "description": "The error code.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -1759,7 +1791,7 @@
               "description": "The error message.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -1771,7 +1803,7 @@
             }
           ],
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -1780,7 +1812,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "note": "When Lambda met no error with the variables.",
             "proof": {
@@ -1796,9 +1828,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -1809,6 +1841,7 @@
       "notes": [
         {
           "behaviour": "`Environment: {}` changes nothing. After `{\"Variables\": {}}` the read leaves `Environment` out.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1820,7 +1853,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1832,8 +1865,8 @@
           ]
         }
       },
-      "unsetCall": "UpdateFunctionConfiguration",
-      "unsetRequest": {
+      "clearedBy": ["UpdateFunctionConfiguration"],
+      "clearRequest": {
         "value": "{\"Variables\": {}}",
         "proof": {
           "tests": [
@@ -1850,11 +1883,11 @@
       "name": "KMSKeyArn",
       "description": "The ARN of the Key Management Service (KMS) customer managed key that's used to encrypt the following resources: The function's environment variables.",
       "type": "string",
-      "constraint": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
+      "constraints": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -1865,6 +1898,7 @@
       "notes": [
         {
           "behaviour": "A key that doesn't exist is accepted when the function has no environment variables, and the function becomes Active. Lambda uses the key only to encrypt the environment variables.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1877,6 +1911,7 @@
         },
         {
           "behaviour": "After `KMSKeyArn` `\"\"` the read leaves `KMSKeyArn` out and the environment variables are kept.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -1905,7 +1940,7 @@
           }
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -1917,8 +1952,8 @@
           ]
         }
       },
-      "unsetCall": "UpdateFunctionConfiguration",
-      "unsetRequest": {
+      "clearedBy": ["UpdateFunctionConfiguration"],
+      "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
@@ -1930,9 +1965,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a key that doesn't exist",
+          "valueOrPattern": "a key that doesn't exist",
           "when": {
             "field": "Environment.Variables",
             "set": true,
@@ -1963,7 +1998,7 @@
           }
         },
         {
-          "input": "a key that the caller may not encrypt with",
+          "valueOrPattern": "a key that the caller may not encrypt with",
           "when": {
             "field": "Environment.Variables",
             "set": true,
@@ -2006,9 +2041,9 @@
           "type": "enum",
           "values": ["Active", "PassThrough"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2019,6 +2054,7 @@
           "notes": [
             {
               "behaviour": "`Active` is accepted for a role without X-Ray permissions.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -2030,7 +2066,7 @@
               }
             }
           ],
-          "default": {
+          "readWhenNeverSet": {
             "value": "PassThrough",
             "proof": {
               "tests": [
@@ -2050,9 +2086,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -2066,11 +2102,11 @@
       "name": "Layers",
       "description": "The function's layers. A request sends each layer as its version's ARN, and a read answers each as an object with the ARN.",
       "type": "list<object>",
-      "constraint": "0 to 5 layer version ARNs, at most one version of each layer.",
+      "constraints": "0 to 5 layer version ARNs, at most one version of each layer.",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -2081,6 +2117,7 @@
       "notes": [
         {
           "behaviour": "CreateFunction and UpdateFunctionConfiguration send `Layers` as a list of layer version ARNs, and every read (GetFunction, GetFunctionConfiguration, ListFunctions and the answers of CreateFunction, UpdateFunctionConfiguration and UpdateFunctionCode) answers each layer as an object whose `Arn` is the ARN that the request sent. After `Layers: []` the read leaves `Layers` out.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2092,9 +2129,9 @@
           }
         }
       ],
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than 5 layer versions",
+          "valueOrPattern": "more than 5 layer versions",
           "calls": ["CreateFunction"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -2117,7 +2154,7 @@
           }
         },
         {
-          "input": "two versions of one layer, or one version twice",
+          "valueOrPattern": "two versions of one layer, or one version twice",
           "calls": ["CreateFunction"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -2135,8 +2172,8 @@
           }
         }
       ],
-      "unsetCall": "UpdateFunctionConfiguration",
-      "unsetRequest": {
+      "clearedBy": ["UpdateFunctionConfiguration"],
+      "clearRequest": {
         "value": "[]",
         "proof": {
           "tests": [
@@ -2148,7 +2185,7 @@
           ]
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -2166,9 +2203,9 @@
           "description": "The Amazon Resource Name (ARN) of the layer version.",
           "type": "string",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2199,6 +2236,7 @@
             },
             "whenDeleted": {
               "behaviour": "A layer version that a function uses can be deleted. The function keeps the version's ARN in `Layers` and still runs.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -2211,7 +2249,7 @@
             }
           },
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -2231,7 +2269,7 @@
           "description": "The size of the layer archive in bytes.",
           "type": "long",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2246,7 +2284,7 @@
           "description": "The Amazon Resource Name (ARN) for a signing profile version.",
           "type": "string",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2254,7 +2292,7 @@
             "UpdateFunctionCode",
             "ListFunctions"
           ],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "note": "For a layer that isn't signed.",
             "proof": {
@@ -2274,7 +2312,7 @@
           "description": "The Amazon Resource Name (ARN) of a signing job.",
           "type": "string",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2282,7 +2320,7 @@
             "UpdateFunctionCode",
             "ListFunctions"
           ],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "note": "For a layer that isn't signed.",
             "proof": {
@@ -2308,11 +2346,11 @@
           "name": "Arn",
           "description": "The Amazon Resource Name (ARN) of the Amazon EFS or Amazon S3 Files access point that provides access to the file system.",
           "type": "string",
-          "constraint": "0 to 256 characters. Matches `^arn:aws[a-zA-Z-]*:elasticfilesystem:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:access-point/fsap-[a-f0-9]{17}$|^arn:aws[-a-z]*:s3files:[0-9a-z-:]+:file-system/fs-[0-9a-f]{17,40}/access-point/fsap-[0-9a-f]{17,40}$`.",
+          "constraints": "0 to 256 characters. Matches `^arn:aws[a-zA-Z-]*:elasticfilesystem:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:access-point/fsap-[a-f0-9]{17}$|^arn:aws[-a-z]*:s3files:[0-9a-z-:]+:file-system/fs-[0-9a-f]{17,40}/access-point/fsap-[0-9a-f]{17,40}$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2321,7 +2359,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -2335,9 +2373,9 @@
               }
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "an access point, when the caller may not call `elasticfilesystem:DescribeMountTargets`",
+              "valueOrPattern": "an access point, when the caller may not call `elasticfilesystem:DescribeMountTargets`",
               "calls": ["CreateFunction"],
               "error": {
                 "code": "AccessDeniedException",
@@ -2360,11 +2398,11 @@
           "name": "LocalMountPath",
           "description": "The path where the function can access the file system, starting with /mnt/.",
           "type": "string",
-          "constraint": "0 to 160 characters. Matches `^/mnt/[a-zA-Z0-9-_.]+$`.",
+          "constraints": "0 to 160 characters. Matches `^/mnt/[a-zA-Z0-9-_.]+$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2373,7 +2411,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -2399,9 +2437,9 @@
               "type": "enum",
               "values": ["ENABLED", "DISABLED", "AUTO"],
               "role": "input",
-              "createCall": "CreateFunction",
-              "changeCall": "UpdateFunctionConfiguration",
-              "readCall": [
+              "setOnCreateBy": ["CreateFunction"],
+              "updatedBy": ["UpdateFunctionConfiguration"],
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -2413,9 +2451,9 @@
             }
           ],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2427,9 +2465,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -2440,12 +2478,13 @@
       "notes": [
         {
           "behaviour": "A function with a file system needs a `VpcConfig` in the access point's VPC.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-filesystem.html"
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -2462,9 +2501,9 @@
       "name": "CodeSigningConfigArn",
       "description": "To enable code signing for this function, specify the ARN of a code-signing configuration.",
       "type": "string",
-      "constraint": "0 to 200 characters. Matches `^arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:code-signing-config:csc-[a-z0-9]{17}$`.",
+      "constraints": "0 to 200 characters. Matches `^arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:code-signing-config:csc-[a-z0-9]{17}$`.",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "PutFunctionCodeSigningConfig",
           "proof": {
@@ -2472,10 +2511,10 @@
           }
         }
       ],
-      "createCall": "CreateFunction",
-      "changeCall": "PutFunctionCodeSigningConfig",
-      "unsetCall": "DeleteFunctionCodeSigningConfig",
-      "unsetRequest": {
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["PutFunctionCodeSigningConfig"],
+      "clearedBy": ["DeleteFunctionCodeSigningConfig"],
+      "clearRequest": {
         "removes": true,
         "proof": {
           "tests": [
@@ -2487,13 +2526,14 @@
           ]
         }
       },
-      "readCall": [
+      "returnedBy": [
         "GetFunctionCodeSigningConfig",
         "PutFunctionCodeSigningConfig"
       ],
       "notes": [
         {
           "behaviour": "GetFunctionCodeSigningConfig of a function without a configuration succeeds with neither `CodeSigningConfigArn` nor `FunctionName`, which the API model marks as required.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2512,6 +2552,7 @@
         },
         {
           "behaviour": "DeleteFunctionCodeSigningConfig of a function without a configuration succeeds.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2544,7 +2585,7 @@
           }
         }
       },
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -2571,11 +2612,11 @@
           "name": "EntryPoint",
           "description": "Specifies the entry point to their application, which is typically the location of the runtime executable.",
           "type": "list<string>",
-          "constraint": "0 to 1500 entries.",
+          "constraints": "0 to 1500 entries.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2589,11 +2630,11 @@
           "name": "Command",
           "description": "Specifies parameters that you want to pass in with ENTRYPOINT.",
           "type": "list<string>",
-          "constraint": "0 to 1500 entries.",
+          "constraints": "0 to 1500 entries.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2607,11 +2648,11 @@
           "name": "WorkingDirectory",
           "description": "Specifies the working directory.",
           "type": "string",
-          "constraint": "0 to 1000 characters.",
+          "constraints": "0 to 1000 characters.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2623,9 +2664,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -2636,6 +2677,7 @@
       "notes": [
         {
           "behaviour": "The reads answer `ImageConfig` inside `ImageConfigResponse`, which the answers of CreateFunction, GetFunction, GetFunctionConfiguration, UpdateFunctionConfiguration, UpdateFunctionCode and ListFunctions leave out for a Zip function.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2657,7 +2699,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -2682,9 +2724,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "when": {
             "field": "PackageType",
             "is": ["Zip"],
@@ -2715,7 +2757,7 @@
           }
         },
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "when": {
             "field": "PackageType",
             "is": ["Zip"],
@@ -2752,11 +2794,11 @@
       "description": "The instruction set architecture that the function supports.",
       "type": "list<enum>",
       "values": ["x86_64", "arm64"],
-      "constraint": "1 to 1 entries.",
+      "constraints": "1 to 1 entries.",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionCode",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionCode"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -2767,6 +2809,7 @@
       "notes": [
         {
           "behaviour": "UpdateFunctionCode changes it only with the code: with Architectures and no code, it is refused with `InvalidParameterValueException` and the message `Please provide a source for function code.`",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -2778,7 +2821,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "[\"x86_64\"]",
         "proof": {
           "tests": [
@@ -2795,9 +2838,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "more than one architecture",
+          "valueOrPattern": "more than one architecture",
           "calls": ["CreateFunction"],
           "error": {
             "code": "ValidationException",
@@ -2825,11 +2868,11 @@
           "name": "Size",
           "description": "The size of the function's /tmp directory.",
           "type": "integer",
-          "constraint": "512 to 10,240 MB.",
+          "constraints": "512 to 10,240 MB.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2838,7 +2881,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "512",
             "proof": {
               "tests": [
@@ -2855,9 +2898,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "less than 512",
+              "valueOrPattern": "less than 512",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "ValidationException",
@@ -2875,7 +2918,7 @@
               }
             },
             {
-              "input": "more than 10240",
+              "valueOrPattern": "more than 10240",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "ValidationException",
@@ -2893,7 +2936,7 @@
               }
             }
           ],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -2910,9 +2953,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -2933,9 +2976,9 @@
           "type": "enum",
           "values": ["PublishedVersions", "None"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -2946,6 +2989,7 @@
           "notes": [
             {
               "behaviour": "A `java21` function accepts `PublishedVersions`, and OptimizationStatus stays `Off` for `$LATEST`, since SnapStart applies to published versions.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -2958,6 +3002,7 @@
             },
             {
               "behaviour": "An Image function accepts `PublishedVersions` from CreateFunction and UpdateFunctionConfiguration, which neither refuses as they do for a Zip function whose runtime has no SnapStart, and reads it back with `OptimizationStatus` `Off` for `$LATEST`.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -2969,7 +3014,7 @@
               }
             }
           ],
-          "default": {
+          "readWhenNeverSet": {
             "value": "None",
             "proof": {
               "tests": [
@@ -2986,9 +3031,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "`PublishedVersions` for a runtime without SnapStart, such as `nodejs22.x`",
+              "valueOrPattern": "`PublishedVersions` for a runtime without SnapStart, such as `nodejs22.x`",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "InvalidParameterValueException",
@@ -3013,7 +3058,7 @@
           "type": "enum",
           "values": ["On", "Off"],
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3022,7 +3067,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "Off",
             "proof": {
               "tests": [
@@ -3042,9 +3087,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -3055,6 +3100,7 @@
       "notes": [
         {
           "behaviour": "Each read of a Zip or an Image function answers `SnapStart`, from CreateFunction's answer while the function is Pending to GetFunction and ListFunctions once it is Active. An Image function that no caller has given SnapStart reads `ApplyOn` `None` and `OptimizationStatus` `Off`, as a Zip function does.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3093,9 +3139,9 @@
           "type": "enum",
           "values": ["JSON", "Text"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3104,7 +3150,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "Text",
             "note": "A LoggingConfig without LogFormat, on CreateFunction or UpdateFunctionConfiguration, makes the function `Text`.",
             "proof": {
@@ -3139,9 +3185,9 @@
           "type": "enum",
           "values": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3150,7 +3196,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -3175,9 +3221,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "any level",
+              "valueOrPattern": "any level",
               "when": { "field": "LoggingConfig.LogFormat", "not": ["JSON"] },
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
@@ -3203,9 +3249,9 @@
           "type": "enum",
           "values": ["DEBUG", "INFO", "WARN"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3214,7 +3260,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "proof": {
               "tests": [
@@ -3239,9 +3285,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "any level",
+              "valueOrPattern": "any level",
               "when": { "field": "LoggingConfig.LogFormat", "not": ["JSON"] },
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
@@ -3265,11 +3311,11 @@
           "name": "LogGroup",
           "description": "The name of the Amazon CloudWatch log group the function sends logs to.",
           "type": "string",
-          "constraint": "1 to 512 characters. Matches `^[\\.\\-_/#A-Za-z0-9]+$`.",
+          "constraints": "1 to 512 characters. Matches `^[\\.\\-_/#A-Za-z0-9]+$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3280,6 +3326,7 @@
           "notes": [
             {
               "behaviour": "A custom log group is read back as sent.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -3291,7 +3338,7 @@
               }
             }
           ],
-          "default": {
+          "readWhenNeverSet": {
             "value": "/aws/lambda/{FunctionName}",
             "proof": {
               "tests": [
@@ -3306,9 +3353,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -3319,6 +3366,7 @@
       "notes": [
         {
           "behaviour": "UpdateFunctionConfiguration replaces the whole LoggingConfig: a member that the request leaves out goes back to its default. Without LogFormat the function is `Text`, without levels, and LogGroup goes back to `/aws/lambda/{FunctionName}`. With LogFormat `JSON`, a level that the request leaves out is `INFO`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3336,6 +3384,7 @@
         },
         {
           "behaviour": "A function created with a DurableConfig gets LogFormat `JSON` with both levels `INFO`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3348,6 +3397,7 @@
         },
         {
           "behaviour": "Each read of a Zip function answers `LoggingConfig`, from CreateFunction's answer while the function is Pending to GetFunction and ListFunctions once it is Active.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3381,9 +3431,9 @@
           "type": "enum",
           "values": ["PER_TENANT"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": null,
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "createOnly": true,
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3392,7 +3442,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -3403,9 +3453,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": null,
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "createOnly": true,
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -3414,7 +3464,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -3436,11 +3486,11 @@
           "name": "KMSKeyArn",
           "description": "The ARN of the Key Management Service (KMS) customer managed key that is used to encrypt your durable execution's payload data, including input, output, and error payloads.",
           "type": "string",
-          "constraint": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
+          "constraints": "0 to 10000 characters. Matches `^(arn:(aws[a-zA-Z-]*)?:[a-z0-9-.]+:.*)|()$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3454,11 +3504,11 @@
           "name": "RetentionPeriodInDays",
           "description": "The number of days to retain execution history after a durable execution completes.",
           "type": "integer",
-          "constraint": "1 to 90.",
+          "constraints": "1 to 90.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3467,7 +3517,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "value": "14",
             "proof": {
               "tests": [
@@ -3479,9 +3529,9 @@
               ]
             }
           },
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "less than 1",
+              "valueOrPattern": "less than 1",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "ValidationException",
@@ -3499,7 +3549,7 @@
               }
             },
             {
-              "input": "more than 90",
+              "valueOrPattern": "more than 90",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "ValidationException",
@@ -3522,11 +3572,11 @@
           "name": "ExecutionTimeout",
           "description": "The maximum time (in seconds) that a durable execution can run before timing out.",
           "type": "integer",
-          "constraint": "1 to 31622400.",
+          "constraints": "1 to 31622400.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3535,7 +3585,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "error": {
@@ -3554,9 +3604,9 @@
               }
             }
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "less than 1",
+              "valueOrPattern": "less than 1",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "ValidationException",
@@ -3574,7 +3624,7 @@
               }
             },
             {
-              "input": "more than 31622400",
+              "valueOrPattern": "more than 31622400",
               "calls": ["CreateFunction", "UpdateFunctionConfiguration"],
               "error": {
                 "code": "ValidationException",
@@ -3595,9 +3645,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -3608,6 +3658,7 @@
       "notes": [
         {
           "behaviour": "UpdateFunctionConfiguration changes only the members of DurableConfig that it sends, and `DurableConfig: {}` changes nothing, so the configuration can't be removed. It can't add a DurableConfig to a function created without one: `You cannot add a durable configuration to a function that was originally created with no durable configuration` (`InvalidParameterValueException`).",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3620,6 +3671,7 @@
         },
         {
           "behaviour": "The function's Timeout doesn't follow a later change of ExecutionTimeout.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -3631,7 +3683,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -3649,9 +3701,9 @@
       "description": "The function's Lambda Managed Instances capacity provider settings.",
       "type": "object",
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -3666,9 +3718,9 @@
           "description": "The Lambda Managed Instances capacity provider that the function runs on.",
           "type": "object",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3683,9 +3735,9 @@
               "description": "The ARN of the capacity provider.",
               "type": "string",
               "role": "input",
-              "createCall": "CreateFunction",
-              "changeCall": "UpdateFunctionConfiguration",
-              "readCall": [
+              "setOnCreateBy": ["CreateFunction"],
+              "updatedBy": ["UpdateFunctionConfiguration"],
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -3694,7 +3746,7 @@
                 "ListFunctions"
               ],
               "notes": [],
-              "required": [
+              "requiredBy": [
                 {
                   "call": "CreateFunction",
                   "proof": {
@@ -3735,9 +3787,9 @@
               "description": "The largest number of invocations that run at once in each execution environment.",
               "type": "integer",
               "role": "input",
-              "createCall": "CreateFunction",
-              "changeCall": "UpdateFunctionConfiguration",
-              "readCall": [
+              "setOnCreateBy": ["CreateFunction"],
+              "updatedBy": ["UpdateFunctionConfiguration"],
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -3752,9 +3804,9 @@
               "description": "The memory, in GiB, of each vCPU of an execution environment.",
               "type": "number",
               "role": "input",
-              "createCall": "CreateFunction",
-              "changeCall": "UpdateFunctionConfiguration",
-              "readCall": [
+              "setOnCreateBy": ["CreateFunction"],
+              "updatedBy": ["UpdateFunctionConfiguration"],
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -3763,10 +3815,10 @@
                 "ListFunctions"
               ],
               "notes": [],
-              "constraint": "2, 4 or 8.",
-              "refuses": [
+              "constraints": "2, 4 or 8.",
+              "rejectedInputs": [
                 {
-                  "input": "any other value, such as 2.5",
+                  "valueOrPattern": "any other value, such as 2.5",
                   "calls": ["CreateFunction"],
                   "error": {
                     "code": "InvalidParameterValueException",
@@ -3786,7 +3838,7 @@
               ]
             }
           ],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -3802,7 +3854,7 @@
           ]
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "note": "The function doesn't run on Lambda Managed Instances.",
         "proof": {
@@ -3825,11 +3877,11 @@
           "name": "RuntimeArn",
           "description": "The Amazon Resource Name (ARN) of the customer-managed runtime that your function uses.",
           "type": "string",
-          "constraint": "48 to 2048 characters. Matches `^arn:[a-z-]+:lambda:[a-z0-9-]+:\\d{12}:runtime/.+$`.",
+          "constraints": "48 to 2048 characters. Matches `^arn:[a-z-]+:lambda:[a-z0-9-]+:\\d{12}:runtime/.+$`.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3838,7 +3890,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -3857,11 +3909,11 @@
           "name": "RuntimeAlias",
           "description": "The name of the customer-managed runtime alias that your function uses.",
           "type": "string",
-          "constraint": "1 to 128 characters.",
+          "constraints": "1 to 128 characters.",
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3870,7 +3922,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -3887,9 +3939,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -3898,7 +3950,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -3922,9 +3974,9 @@
           "type": "integer",
           "values": ["3", "6", "12", "16", "24", "48"],
           "role": "input",
-          "createCall": "CreateFunction",
-          "changeCall": "UpdateFunctionConfiguration",
-          "readCall": [
+          "setOnCreateBy": ["CreateFunction"],
+          "updatedBy": ["UpdateFunctionConfiguration"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -3933,7 +3985,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "required": [
+          "requiredBy": [
             {
               "call": "CreateFunction",
               "proof": {
@@ -3950,9 +4002,9 @@
         }
       ],
       "role": "input",
-      "createCall": "CreateFunction",
-      "changeCall": "UpdateFunctionConfiguration",
-      "readCall": [
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["UpdateFunctionConfiguration"],
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -3961,7 +4013,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -3983,9 +4035,9 @@
           "name": "RuntimeVersionArn",
           "description": "The ARN of the runtime version you want the function to use.",
           "type": "string",
-          "constraint": "26 to 2048 characters. Matches `^((arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}::runtime:.+)|(arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:runtime/[A-Za-z0-9_.-]{1,128}/version/[A-Za-z0-9_.-]{1,128}))$`.",
+          "constraints": "26 to 2048 characters. Matches `^((arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}::runtime:.+)|(arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:runtime/[A-Za-z0-9_.-]{1,128}/version/[A-Za-z0-9_.-]{1,128}))$`.",
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -4005,7 +4057,7 @@
               "description": "The error code.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -4020,7 +4072,7 @@
               "description": "The error message.",
               "type": "string",
               "role": "output",
-              "readCall": [
+              "returnedBy": [
                 "GetFunction",
                 "GetFunctionConfiguration",
                 "CreateFunction",
@@ -4032,7 +4084,7 @@
             }
           ],
           "role": "output",
-          "readCall": [
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConfiguration",
             "CreateFunction",
@@ -4041,7 +4093,7 @@
             "ListFunctions"
           ],
           "notes": [],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "note": "When Lambda met no error with the runtime version.",
             "proof": {
@@ -4057,7 +4109,7 @@
         }
       ],
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4067,6 +4119,7 @@
       "notes": [
         {
           "behaviour": "The runtime version that Lambda chose, such as `arn:aws:lambda:{region}::runtime:{hash}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4090,7 +4143,7 @@
       "type": "enum",
       "values": ["Auto", "Manual", "FunctionUpdate"],
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "PutRuntimeManagementConfig",
           "proof": {
@@ -4098,11 +4151,15 @@
           }
         }
       ],
-      "changeCall": "PutRuntimeManagementConfig",
-      "readCall": ["GetRuntimeManagementConfig", "PutRuntimeManagementConfig"],
+      "updatedBy": ["PutRuntimeManagementConfig"],
+      "returnedBy": [
+        "GetRuntimeManagementConfig",
+        "PutRuntimeManagementConfig"
+      ],
       "notes": [
         {
           "behaviour": "PutRuntimeManagementConfig starts an update of the function: LastUpdateStatus becomes `InProgress`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4114,7 +4171,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "Auto",
         "proof": {
           "tests": [
@@ -4131,13 +4188,17 @@
       "name": "RuntimeVersionArn",
       "description": "The ARN of the runtime version you want the function to use.",
       "type": "string",
-      "constraint": "26 to 2048 characters. Matches `^((arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}::runtime:.+)|(arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:runtime/[A-Za-z0-9_.-]{1,128}/version/[A-Za-z0-9_.-]{1,128}))$`.",
+      "constraints": "26 to 2048 characters. Matches `^((arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}::runtime:.+)|(arn:(aws[a-zA-Z-]*):lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:runtime/[A-Za-z0-9_.-]{1,128}/version/[A-Za-z0-9_.-]{1,128}))$`.",
       "role": "input",
-      "changeCall": "PutRuntimeManagementConfig",
-      "readCall": ["GetRuntimeManagementConfig", "PutRuntimeManagementConfig"],
+      "updatedBy": ["PutRuntimeManagementConfig"],
+      "returnedBy": [
+        "GetRuntimeManagementConfig",
+        "PutRuntimeManagementConfig"
+      ],
       "notes": [
         {
           "behaviour": "With `Manual` and no RuntimeVersionArn, PutRuntimeManagementConfig is refused with `InvalidParameterValueException` and the message `Missing runtime version ARN. A runtime version ARN is required when UpdateRuntimeVersionOn=Manual. Provide a valid runtime version ARN and retry the request.`",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4149,7 +4210,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4174,9 +4235,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "any value",
+          "valueOrPattern": "any value",
           "when": {
             "field": "UpdateRuntimeOn",
             "is": ["Auto"],
@@ -4214,7 +4275,7 @@
       "type": "enum",
       "values": ["Allow", "Terminate"],
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "PutFunctionRecursionConfig",
           "proof": {
@@ -4222,10 +4283,13 @@
           }
         }
       ],
-      "changeCall": "PutFunctionRecursionConfig",
-      "readCall": ["GetFunctionRecursionConfig", "PutFunctionRecursionConfig"],
+      "updatedBy": ["PutFunctionRecursionConfig"],
+      "returnedBy": [
+        "GetFunctionRecursionConfig",
+        "PutFunctionRecursionConfig"
+      ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "value": "Terminate",
         "proof": {
           "tests": [
@@ -4237,9 +4301,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a value other than `Allow` and `Terminate`",
+          "valueOrPattern": "a value other than `Allow` and `Terminate`",
           "error": {
             "code": "ValidationException",
             "kind": "invalid input",
@@ -4262,10 +4326,10 @@
       "description": "The function's reserved concurrency.",
       "type": "object",
       "role": "input",
-      "createCall": "PutFunctionConcurrency",
-      "changeCall": "PutFunctionConcurrency",
-      "unsetCall": "DeleteFunctionConcurrency",
-      "unsetRequest": {
+      "setOnCreateBy": ["PutFunctionConcurrency"],
+      "updatedBy": ["PutFunctionConcurrency"],
+      "clearedBy": ["DeleteFunctionConcurrency"],
+      "clearRequest": {
         "removes": true,
         "proof": {
           "tests": [
@@ -4277,12 +4341,12 @@
           ]
         }
       },
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConcurrency",
         "PutFunctionConcurrency"
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4300,9 +4364,9 @@
           "name": "ReservedConcurrentExecutions",
           "description": "The number of simultaneous executions to reserve for the function. Lambda runs no more than this many at once, and keeps them from the account's other functions.",
           "type": "integer",
-          "constraint": "0 or more. For a function without a reservation, at most the account's unreserved executions less the minimum that the account keeps unreserved.",
+          "constraints": "0 or more. For a function without a reservation, at most the account's unreserved executions less the minimum that the account keeps unreserved.",
           "role": "input",
-          "required": [
+          "requiredBy": [
             {
               "call": "PutFunctionConcurrency",
               "proof": {
@@ -4310,16 +4374,16 @@
               }
             }
           ],
-          "createCall": "PutFunctionConcurrency",
-          "changeCall": "PutFunctionConcurrency",
-          "readCall": [
+          "setOnCreateBy": ["PutFunctionConcurrency"],
+          "updatedBy": ["PutFunctionConcurrency"],
+          "returnedBy": [
             "GetFunction",
             "GetFunctionConcurrency",
             "PutFunctionConcurrency"
           ],
-          "refuses": [
+          "rejectedInputs": [
             {
-              "input": "less than 0",
+              "valueOrPattern": "less than 0",
               "error": {
                 "code": "ValidationException",
                 "kind": "invalid input",
@@ -4336,7 +4400,7 @@
               }
             },
             {
-              "input": "a value that leaves the account fewer unreserved executions than its minimum, which the docs give as 100, and which was 40 on an account whose limit is 400",
+              "valueOrPattern": "a value that leaves the account fewer unreserved executions than its minimum, which the docs give as 100, and which was 40 on an account whose limit is 400",
               "error": {
                 "code": "InvalidParameterValueException",
                 "kind": "invalid input",
@@ -4357,6 +4421,7 @@
           "notes": [
             {
               "behaviour": "0 reserves no executions and stops every invocation of the function, which differs from no reservation, and reads as 0.",
+              "status": "verified",
               "proof": {
                 "source": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html",
                 "tests": [
@@ -4369,7 +4434,7 @@
               }
             }
           ],
-          "default": {
+          "readWhenNeverSet": {
             "omitted": true,
             "note": "GetFunctionConcurrency answers without ReservedConcurrentExecutions, and GetFunction without Concurrency, until a reservation is put.",
             "proof": {
@@ -4390,7 +4455,7 @@
       "description": "The function's tags.",
       "type": "map<string, string>",
       "role": "input",
-      "required": [
+      "requiredBy": [
         {
           "call": "TagResource",
           "proof": {
@@ -4398,12 +4463,13 @@
           }
         }
       ],
-      "createCall": "CreateFunction",
-      "changeCall": ["TagResource", "UntagResource"],
-      "readCall": ["GetFunction", "ListTags"],
+      "setOnCreateBy": ["CreateFunction"],
+      "updatedBy": ["TagResource", "UntagResource"],
+      "returnedBy": ["GetFunction", "ListTags"],
       "notes": [
         {
           "behaviour": "Keys are case-sensitive: keys that differ only in letter case are two tags. An empty value is accepted. UntagResource ignores a key that the function doesn't have, and refuses an empty list of keys with `ValidationException`, since the SDK sends no `tagKeys`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4420,8 +4486,8 @@
           }
         }
       ],
-      "constraint": "0 to 50 tags. Keys are 1 to 128 characters and values 0 to 256, of letters, spaces, digits and _ . : / = + - @. A key can't begin with `aws:` in any letter case.",
-      "omittedEntries": {
+      "constraints": "0 to 50 tags. Keys are 1 to 128 characters and values 0 to 256, of letters, spaces, digits and _ . : / = + - @. A key can't begin with `aws:` in any letter case.",
+      "onOmittedEntries": {
         "entries": "kept",
         "proof": {
           "tests": [
@@ -4433,9 +4499,9 @@
           ]
         }
       },
-      "refuses": [
+      "rejectedInputs": [
         {
-          "input": "a key that begins with `aws:` in any letter case",
+          "valueOrPattern": "a key that begins with `aws:` in any letter case",
           "calls": ["CreateFunction", "TagResource"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -4453,7 +4519,7 @@
           }
         },
         {
-          "input": "a key of more than 128 characters or a value of more than 256",
+          "valueOrPattern": "a key of more than 128 characters or a value of more than 256",
           "calls": ["CreateFunction", "TagResource"],
           "error": {
             "code": "ValidationException",
@@ -4471,7 +4537,7 @@
           }
         },
         {
-          "input": "more than 50 tags, or tags that would leave the function with more than 50",
+          "valueOrPattern": "more than 50 tags, or tags that would leave the function with more than 50",
           "calls": ["CreateFunction", "TagResource"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -4489,7 +4555,7 @@
           }
         },
         {
-          "input": "no tags",
+          "valueOrPattern": "no tags",
           "calls": ["TagResource"],
           "error": {
             "code": "InvalidParameterValueException",
@@ -4507,7 +4573,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4525,7 +4591,7 @@
       "description": "The size of the function's deployment package, in bytes.",
       "type": "long",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4540,7 +4606,7 @@
       "description": "The SHA256 hash of the function's deployment package.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4554,9 +4620,9 @@
       "name": "LastModified",
       "description": "The date and time that the function was last updated, in ISO-8601 format (YYYY-MM-DDThh:mm:ss.sTZD).",
       "type": "string",
-      "constraint": "0 to 100 characters. Matches `^.*$`.",
+      "constraints": "0 to 100 characters. Matches `^.*$`.",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4570,9 +4636,9 @@
       "name": "Version",
       "description": "The version of the Lambda function.",
       "type": "string",
-      "constraint": "1 to 1024 characters. Matches `^(\\$LATEST|[0-9]+)$`.",
+      "constraints": "1 to 1024 characters. Matches `^(\\$LATEST|[0-9]+)$`.",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4581,7 +4647,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "value": "$LATEST",
         "proof": {
           "tests": [
@@ -4603,9 +4669,9 @@
       "name": "MasterArn",
       "description": "For Lambda@Edge functions, the ARN of the main function.",
       "type": "string",
-      "constraint": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:function:[a-zA-Z0-9-_]+(:(\\$LATEST|[a-zA-Z0-9-_]+))?$`.",
+      "constraints": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z-]*)?:lambda:(eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1}:\\d{12}:function:[a-zA-Z0-9-_]+(:(\\$LATEST|[a-zA-Z0-9-_]+))?$`.",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4614,7 +4680,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4632,7 +4698,7 @@
       "description": "The SHA256 hash of the function configuration.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4641,7 +4707,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4658,9 +4724,9 @@
       "name": "SigningProfileVersionArn",
       "description": "The ARN of the signing profile version.",
       "type": "string",
-      "constraint": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z0-9-]*):([a-zA-Z0-9\\-])+:((eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1})?:(\\d{12})?:(.*)$`.",
+      "constraints": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z0-9-]*):([a-zA-Z0-9\\-])+:((eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1})?:(\\d{12})?:(.*)$`.",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4669,7 +4735,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4686,9 +4752,9 @@
       "name": "SigningJobArn",
       "description": "The ARN of the signing job.",
       "type": "string",
-      "constraint": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z0-9-]*):([a-zA-Z0-9\\-])+:((eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1})?:(\\d{12})?:(.*)$`.",
+      "constraints": "0 to 10000 characters. Matches `^arn:(aws[a-zA-Z0-9-]*):([a-zA-Z0-9\\-])+:((eusc-)?[a-z]{2}((-gov)|(-iso([a-z]?)))?-[a-z]+-\\d{1})?:(\\d{12})?:(.*)$`.",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4697,7 +4763,7 @@
         "ListFunctions"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4725,7 +4791,7 @@
         "Deleting"
       ],
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4735,6 +4801,7 @@
       "notes": [
         {
           "behaviour": "A new function is `Pending`, with StateReason `The function is being created.` and StateReasonCode `Creating`, and becomes `Active` within seconds, when StateReason and StateReasonCode are left out.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4757,12 +4824,13 @@
         },
         {
           "behaviour": "A function becomes `Inactive` when it has been idle long enough for Lambda to reclaim the external resources configured for it. An invocation of an `Inactive` function fails, and the function becomes `Pending` until Lambda has made the resources again, or `Inactive` again if Lambda can't. A function also becomes `Inactive` when Lambda loses access to its code, such as an image deleted from Amazon ECR; restoring access and updating the function restores it.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/lambda/latest/dg/functions-states.html"
           }
         }
       ],
-      "blocks": {
+      "blocksCalls": {
         "values": ["Pending"],
         "calls": ["UpdateFunctionConfiguration", "UpdateFunctionCode"],
         "proof": {
@@ -4781,7 +4849,7 @@
       "description": "The reason for the function's current state.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4789,7 +4857,7 @@
         "UpdateFunctionCode"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4850,7 +4918,7 @@
         "DependencyError"
       ],
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4858,7 +4926,7 @@
         "UpdateFunctionCode"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -4877,7 +4945,7 @@
       "type": "enum",
       "values": ["Successful", "Failed", "InProgress"],
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4887,6 +4955,7 @@
       "notes": [
         {
           "behaviour": "An update answers `InProgress`, with LastUpdateStatusReason `The function is being created.` and LastUpdateStatusReasonCode `Creating`, even for an update, and becomes `Successful`, when the reason fields are left out.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4899,7 +4968,8 @@
         },
         {
           "behaviour": "CreateFunction's answer leaves `LastUpdateStatus` out.",
-          "path": "omittedWhen",
+          "appliesTo": "omittedFromResponseWhen",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4912,7 +4982,8 @@
         },
         {
           "behaviour": "A read while the function is Pending leaves `LastUpdateStatus` out, as CreateFunction's answer does.",
-          "path": "omittedWhen",
+          "appliesTo": "omittedFromResponseWhen",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -4924,7 +4995,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "value": "Successful",
         "proof": {
           "tests": [
@@ -4936,8 +5007,8 @@
           ]
         }
       },
-      "omittedWhen": "In CreateFunction's answer, and in reads while the function is Pending.",
-      "blocks": {
+      "omittedFromResponseWhen": "In CreateFunction's answer, and in reads while the function is Pending.",
+      "blocksCalls": {
         "values": ["InProgress"],
         "calls": [
           "UpdateFunctionConfiguration",
@@ -4965,7 +5036,7 @@
       "description": "The reason for the last update that was performed on the function.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -4973,7 +5044,7 @@
         "UpdateFunctionCode"
       ],
       "notes": [],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -5031,7 +5102,7 @@
         "Creating"
       ],
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -5041,6 +5112,7 @@
       "notes": [
         {
           "behaviour": "An update answers `Creating`, which the API model doesn't list for this field.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -5053,7 +5125,7 @@
           }
         }
       ],
-      "default": {
+      "readWhenNeverSet": {
         "omitted": true,
         "proof": {
           "tests": [
@@ -5071,7 +5143,7 @@
       "description": "The latest updated revision of the function or alias.",
       "type": "string",
       "role": "output",
-      "readCall": [
+      "returnedBy": [
         "GetFunction",
         "GetFunctionConfiguration",
         "CreateFunction",
@@ -5082,6 +5154,7 @@
       "notes": [
         {
           "behaviour": "The RevisionId changes when the function goes from Pending to Active, when an update is accepted, and again when the update completes, so the one that CreateFunction or an update answers is stale once the change is done.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -5094,6 +5167,7 @@
         },
         {
           "behaviour": "PutFunctionConcurrency and DeleteFunctionConcurrency change the RevisionId of an Active function, and nothing else of its configuration.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -5223,14 +5297,14 @@
           "path": "ImageConfigResponse",
           "type": "object",
           "text": "The image's configuration, and the error that Lambda met when it read it.",
-          "omittedWhen": "The function is a Zip function."
+          "omittedFromResponseWhen": "The function is a Zip function."
         },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
           "text": "The error that Lambda met when it read the image's configuration.",
-          "omittedWhen": "Lambda met no error when it read the image's configuration."
+          "omittedFromResponseWhen": "Lambda met no error when it read the image's configuration."
         },
         { "path": "ImageConfigResponse.Error.ErrorCode", "type": "string" },
         { "path": "ImageConfigResponse.Error.Message", "type": "string" },
@@ -5280,6 +5354,7 @@
       "notes": [
         {
           "behaviour": "With `Publish` true, CreateFunction answers `Version` `1` with the unqualified FunctionArn, and the function has the versions `$LATEST` and `1`. DeleteFunction deletes every version.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/lambda/latest/api/API_DeleteFunction.html",
             "tests": [
@@ -5356,7 +5431,7 @@
           "path": "Configuration.ImageConfigResponse",
           "type": "object",
           "text": "The image's configuration, and the error that Lambda met when it read it.",
-          "omittedWhen": "The function is a Zip function."
+          "omittedFromResponseWhen": "The function is a Zip function."
         },
         {
           "path": "Configuration.ImageConfigResponse.ImageConfig",
@@ -5366,7 +5441,7 @@
           "path": "Configuration.ImageConfigResponse.Error",
           "type": "object",
           "text": "The error that Lambda met when it read the image's configuration.",
-          "omittedWhen": "Lambda met no error when it read the image's configuration."
+          "omittedFromResponseWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "Configuration.ImageConfigResponse.Error.ErrorCode",
@@ -5411,7 +5486,7 @@
           "path": "TagsError",
           "type": "object",
           "text": "The error that Lambda met when it read the tags.",
-          "omittedWhen": "Lambda met no error when it read the function's tags."
+          "omittedFromResponseWhen": "Lambda met no error when it read the function's tags."
         },
         { "path": "TagsError.ErrorCode", "type": "string" },
         { "path": "TagsError.Message", "type": "string" },
@@ -5457,6 +5532,7 @@
       "notes": [
         {
           "behaviour": "GetFunctionConfiguration answers the same as GetFunction's `Configuration`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -5520,14 +5596,14 @@
           "path": "ImageConfigResponse",
           "type": "object",
           "text": "The image's configuration, and the error that Lambda met when it read it.",
-          "omittedWhen": "The function is a Zip function."
+          "omittedFromResponseWhen": "The function is a Zip function."
         },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
           "text": "The error that Lambda met when it read the image's configuration.",
-          "omittedWhen": "Lambda met no error when it read the image's configuration."
+          "omittedFromResponseWhen": "Lambda met no error when it read the image's configuration."
         },
         { "path": "ImageConfigResponse.Error.ErrorCode", "type": "string" },
         { "path": "ImageConfigResponse.Error.Message", "type": "string" },
@@ -5644,14 +5720,14 @@
           "path": "ImageConfigResponse",
           "type": "object",
           "text": "The image's configuration, and the error that Lambda met when it read it.",
-          "omittedWhen": "The function is a Zip function."
+          "omittedFromResponseWhen": "The function is a Zip function."
         },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
           "text": "The error that Lambda met when it read the image's configuration.",
-          "omittedWhen": "Lambda met no error when it read the image's configuration."
+          "omittedFromResponseWhen": "Lambda met no error when it read the image's configuration."
         },
         { "path": "ImageConfigResponse.Error.ErrorCode", "type": "string" },
         { "path": "ImageConfigResponse.Error.Message", "type": "string" },
@@ -5714,7 +5790,7 @@
           ]
         }
       },
-      "omitted": "kept"
+      "onOmittedFields": "kept"
     },
     {
       "name": "UpdateFunctionCode",
@@ -5787,14 +5863,14 @@
           "path": "ImageConfigResponse",
           "type": "object",
           "text": "The image's configuration, and the error that Lambda met when it read it.",
-          "omittedWhen": "The function is a Zip function."
+          "omittedFromResponseWhen": "The function is a Zip function."
         },
         { "path": "ImageConfigResponse.ImageConfig", "field": "ImageConfig" },
         {
           "path": "ImageConfigResponse.Error",
           "type": "object",
           "text": "The error that Lambda met when it read the image's configuration.",
-          "omittedWhen": "Lambda met no error when it read the image's configuration."
+          "omittedFromResponseWhen": "Lambda met no error when it read the image's configuration."
         },
         { "path": "ImageConfigResponse.Error.ErrorCode", "type": "string" },
         { "path": "ImageConfigResponse.Error.Message", "type": "string" },
@@ -5845,6 +5921,7 @@
       "notes": [
         {
           "behaviour": "With `DryRun` true, UpdateFunctionCode answers the new package's CodeSha256 and CodeSize and changes nothing: the function's CodeSha256, CodeSize and RevisionId stay.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -5970,7 +6047,7 @@
           "path": "Functions[].ImageConfigResponse",
           "type": "object",
           "text": "The image's configuration, and the error that Lambda met when it read it.",
-          "omittedWhen": "The function is a Zip function."
+          "omittedFromResponseWhen": "The function is a Zip function."
         },
         {
           "path": "Functions[].ImageConfigResponse.ImageConfig",
@@ -5980,7 +6057,7 @@
           "path": "Functions[].ImageConfigResponse.Error",
           "type": "object",
           "text": "The error that Lambda met when it read the image's configuration.",
-          "omittedWhen": "Lambda met no error when it read the image's configuration."
+          "omittedFromResponseWhen": "Lambda met no error when it read the image's configuration."
         },
         {
           "path": "Functions[].ImageConfigResponse.Error.ErrorCode",
@@ -6013,10 +6090,10 @@
         {
           "path": "NextMarker",
           "type": "string",
-          "omittedWhen": "No more pages remain."
+          "omittedFromResponseWhen": "No more pages remain."
         }
       ],
-      "pages": "Marker",
+      "pageParameter": "Marker",
       "permission": "lambda:ListFunctions",
       "proof": {
         "source": "https://docs.aws.amazon.com/lambda/latest/api/API_ListFunctions.html",
@@ -6036,6 +6113,7 @@
       "notes": [
         {
           "behaviour": "An entry is the function's configuration without State, StateReason, StateReasonCode, LastUpdateStatus and RuntimeVersionConfig. A function is listed at once after CreateFunction.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6053,6 +6131,7 @@
         },
         {
           "behaviour": "MaxItems below 1 or above 10,000 is refused with `ValidationException`, and a Marker that ListFunctions didn't give with `InvalidParameterValueException` and the message `Invalid marker value: {Marker}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6450,6 +6529,7 @@
       "notes": [
         {
           "behaviour": "Lambda accepts PutFunctionConcurrency while the function is Pending and while an update is InProgress, unlike UpdateFunctionConfiguration.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6543,6 +6623,7 @@
       "notes": [
         {
           "behaviour": "DeleteFunctionConcurrency of a function without reserved concurrency succeeds.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6555,6 +6636,7 @@
         },
         {
           "behaviour": "Lambda accepts DeleteFunctionConcurrency while an update is InProgress, unlike UpdateFunctionConfiguration.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6573,12 +6655,12 @@
       "name": "create",
       "steps": [
         {
-          "call": "CreateFunction",
-          "wait": {
+          "oneOfCalls": ["CreateFunction"],
+          "poll": {
             "call": "GetFunctionConfiguration",
             "field": "State",
-            "until": ["Active"],
-            "fails": ["Failed"],
+            "succeedsWhen": ["Active"],
+            "failsWhen": ["Failed"],
             "proof": {
               "tests": [
                 {
@@ -6596,17 +6678,17 @@
           }
         },
         {
-          "call": "PutFunctionRecursionConfig",
+          "oneOfCalls": ["PutFunctionRecursionConfig"],
           "when": "RecursiveLoop isn't `Terminate`"
         },
         {
-          "call": "PutRuntimeManagementConfig",
+          "oneOfCalls": ["PutRuntimeManagementConfig"],
           "when": "UpdateRuntimeOn isn't `Auto`",
-          "wait": {
+          "poll": {
             "call": "GetFunctionConfiguration",
             "field": "LastUpdateStatus",
-            "until": ["Successful"],
-            "fails": ["Failed"],
+            "succeedsWhen": ["Successful"],
+            "failsWhen": ["Failed"],
             "proof": {
               "tests": [
                 {
@@ -6619,9 +6701,9 @@
           }
         },
         {
-          "call": "PutFunctionConcurrency",
+          "oneOfCalls": ["PutFunctionConcurrency"],
           "when": "Concurrency is set",
-          "after": {
+          "dependsOn": {
             "calls": ["CreateFunction"],
             "proof": {
               "tests": [
@@ -6638,6 +6720,7 @@
       "notes": [
         {
           "behaviour": "A new function is Pending for a few seconds. Lambda refuses UpdateFunctionConfiguration and UpdateFunctionCode until it is Active.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6654,9 +6737,9 @@
           }
         }
       ],
-      "whenExists": {
+      "onCreateIfExists": {
         "sameInput": "refused",
-        "otherInput": "refused",
+        "differentInput": "refused",
         "error": {
           "code": "ResourceConflictException",
           "kind": "already exists",
@@ -6688,10 +6771,10 @@
     {
       "name": "read",
       "steps": [
-        { "call": "GetFunction" },
-        { "call": "GetFunctionRecursionConfig" },
-        { "call": "GetRuntimeManagementConfig" },
-        { "call": "GetFunctionCodeSigningConfig" }
+        { "oneOfCalls": ["GetFunction"] },
+        { "oneOfCalls": ["GetFunctionRecursionConfig"] },
+        { "oneOfCalls": ["GetRuntimeManagementConfig"] },
+        { "oneOfCalls": ["GetFunctionCodeSigningConfig"] }
       ],
       "notes": []
     },
@@ -6699,13 +6782,13 @@
       "name": "update",
       "steps": [
         {
-          "call": "UpdateFunctionConfiguration",
+          "oneOfCalls": ["UpdateFunctionConfiguration"],
           "when": "a configuration field changes",
-          "wait": {
+          "poll": {
             "call": "GetFunctionConfiguration",
             "field": "LastUpdateStatus",
-            "until": ["Successful"],
-            "fails": ["Failed"],
+            "succeedsWhen": ["Successful"],
+            "failsWhen": ["Failed"],
             "proof": {
               "tests": [
                 {
@@ -6723,13 +6806,13 @@
           }
         },
         {
-          "call": "UpdateFunctionCode",
+          "oneOfCalls": ["UpdateFunctionCode"],
           "when": "the code or the architecture changes",
-          "wait": {
+          "poll": {
             "call": "GetFunctionConfiguration",
             "field": "LastUpdateStatus",
-            "until": ["Successful"],
-            "fails": ["Failed"],
+            "succeedsWhen": ["Successful"],
+            "failsWhen": ["Failed"],
             "proof": {
               "tests": [
                 {
@@ -6746,28 +6829,28 @@
             }
           }
         },
-        { "call": "TagResource", "when": "tags are added or changed" },
-        { "call": "UntagResource", "when": "tags are removed" },
+        { "oneOfCalls": ["TagResource"], "when": "tags are added or changed" },
+        { "oneOfCalls": ["UntagResource"], "when": "tags are removed" },
         {
-          "call": "PutFunctionCodeSigningConfig",
+          "oneOfCalls": ["PutFunctionCodeSigningConfig"],
           "when": "the code signing configuration is set or changed"
         },
         {
-          "call": "DeleteFunctionCodeSigningConfig",
+          "oneOfCalls": ["DeleteFunctionCodeSigningConfig"],
           "when": "the code signing configuration is removed"
         },
         {
-          "call": "PutFunctionRecursionConfig",
+          "oneOfCalls": ["PutFunctionRecursionConfig"],
           "when": "RecursiveLoop changes"
         },
         {
-          "call": "PutRuntimeManagementConfig",
+          "oneOfCalls": ["PutRuntimeManagementConfig"],
           "when": "the runtime management settings change",
-          "wait": {
+          "poll": {
             "call": "GetFunctionConfiguration",
             "field": "LastUpdateStatus",
-            "until": ["Successful"],
-            "fails": ["Failed"],
+            "succeedsWhen": ["Successful"],
+            "failsWhen": ["Failed"],
             "proof": {
               "tests": [
                 {
@@ -6785,17 +6868,18 @@
           }
         },
         {
-          "call": "PutFunctionConcurrency",
+          "oneOfCalls": ["PutFunctionConcurrency"],
           "when": "Concurrency is set or changed"
         },
         {
-          "call": "DeleteFunctionConcurrency",
+          "oneOfCalls": ["DeleteFunctionConcurrency"],
           "when": "Concurrency is removed"
         }
       ],
       "notes": [
         {
           "behaviour": "While LastUpdateStatus is InProgress, UpdateFunctionConfiguration and UpdateFunctionCode are refused with `ResourceConflictException`, so each waits for the one before it.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6827,10 +6911,11 @@
     },
     {
       "name": "delete",
-      "steps": [{ "call": "DeleteFunction" }],
+      "steps": [{ "oneOfCalls": ["DeleteFunction"] }],
       "notes": [
         {
           "behaviour": "DeleteFunction deletes the function and its versions and aliases at once, also while it is Pending. Its event source mappings remain and must be deleted on their own.",
+          "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/lambda/latest/api/API_DeleteFunction.html",
             "tests": [
@@ -6861,7 +6946,11 @@
         }
       }
     },
-    { "name": "list", "steps": [{ "call": "ListFunctions" }], "notes": [] }
+    {
+      "name": "list",
+      "steps": [{ "oneOfCalls": ["ListFunctions"] }],
+      "notes": []
+    }
   ],
   "errors": [
     {
@@ -6902,6 +6991,7 @@
       "notes": [
         {
           "behaviour": "Lambda gives many refusals of another service with this code, with the other service's error in the message, such as `Error occurred while GetObject. S3 Error Code: NoSuchBucket. ...`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -6923,7 +7013,7 @@
       "code": "ValidationException",
       "kind": "invalid input",
       "status": 400,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -7037,6 +7127,7 @@
       "notes": [
         {
           "behaviour": "While the function is Pending, the message is `The operation cannot be performed at this time. The resource {FunctionArn} is currently in the following state: 'Pending'. StateReasonCode: 'Creating'`, and while an update is InProgress, `The operation cannot be performed at this time. An update is in progress for resource: {FunctionArn}`.",
+          "status": "verified",
           "proof": {
             "tests": [
               {
@@ -7106,7 +7197,7 @@
       "code": "AccessDeniedException",
       "kind": "permission",
       "status": 403,
-      "unlisted": true,
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
@@ -7212,8 +7303,8 @@
   ],
   "limits": [
     {
-      "kind": "resource",
-      "what": "Environment variables of one function, keys and values together",
+      "scope": "resource",
+      "measure": "Environment variables of one function, keys and values together",
       "max": "4 KB",
       "adjustable": false,
       "proof": {
@@ -7228,8 +7319,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Layers of one function",
+      "scope": "resource",
+      "measure": "Layers of one function",
       "max": "5",
       "adjustable": false,
       "proof": {
@@ -7244,8 +7335,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Tags of one function",
+      "scope": "resource",
+      "measure": "Tags of one function",
       "max": "50",
       "adjustable": false,
       "proof": {
@@ -7259,8 +7350,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "A deployment package uploaded in ZipFile",
+      "scope": "call",
+      "measure": "A deployment package uploaded in ZipFile",
       "max": "50 MB zipped; 250 MB unzipped, with the layers",
       "adjustable": false,
       "proof": {
@@ -7268,8 +7359,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Storage of zip packages and layers in a Region",
+      "scope": "resource",
+      "measure": "Storage of zip packages and layers in a Region",
       "max": "300 GB",
       "error": { "code": "CodeStorageExceededException", "kind": "quota" },
       "adjustable": false,
@@ -7278,8 +7369,8 @@
       }
     },
     {
-      "kind": "resource",
-      "what": "Memory of one function",
+      "scope": "resource",
+      "measure": "Memory of one function",
       "max": "10,240 MB, or the account's lower quota",
       "adjustable": true,
       "proof": {
@@ -7294,8 +7385,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "GetFunction requests",
+      "scope": "call",
+      "measure": "GetFunction requests",
       "max": "100 requests per second",
       "error": { "code": "TooManyRequestsException", "kind": "retry" },
       "adjustable": false,
@@ -7304,8 +7395,8 @@
       }
     },
     {
-      "kind": "call",
-      "what": "Requests to Lambda's control plane API, other than invocations, GetFunction and GetPolicy, together",
+      "scope": "call",
+      "measure": "Requests to Lambda's control plane API, other than invocations, GetFunction and GetPolicy, together",
       "max": "15 requests per second",
       "error": { "code": "TooManyRequestsException", "kind": "retry" },
       "adjustable": false,

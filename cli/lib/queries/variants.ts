@@ -38,14 +38,14 @@ export function discriminantOf(fields: Field[], prefix: string) {
     .sort((a, b) => count(b) - count(a))[0];
 }
 
-/** Whether `field`'s `required` names `call`. */
-export const requiredBy = (field: Field, call: string) =>
-  asArray(field.required).some((r) => r.call === call);
+/** Whether `field`'s `requiredBy` names `call`. */
+export const isRequiredBy = (field: Field, call: string) =>
+  asArray(field.requiredBy).some((r) => r.call === call);
 
 /**
  * A variant of an object: the discriminant's `values` that it is for, and the
  * names of the object's other fields that it accepts and of those that it
- * requires besides those that their `required` makes required.
+ * requires besides those that their `requiredBy` makes required.
  */
 export type Variant = {
   values: string[];
