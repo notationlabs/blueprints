@@ -20,7 +20,7 @@ export const checkSchemaPackageTask = defineTask({
     for (const { file, text } of await schemaFiles()) {
       if (fs.readFileSync(file, "utf8") !== text) {
         throw new Error(
-          `${file} is out of date with schema/blueprint.ts or schema/package.json. Run \`pok schema\`.`,
+          `${file} is out of date with schema/blueprint.schema.ts or schema/package.json. Run \`pok schema\`.`,
         );
       }
     }

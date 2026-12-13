@@ -40,7 +40,7 @@ export default defineConfig({
   plugins: [
     release({
       // `pok check` fails when a client is out of date with its blueprint, or
-      // the schema's types are out of date with schema/blueprint.ts. It runs
+      // the schema's types are out of date with schema/blueprint.schema.ts. It runs
       // once, before the builds, since it builds core, which would race the
       // builds that run at the same time.
       check: "pok check",

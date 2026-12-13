@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { blueprint } from "../../../schema/blueprint.ts";
+import { blueprint } from "../../../schema/blueprint.schema.ts";
 import { childPointer } from "../../utils/json.ts";
 
 type Issue = z.core.$ZodIssue;

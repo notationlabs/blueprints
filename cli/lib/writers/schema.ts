@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { blueprint } from "../../../schema/blueprint.ts";
+import { blueprint } from "../../../schema/blueprint.schema.ts";
 import { writeRules } from "../../../schema/rules.ts";
 import { formatAs } from "../../utils/prettier.ts";
 import { readJson, type JsonObject } from "../../utils/json.ts";
@@ -20,18 +20,29 @@ function jsonSchema(): JsonObject {
 
 // The types are printed from the JSON schema rather than from zod's own types,
 // so that the package's consumers don't need zod. `type` handles only the
-// keywords that the JSON schema uses. It leaves out a schema's `allOf`, which
-// holds rules between its properties.
+// keywords that the JSON schema uses. TypeScript can't express the rules in a
+// schema's `allOf`, such as that one property requires another, so their
+// descriptions are listed in the type's doc comment instead.
 
-const docs = (schema: JsonObject, indent = "") =>
-  schema.description
-    ? `${indent}/**\n${schema.description
+function docs(schema: JsonObject, indent = "") {
+  const rules = (schema.allOf ?? []).map((rule: JsonObject) => {
+    if (!rule.description) {
+      throw new Error(`A rule has no description: ${JSON.stringify(rule)}`);
+    }
+    return `- ${rule.description}`;
+  });
+  const text = [schema.description, rules.join("\n")]
+    .filter(Boolean)
+    .join("\n\n");
+  return text
+    ? `${indent}/**\n${text
         // A `*/` in the description would end the comment.
         .replaceAll("*/", "*\\/")
         .split("\n")
-        .map((line: string) => `${indent} * ${line}`)
+        .map((line: string) => `${indent} *${line ? ` ${line}` : ""}`)
         .join("\n")}\n${indent} */\n`
     : "";
+}
 
 const typeName = (ref: string) => {
   const id = ref.replace("#/$defs/", "");
@@ -110,7 +121,7 @@ true satisfies Same<Filled<Blueprint>, Filled<Zod>>;
 function schemaTypes(schema: JsonObject): Promise<string> {
   const { $defs = {}, ...root } = schema;
   const types = [
-    "/* Generated from schema/blueprint.ts by `pok schema`. */\n",
+    "/* Generated from schema/blueprint.schema.ts by `pok schema`. */\n",
     declaration(root.title, root),
     ...Object.entries<JsonObject>($defs).map(([id, schema]) =>
       declaration(typeName(id), schema),

@@ -1,4 +1,4 @@
-/* Generated from schema/blueprint.ts by `pok schema`. */
+/* Generated from schema/blueprint.schema.ts by `pok schema`. */
 
 /**
  * How a resource is managed through its provider's API. When a property that records a behaviour is missing, the behaviour isn't recorded. It may not have been tested. A behaviour that is known not to occur has a property that says so, such as `neverReturned`, `createOnly`, `immutable` or `cannotClear`.
@@ -159,6 +159,9 @@ export type FieldPath = string;
 
 /**
  * Sources and tests that prove a behaviour.
+ *
+ * - A proof must include `source` or `tests`.
+ * - A proof with `contradicts` must include `tests`.
  */
 export interface Proof {
   source?: Source;
@@ -225,6 +228,9 @@ export interface ErrorRef {
 
 /**
  * A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.
+ *
+ * - A `verified` or `assumed` note must include `proof`.
+ * - An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `proof`.
  */
 export interface Note {
   /**
@@ -261,6 +267,18 @@ export interface Note {
 
 /**
  * A property stored on the resource, set or read through the resource's API calls.
+ *
+ * - `clearedBy` and `clearRequest` must be set together.
+ * - Only an `input` field can have `updatedBy` or `createOnly`. An `output` field that calls change as a side effect has `changedBy`, and one that can't change has `immutable`.
+ * - Only an `output` field can have `changedBy` or `immutable`. An `input` field that calls can change has `updatedBy`, and one that can't be changed has `createOnly`.
+ * - Only a `sensitive` `output` field can have `issuance` or `rotation`.
+ * - `createOnly` says that no call changes the field, so a field with it has no `updatedBy`.
+ * - `immutable` says that no call changes the field, so a field with it has no `changedBy`.
+ * - `neverReturned` says that no call returns the field, so a field with it has no `returnedBy`, `readWhenNeverSet` or `omittedFromResponseWhen`.
+ * - `cannotClear` says that no call removes the field's value, so a field with it has no `clearedBy`.
+ * - `fields` is required when `type` is `object`, `list<object>`, `map<string, object>`, or `map<string, map<string, object>>`, and disallowed otherwise.
+ * - `uniqueBy` is only allowed on `list<object>` fields.
+ * - A `string` field with fixed `values` must use type `enum`.
  */
 export interface Field {
   /**
@@ -508,6 +526,8 @@ export interface Field {
   clearedBy?: Calls;
   /**
    * How the calls in `clearedBy` are asked to remove the field's value.
+   *
+   * - `clearRequest` must set exactly one of `value`, `omit`, and `removes`.
    */
   clearRequest?: {
     /**
@@ -549,6 +569,8 @@ export interface Field {
   };
   /**
    * What reads return when the field was never set.
+   *
+   * - `readWhenNeverSet` must set exactly one of `value`, `omitted`, and `assigned`.
    */
   readWhenNeverSet?: {
     /**
@@ -596,6 +618,8 @@ export interface Field {
 
 /**
  * A condition on the value of another field under which the provider requires this field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
+ *
+ * - A condition must set exactly one of `is`, `not`, `set`, and `unset`.
  */
 export interface RequiredCondition {
   /**
@@ -627,6 +651,8 @@ export interface RequiredCondition {
 
 /**
  * A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
+ *
+ * - A condition must set exactly one of `is`, `not`, `set`, and `unset`.
  */
 export interface Condition {
   /**
@@ -654,6 +680,9 @@ export interface Condition {
 
 /**
  * Input values the provider rejects for this field.
+ *
+ * - A rejected input has `calls` or `everySetter`, or neither when it isn't recorded which setters reject the values.
+ * - A rejected input proved by `tests` must include `error.message`.
  */
 export interface RejectedInput {
   /**
@@ -709,6 +738,8 @@ export type Calls = [string, ...string[]];
 
 /**
  * A call to the provider's API.
+ *
+ * - REST calls (method and path) must set `clientFunction`, and non-REST calls cannot.
  */
 export interface Call {
   /**
@@ -741,6 +772,8 @@ export interface Call {
   onOmittedFields?: "kept" | "removed";
   /**
    * What the call returns when the resource doesn't exist.
+   *
+   * - `notFound` must set exactly one of `error`, `emptyListAt`, and `succeeds`.
    */
   notFound?: {
     /**
@@ -955,6 +988,8 @@ export interface Operation {
   steps: [Step, ...Step[]];
   /**
    * Provider behaviour when a create request matches an existing identifier or lookup.
+   *
+   * - `onCreateIfExists` cannot be empty.
    */
   onCreateIfExists?: {
     /**
@@ -1005,6 +1040,8 @@ export interface Step {
   dependsOn?: {
     /**
      * Names of the prerequisite calls.
+     *
+     * - Prerequisite calls must be unique.
      */
     calls: [string, ...string[]];
     proof: Proof;
@@ -1044,6 +1081,9 @@ export type CreateResult = "refused" | "duplicate" | "kept" | "changed";
 
 /**
  * An error the provider can return. One entry per code and kind.
+ *
+ * - An error has `calls` or `everyCall`, or neither when it isn't recorded which calls can return it.
+ * - An error with `withoutCode` has no `code`.
  */
 export type Error =
   | {

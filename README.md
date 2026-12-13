@@ -43,7 +43,7 @@ try {
 
 ## Blueprint Creation
 
-Blueprint documents are written against a comprehensive [schema](./schema/blueprint.ts) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
+Blueprint documents are written against a comprehensive [schema](./schema/blueprint.schema.ts) through a process of ingesting first-party and third-party sources, extracting relevant facts, and then testing those facts against live APIs. 
 
 The blueprint schema captures:
 - how a resource is identitied 
