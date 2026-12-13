@@ -360,7 +360,7 @@ export interface Field {
     whenDeleted?: Note;
   };
   /**
-   * The value is a secret that the provider stores on the resource. A secret that a call returns without storing it, such as short-lived credentials, is an unmapped name with `sensitive` instead.
+   * The value is a secret that the provider stores on the resource. Note: a secret that a call returns without storing it, such as short-lived credentials, is an unmapped name with `sensitive` instead.
    */
   sensitive?: true;
   /**
@@ -809,7 +809,7 @@ export interface Call {
  */
 export interface Mapping {
   /**
-   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. A call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.
+   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.
    */
   path: string;
   /**
@@ -853,7 +853,7 @@ export interface Unmapped {
    */
   values?: [string, ...string[]];
   /**
-   * When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`. An unmapped `object` with `omittedFromResponseWhen` can contain names that map fields. For example, Lambda's reads leave out `Configuration.ImageConfigResponse` for a Zip function, and it contains `ImageConfig`, which maps a field.
+   * When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`. Note: an unmapped `object` with `omittedFromResponseWhen` can contain names that map fields. For example, Lambda's reads leave out `Configuration.ImageConfigResponse` for a Zip function, and it contains `ImageConfig`, which maps a field.
    */
   omittedFromResponseWhen?: string;
   /**
@@ -901,7 +901,7 @@ export interface Template {
  */
 export interface AnswerMapping {
   /**
-   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. A call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.
+   * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.
    */
   path: string;
   /**
@@ -947,7 +947,7 @@ export interface AnswerUnmapped {
    */
   values?: [string, ...string[]];
   /**
-   * When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`. An unmapped `object` with `omittedFromResponseWhen` can contain names that map fields. For example, Lambda's reads leave out `Configuration.ImageConfigResponse` for a Zip function, and it contains `ImageConfig`, which maps a field.
+   * When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`. Note: an unmapped `object` with `omittedFromResponseWhen` can contain names that map fields. For example, Lambda's reads leave out `Configuration.ImageConfigResponse` for a Zip function, and it contains `ImageConfig`, which maps a field.
    */
   omittedFromResponseWhen?: string;
   /**
@@ -971,7 +971,7 @@ export interface AnswerUnmapped {
    */
   template?: [Template, ...Template[]];
   /**
-   * The value is a secret that the call returns without storing it, such as short-lived credentials. Only used on calls in `nonLifecycleCalls`. A secret that the provider stores on the resource is a field with `sensitive`.
+   * The value is a secret that the call returns without storing it, such as short-lived credentials. Only used on calls in `nonLifecycleCalls`. Note: a secret that the provider stores on the resource is a field with `sensitive`.
    */
   sensitive?: true;
   /**
