@@ -83,6 +83,8 @@ Record what changes a field after the resource is created. The property depends 
 - `changedBy` names the calls that change an output as a side effect, such as the calls that change a token's `modified_on`.
 - `immutable` says that an output keeps its value until the resource is deleted, such as an ARN.
 
+A call that creates the resource and also updates it, such as a put call, may ignore a field on an existing resource: it sets the field when it creates the resource, and keeps the field's value after, whether the request sends another value or leaves the field out. Give the field `ignoredOnUpdateBy`, with the call in `calls`, and keep the call in `setOnCreateBy` and out of `updatedBy` and `clearedBy`. The call's `onOmittedFields` then doesn't apply to the field, so a consumer can leave the field out of an update without removing it. For example, PutRule of an existing EventBridge rule leaves its `Tags` as they are, although it removes the other fields that the request leaves out. The proof is a test that creates the resource with a value, makes the call on it once with another value and once without the field, and reads the first value after each. `pok check` refuses a call in `ignoredOnUpdateBy` that isn't in `setOnCreateBy`, or that is in `updatedBy` or `clearedBy`.
+
 Leave both properties out when you don't know. A field without them isn't immutable. A consumer that plans an update treats it as a field that may change. A missing `immutable` only makes the plan show more possible changes, while a wrong one hides a replacement.
 
 `immutable` has its proof inside it. Say in its `note` which calls the proof covers. These count as proof:

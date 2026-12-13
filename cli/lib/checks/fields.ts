@@ -1,5 +1,5 @@
 import { asArray } from "../../utils/array.ts";
-import { callsAt } from "../queries/call-refs.ts";
+import { callsAt, ownCalls } from "../queries/call-refs.ts";
 import { isWithin } from "../queries/fields.ts";
 import type { Check } from "./subject.ts";
 
@@ -186,3 +186,23 @@ export const immutableIsNotReplaced: Check = ({ fields }) =>
           `field ${path} has immutable, and is inside ${outer.path}, which a call in its clearedBy removes`,
       );
   });
+
+// `ignoredOnUpdateBy` names calls that set the field when they create the
+// resource and ignore it after, so each call is in `setOnCreateBy`, and a call
+// that changes or removes the field is in `updatedBy` or `clearedBy` instead.
+export const ignoredOnUpdateByFits: Check = ({ fields }) =>
+  fields.flatMap(({ path, field }) =>
+    asArray(field.ignoredOnUpdateBy?.calls).flatMap((call) => [
+      ...(asArray(field.setOnCreateBy).includes(call)
+        ? []
+        : [
+            `field ${path}.ignoredOnUpdateBy names ${call}, which is not in its setOnCreateBy`,
+          ]),
+      ...(["updatedBy", "clearedBy"] as const)
+        .filter((prop) => ownCalls(field[prop]).includes(call))
+        .map(
+          (prop) =>
+            `field ${path}.ignoredOnUpdateBy names ${call}, which is in its ${prop} too`,
+        ),
+    ]),
+  );

@@ -570,6 +570,19 @@ const field = withRules(
         "No call can change this input field once the resource is created. Changing the value needs the resource to be replaced.",
       )
       .optional(),
+    ignoredOnUpdateBy: z
+      .strictObject({
+        calls: calls.describe(
+          "Calls in `setOnCreateBy` that ignore the field on an existing resource. None of them is in `updatedBy` or `clearedBy`.",
+        ),
+        proof: proof.describe(
+          "Sources and tests that show, for each call, that the field keeps its value on an existing resource both when the request sends another value and when it leaves the field out.",
+        ),
+      })
+      .describe(
+        "Calls in `setOnCreateBy` that, when made on an existing resource, leave this field as it is, whether the request sends the field, with any value, or leaves it out. The `onOmittedFields` of the call does not apply to this field. Another call, in `updatedBy`, may still change the field.",
+      )
+      .optional(),
     changedBy: callRefs
       .describe(
         "Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.",
@@ -1126,7 +1139,9 @@ const call = withRules(
       kept: "Omitted fields keep their current value.",
       removed: "Omitted fields are cleared.",
     })
-      .describe("What the call does to fields omitted from the request.")
+      .describe(
+        "What the call does to fields omitted from the request. A field whose `ignoredOnUpdateBy` names the call keeps its value, whatever this says.",
+      )
       .optional(),
     notFound: withRules(
       z.strictObject({
