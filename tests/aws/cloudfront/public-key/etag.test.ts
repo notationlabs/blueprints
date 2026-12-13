@@ -33,7 +33,8 @@ test("UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that 
   const before = withoutMetadata(await cloudfront.getPublicKey({ Id }));
   const config = { ...PublicKeyConfig, Comment: "third" };
 
-  for (const IfMatch of [undefined, "not-an-etag"]) {
+  // The client's types require IfMatch, so a request without it is cast.
+  for (const IfMatch of [undefined, "not-an-etag"] as never[]) {
     expectError(
       await failure(
         cloudfront.updatePublicKey({ Id, IfMatch, PublicKeyConfig: config }),
