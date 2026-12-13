@@ -84,7 +84,7 @@ export function distributions() {
 export async function waitDeployed(Id: string, timeoutMs = 1_500_000) {
   const start = Date.now();
   for (;;) {
-    const answer = await sdk.getDistribution({ Id });
+    const answer = await retryThrottled(() => sdk.getDistribution({ Id }));
     if (answer.Distribution!.Status === "Deployed") return answer;
     if (Date.now() - start > timeoutMs) {
       throw new Error(`distribution ${Id} isn't deployed after ${timeoutMs}ms`);
@@ -99,15 +99,17 @@ export async function waitDeployed(Id: string, timeoutMs = 1_500_000) {
  */
 export async function destroyDistribution(Id: string): Promise<void> {
   try {
-    const { DistributionConfig, ETag } = await sdk.getDistributionConfig({
-      Id,
-    });
+    const { DistributionConfig, ETag } = await retryThrottled(() =>
+      sdk.getDistributionConfig({ Id }),
+    );
     if (DistributionConfig!.Enabled) {
-      await sdk.updateDistribution({
-        Id,
-        IfMatch: ETag,
-        DistributionConfig: { ...DistributionConfig!, Enabled: false },
-      });
+      await retryThrottled(() =>
+        sdk.updateDistribution({
+          Id,
+          IfMatch: ETag,
+          DistributionConfig: { ...DistributionConfig!, Enabled: false },
+        }),
+      );
     }
     for (let attempt = 0; ; attempt++) {
       const { ETag: current } = await waitDeployed(Id);
