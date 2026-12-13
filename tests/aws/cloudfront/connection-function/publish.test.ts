@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   AwsInvalidInputError,
   AwsNotFoundError,
+  AwsPreconditionError,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { sdk } from "../helpers.ts";
@@ -89,7 +90,7 @@ test("PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, co
   expect(code.ETag).toBe(before.ETag);
 });
 
-test("UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, and PublishConnectionFunction copies the change to LIVE", async () => {
+test("UpdateConnectionFunction of a published function changes only the DEVELOPMENT copy and keeps its Status UNASSOCIATED, TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag and refuses the DEVELOPMENT copy's with PreconditionFailed, and PublishConnectionFunction copies the change to LIVE", async () => {
   const created = await fn({ ConnectionFunctionConfig: config("first") });
   const { Id } = created.ConnectionFunctionSummary;
   await cloudfront.publishConnectionFunction({ Id, IfMatch: created.ETag });
@@ -119,9 +120,29 @@ test("UpdateConnectionFunction of a published function changes only the DEVELOPM
       ).ConnectionFunctionCode,
     ),
   ).toBe(ALLOW);
+  // TestConnectionFunction of the LIVE copy takes the LIVE copy's ETag, and
+  // refuses the DEVELOPMENT copy's.
+  expectError(
+    await failure(
+      cloudfront.testConnectionFunction({
+        Id,
+        IfMatch: updated.ETag,
+        Stage: "LIVE",
+        ConnectionObject: CONNECTION,
+      }),
+    ),
+    AwsPreconditionError,
+    {
+      kind: "refused",
+      code: "PreconditionFailed",
+      status: 412,
+      message:
+        "Your request is missing requirements for this operation. Update your request and try again.",
+    },
+  );
   const tested = await cloudfront.testConnectionFunction({
     Id,
-    IfMatch: updated.ETag,
+    IfMatch: live.ETag,
     Stage: "LIVE",
     ConnectionObject: CONNECTION,
   });
