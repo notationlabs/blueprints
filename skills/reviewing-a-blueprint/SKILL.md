@@ -21,4 +21,4 @@ Checklist:
 12. No input has `createOnly` only because it has no update call in the blueprint, and no output has `immutable` only because it has no `changedBy`.
 13. The `status` of each note matches its proof. A note whose test or source doesn't show the whole behaviour is `assumed`.
 14. The proof of each `neverReturned`, `everyCall` and `everySetter` covers every call that the claim is about. No such claim rests on a property that was missing before.
-15. The proof of each `ignoredOnUpdateBy` makes each of its calls on an existing resource both with another value and without the field, and reads the first value after each. A field that a call removes when the request leaves it out has `clearedBy`, not `ignoredOnUpdateBy`.
+15. Each `ignoredOnUpdateBy` has a test that makes the call on an existing resource with a new value and without the field, and checks that the field still has the original value after each call. A field that the call removes when the request leaves it out has `clearedBy` instead.

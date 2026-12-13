@@ -10,7 +10,7 @@ const GET = "GET /things/{id}";
 const PUT = "PUT /things/{id}";
 const PATCH = "PATCH /things/{id}";
 
-// A blueprint whose `tags` PUT sets when it creates the thing, and GET reads.
+// A blueprint in which PUT creates a thing and sets its `tags`, and GET reads them.
 const thing = (tags: Partial<Field>) =>
   blueprint("cloudflare/fixture/thing", {
     fields: [
@@ -65,10 +65,10 @@ test("ignoredOnUpdateBy passes when its calls are in setOnCreateBy, and is refus
   };
   expect(problems(ignoredBy([PUT]))).toEqual([]);
   expect(problems(ignoredBy([PATCH]))).toContainEqual(
-    `field tags.ignoredOnUpdateBy names ${PATCH}, which is not in its setOnCreateBy`,
+    `field tags.ignoredOnUpdateBy names ${PATCH}, which is missing from setOnCreateBy`,
   );
   expect(problems({ ...ignoredBy([PUT]), updatedBy: [PUT] })).toContainEqual(
-    `field tags.ignoredOnUpdateBy names ${PUT}, which is in its updatedBy too`,
+    `field tags.ignoredOnUpdateBy names ${PUT}, which must not also be in updatedBy`,
   );
   expect(
     problems({
@@ -77,7 +77,7 @@ test("ignoredOnUpdateBy passes when its calls are in setOnCreateBy, and is refus
       clearRequest: { omit: true },
     }),
   ).toContainEqual(
-    `field tags.ignoredOnUpdateBy names ${PUT}, which is in its clearedBy too`,
+    `field tags.ignoredOnUpdateBy names ${PUT}, which must not also be in clearedBy`,
   );
 });
 
