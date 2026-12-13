@@ -30,7 +30,12 @@ test("FunctionCode of 10,240 bytes is accepted; 10,241 bytes is refused with Fun
   for (const [size, entry] of [
     [
       10_241,
-      { kind: "invalid input", code: "FunctionSizeLimitExceeded", status: 413 },
+      {
+        kind: "invalid input",
+        code: "FunctionSizeLimitExceeded",
+        status: 413,
+        message: "UnknownError",
+      },
     ],
     [
       40_961,
@@ -91,7 +96,7 @@ test("CreateFunction and UpdateFunction refuse a missing or empty FunctionCode w
   }
 });
 
-test("CreateFunction and UpdateFunction accept code that doesn't compile, and PublishFunction refuses it", async () => {
+test("CreateFunction, UpdateFunction and PublishFunction accept code that doesn't compile, and TestFunction answers the SyntaxError in FunctionErrorMessage", async () => {
   const broken = bytes("function handler(event) { return ");
   const created = await fn({ FunctionCode: broken });
   const { Name, FunctionConfig } = created.FunctionSummary!;
@@ -110,44 +115,20 @@ test("CreateFunction and UpdateFunction accept code that doesn't compile, and Pu
     FunctionConfig,
     FunctionCode: broken,
   });
-  const tested = await cloudfront
-    .testFunction({ Name, IfMatch: updated.ETag, EventObject: event })
-    .then(
-      (answer) => ({ answer }),
-      (error) => ({ error: [error.code, error.status, error.message] }),
-    );
-  console.log("test of broken code", JSON.stringify(tested));
-  const error = await failure(
-    cloudfront.publishFunction({ Name, IfMatch: updated.ETag }),
-  );
-  console.log(
-    "publish of broken code",
-    error.code,
-    error.status,
-    error.message,
-  );
-  expect(error).toBeInstanceOf(AwsInvalidInputError);
-  const live = await cloudfront.describeFunction({ Name, Stage: "LIVE" }).then(
-    () => "exists",
-    (e) => e.code,
-  );
-  expect(live).toBe("NoSuchFunctionExists");
-});
-
-test("code that uses cloudfront-js-2.0 features is accepted with Runtime cloudfront-js-1.0", async () => {
-  const js2 = bytes(
-    "const pass = (event) => event.request; async function handler(event) { return pass(event); }",
-  );
-  const created = await fn({
-    FunctionConfig: { Comment: "", Runtime: "cloudfront-js-1.0" },
-    FunctionCode: js2,
+  const { TestResult } = await cloudfront.testFunction({
+    Name,
+    IfMatch: updated.ETag,
+    EventObject: event,
   });
-  const { Name } = created.FunctionSummary!;
-  const error = await cloudfront
-    .publishFunction({ Name, IfMatch: created.ETag })
-    .then(
-      () => "published",
-      (e) => `${e.code} ${e.message}`,
-    );
-  console.log("publish js2 code on js1", error);
+  expect(TestResult!.FunctionErrorMessage).toBe(
+    "The CloudFront function associated with the CloudFront distribution is invalid or could not run. SyntaxError: Unexpected end of input in 1",
+  );
+  const published = await cloudfront.publishFunction({
+    Name,
+    IfMatch: updated.ETag,
+  });
+  expect(published.FunctionSummary!.FunctionMetadata!.Stage).toBe("LIVE");
+  expect(
+    text((await cloudfront.getFunction({ Name, Stage: "LIVE" })).FunctionCode),
+  ).toBe(text(broken));
 });

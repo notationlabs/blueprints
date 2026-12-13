@@ -75,7 +75,10 @@ export function functionInput(
   };
 }
 
-/** Deletes a function that a test created. Ignores one that doesn't exist. */
+/**
+ * Deletes a function that a test created. Ignores one that doesn't exist, and
+ * a name that CloudFront refuses as no function's name.
+ */
 export async function destroyFunction(Name: string): Promise<void> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -84,7 +87,7 @@ export async function destroyFunction(Name: string): Promise<void> {
       return;
     } catch (error) {
       const code = (error as { name?: string }).name;
-      if (code === "NoSuchFunctionExists") return;
+      if (code === "NoSuchFunctionExists" || code === "MalformedXML") return;
       if (
         attempt < 30 &&
         (code === "Throttling" || code === "PreconditionFailed")

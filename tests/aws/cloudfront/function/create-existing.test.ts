@@ -40,3 +40,12 @@ test("CreateFunction with the name of an existing function is refused with Funct
     text(code()),
   );
 });
+
+test("CreateFunction accepts the Name of a deleted function at once", async () => {
+  const created = await fn();
+  const { Name } = created.FunctionSummary!;
+  await cloudfront.deleteFunction({ Name, IfMatch: created.ETag });
+  const again = await fn({ Name });
+  expect(again.FunctionSummary!.Name).toBe(Name);
+  expect(again.FunctionSummary!.Status).toBe("UNPUBLISHED");
+});

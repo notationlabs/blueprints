@@ -70,7 +70,7 @@ test("CreateFunction and UpdateFunction refuse a Runtime other than cloudfront-j
   }
 });
 
-test("a Comment of 128 characters is accepted, and 129 is refused by CreateFunction and UpdateFunction", async () => {
+test("a Comment of 128 characters is accepted, and 129 is refused by CreateFunction and UpdateFunction with InvalidArgument", async () => {
   const created = await fn({
     FunctionConfig: { Comment: "x".repeat(128), Runtime: "cloudfront-js-2.0" },
   });
@@ -94,9 +94,12 @@ test("a Comment of 128 characters is accepted, and 129 is refused by CreateFunct
         FunctionCode: code(),
       }),
   ]) {
-    const error = await failure(call());
-    console.log("comment 129", error.code, error.status, error.message);
-    expect(error).toBeInstanceOf(AwsInvalidInputError);
+    expectError(await failure(call()), AwsInvalidInputError, {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message: "The parameter Comment is too big.",
+    });
   }
 });
 
