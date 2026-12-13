@@ -181,7 +181,7 @@ export interface Proof {
 export type Source = string;
 
 /**
- * A test in this repository. A test outranks a source that disagrees with it.
+ * A test in this repository. Note: a test outranks a source that disagrees with it.
  */
 export interface Test {
   /**
@@ -302,7 +302,7 @@ export interface Field {
    */
   values?: [string, ...string[]];
   /**
-   * Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.
+   * Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. Note: the client's request types leave them out, and its response and resource types keep them.
    */
   readOnlyValues?: {
     /**
@@ -312,7 +312,7 @@ export interface Field {
     proof?: Proof;
   };
   /**
-   * Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. The client's response types give the object the same union as its request types. Its resource type stays one type.
+   * Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.
    */
   preservesVariantsOnRead?: {
     proof?: Proof;
@@ -368,7 +368,7 @@ export interface Field {
    */
   role: "input" | "output";
   /**
-   * Calls that reject requests missing this field, whether to write the field or identify the resource. It isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.
+   * Calls that reject requests missing this field, whether to write the field or identify the resource. Note: it isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.
    */
   requiredBy?: [
     {
@@ -438,7 +438,7 @@ export interface Field {
    */
   setOnCreateBy?: Calls;
   /**
-   * Calls with which a caller can change this input field after the resource is created. Omit when this isn't recorded, which doesn't mean that the field can't be changed. An input field that no call can change has `createOnly` instead.
+   * Calls with which a caller can change this input field after the resource is created. Omit when this isn't recorded, which doesn't mean that the field can't be changed. Note: an input field that no call can change has `createOnly` instead.
    */
   updatedBy?: CallRefs;
   /**
@@ -459,7 +459,7 @@ export interface Field {
     proof: Proof;
   };
   /**
-   * Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.
+   * Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an output field that can't change has `immutable` instead.
    */
   changedBy?: CallRefs;
   /**
@@ -487,7 +487,7 @@ export interface Field {
     proof: Proof;
   };
   /**
-   * The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An input field that can't be changed has `createOnly` instead.
+   * The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an input field that can't be changed has `createOnly` instead.
    */
   immutable?: {
     /**
@@ -551,7 +551,7 @@ export interface Field {
     proof?: Proof;
   };
   /**
-   * Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. A field that no call returns has `neverReturned` instead.
+   * Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. Note: a field that no call returns has `neverReturned` instead.
    */
   returnedBy?: CallRefs;
   /**
@@ -589,7 +589,7 @@ export interface Field {
     proof?: Proof;
   };
   /**
-   * When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `readWhenNeverSet`, which says what reads return when no caller has set it.
+   * When a read's answer leaves the field out although the field has a value, such as while the resource is being created. Note: the field keeps its `readWhenNeverSet`, which says what reads return when no caller has set it.
    */
   omittedFromResponseWhen?: string;
   /**
@@ -694,7 +694,7 @@ export interface RejectedInput {
    */
   when?: Condition;
   /**
-   * The only calls that reject these values. Omit when it isn't recorded whether each call that sets the field rejects them. At least one of them does. The `error` names an entry in the `errors` of the blueprint that lists each call.
+   * The only calls that reject these values. Omit when it isn't recorded whether each call that sets the field rejects them. At least one of them does. Note: the `error` names an entry in the `errors` of the blueprint that lists each call.
    */
   calls?: CallRefs;
   /**
@@ -767,7 +767,7 @@ export interface Call {
    */
   pageParameter?: string;
   /**
-   * What the provider does to fields omitted from the request. Fields with this call in `ignoredOnUpdateBy.calls` stay unchanged when omitted.
+   * What the provider does to fields omitted from the request. Note: fields with this call in `ignoredOnUpdateBy.calls` stay unchanged when omitted.
    */
   onOmittedFields?: "kept" | "removed";
   /**
@@ -873,7 +873,7 @@ export interface Unmapped {
    */
   commaSeparated?: true;
   /**
-   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
+   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
    */
   template?: [Template, ...Template[]];
 }
@@ -921,7 +921,7 @@ export interface AnswerMapping {
    */
   commaSeparated?: true;
   /**
-   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.
+   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. Note: the client's type of the property allows `null`.
    */
   nullWhen?: string;
 }
@@ -967,7 +967,7 @@ export interface AnswerUnmapped {
    */
   commaSeparated?: true;
   /**
-   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
+   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
    */
   template?: [Template, ...Template[]];
   /**
@@ -975,7 +975,7 @@ export interface AnswerUnmapped {
    */
   sensitive?: true;
   /**
-   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.
+   * When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. Note: the client's type of the property allows `null`.
    */
   nullWhen?: string;
 }
@@ -1096,7 +1096,7 @@ export type Error =
        */
       reason?: string;
       /**
-       * Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.
+       * Provider error code. Omit when it isn't recorded. Note: an error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
       /**
@@ -1114,7 +1114,7 @@ export type Error =
        */
       status?: number;
       /**
-       * The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead.
+       * The only calls that can return this error. Omit when it isn't recorded which calls can return it. Note: an error that every call can return has `everyCall` instead.
        */
       calls?: [string, ...string[]];
       /**
@@ -1153,7 +1153,7 @@ export type Error =
         | "permission"
         | "unknown";
       /**
-       * Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.
+       * Provider error code. Omit when it isn't recorded. Note: an error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.
        */
       code?: string;
       /**
@@ -1171,7 +1171,7 @@ export type Error =
        */
       status?: number;
       /**
-       * The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead.
+       * The only calls that can return this error. Omit when it isn't recorded which calls can return it. Note: an error that every call can return has `everyCall` instead.
        */
       calls?: [string, ...string[]];
       /**

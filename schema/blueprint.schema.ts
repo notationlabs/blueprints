@@ -66,7 +66,7 @@ const test = z
   .meta({
     id: "test",
     description:
-      "A test in this repository. A test outranks a source that disagrees with it.",
+      "A test in this repository. Note: a test outranks a source that disagrees with it.",
   });
 
 const proof = withRules(
@@ -245,7 +245,7 @@ const errorRef = z
 const errorFields = {
   code: errorCode
     .describe(
-      "Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.",
+      "Provider error code. Omit when it isn't recorded. Note: an error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.",
     )
     .optional(),
   withoutCode: z
@@ -256,7 +256,7 @@ const errorFields = {
   status: z.int().describe("HTTP status code.").optional(),
   calls: someStrings
     .describe(
-      "The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead.",
+      "The only calls that can return this error. Omit when it isn't recorded which calls can return it. Note: an error that every call can return has `everyCall` instead.",
     )
     .optional(),
   everyCall: everyCall(
@@ -394,7 +394,7 @@ const rejectedInput = withRules(
       .optional(),
     calls: callRefs
       .describe(
-        "The only calls that reject these values. Omit when it isn't recorded whether each call that sets the field rejects them. At least one of them does. The `error` names an entry in the `errors` of the blueprint that lists each call.",
+        "The only calls that reject these values. Omit when it isn't recorded whether each call that sets the field rejects them. At least one of them does. Note: the `error` names an entry in the `errors` of the blueprint that lists each call.",
       )
       .optional(),
     everySetter: everyCall(
@@ -461,13 +461,13 @@ const field = withRules(
         proof: proof.optional(),
       })
       .describe(
-        "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. The client's request types leave them out, and its response and resource types keep them.",
+        "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. Note: the client's request types leave them out, and its response and resource types keep them.",
       )
       .optional(),
     preservesVariantsOnRead: z
       .strictObject({ proof: proof.optional() })
       .describe(
-        "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. The client's response types give the object the same union as its request types. Its resource type stays one type.",
+        "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.",
       )
       .optional(),
     constraints: z
@@ -533,7 +533,7 @@ const field = withRules(
       }),
     )
       .describe(
-        "Calls that reject requests missing this field, whether to write the field or identify the resource. It isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.",
+        "Calls that reject requests missing this field, whether to write the field or identify the resource. Note: it isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.",
       )
       .optional(),
     requiredWhen: requiredCondition
@@ -566,7 +566,7 @@ const field = withRules(
       .optional(),
     updatedBy: callRefs
       .describe(
-        "Calls with which a caller can change this input field after the resource is created. Omit when this isn't recorded, which doesn't mean that the field can't be changed. An input field that no call can change has `createOnly` instead.",
+        "Calls with which a caller can change this input field after the resource is created. Omit when this isn't recorded, which doesn't mean that the field can't be changed. Note: an input field that no call can change has `createOnly` instead.",
       )
       .optional(),
     createOnly: z
@@ -590,7 +590,7 @@ const field = withRules(
       .optional(),
     changedBy: callRefs
       .describe(
-        "Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.",
+        "Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an output field that can't change has `immutable` instead.",
       )
       .optional(),
     issuance: z
@@ -641,7 +641,7 @@ const field = withRules(
         ),
       })
       .describe(
-        "The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An input field that can't be changed has `createOnly` instead.",
+        "The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an input field that can't be changed has `createOnly` instead.",
       )
       .optional(),
     onOmittedEntries: z
@@ -710,7 +710,7 @@ const field = withRules(
       .optional(),
     returnedBy: callRefs
       .describe(
-        "Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. A field that no call returns has `neverReturned` instead.",
+        "Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. Note: a field that no call returns has `neverReturned` instead.",
       )
       .optional(),
     neverReturned: z
@@ -759,7 +759,7 @@ const field = withRules(
     omittedFromResponseWhen: z
       .string()
       .describe(
-        "When a read's answer leaves the field out although the field has a value, such as while the resource is being created. The field keeps its `readWhenNeverSet`, which says what reads return when no caller has set it.",
+        "When a read's answer leaves the field out although the field has a value, such as while the resource is being created. Note: the field keeps its `readWhenNeverSet`, which says what reads return when no caller has set it.",
       )
       .optional(),
     missingFromApiModel: z
@@ -1066,7 +1066,7 @@ const mapping = z
 const nullWhen = z
   .string()
   .describe(
-    "When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. The client's type of the property allows `null`.",
+    "When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. Note: the client's type of the property allows `null`.",
   )
   .optional();
 
@@ -1135,7 +1135,7 @@ const unmapped = z
     commaSeparated: commaSeparated.optional(),
     template: nonEmpty(template)
       .describe(
-        "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. The generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
+        "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
       )
       .optional(),
   })
@@ -1196,7 +1196,7 @@ const call = withRules(
       removed: "Omitted fields are cleared.",
     })
       .describe(
-        "What the provider does to fields omitted from the request. Fields with this call in `ignoredOnUpdateBy.calls` stay unchanged when omitted.",
+        "What the provider does to fields omitted from the request. Note: fields with this call in `ignoredOnUpdateBy.calls` stay unchanged when omitted.",
       )
       .optional(),
     notFound: withRules(
