@@ -573,14 +573,14 @@ const field = withRules(
     ignoredOnUpdateBy: z
       .strictObject({
         calls: calls.describe(
-          "The calls that ignore this field on an existing resource.",
+          "Calls in `setOnCreateBy` that ignore this field on update.",
         ),
         proof: proof.describe(
-          "Tests or sources that show the behaviour for each call. A test creates the resource with a value, makes the call on it once with a new value and once without the field, and checks that the field still has the original value after each call.",
+          "Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.",
         ),
       })
       .describe(
-        "Calls that set this field when they create the resource, but ignore it when they are made on an existing resource. On an existing resource, the call keeps the field's current value, whether the request sends a new value or leaves the field out. This overrides the call's `onOmittedFields` for this field. Each call must also be in `setOnCreateBy`, and must not be in `updatedBy` or `clearedBy`.",
+        "Calls that set this field on create and ignore it when updating an existing resource. The field stays unchanged on update whether it is sent or omitted, regardless of `onOmittedFields`. Each call must be in `setOnCreateBy`, not `updatedBy` or `clearedBy`.",
       )
       .optional(),
     changedBy: callRefs
@@ -1140,7 +1140,7 @@ const call = withRules(
       removed: "Omitted fields are cleared.",
     })
       .describe(
-        "What the call does to fields that the request leaves out. A field can override this with `ignoredOnUpdateBy`.",
+        "What the provider does to fields omitted from the request. Fields with this call in `ignoredOnUpdateBy.calls` stay unchanged when omitted.",
       )
       .optional(),
     notFound: withRules(

@@ -83,10 +83,6 @@ Record what changes a field after the resource is created. The property depends 
 - `changedBy` names the calls that change an output as a side effect, such as the calls that change a token's `modified_on`.
 - `immutable` says that an output keeps its value until the resource is deleted, such as an ARN.
 
-Some calls both create a resource and update it, such as PutRule for an EventBridge rule. Such a call may set a field when it creates the resource, but ignore the field when it updates the resource. For example, PutRule on an existing rule keeps the rule's `Tags`, whether the request sends new Tags or leaves Tags out. It does this even though its `onOmittedFields` is `removed`. Record this with `ignoredOnUpdateBy` on the field, and name the call in it. Keep the call in `setOnCreateBy`, and leave it out of `updatedBy` and `clearedBy`.
-
-To prove it, write a test that creates the resource with a value, and then makes the call on it twice, once with a new value and once without the field. After each call, check that the field still has the original value. `pok check` refuses a call in `ignoredOnUpdateBy` that is missing from `setOnCreateBy`, or that is also in `updatedBy` or `clearedBy`.
-
 Leave both properties out when you don't know. A field without them isn't immutable. A consumer that plans an update treats it as a field that may change. A missing `immutable` only makes the plan show more possible changes, while a wrong one hides a replacement.
 
 `immutable` has its proof inside it. Say in its `note` which calls the proof covers. These count as proof:
@@ -95,6 +91,10 @@ Leave both properties out when you don't know. A field without them isn't immuta
 - for an output that is in `identity.fields`, a test that changes the resource and then finds it by the same identity.
 
 The format of a value, such as an ARN made of the Region, the account and the name, supports a test but doesn't replace it. Don't count a test that reads the value twice without a change between the reads, or one that creates the resource again. Check each value that the output is built from: a Worker's `subdomain.url` has the Worker's name, which a PATCH changes, and the account's subdomain, which can change without a call on the Worker, so it isn't immutable. An event source mapping's `FunctionArn` isn't either, because an update can move the mapping to another function. Don't mark an output that gets its value some time after the create, or one that is inside a list, a map or an object that a call in `clearedBy` removes. Don't mark the outputs of a resource that has no update operation: no update can change them, so the mark would add nothing. `pok check` refuses `immutable` inside a list, map or removable object.
+
+### Fields ignored on update
+
+A call that creates a resource if it doesn't exist and updates it if it does may set a field on create and ignore it on update. For example, EventBridge `PutRule` sets `Tags` on a new rule, and ignores `Tags` on an existing rule whether sent or omitted, even though its `onOmittedFields` is `removed`. Record this in `ignoredOnUpdateBy` on the field, with the call in `setOnCreateBy` and not in `updatedBy` or `clearedBy`. Other calls that change the field still go in `updatedBy`. Prove it with a test that sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged. `pok check` refuses a call in `ignoredOnUpdateBy.calls` that isn't in `setOnCreateBy`, or that is in `updatedBy` or `clearedBy`.
 
 ### Notes
 

@@ -187,9 +187,8 @@ export const immutableIsNotReplaced: Check = ({ fields }) =>
       );
   });
 
-// Each call in `ignoredOnUpdateBy` sets the field when it creates the
-// resource, so it must be in `setOnCreateBy`. It never changes or removes the
-// field on an existing resource, so it must not be in `updatedBy` or
+// Each call in `ignoredOnUpdateBy.calls` sets the field on create and ignores
+// it on update, so it must be in `setOnCreateBy` and not in `updatedBy` or
 // `clearedBy`.
 export const ignoredOnUpdateByFits: Check = ({ fields }) =>
   fields.flatMap(({ path, field }) =>
@@ -197,13 +196,13 @@ export const ignoredOnUpdateByFits: Check = ({ fields }) =>
       ...(asArray(field.setOnCreateBy).includes(call)
         ? []
         : [
-            `field ${path}.ignoredOnUpdateBy names ${call}, which is missing from setOnCreateBy`,
+            `field ${path} has ${call} in ignoredOnUpdateBy.calls, but not in setOnCreateBy`,
           ]),
       ...(["updatedBy", "clearedBy"] as const)
         .filter((prop) => ownCalls(field[prop]).includes(call))
         .map(
           (prop) =>
-            `field ${path}.ignoredOnUpdateBy names ${call}, which must not also be in ${prop}`,
+            `field ${path} has ${call} in both ignoredOnUpdateBy.calls and ${prop}`,
         ),
     ]),
   );

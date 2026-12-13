@@ -10,7 +10,7 @@ const GET = "GET /things/{id}";
 const PUT = "PUT /things/{id}";
 const PATCH = "PATCH /things/{id}";
 
-// A blueprint in which PUT creates a thing and sets its `tags`, and GET reads them.
+// Blueprint where PUT sets `tags` on create, GET reads `tags`, and PATCH is not in `setOnCreateBy`.
 const thing = (tags: Partial<Field>) =>
   blueprint("cloudflare/fixture/thing", {
     fields: [
@@ -52,23 +52,23 @@ const ignoredBy = (calls: [string, ...string[]]) => ({
   ignoredOnUpdateBy: { calls, proof },
 });
 
-test("ignoredOnUpdateBy needs its proof", () => {
+test("ignoredOnUpdateBy requires proof", () => {
   expect(
     schemaErrors(thing({ ignoredOnUpdateBy: { calls: [PUT] } as never })),
   ).toContainEqual(expect.stringContaining("ignoredOnUpdateBy.proof"));
 });
 
-test("ignoredOnUpdateBy passes when its calls are in setOnCreateBy, and is refused when one is not, or is in updatedBy or clearedBy too", () => {
+test("ignoredOnUpdateByFits requires each call to be in setOnCreateBy and not in updatedBy or clearedBy", () => {
   const problems = (tags: Partial<Field>) => {
     const subject = toSubject(file(thing(tags)));
     return ignoredOnUpdateByFits(subject, [subject]);
   };
   expect(problems(ignoredBy([PUT]))).toEqual([]);
   expect(problems(ignoredBy([PATCH]))).toContainEqual(
-    `field tags.ignoredOnUpdateBy names ${PATCH}, which is missing from setOnCreateBy`,
+    `field tags has ${PATCH} in ignoredOnUpdateBy.calls, but not in setOnCreateBy`,
   );
   expect(problems({ ...ignoredBy([PUT]), updatedBy: [PUT] })).toContainEqual(
-    `field tags.ignoredOnUpdateBy names ${PUT}, which must not also be in updatedBy`,
+    `field tags has ${PUT} in both ignoredOnUpdateBy.calls and updatedBy`,
   );
   expect(
     problems({
@@ -77,11 +77,11 @@ test("ignoredOnUpdateBy passes when its calls are in setOnCreateBy, and is refus
       clearRequest: { omit: true },
     }),
   ).toContainEqual(
-    `field tags.ignoredOnUpdateBy names ${PUT}, which must not also be in clearedBy`,
+    `field tags has ${PUT} in both ignoredOnUpdateBy.calls and clearedBy`,
   );
 });
 
-test("ignoredOnUpdateBy leaves the client's types as they are", async () => {
+test("ignoredOnUpdateBy does not change generated client types", async () => {
   const generate = async (tags: Partial<Field>) => {
     const { generated, failed } = await clients([file(thing(tags))]);
     expect(failed).toEqual(new Map());
