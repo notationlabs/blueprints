@@ -92,6 +92,10 @@ Leave both properties out when you don't know. A field without them isn't immuta
 
 The format of a value, such as an ARN made of the Region, the account and the name, supports a test but doesn't replace it. Don't count a test that reads the value twice without a change between the reads, or one that creates the resource again. Check each value that the output is built from: a Worker's `subdomain.url` has the Worker's name, which a PATCH changes, and the account's subdomain, which can change without a call on the Worker, so it isn't immutable. An event source mapping's `FunctionArn` isn't either, because an update can move the mapping to another function. Don't mark an output that gets its value some time after the create, or one that is inside a list, a map or an object that a call in `clearedBy` removes. Don't mark the outputs of a resource that has no update operation: no update can change them, so the mark would add nothing. `pok check` refuses `immutable` inside a list, map or removable object.
 
+### Fields ignored on update
+
+A call that creates a resource if it doesn't exist and updates it if it does may set a field on create and ignore it on update. For example, EventBridge `PutRule` sets `Tags` on a new rule, and ignores `Tags` on an existing rule whether sent or omitted, even though its `onOmittedFields` is `removed`. Record this in `ignoredOnUpdateBy` on the field, with the call in `setOnCreateBy` and not in `updatedBy` or `clearedBy`. Other calls that change the field still go in `updatedBy`. Prove it with a test that sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged. `pok check` refuses a call in `ignoredOnUpdateBy.calls` that isn't in `setOnCreateBy`, or that is in `updatedBy` or `clearedBy`.
+
 ### Notes
 
 Give each note a `status`:

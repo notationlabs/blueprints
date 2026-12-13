@@ -28,7 +28,7 @@ test("PutRule of a new rule with Tags sets them, on the default bus and on a cus
   }
 });
 
-test("PutRule of an existing rule ignores its Tags: it doesn't add, change or remove a tag, with other Tags or with none, while it changes the rule's other fields", async () => {
+test("PutRule on an existing rule updates Description and leaves Tags unchanged whether different Tags are sent or Tags are omitted", async () => {
   const { Name, RuleArn } = await rule("tags-update", {
     Tags: [{ Key: "team", Value: "a" }],
   });

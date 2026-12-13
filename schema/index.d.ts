@@ -381,6 +381,19 @@ export interface Field {
    */
   createOnly?: true;
   /**
+   * Calls that set this field on create and ignore it when updating an existing resource. The field stays unchanged on update whether it is sent or omitted, regardless of `onOmittedFields`. Each call must be in `setOnCreateBy`, not `updatedBy` or `clearedBy`.
+   */
+  ignoredOnUpdateBy?: {
+    /**
+     * Calls in `setOnCreateBy` that ignore this field on update.
+     */
+    calls: Calls;
+    /**
+     * Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.
+     */
+    proof: Proof;
+  };
+  /**
    * Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.
    */
   changedBy?: CallRefs;
@@ -652,7 +665,7 @@ export interface Call {
    */
   pageParameter?: string;
   /**
-   * What the call does to fields omitted from the request.
+   * What the provider does to fields omitted from the request. Fields with this call in `ignoredOnUpdateBy.calls` stay unchanged when omitted.
    */
   onOmittedFields?: "kept" | "removed";
   /**

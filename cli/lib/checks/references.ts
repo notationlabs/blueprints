@@ -47,6 +47,9 @@ const fromFields = ({ fields }: Subject) =>
       ...ownCalls(f.changedBy).map((c) => call(at("changedBy"), c)),
       ...ownCalls(f.returnedBy).map((c) => call(at("returnedBy"), c)),
       ...asArray(f.clearedBy).map((c) => call(at("clearedBy"), c)),
+      ...asArray(f.ignoredOnUpdateBy?.calls).map((c) =>
+        call(at("ignoredOnUpdateBy.calls"), c),
+      ),
       ...asArray(f.precondition?.calls).map((c) =>
         call(at("precondition.calls"), c),
       ),

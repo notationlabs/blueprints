@@ -13,6 +13,7 @@ import { errorsAreMatchable } from "./errors.ts";
 import {
   conditionalFieldsAreNotRequired,
   everySetterHasSetters,
+  ignoredOnUpdateByFits,
   immutableIsNotReplaced,
   mappedFieldsAreReturned,
   neverReturnedIsNotMapped,
@@ -69,6 +70,7 @@ const CHECKS: Check[] = [
   mappedFieldsAreReturned,
   neverReturnedIsNotMapped,
   everySetterHasSetters,
+  ignoredOnUpdateByFits,
   conditionalFieldsAreNotRequired,
   readOnlyValuesAreValues,
   immutableIsNotReplaced,
