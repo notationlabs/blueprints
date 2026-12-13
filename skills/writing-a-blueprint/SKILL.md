@@ -3,7 +3,7 @@ name: writing-a-blueprint
 description: Write or update a blueprint, the JSON file that describes how a resource is managed through its provider's API.
 ---
 
-Your task is to write `blueprints/<id>.json`. 
+Your task is to write `blueprints/<id>.json`.
 
 The blueprint must conform to the schema in `schema/blueprint.ts`. Its descriptions say what belongs in each property; `schema/blueprint.schema.json`, which `pok schema` generates from it, gives them to your editor.
 
@@ -13,7 +13,7 @@ The data must be accurate, well-researched and tested.
 
 Read the first-party sources: the provider's docs, its API model (e.g. AWS Smithy models, Cloudflare's OpenAPI schemas), and the code it publishes (its CLI, its SDK, its own Terraform provider).
 
-Use third-party code (e.g. HashiCorp's Terraform provider for AWS), to find behaviours that might not be in the canonical sources. 
+Use third-party code (e.g. HashiCorp's Terraform provider for AWS), to find behaviours that might not be in the canonical sources.
 
 Collate sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
 
@@ -49,15 +49,34 @@ When reads return a value of an `enum` field that requests can't send, such as t
 
 When a call removes a field's value, name it in the field's `clearedBy`, and say how in `clearRequest`. When no call removes the value once it is set, give the field `cannotClear`, with proof that each way of removing it that the API suggests, such as sending `null` or `""`, keeps the value. Removing such a value needs the resource to be replaced. For example, UpdateStage keeps an API Gateway stage's `Description` when it sends `""` or `null`. Record what those requests do besides keeping the value in a note, such as a throttling limit of `0`, which throttles every request. `pok check` refuses `cannotClear` on a field with `clearedBy`.
 
+### What isn't recorded
+
+A missing property means that the blueprint doesn't record the behaviour. It doesn't mean that the behaviour doesn't occur. When you know that a behaviour doesn't occur, or that it applies to every call, say so with the property for that claim, and give the claim its own proof:
+
+| Claim                                           | Property                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------ |
+| No call returns a field                         | `neverReturned` on the field                                                   |
+| Every call of the blueprint can return an error | `everyCall` on the error                                                       |
+| Every call that sets a field rejects a value    | `everySetter` on the entry in `rejectedInputs`, or on `references.whenMissing` |
+| An error's answer has no code                   | `withoutCode` on the error                                                     |
+
+Don't make a claim from a missing property, or from a test that covers only some of the calls:
+
+- For `neverReturned`, write a test that makes each call that reads or changes the resource, gives the field a value, and checks that no answer has the field's name or that value. A field that is missing from the answers you happened to see isn't proof. When an answer shows the value in another form, such as a queue's name inside its URL, say so in `note`.
+- For `everyCall`, cite an API model that gives the error for each of the blueprint's calls, or tests that get the error from each of them. A docs page of errors that a service "may return" doesn't show this.
+- For `everySetter`, cite tests that send the value with each call in the field's `setOnCreateBy` and `updatedBy`.
+
+Use `calls` when only certain calls behave this way. When a test shows the behaviour for some of the calls, and the others haven't been tested, leave out `calls` and the claim.
+
 ### What changes a field
 
 Record what changes a field after the resource is created. The property depends on the field's `role`:
 
-| The field | `input` | `output` |
-| --- | --- | --- |
-| is changed by calls | `"updatedBy": ["UpdateApi"]` | `"changedBy": ["RollToken"]` |
-| can't change | `"createOnly": true` | `"immutable": { "note": "...", "proof": { ... } }` |
-| hasn't been tested | neither property | neither property |
+| The field           | `input`                      | `output`                                           |
+| ------------------- | ---------------------------- | -------------------------------------------------- |
+| is changed by calls | `"updatedBy": ["UpdateApi"]` | `"changedBy": ["RollToken"]`                       |
+| can't change        | `"createOnly": true`         | `"immutable": { "note": "...", "proof": { ... } }` |
+| hasn't been tested  | neither property             | neither property                                   |
 
 - `updatedBy` names the calls with which a caller changes an input.
 - `createOnly` says that no call changes an input, so a new value needs the resource to be replaced.
@@ -67,6 +86,7 @@ Record what changes a field after the resource is created. The property depends 
 Leave both properties out when you don't know. A field without them isn't immutable. A consumer that plans an update treats it as a field that may change. A missing `immutable` only makes the plan show more possible changes, while a wrong one hides a replacement.
 
 `immutable` has its proof inside it. Say in its `note` which calls the proof covers. These count as proof:
+
 - a test that changes the resource with the calls of its update operation, and reads the same value before and after. Make each call change a value, and include the calls and fields that could plausibly affect the output.
 - for an output that is in `identity.fields`, a test that changes the resource and then finds it by the same identity.
 
@@ -75,6 +95,7 @@ The format of a value, such as an ARN made of the Region, the account and the na
 ### Notes
 
 Give each note a `status`:
+
 - `verified` when a cited test or source shows the behaviour.
 - `assumed` when the cited test or source supports the behaviour but doesn't show it conclusively.
 - `unverified` when there is no proof. Say in `testBlockedBy` and `testBlockReason` why it can't be tested.
@@ -96,7 +117,8 @@ When a call that another blueprint of the service lists changes or reads a field
 ## 3. Version
 
 When the blueprint is updated, bump the version:
-- `MAJOR` for breaking semantic/identity/field changes 
+
+- `MAJOR` for breaking semantic/identity/field changes
 - `MINOR` for new facts/fields/errors
 - `PATCH` for clarifications or typo fixes
 
@@ -113,6 +135,7 @@ Once you have recorded all the data, check that it conforms to the schema. Ensur
 Run `pok generate` to write the service's client and the blueprint's `values` module, then `pok format`, then `pok check` to ensure the blueprint is valid against the schema.
 
 Run `pok coverage <provider>/<service>`. For each unaccounted operation:
+
 - it manages this resource: add it to the blueprint
 - no blueprint will ever call it: add it to `excluded` in `services/<provider>/<service>.json`, with a reason
 - it belongs to another resource: leave it

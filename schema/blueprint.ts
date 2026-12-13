@@ -95,6 +95,10 @@ const proof = withRules(
   ],
 );
 
+/** An explicit claim that a fact is true of every call in a scope. */
+const everyCall = (description: string) =>
+  z.strictObject({ proof }).describe(description).optional();
+
 const calls = someStrings.meta({
   id: "calls",
   description: "Names of calls in `calls`.",
@@ -222,9 +226,7 @@ const errorKind = z
   .union([refused, ...otherErrorKind.options])
   .meta({ id: "errorKind", description: "The kind of error." });
 
-const errorCode = z
-  .string()
-  .describe("Provider error code. Omit when unknown.");
+const errorCode = z.string().describe("Provider error code.");
 const errorMessage = z
   .string()
   .describe(
@@ -243,16 +245,23 @@ const errorRef = z
 const errorFields = {
   code: errorCode
     .describe(
-      "Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes.",
+      "Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes.",
     )
+    .optional(),
+  withoutCode: z
+    .strictObject({ proof })
+    .describe("The provider's answer has no error code.")
     .optional(),
   message: errorMessage.optional(),
   status: z.int().describe("HTTP status code.").optional(),
   calls: someStrings
     .describe(
-      "Calls that can return this error. Omit if any call can return it.",
+      "The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead.",
     )
     .optional(),
+  everyCall: everyCall(
+    "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call.",
+  ),
   missingFromApiModel: z
     .literal(true)
     .describe(
@@ -276,8 +285,20 @@ const errorFields = {
   notes: z.array(note).describe("Other behaviours of the error.").optional(),
 };
 
-const error = z
-  .discriminatedUnion("kind", [
+const errorRules = [
+  {
+    description:
+      "An error has `calls` or `everyCall`, or neither when it isn't recorded which calls can return it.",
+    not: { required: ["calls", "everyCall"] },
+  },
+  {
+    description: "An error with `withoutCode` has no `code`.",
+    not: { required: ["code", "withoutCode"] },
+  },
+];
+
+const error = withRules(
+  z.discriminatedUnion("kind", [
     z.strictObject({
       kind: refused,
       reason: z
@@ -299,12 +320,14 @@ const error = z
             : undefined,
       },
     ),
-  ])
-  .meta({
+  ]),
+  {
     id: "error",
     description:
       "An error the provider can return. One entry per code and kind.",
-  });
+  },
+  errorRules,
+);
 
 // A `requiredWhen` is a condition with the error of a request that leaves the
 // field out. The other conditions don't refuse a request, so they have no
@@ -371,9 +394,12 @@ const rejectedInput = withRules(
       .optional(),
     calls: callRefs
       .describe(
-        "Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.",
+        "The only calls that reject these values. Omit when it isn't recorded whether each call that sets the field rejects them. At least one of them does. The `error` names an entry in the `errors` of the blueprint that lists each call.",
       )
       .optional(),
+    everySetter: everyCall(
+      "Every call that sets the field rejects these values. The proof shows it for each of them.",
+    ),
     error: errorRef.describe("Error returned by the provider."),
     proof: proof.optional(),
   }),
@@ -382,6 +408,11 @@ const rejectedInput = withRules(
     description: "Input values the provider rejects for this field.",
   },
   [
+    {
+      description:
+        "A rejected input has `calls` or `everySetter`, or neither when it isn't recorded which setters reject the values.",
+      not: { required: ["calls", "everySetter"] },
+    },
     {
       description:
         "A rejected input proved by `tests` must include `error.message`.",
@@ -459,9 +490,12 @@ const field = withRules(
             }),
             calls: someStrings
               .describe(
-                "Calls with this behaviour. Omit if the behaviour applies to every call that sets the field.",
+                "The only calls with this behaviour. Omit when it isn't recorded whether each call that sets the field has it. At least one of them does.",
               )
               .optional(),
+            everySetter: everyCall(
+              "Every call that sets the field has this behaviour. The proof shows it for each of them.",
+            ),
             error: errorRef
               .describe("Error returned when the call is refused.")
               .optional(),
@@ -494,7 +528,7 @@ const field = withRules(
       }),
     )
       .describe(
-        "Calls that reject requests missing this field, whether to write the field or identify the resource. Unlisted calls treat the field as optional.",
+        "Calls that reject requests missing this field, whether to write the field or identify the resource. It isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.",
       )
       .optional(),
     requiredWhen: requiredCondition
@@ -623,7 +657,23 @@ const field = withRules(
       .optional(),
     returnedBy: callRefs
       .describe(
-        "Calls that return this field. Omit if the provider never returns the field.",
+        "Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. A field that no call returns has `neverReturned` instead.",
+      )
+      .optional(),
+    neverReturned: z
+      .strictObject({
+        note: z
+          .string()
+          .describe(
+            "Where an answer shows the value in another form, such as a queue's name inside its URL.",
+          )
+          .optional(),
+        proof: proof.describe(
+          "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource.",
+        ),
+      })
+      .describe(
+        "No call returns this field as a value of its own, so a consumer can't read it back to compare it.",
       )
       .optional(),
     readWhenNeverSet: withRules(
@@ -718,6 +768,18 @@ const field = withRules(
     },
     {
       description:
+        "`neverReturned` says that no call returns the field, so a field with it has no `returnedBy`, `readWhenNeverSet` or `omittedFromResponseWhen`.",
+      not: {
+        required: ["neverReturned"],
+        anyOf: [
+          { required: ["returnedBy"] },
+          { required: ["readWhenNeverSet"] },
+          { required: ["omittedFromResponseWhen"] },
+        ],
+      },
+    },
+    {
+      description:
         "`cannotClear` says that no call removes the field's value, so a field with it has no `clearedBy`.",
       not: { required: ["cannotClear", "clearedBy"] },
     },
@@ -757,7 +819,7 @@ const step = z
     when: z
       .string()
       .describe(
-        "Condition under which this step runs, such as `tags are removed`. Omit if the step always runs.",
+        "Condition under which this step runs, such as `tags are removed`. Omit when no condition is recorded. The caller then runs the step.",
       )
       .optional(),
     dependsOn: z
@@ -775,7 +837,7 @@ const step = z
         proof,
       })
       .describe(
-        "Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit if no ordering is required.",
+        "Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit when no required ordering is recorded.",
       )
       .optional(),
     poll: z
@@ -1203,5 +1265,6 @@ export const blueprint = z
   })
   .meta({
     title: "Blueprint",
-    description: "How a resource is managed through its provider's API.",
+    description:
+      "How a resource is managed through its provider's API. When a property that records a behaviour is missing, the behaviour isn't recorded. It may not have been tested. A behaviour that is known not to occur has a property that says so, such as `neverReturned`, `createOnly`, `immutable` or `cannotClear`.",
   });

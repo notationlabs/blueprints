@@ -20,3 +20,4 @@ Checklist:
 11. The proof of each output with `immutable` is a test that changes the resource and reads the same value after, and no update call, account setting or other resource can change a value that it is built from.
 12. No input has `createOnly` only because it has no update call in the blueprint, and no output has `immutable` only because it has no `changedBy`.
 13. The `status` of each note matches its proof. A note whose test or source doesn't show the whole behaviour is `assumed`.
+14. The proof of each `neverReturned`, `everyCall` and `everySetter` covers every call that the claim is about. No such claim rests on a property that was missing before.

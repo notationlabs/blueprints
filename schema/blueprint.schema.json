@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "1.7.0",
   "title": "Blueprint",
-  "description": "How a resource is managed through its provider's API.",
+  "description": "How a resource is managed through its provider's API. When a property that records a behaviour is missing, the behaviour isn't recorded. It may not have been tested. A behaviour that is known not to occur has a property that says so, such as `neverReturned`, `createOnly`, `immutable` or `cannotClear`.",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -207,10 +207,7 @@
     "errorRef": {
       "type": "object",
       "properties": {
-        "code": {
-          "type": "string",
-          "description": "Provider error code. Omit when unknown."
-        },
+        "code": { "type": "string", "description": "Provider error code." },
         "kind": { "$ref": "#/$defs/errorKind" },
         "message": {
           "type": "string",
@@ -478,7 +475,14 @@
                   "minItems": 1,
                   "type": "array",
                   "items": { "type": "string" },
-                  "description": "Calls with this behaviour. Omit if the behaviour applies to every call that sets the field."
+                  "description": "The only calls with this behaviour. Omit when it isn't recorded whether each call that sets the field has it. At least one of them does."
+                },
+                "everySetter": {
+                  "type": "object",
+                  "properties": { "proof": { "$ref": "#/$defs/proof" } },
+                  "required": ["proof"],
+                  "additionalProperties": false,
+                  "description": "Every call that sets the field has this behaviour. The proof shows it for each of them."
                 },
                 "error": {
                   "description": "Error returned when the call is refused.",
@@ -538,7 +542,7 @@
             "required": ["call"],
             "additionalProperties": false
           },
-          "description": "Calls that reject requests missing this field, whether to write the field or identify the resource. Unlisted calls treat the field as optional."
+          "description": "Calls that reject requests missing this field, whether to write the field or identify the resource. It isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out."
         },
         "requiredWhen": {
           "description": "Condition under which the provider requires this field.",
@@ -693,8 +697,24 @@
           "description": "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. A field with `clearedBy` has no `cannotClear`."
         },
         "returnedBy": {
-          "description": "Calls that return this field. Omit if the provider never returns the field.",
+          "description": "Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. A field that no call returns has `neverReturned` instead.",
           "$ref": "#/$defs/callRefs"
+        },
+        "neverReturned": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string",
+              "description": "Where an answer shows the value in another form, such as a queue's name inside its URL."
+            },
+            "proof": {
+              "description": "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource.",
+              "$ref": "#/$defs/proof"
+            }
+          },
+          "required": ["proof"],
+          "additionalProperties": false,
+          "description": "No call returns this field as a value of its own, so a consumer can't read it back to compare it."
         },
         "readWhenNeverSet": {
           "type": "object",
@@ -801,6 +821,17 @@
         {
           "description": "`immutable` says that no call changes the field, so a field with it has no `changedBy`.",
           "not": { "required": ["immutable", "changedBy"] }
+        },
+        {
+          "description": "`neverReturned` says that no call returns the field, so a field with it has no `returnedBy`, `readWhenNeverSet` or `omittedFromResponseWhen`.",
+          "not": {
+            "required": ["neverReturned"],
+            "anyOf": [
+              { "required": ["returnedBy"] },
+              { "required": ["readWhenNeverSet"] },
+              { "required": ["omittedFromResponseWhen"] }
+            ]
+          }
         },
         {
           "description": "`cannotClear` says that no call removes the field's value, so a field with it has no `clearedBy`.",
@@ -938,8 +969,15 @@
           "$ref": "#/$defs/condition"
         },
         "calls": {
-          "description": "Calls that reject these values. Omit if every call that sets the field rejects them. The `error` names an entry in the `errors` of the blueprint that lists each call.",
+          "description": "The only calls that reject these values. Omit when it isn't recorded whether each call that sets the field rejects them. At least one of them does. The `error` names an entry in the `errors` of the blueprint that lists each call.",
           "$ref": "#/$defs/callRefs"
+        },
+        "everySetter": {
+          "type": "object",
+          "properties": { "proof": { "$ref": "#/$defs/proof" } },
+          "required": ["proof"],
+          "additionalProperties": false,
+          "description": "Every call that sets the field rejects these values. The proof shows it for each of them."
         },
         "error": {
           "description": "Error returned by the provider.",
@@ -951,6 +989,10 @@
       "additionalProperties": false,
       "description": "Input values the provider rejects for this field.",
       "allOf": [
+        {
+          "description": "A rejected input has `calls` or `everySetter`, or neither when it isn't recorded which setters reject the values.",
+          "not": { "required": ["calls", "everySetter"] }
+        },
         {
           "description": "A rejected input proved by `tests` must include `error.message`.",
           "if": {
@@ -1426,7 +1468,7 @@
         },
         "when": {
           "type": "string",
-          "description": "Condition under which this step runs, such as `tags are removed`. Omit if the step always runs."
+          "description": "Condition under which this step runs, such as `tags are removed`. Omit when no condition is recorded. The caller then runs the step."
         },
         "dependsOn": {
           "type": "object",
@@ -1447,7 +1489,7 @@
           },
           "required": ["calls", "proof"],
           "additionalProperties": false,
-          "description": "Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit if no ordering is required."
+          "description": "Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit when no required ordering is recorded."
         },
         "poll": {
           "type": "object",
@@ -1526,7 +1568,14 @@
             },
             "code": {
               "type": "string",
-              "description": "Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes."
+              "description": "Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes."
+            },
+            "withoutCode": {
+              "type": "object",
+              "properties": { "proof": { "$ref": "#/$defs/proof" } },
+              "required": ["proof"],
+              "additionalProperties": false,
+              "description": "The provider's answer has no error code."
             },
             "message": {
               "type": "string",
@@ -1542,7 +1591,14 @@
               "minItems": 1,
               "type": "array",
               "items": { "type": "string" },
-              "description": "Calls that can return this error. Omit if any call can return it."
+              "description": "The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead."
+            },
+            "everyCall": {
+              "type": "object",
+              "properties": { "proof": { "$ref": "#/$defs/proof" } },
+              "required": ["proof"],
+              "additionalProperties": false,
+              "description": "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call."
             },
             "missingFromApiModel": {
               "type": "boolean",
@@ -1616,7 +1672,14 @@
             },
             "code": {
               "type": "string",
-              "description": "Provider error code. An entry with a `message` and no code describes an error without a code. An entry with a `status` and neither a code nor a message describes any error with that status, whatever its code, that no other entry describes."
+              "description": "Provider error code. Omit when it isn't recorded. An error whose answer has no code has `withoutCode` instead. An entry with a `status` and no `code`, `withoutCode` or `message` describes any error with that status, whatever its code, that no other entry describes."
+            },
+            "withoutCode": {
+              "type": "object",
+              "properties": { "proof": { "$ref": "#/$defs/proof" } },
+              "required": ["proof"],
+              "additionalProperties": false,
+              "description": "The provider's answer has no error code."
             },
             "message": {
               "type": "string",
@@ -1632,7 +1695,14 @@
               "minItems": 1,
               "type": "array",
               "items": { "type": "string" },
-              "description": "Calls that can return this error. Omit if any call can return it."
+              "description": "The only calls that can return this error. Omit when it isn't recorded which calls can return it. An error that every call can return has `everyCall` instead."
+            },
+            "everyCall": {
+              "type": "object",
+              "properties": { "proof": { "$ref": "#/$defs/proof" } },
+              "required": ["proof"],
+              "additionalProperties": false,
+              "description": "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call."
             },
             "missingFromApiModel": {
               "type": "boolean",
@@ -1663,7 +1733,17 @@
           "additionalProperties": false
         }
       ],
-      "description": "An error the provider can return. One entry per code and kind."
+      "description": "An error the provider can return. One entry per code and kind.",
+      "allOf": [
+        {
+          "description": "An error has `calls` or `everyCall`, or neither when it isn't recorded which calls can return it.",
+          "not": { "required": ["calls", "everyCall"] }
+        },
+        {
+          "description": "An error with `withoutCode` has no `code`.",
+          "not": { "required": ["code", "withoutCode"] }
+        }
+      ]
     },
     "limit": {
       "type": "object",

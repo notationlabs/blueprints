@@ -18,8 +18,9 @@ type Placed = { ref: ErrorRef; calls: CallAt[] | undefined; from: string };
 
 const orEvery = (calls: CallAt[]) => (calls.length > 0 ? calls : undefined);
 
-// The schema says that a rejected input or rule without `calls` applies to
-// every call that sets the field. `requiredWhen` names no call, so its error
+// A rejected input or rule without `calls` doesn't say which of the calls that
+// set the field return the error, unless it has `everySetter`. Each of them may,
+// so the error can match an answer of any of them. `requiredWhen` names no call, so its error
 // applies to those calls too. A nested field without a `setOnCreateBy` or
 // `updatedBy` is set by the calls that set the field that it is inside.
 function settingCalls(from: string, field: Field, outer: CallAt[] | undefined) {
@@ -161,7 +162,8 @@ const entryOf = (error: SchemaError, message = error.message): ErrorEntry => ({
  *    that references it, and only to those of them that the entry in `errors`
  *    lists.
  * 2. The entries in `errors` that name the call.
- * 3. The entries in `errors` for every call.
+ * 3. The entries in `errors` without `calls`, which every call returns or which
+ *    aren't recorded to belong to certain calls.
  *
  * A reference without a message, or with the message of its entry in `errors`,
  * adds nothing. An entry that is the same as an earlier one is left out.
