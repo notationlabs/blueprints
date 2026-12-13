@@ -9,7 +9,34 @@
   "summary": "A routing endpoint, with its IPv6 and Anycast static IP settings, that the domains of CloudFront distribution tenants point to.",
   "identity": {
     "fields": ["Id"],
-    "notes": []
+    "notes": [
+      {
+        "behaviour": "CloudFront assigns the Id. GetConnectionGroup also finds the group by its Name or its Arn, and GetConnectionGroupByRoutingEndpoint by its RoutingEndpoint.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+              "name": "GetConnectionGroup reads the group at once by its Id, its Name and its Arn, GetConnectionGroupByRoutingEndpoint by its RoutingEndpoint, and ListConnectionGroups lists it with its ETag",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "A deleted group's Name can be used again at once. The new group gets another Id and RoutingEndpoint.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+              "name": "a deleted connection group's Name can be used again at once, by a group with another Id and RoutingEndpoint",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
+    ]
   },
   "referencedResources": [
     {
@@ -34,11 +61,24 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [],
+      "immutable": {
+        "note": "The test changes the group with UpdateConnectionGroup and reads it with GetConnectionGroup by the same Id.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+              "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "constraints": "`cg_` and 27 letters and digits."
     },
     {
       "name": "Name",
-      "description": "The connection group's name, unique in the account.",
+      "description": "The connection group's name, unique in the account. Names that differ only in case are different names.",
       "type": "string",
       "role": "input",
       "setOnCreateBy": ["CreateConnectionGroup"],
@@ -49,7 +89,77 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateConnectionGroup has no Name member, so the name can't be changed. The test reads the same Name after UpdateConnectionGroup.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "constraints": "3 to 128 letters, digits, `-` and `.`, beginning and ending with a letter or digit.",
+      "createOnly": true,
+      "requiredBy": [
+        {
+          "call": "CreateConnectionGroup",
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "Name format is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/name.test.ts",
+                "name": "CreateConnectionGroup without Name is sent by the SDK and refused with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "fewer than 3 or more than 128 characters, a character other than letters, digits, `-` and `.`, such as `_`, a space or `é`, or a name that begins or ends with `-` or `.`",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/connection-group/name.test.ts",
+                  "name": "CreateConnectionGroup refuses a Name of fewer than 3 or more than 128 characters, one with a character other than letters, digits, - and ., or one that begins or ends with - or ., with InvalidArgument 'Name format is invalid'",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "Name format is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/name.test.ts",
+                "name": "CreateConnectionGroup accepts a Name of 3 and of 128 characters of letters, digits, - and ., beginning and ending with a letter or digit",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-group/name.test.ts",
+                "name": "CreateConnectionGroup refuses a Name of fewer than 3 or more than 128 characters, one with a character other than letters, digits, - and ., or one that begins or ends with - or ., with InvalidArgument 'Name format is invalid'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Arn",
@@ -63,7 +173,19 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [],
+      "immutable": {
+        "note": "The test changes the group with UpdateConnectionGroup and reads it with GetConnectionGroup.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+              "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "RoutingEndpoint",
@@ -77,7 +199,19 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [],
+      "immutable": {
+        "note": "The test changes the group with UpdateConnectionGroup and reads it with GetConnectionGroup.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+              "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "Ipv6Enabled",
@@ -92,7 +226,33 @@
         "GetConnectionGroupByRoutingEndpoint",
         "UpdateConnectionGroup"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "ListConnectionGroups leaves Ipv6Enabled out of its entries.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+                "name": "GetConnectionGroup reads the group at once by its Id, its Name and its Arn, GetConnectionGroupByRoutingEndpoint by its RoutingEndpoint, and ListConnectionGroups lists it with its ETag",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "true",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+              "name": "CreateConnectionGroup with only Name answers the group with Ipv6Enabled and Enabled true, IsDefault false, Status InProgress, a RoutingEndpoint under cloudfront.net and the ARN of its Id, and leaves out AnycastIpListId, ViewerFallback and Tags",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "Enabled",
@@ -108,7 +268,46 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "DeleteConnectionGroup refuses an enabled group with ResourceNotDisabled. UpdateConnectionGroup can disable the group and DeleteConnectionGroup delete it at once, while its Status is still InProgress.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+                "name": "DeleteConnectionGroup refuses an enabled group with ResourceNotDisabled, deletes it once UpdateConnectionGroup disables it, while its Status is still InProgress, and the group is gone from GetConnectionGroup, GetConnectionGroupByRoutingEndpoint and ListConnectionGroups at once",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "UpdateConnectionGroup refuses to disable a group that a distribution tenant uses with ResourceInUse 409. CreateDistributionTenant and UpdateDistributionTenant refuse a disabled group with InvalidAssociation 409.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                "name": "UpdateConnectionGroup refuses to disable a group that a tenant uses with ResourceInUse, and DeleteConnectionGroup refuses to delete it with CannotDeleteEntityWhileInUse",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "true",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+              "name": "CreateConnectionGroup with only Name answers the group with Ipv6Enabled and Enabled true, IsDefault false, Status InProgress, a RoutingEndpoint under cloudfront.net and the ARN of its Id, and leaves out AnycastIpListId, ViewerFallback and Tags",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "AnycastIpListId",
@@ -116,7 +315,35 @@
       "type": "string",
       "references": {
         "resource": "aws/cloudfront/anycast-ip-list",
-        "field": "Id"
+        "field": "Id",
+        "whenMissing": {
+          "result": "refused",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                  "name": "CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId that no list has with EntityNotFound, and CreateConnectionGroup one that isn't a list ID with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "EntityNotFound",
+            "kind": "not found",
+            "message": "The specified Anycast IP list does not exist"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                "name": "CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId that no list has with EntityNotFound, and CreateConnectionGroup one that isn't a list ID with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
       },
       "role": "input",
       "setOnCreateBy": ["CreateConnectionGroup"],
@@ -128,7 +355,59 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateConnectionGroup takes an empty AnycastIpListId for a group without a list, and reads still leave the field out.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                "name": "UpdateConnectionGroup takes an empty AnycastIpListId for a group without a list, and reads still leave it out",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A connection group with an Anycast static IP list serves on the list's IP addresses, and ListConnectionGroups' AssociationFilter finds it.",
+          "status": "unverified",
+          "testBlockedBy": "account-lacks-feature",
+          "testBlockReason": "The account's quota of Anycast static IP lists (service quota L-6A19EDFD) is 0, so CreateAnycastIpList is refused with EntityLimitExceeded and no test can give a connection group a list."
+        }
+      ],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+              "name": "CreateConnectionGroup with only Name answers the group with Ipv6Enabled and Enabled true, IsDefault false, Status InProgress, a RoutingEndpoint under cloudfront.net and the ARN of its Id, and leaves out AnycastIpListId, ViewerFallback and Tags",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a value that isn't the ID of an Anycast static IP list, such as `nope`",
+          "calls": ["CreateConnectionGroup"],
+          "error": {
+            "code": "InvalidArgument",
+            "kind": "invalid input",
+            "message": "AnycastIpListId format is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                "name": "CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId that no list has with EntityNotFound, and CreateConnectionGroup one that isn't a list ID with InvalidArgument",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ViewerFallback",
@@ -153,7 +432,48 @@
             "UpdateConnectionGroup",
             "ListConnectionGroups"
           ],
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "A ViewerFallback with a DistributionId is accepted for a group with an Anycast static IP list.",
+              "status": "unverified",
+              "testBlockedBy": "account-lacks-feature",
+              "testBlockReason": "The account's quota of Anycast static IP lists (service quota L-6A19EDFD) is 0, so CreateAnycastIpList is refused with EntityLimitExceeded and no test can give a connection group a list."
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "any distribution ID",
+              "when": {
+                "field": "AnycastIpListId",
+                "unset": true
+              },
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                      "name": "CreateConnectionGroup and UpdateConnectionGroup refuse a ViewerFallback with a DistributionId for a group without an AnycastIpListId with InvalidArgument, and take an empty ViewerFallback, which reads leave out",
+                      "verifiedAt": "2026-12-13"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "ViewerFallback requires a connection group with an AnycastIpListId."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                    "name": "CreateConnectionGroup and UpdateConnectionGroup refuse a ViewerFallback with a DistributionId for a group without an AnycastIpListId with InvalidArgument, and take an empty ViewerFallback, which reads leave out",
+                    "verifiedAt": "2026-12-13"
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "role": "input",
@@ -166,7 +486,33 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "CreateConnectionGroup takes an empty ViewerFallback, and reads leave the field out.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                "name": "CreateConnectionGroup and UpdateConnectionGroup refuse a ViewerFallback with a DistributionId for a group without an AnycastIpListId with InvalidArgument, and take an empty ViewerFallback, which reads leave out",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+              "name": "CreateConnectionGroup with only Name answers the group with Ipv6Enabled and Enabled true, IsDefault false, Status InProgress, a RoutingEndpoint under cloudfront.net and the ARN of its Id, and leaves out AnycastIpListId, ViewerFallback and Tags",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "Tags",
@@ -187,11 +533,18 @@
               "setOnCreateBy": ["CreateConnectionGroup"],
               "returnedBy": [
                 "CreateConnectionGroup",
-                "GetConnectionGroup",
-                "GetConnectionGroupByRoutingEndpoint",
-                "UpdateConnectionGroup"
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "ListTagsForResource"
+                }
               ],
-              "notes": []
+              "notes": [],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "TagResource"
+                }
+              ]
             },
             {
               "name": "Value",
@@ -202,38 +555,108 @@
               "setOnCreateBy": ["CreateConnectionGroup"],
               "returnedBy": [
                 "CreateConnectionGroup",
-                "GetConnectionGroup",
-                "GetConnectionGroupByRoutingEndpoint",
-                "UpdateConnectionGroup"
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "ListTagsForResource"
+                }
               ],
-              "notes": []
+              "notes": [
+                {
+                  "behaviour": "A tag sent without a Value is answered without one by CreateConnectionGroup, and with an empty Value by ListTagsForResource.",
+                  "status": "verified",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/connection-group/tags.test.ts",
+                        "name": "CreateConnectionGroup with Tags answers them, GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and ListConnectionGroups leave them out, and ListTagsForResource of the group's Arn reads them, with an empty Value for a tag sent without one",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "updatedBy": [
+                {
+                  "blueprintId": "aws/cloudfront/distribution",
+                  "call": "TagResource"
+                }
+              ]
             }
           ],
           "role": "input",
           "setOnCreateBy": ["CreateConnectionGroup"],
           "returnedBy": [
             "CreateConnectionGroup",
-            "GetConnectionGroup",
-            "GetConnectionGroupByRoutingEndpoint",
-            "UpdateConnectionGroup"
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "ListTagsForResource"
+            }
           ],
-          "notes": []
+          "notes": [],
+          "updatedBy": [
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "TagResource"
+            },
+            {
+              "blueprintId": "aws/cloudfront/distribution",
+              "call": "UntagResource"
+            }
+          ]
         }
       ],
       "role": "input",
       "setOnCreateBy": ["CreateConnectionGroup"],
       "returnedBy": [
         "CreateConnectionGroup",
-        "GetConnectionGroup",
-        "GetConnectionGroupByRoutingEndpoint",
-        "UpdateConnectionGroup"
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "ListTagsForResource"
+        }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "The API model gives each call's ConnectionGroup a Tags member, but only CreateConnectionGroup's answer has the tags. GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and ListConnectionGroups leave them out, and ListTagsForResource of the group's Arn reads them.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/tags.test.ts",
+                "name": "CreateConnectionGroup with Tags answers them, GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and ListConnectionGroups leave them out, and ListTagsForResource of the group's Arn reads them, with an empty Value for a tag sent without one",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "TagResource and UntagResource of the group's Arn change its tags.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/tags.test.ts",
+                "name": "TagResource and UntagResource change the tags of a connection group, which ListTagsForResource reads",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "updatedBy": [
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "TagResource"
+        },
+        {
+          "blueprintId": "aws/cloudfront/distribution",
+          "call": "UntagResource"
+        }
+      ]
     },
     {
       "name": "Status",
       "description": "Whether the connection group's latest change is deployed: `InProgress` or `Deployed`.",
-      "type": "string",
+      "type": "enum",
       "role": "output",
       "returnedBy": [
         "CreateConnectionGroup",
@@ -242,7 +665,33 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A new group's Status is InProgress, and changes to Deployed without any other change to the group. It took 147 seconds in the test. UpdateConnectionGroup sets it to InProgress again.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+                "name": "a new connection group's Status changes from InProgress to Deployed, and nothing else of it changes",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+                "name": "DeleteConnectionGroup refuses an enabled group with ResourceNotDisabled, deletes it once UpdateConnectionGroup disables it, while its Status is still InProgress, and the group is gone from GetConnectionGroup, GetConnectionGroupByRoutingEndpoint and ListConnectionGroups at once",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "values": ["InProgress", "Deployed"],
+      "changedBy": ["UpdateConnectionGroup"]
     },
     {
       "name": "IsDefault",
@@ -256,7 +705,38 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A group that CreateConnectionGroup creates has IsDefault false. CloudFront creates the default group, named `CreatedByCloudFront-{Id}`, for the account's first distribution tenant that names no group.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+                "name": "CreateConnectionGroup with only Name answers the group with Ipv6Enabled and Enabled true, IsDefault false, Status InProgress, a RoutingEndpoint under cloudfront.net and the ARN of its Id, and leaves out AnycastIpListId, ViewerFallback and Tags",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/create-read.test.ts",
+                "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "immutable": {
+        "note": "The test changes the group with UpdateConnectionGroup and reads it with GetConnectionGroup.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+              "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "CreatedTime",
@@ -270,7 +750,19 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [],
+      "immutable": {
+        "note": "The test changes the group with UpdateConnectionGroup and reads it with GetConnectionGroup.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+              "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "LastModifiedTime",
@@ -284,7 +776,27 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "CreateConnectionGroup answers a LastModifiedTime equal to the CreatedTime. UpdateConnectionGroup makes it later.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+                "name": "CreateConnectionGroup with only Name answers the group with Ipv6Enabled and Enabled true, IsDefault false, Status InProgress, a RoutingEndpoint under cloudfront.net and the ARN of its Id, and leaves out AnycastIpListId, ViewerFallback and Tags",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "changedBy": ["UpdateConnectionGroup"]
     },
     {
       "name": "ETag",
@@ -298,7 +810,106 @@
         "UpdateConnectionGroup",
         "ListConnectionGroups"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "The ETag is a version, not an identifier of the group: each new group gets the same ETag, and each UpdateConnectionGroup gives a new one, even when it sends no setting.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "two new connection groups have the same ETag",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "UpdateConnectionGroup with no setting answers the group unchanged with a new ETag",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An IfMatch that isn't the ETag of any version of the group is refused with InvalidIfMatchVersion. An ETag of an earlier version is refused with PreconditionFailed. Neither changes the group.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "ListConnectionGroups gives each group's ETag.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+                "name": "GetConnectionGroup reads the group at once by its Id, its Name and its Arn, GetConnectionGroupByRoutingEndpoint by its RoutingEndpoint, and ListConnectionGroups lists it with its ETag",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "changedBy": ["UpdateConnectionGroup"],
+      "requiredBy": [
+        {
+          "call": "UpdateConnectionGroup",
+          "error": {
+            "code": "MalformedXML",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "call": "DeleteConnectionGroup",
+          "error": {
+            "code": "MalformedXML",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+                "name": "UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "precondition": {
+        "calls": ["UpdateConnectionGroup", "DeleteConnectionGroup"],
+        "error": {
+          "code": "PreconditionFailed",
+          "kind": "refused",
+          "message": "The request failed because it didn't meet the preconditions in one or more request-header fields."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+              "name": "UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     }
   ],
   "calls": [
@@ -391,7 +1002,19 @@
       ],
       "permission": "cloudfront:CreateConnectionGroup",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+            "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+            "name": "CreateConnectionGroup with Ipv6Enabled and Enabled false answers them, and GetConnectionGroup reads them",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -400,7 +1023,7 @@
         {
           "path": "Identifier",
           "field": "Id",
-          "text": "The connection group's ID. The call also takes its name or ARN."
+          "text": "The connection group's Id, Name or Arn."
         }
       ],
       "returns": [
@@ -423,10 +1046,6 @@
         {
           "path": "ConnectionGroup.LastModifiedTime",
           "field": "LastModifiedTime"
-        },
-        {
-          "path": "ConnectionGroup.Tags",
-          "field": "Tags"
         },
         {
           "path": "ConnectionGroup.Ipv6Enabled",
@@ -464,7 +1083,30 @@
       ],
       "permission": "cloudfront:GetConnectionGroup",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+            "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified connection group does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+              "name": "GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and DeleteConnectionGroup of a group that doesn't exist are refused with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -495,10 +1137,6 @@
         {
           "path": "ConnectionGroup.LastModifiedTime",
           "field": "LastModifiedTime"
-        },
-        {
-          "path": "ConnectionGroup.Tags",
-          "field": "Tags"
         },
         {
           "path": "ConnectionGroup.Ipv6Enabled",
@@ -536,7 +1174,30 @@
       ],
       "permission": "cloudfront:GetConnectionGroupByRoutingEndpoint",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+            "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified connection group does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+              "name": "GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and DeleteConnectionGroup of a group that doesn't exist are refused with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -589,10 +1250,6 @@
           "field": "LastModifiedTime"
         },
         {
-          "path": "ConnectionGroup.Tags",
-          "field": "Tags"
-        },
-        {
           "path": "ConnectionGroup.Ipv6Enabled",
           "field": "Ipv6Enabled"
         },
@@ -628,8 +1285,42 @@
       ],
       "permission": "cloudfront:UpdateConnectionGroup",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+            "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+            "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+            "name": "UpdateConnectionGroup with no setting answers the group unchanged with a new ETag",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified connection group does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+              "name": "GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and DeleteConnectionGroup of a group that doesn't exist are refused with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "onOmittedFields": "kept"
     },
     {
       "name": "DeleteConnectionGroup",
@@ -646,7 +1337,30 @@
       "returns": [],
       "permission": "cloudfront:DeleteConnectionGroup",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+            "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "EntityNotFound",
+          "kind": "not found",
+          "message": "The specified connection group does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+              "name": "GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and DeleteConnectionGroup of a group that doesn't exist are refused with EntityNotFound",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
       }
     },
     {
@@ -660,17 +1374,17 @@
         {
           "path": "AssociationFilter.AnycastIpListId",
           "type": "string",
-          "text": "Lists only the connection groups that use this Anycast static IP list."
+          "text": "Lists only the connection groups that use this Anycast static IP list. A value that isn't a list ID is refused with InvalidArgument `The association filter id is invalid.`"
         },
         {
           "path": "Marker",
           "type": "string",
-          "text": "The NextMarker of the previous page."
+          "text": "The NextMarker of the previous page. A Marker that the call didn't give is refused with EntityNotFound."
         },
         {
           "path": "MaxItems",
           "type": "integer",
-          "text": "The largest number of connection groups on the page."
+          "text": "The largest number of connection groups on the page. 0 gives no groups."
         }
       ],
       "returns": [
@@ -731,9 +1445,41 @@
       ],
       "permission": "cloudfront:ListConnectionGroups",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+            "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/list.test.ts",
+            "name": "ListConnectionGroups with MaxItems 1 answers one group and a NextMarker, and the pages that the markers give list each group once, the last without NextMarker",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       },
-      "pageParameter": "Marker"
+      "pageParameter": "Marker",
+      "notes": [
+        {
+          "behaviour": "ListConnectionGroups refuses an AssociationFilter whose AnycastIpListId isn't a list ID with InvalidArgument and a Marker that it didn't give with EntityNotFound, and answers no groups to MaxItems 0 or to a filter of a list that no group uses.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+                "name": "ListConnectionGroups refuses an AssociationFilter whose AnycastIpListId isn't a list ID with InvalidArgument, a Marker that it didn't give with EntityNotFound, and answers no groups to MaxItems 0",
+                "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/connection-group/list.test.ts",
+                "name": "ListConnectionGroups with an AssociationFilter of an Anycast static IP list that no group uses answers no groups",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "operations": [
@@ -744,7 +1490,36 @@
           "oneOfCalls": ["CreateConnectionGroup"]
         }
       ],
-      "notes": []
+      "notes": [],
+      "onCreateIfExists": {
+        "sameInput": "refused",
+        "error": {
+          "code": "EntityAlreadyExists",
+          "kind": "already exists",
+          "message": "A connection group with the same name already exists in this AWS account."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/name.test.ts",
+              "name": "CreateConnectionGroup refuses a Name that another group of the account has with EntityAlreadyExists, and takes one that differs only in case",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
+              "name": "GetConnectionGroup reads the group at once by its Id, its Name and its Arn, GetConnectionGroupByRoutingEndpoint by its RoutingEndpoint, and ListConnectionGroups lists it with its ETag",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "read",
@@ -765,7 +1540,19 @@
           "oneOfCalls": ["UpdateConnectionGroup"]
         }
       ],
-      "notes": []
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+              "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "delete",
@@ -775,10 +1562,48 @@
           "when": "the connection group is enabled"
         },
         {
-          "oneOfCalls": ["DeleteConnectionGroup"]
+          "oneOfCalls": ["DeleteConnectionGroup"],
+          "dependsOn": {
+            "calls": ["UpdateConnectionGroup"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+                  "name": "DeleteConnectionGroup refuses an enabled group with ResourceNotDisabled, deletes it once UpdateConnectionGroup disables it, while its Status is still InProgress, and the group is gone from GetConnectionGroup, GetConnectionGroupByRoutingEndpoint and ListConnectionGroups at once",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          }
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "DeleteConnectionGroup refuses a group that a distribution tenant uses with CannotDeleteEntityWhileInUse, so the tenants are moved to another group or deleted first.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+                "name": "UpdateConnectionGroup refuses to disable a group that a tenant uses with ResourceInUse, and DeleteConnectionGroup refuses to delete it with CannotDeleteEntityWhileInUse",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+              "name": "DeleteConnectionGroup refuses an enabled group with ResourceNotDisabled, deletes it once UpdateConnectionGroup disables it, while its Status is still InProgress, and the group is gone from GetConnectionGroup, GetConnectionGroupByRoutingEndpoint and ListConnectionGroups at once",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "list",
@@ -795,17 +1620,42 @@
       "code": "AccessDenied",
       "kind": "permission",
       "status": 403,
-      "calls": [
-        "CreateConnectionGroup",
-        "GetConnectionGroup",
-        "GetConnectionGroupByRoutingEndpoint",
-        "UpdateConnectionGroup",
-        "DeleteConnectionGroup",
-        "ListConnectionGroups"
-      ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+            "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "everyCall": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+              "name": "each call of a user without CloudFront permissions on a group that exists is refused with AccessDenied that names the action",
+              "verifiedAt": "2026-12-13"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "GetConnectionGroup and GetConnectionGroupByRoutingEndpoint of a group that doesn't exist answer EntityNotFound to a user without CloudFront permissions: they look the group up before they check the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/connection-group/permission.test.ts",
+                "name": "GetConnectionGroup and GetConnectionGroupByRoutingEndpoint of a group that doesn't exist answer EntityNotFound to a user without CloudFront permissions, before they check the permission",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "code": "EntityAlreadyExists",
@@ -813,8 +1663,16 @@
       "status": 409,
       "calls": ["CreateConnectionGroup", "UpdateConnectionGroup"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/name.test.ts",
+            "name": "CreateConnectionGroup refuses a Name that another group of the account has with EntityAlreadyExists, and takes one that differs only in case",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "A connection group with the same name already exists in this AWS account."
     },
     {
       "code": "EntityLimitExceeded",
@@ -838,7 +1696,24 @@
         "ListConnectionGroups"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+            "name": "GetConnectionGroup, GetConnectionGroupByRoutingEndpoint, UpdateConnectionGroup and DeleteConnectionGroup of a group that doesn't exist are refused with EntityNotFound",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+            "name": "CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId that no list has with EntityNotFound, and CreateConnectionGroup one that isn't a list ID with InvalidArgument",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+            "name": "ListConnectionGroups refuses an AssociationFilter whose AnycastIpListId isn't a list ID with InvalidArgument, a Marker that it didn't give with EntityNotFound, and answers no groups to MaxItems 0",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -851,7 +1726,29 @@
         "ListConnectionGroups"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/name.test.ts",
+            "name": "CreateConnectionGroup refuses a Name of fewer than 3 or more than 128 characters, one with a character other than letters, digits, - and ., or one that begins or ends with - or ., with InvalidArgument 'Name format is invalid'",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+            "name": "CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId that no list has with EntityNotFound, and CreateConnectionGroup one that isn't a list ID with InvalidArgument",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+            "name": "CreateConnectionGroup and UpdateConnectionGroup refuse a ViewerFallback with a DistributionId for a group without an AnycastIpListId with InvalidArgument, and take an empty ViewerFallback, which reads leave out",
+            "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/connection-group/anycast.test.ts",
+            "name": "ListConnectionGroups refuses an AssociationFilter whose AnycastIpListId isn't a list ID with InvalidArgument, a Marker that it didn't give with EntityNotFound, and answers no groups to MaxItems 0",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
       }
     },
     {
@@ -869,8 +1766,16 @@
       "status": 400,
       "calls": ["UpdateConnectionGroup", "DeleteConnectionGroup"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+            "name": "UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "The If-Match version is missing or not valid for the resource."
     },
     {
       "code": "PreconditionFailed",
@@ -878,8 +1783,16 @@
       "status": 412,
       "calls": ["UpdateConnectionGroup", "DeleteConnectionGroup"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+            "name": "UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "The request failed because it didn't meet the preconditions in one or more request-header fields."
     },
     {
       "code": "ResourceInUse",
@@ -887,8 +1800,17 @@
       "status": 409,
       "calls": ["UpdateConnectionGroup"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "UpdateConnectionGroup refuses to disable a group that a tenant uses with ResourceInUse, and DeleteConnectionGroup refuses to delete it with CannotDeleteEntityWhileInUse",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "You can't disable the specified connection group. Distribution tenants are currently using the connection group.",
+      "reason": "A distribution tenant uses the group."
     },
     {
       "code": "CannotDeleteEntityWhileInUse",
@@ -896,8 +1818,17 @@
       "status": 409,
       "calls": ["DeleteConnectionGroup"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
+            "name": "UpdateConnectionGroup refuses to disable a group that a tenant uses with ResourceInUse, and DeleteConnectionGroup refuses to delete it with CannotDeleteEntityWhileInUse",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "The specified connection group is currently associated with a distribution tenant. You must disassociate the connection group before you can delete it.",
+      "reason": "A distribution tenant uses the group."
     },
     {
       "code": "ResourceNotDisabled",
@@ -905,15 +1836,34 @@
       "status": 409,
       "calls": ["DeleteConnectionGroup"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
+            "name": "DeleteConnectionGroup refuses an enabled group with ResourceNotDisabled, deletes it once UpdateConnectionGroup disables it, while its Status is still InProgress, and the group is gone from GetConnectionGroup, GetConnectionGroupByRoutingEndpoint and ListConnectionGroups at once",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      },
+      "message": "You must disable the specified connection group before you can delete it.",
+      "reason": "The group is enabled."
     },
     {
       "code": "MalformedXML",
       "kind": "invalid input",
       "status": 400,
       "calls": ["UpdateConnectionGroup", "DeleteConnectionGroup"],
-      "missingFromApiModel": true
+      "missingFromApiModel": true,
+      "message": "1 validation error detected: Value null at '{member}' failed to satisfy constraint: Member must not be null",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/connection-group/update.test.ts",
+            "name": "UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged",
+            "verifiedAt": "2026-12-13"
+          }
+        ]
+      }
     },
     {
       "code": "Throttling",
