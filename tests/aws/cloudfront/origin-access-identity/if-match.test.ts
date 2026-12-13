@@ -29,7 +29,8 @@ test("UpdateCloudFrontOriginAccessIdentity and DeleteCloudFrontOriginAccessIdent
   );
   const before = await reads(Id);
   const change = { ...sent, Comment: "third" };
-  for (const IfMatch of [undefined, "EXXXXXXXXXXXX"]) {
+  // The client's types require IfMatch, so the missing one is sent by a cast.
+  for (const IfMatch of [undefined as never as string, "EXXXXXXXXXXXX"]) {
     for (const error of [
       await failure(() =>
         cloudfront.updateCloudFrontOriginAccessIdentity({

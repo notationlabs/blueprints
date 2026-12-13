@@ -31,7 +31,8 @@ test("UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request w
     await retrying(() => cloudfront.getOriginAccessControl({ Id })),
   );
   const change = { ...sent, Description: "third" };
-  for (const IfMatch of [undefined, "EXXXXXXXXXXXX"]) {
+  // The client's types require IfMatch, so the missing one is sent by a cast.
+  for (const IfMatch of [undefined as never as string, "EXXXXXXXXXXXX"]) {
     for (const error of [
       await failure(() =>
         cloudfront.updateOriginAccessControl({
