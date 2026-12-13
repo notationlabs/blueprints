@@ -123,7 +123,7 @@ test(
 );
 
 test(
-  "the calls that name one tenant refuse a tenant that doesn't exist with EntityNotFound",
+  "GetDistributionTenant, UpdateDistributionTenant, DeleteDistributionTenant, GetManagedCertificateDetails, AssociateDistributionTenantWebACL, DisassociateDistributionTenantWebACL and VerifyDnsConfiguration refuse a tenant that doesn't exist with EntityNotFound",
   { tags: ["cost"] },
   async () => {
     const Id = "dt_3NQV9hojEqdgG0vUiOXXXwHaUZp";
@@ -154,8 +154,7 @@ test(
           Domain: domainName("nf"),
         }),
     ]) {
-      const error = await failure(call());
-      console.log(error.call, error.code, error.status, error.message);
+      expectError(await failure(call()), AwsNotFoundError, notFound);
       await sleep(500);
     }
   },
@@ -208,31 +207,6 @@ test(
         message:
           "The specified connection group is currently associated with a distribution tenant. You must disassociate the connection group before you can delete it.",
       },
-    );
-  },
-);
-
-test(
-  "CreateDistributionTenant refuses a disabled connection group with InvalidArgument",
-  { tags: ["cost"] },
-  async () => {
-    const own = await group("disabled", { Enabled: false });
-    const error = await failure(
-      cloudfront.createDistributionTenant({
-        DistributionId,
-        Name: `bp-disabled-${Date.now()}`,
-        Domains: [{ Domain: domainName("disabled") }],
-        ManagedCertificateRequest: { ValidationTokenHost: "self-hosted" },
-        Parameters: [{ Name: "origin", Value: "example.com" }],
-        ConnectionGroupId: own.ConnectionGroup!.Id,
-        Enabled: false,
-      }),
-    );
-    console.log(
-      error.constructor.name,
-      error.code,
-      error.status,
-      error.message,
     );
   },
 );
@@ -292,19 +266,17 @@ test(
           IfMatch,
         }),
     };
-    const results: Record<string, string> = {};
     for (const [action, call] of Object.entries(calls)) {
       const error = await failure(call());
-      results[action] = `${error.code} ${error.status} ${error.message}`;
-      await sleep(500);
-    }
-    console.log(JSON.stringify(results, null, 2));
-    for (const [action, result] of Object.entries(results)) {
-      expect(result, action).toContain(
+      expectError(error, AwsPermissionError, {
+        kind: "permission",
+        code: "AccessDenied",
+        status: 403,
+      });
+      expect(error.message, action).toContain(
         `is not authorized to perform: cloudfront:${action} on resource: `,
       );
-      expect(result, action).toMatch(/^AccessDenied 403 /);
+      await sleep(500);
     }
-    void AwsPermissionError;
   },
 );
