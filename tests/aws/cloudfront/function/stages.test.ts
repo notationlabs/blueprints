@@ -133,12 +133,12 @@ test("UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the 
     Comment: "second",
     Runtime: "cloudfront-js-1.0",
   });
-  expect(
-    text((await cloudfront.getFunction({ Name })).FunctionCode),
-  ).toBe(text(code("second")));
-  expect(withoutMetadata(await cloudfront.describeFunction({ Name, Stage: "LIVE" }))).toEqual(
-    withoutMetadata(live),
+  expect(text((await cloudfront.getFunction({ Name })).FunctionCode)).toBe(
+    text(code("second")),
   );
+  expect(
+    withoutMetadata(await cloudfront.describeFunction({ Name, Stage: "LIVE" })),
+  ).toEqual(withoutMetadata(live));
   expect(
     text((await cloudfront.getFunction({ Name, Stage: "LIVE" })).FunctionCode),
   ).toBe(text(code("first")));
@@ -175,7 +175,8 @@ test("UpdateFunction changes only the DEVELOPMENT copy: the LIVE copy keeps the 
 test("the DEVELOPMENT copy's Arn and CreatedTime stay the same through UpdateFunction and PublishFunction, and its LastModifiedTime in a read is a few milliseconds later than in the answer of the call that changed it", async () => {
   const created = await fn();
   const { Name } = created.FunctionSummary!;
-  const { FunctionARN, CreatedTime } = created.FunctionSummary!.FunctionMetadata!;
+  const { FunctionARN, CreatedTime } =
+    created.FunctionSummary!.FunctionMetadata!;
   const read = await cloudfront.describeFunction({ Name });
   const lag = (answer: Date, later: Date) => later.getTime() - answer.getTime();
   const lags = [
@@ -207,9 +208,9 @@ test("the DEVELOPMENT copy's Arn and CreatedTime stay the same through UpdateFun
       CreatedTime,
     );
   }
-  expect(afterPublish.FunctionSummary!.FunctionMetadata!.LastModifiedTime).toEqual(
-    afterUpdate.FunctionSummary!.FunctionMetadata!.LastModifiedTime,
-  );
+  expect(
+    afterPublish.FunctionSummary!.FunctionMetadata!.LastModifiedTime,
+  ).toEqual(afterUpdate.FunctionSummary!.FunctionMetadata!.LastModifiedTime);
   console.log("LastModifiedTime lags (ms)", lags);
   for (const ms of lags) {
     expect(ms).toBeGreaterThan(0);

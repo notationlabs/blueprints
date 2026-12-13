@@ -159,3 +159,8 @@ export const invalidIfMatch = {
   status: 400,
   message: "The If-Match version is missing or not valid for the resource.",
 } as const;
+export const malformed = {
+  kind: "invalid input",
+  code: "MalformedXML",
+  status: 400,
+} as const;
