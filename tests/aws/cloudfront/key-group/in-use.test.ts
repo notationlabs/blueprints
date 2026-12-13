@@ -32,8 +32,9 @@ test("DeleteKeyGroup of a group that a distribution's cache behavior trusts is r
     kind: "refused",
     code: "ResourceInUse",
     status: 409,
+    message:
+      "The specified key group is currently associated with a cache behavior. Please disassociate the key group before deleting.",
   });
-  expect(error.message).toBeTruthy();
 
   const updated = await cloudfront.updateKeyGroup({
     Id,
