@@ -21,6 +21,12 @@ export const command = defineCommand({
       schema: z.boolean().optional(),
       description: "Run only the slow tests, named *.slow.test.ts",
     },
+    cost: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description:
+        "Also run the tests tagged cost, which use resources that the provider bills for",
+    },
     record: {
       from: "flag",
       schema: z.boolean().optional(),
@@ -29,6 +35,7 @@ export const command = defineCommand({
   },
   run: async (r, { context }) => {
     if (context.slow) process.env.SLOW_TESTS = "1";
+    if (context.cost) process.env.COST_TESTS = "1";
     const report = path.join(
       fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-")),
       "report.json",

@@ -5,6 +5,22 @@ import { defineConfig } from "vitest/config";
 // rare behaviour. They run only when SLOW_TESTS is set, and then only they run.
 const SLOW_TESTS = "tests/**/*.slow.test.ts";
 const slow = !!process.env.SLOW_TESTS;
+// Tests with the tag `cost` run only when COST_TESTS is set.
+const cost = !!process.env.COST_TESTS;
+
+// Vitest reads tagsFilter from the config, but the type of its test options
+// leaves it out, so the options are spread from an object of their own.
+const tagOptions = {
+  strictTags: true,
+  tags: [
+    {
+      name: "cost",
+      description:
+        "Uses a resource that the provider bills for outside its free tier, such as an R2 InfrequentAccess bucket.",
+    },
+  ],
+  tagsFilter: cost ? undefined : ["!cost"],
+};
 
 const source = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 
@@ -26,6 +42,7 @@ export default defineConfig({
   test: {
     include: slow ? [SLOW_TESTS] : ["tests/**/*.test.ts"],
     exclude: slow ? [] : [SLOW_TESTS],
+    ...tagOptions,
     // The tests call the providers' APIs and wait for resources to change state.
     testTimeout: 600_000,
     hookTimeout: 600_000,

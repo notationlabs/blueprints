@@ -18,4 +18,6 @@ Run the test with `pok test <file>`, which loads credentials from `.env`.
 
 If the test must wait longer than the 10 minute default timeout, or proves a rare behaviour and fails in runs that don't show it, name it `<behaviour>.slow.test.ts`. `pok test` skips slow tests. Run them with `pok test --slow [file]`.
 
+If the test uses a resource that the provider bills for outside its free tier, such as an R2 InfrequentAccess bucket, give the test the tag `cost`: `test(name, { tags: ["cost"] }, fn)`. Put only the calls that need the billed resource in tagged tests. `pok test` skips them. Run them with `pok test --cost [file]`, and only when the user asks.
+
 Report the behaviour the test showed and the test file's path.

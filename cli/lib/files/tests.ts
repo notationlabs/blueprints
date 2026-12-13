@@ -26,13 +26,26 @@ export function testNames(testPath: string) {
   );
 }
 
-/** The test files that passed, from vitest's JSON report, relative to the repo. */
+/**
+ * The test files whose tests all passed, from vitest's JSON report, relative
+ * to the repo. A file with a skipped test, such as one tagged `cost` in a run
+ * without `--cost`, is left out, as its citations were not all proved.
+ */
 export function passedFiles(reportPath: string): Set<string> {
-  const report: { testResults: { name: string; status: string }[] } =
-    readJson(reportPath);
+  const report: {
+    testResults: {
+      name: string;
+      status: string;
+      assertionResults: { status: string }[];
+    }[];
+  } = readJson(reportPath);
   return new Set(
     report.testResults
-      .filter((result) => result.status === "passed")
+      .filter(
+        (result) =>
+          result.status === "passed" &&
+          result.assertionResults.every((test) => test.status === "passed"),
+      )
       .map((result) =>
         path.relative(process.cwd(), result.name).split(path.sep).join("/"),
       ),

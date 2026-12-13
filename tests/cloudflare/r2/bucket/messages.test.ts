@@ -48,7 +48,7 @@ test("the messages of Cloudflare's envelope are objects with an integer code and
     }),
     await call(`PATCH ${BUCKET}`, {
       ...path,
-      header: { "cf-r2-storage-class": "InfrequentAccess" },
+      header: { "cf-r2-storage-class": "Standard" },
     }),
     await call(`PUT ${BUCKET}/cors`, {
       ...path,
