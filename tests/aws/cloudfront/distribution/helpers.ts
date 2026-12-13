@@ -68,9 +68,11 @@ export function distributions() {
     await Promise.all(ids.map((id) => destroyDistribution(id)));
   }, 1_800_000);
   const create = async (overrides: Partial<DistributionConfig> = {}) => {
-    const answer = await cloudfront.createDistribution({
-      DistributionConfig: minimalConfig(overrides),
-    });
+    const answer = await retryThrottled(() =>
+      cloudfront.createDistribution({
+        DistributionConfig: minimalConfig(overrides),
+      }),
+    );
     ids.push(answer.Distribution!.Id);
     return answer;
   };
@@ -155,4 +157,25 @@ export async function failure(promise: Promise<unknown>): Promise<AwsError> {
 export function withoutMetadata<T extends object>(response: T): T {
   const { $metadata, ...rest } = response as T & { $metadata?: unknown };
   return rest as T;
+}
+
+/**
+ * Makes the call again while CloudFront answers Throttling, for up to about
+ * five minutes. The sessions that test CloudFront share the account's rate
+ * limits, so a call can be throttled after the SDK's own retries.
+ */
+export async function retryThrottled<T>(call: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      const code =
+        (error as { code?: string }).code ?? (error as { name?: string }).name;
+      if (attempt < 30 && code === "Throttling") {
+        await sleep(5_000 + Math.random() * 10_000);
+        continue;
+      }
+      throw error;
+    }
+  }
 }
