@@ -29,9 +29,9 @@ test("ListFieldLevelEncryptionProfiles pages with MaxItems and NextMarker, which
     expect(page.MaxItems).toBe(1);
     expect(page.Quantity).toBe(1);
     expect(page.Items).toHaveLength(1);
-    seen.push(page.Items[0]!.Id);
+    seen.push(page.Items![0]!.Id);
     if (!page.NextMarker) break;
-    expect(page.NextMarker).toBe(page.Items[0]!.Id);
+    expect(page.NextMarker).toBe(page.Items![0]!.Id);
     Marker = page.NextMarker;
   }
   expect(pages).toBe(seen.length);
