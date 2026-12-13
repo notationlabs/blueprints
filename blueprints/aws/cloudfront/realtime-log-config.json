@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/realtime-log-config",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "RealtimeLogConfig",
@@ -41,7 +41,7 @@
         }
       },
       {
-        "behaviour": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig find the configuration by its Name or its ARN. Without either, they are refused with `InvalidArgument`. The API reference says that CloudFront uses the name when a request has both, but a Get or Delete with a Name and an ARN that name different configurations, or a name that no configuration has, is refused with `InvalidArgument` and the message `The parameter Name/ARN must refer to the same realtime log config.`",
+        "behaviour": "GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig find the configuration by its Name or its ARN. Without either, they are refused with `InvalidArgument`: Get and Delete with the message `The parameter Name/ARN must be provided.`, Update with `Invalid parameter received. Name/ARN`. The API reference says that CloudFront uses the name when a request has both, but a Get or Delete with a Name and an ARN that name different configurations, or a name that no configuration has, is refused with `InvalidArgument` and the message `The parameter Name/ARN must refer to the same realtime log config.`, and an Update with the message `Invalid parameter received. Name/ARN`.",
         "status": "verified",
         "proof": {
           "tests": [
@@ -52,7 +52,7 @@
             },
             {
               "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', and the configuration stays",
+              "name": "GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations, or a Name that no configuration has, are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', UpdateRealtimeLogConfig with 'Invalid parameter received. Name/ARN', and nothing changes",
               "verifiedAt": "2026-12-13"
             }
           ],
@@ -90,7 +90,7 @@
       "description": "The configuration's name, unique in the account.",
       "type": "string",
       "role": "input",
-      "constraints": "1 to 64 characters of a-z, A-Z, 0-9 and + = , . @ _ -. Compared with letter case.",
+      "constraints": "1 to 64 characters of a-z, A-Z, 0-9 and + = , . @ _ -.",
       "requiredBy": [
         {
           "call": "CreateRealtimeLogConfig",
@@ -210,8 +210,8 @@
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-              "name": "ARN stays the same when UpdateRealtimeLogConfig changes SamplingRate, Fields and EndPoints",
+              "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
+              "name": "UpdateRealtimeLogConfig changes SamplingRate, Fields and EndPoints, answers with the new configuration, and GetRealtimeLogConfig returns it at once",
               "verifiedAt": "2026-12-13"
             },
             {
@@ -419,7 +419,7 @@
         "connection-id"
       ],
       "role": "input",
-      "constraints": "At least 1 entry. An entry may repeat.",
+      "constraints": "At least 1 entry.",
       "requiredBy": [
         {
           "call": "CreateRealtimeLogConfig",
@@ -513,7 +513,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "CreateRealtimeLogConfig accepts all 71 documented fields at once, and the answers list them in CloudFront's order, not the request's",
+                "name": "CreateRealtimeLogConfig accepts all 71 documented fields at once, and every answer, of Create, Get, Update and List, lists them in CloudFront's order, not the request's",
                 "verifiedAt": "2026-12-13"
               },
               {
@@ -525,32 +525,19 @@
           }
         },
         {
-          "behaviour": "The docs say that a record can have up to 40 fields, but a configuration with all 71 fields, or with 500 entries, is accepted and read back.",
+          "behaviour": "The docs say that a log record can have up to 40 fields. The API doesn't enforce that on the configuration: it accepts and reads back a list of all 71 fields, or of 500 entries. The tests don't show what a delivered record holds.",
           "status": "verified",
           "proof": {
+            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/real-time-logs.html",
             "tests": [
               {
                 "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
-                "name": "CreateRealtimeLogConfig accepts all 71 documented fields at once, and the answers list them in CloudFront's order, not the request's",
+                "name": "CreateRealtimeLogConfig accepts all 71 documented fields at once, and every answer, of Create, Get, Update and List, lists them in CloudFront's order, not the request's",
                 "verifiedAt": "2026-12-13"
               },
               {
                 "path": "tests/aws/cloudfront/realtime-log-config/fields.test.ts",
                 "name": "Fields may repeat a field and have more than 40 entries: 500 entries of one field are accepted and returned",
-                "verifiedAt": "2026-12-13"
-              }
-            ],
-            "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/real-time-logs.html"
-          }
-        },
-        {
-          "behaviour": "UpdateRealtimeLogConfig keeps the fields when it sends an empty list.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
-                "name": "UpdateRealtimeLogConfig keeps SamplingRate, Fields and EndPoints when it leaves them out or sends them as empty lists",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -647,21 +634,7 @@
         "UpdateRealtimeLogConfig",
         "ListRealtimeLogConfigs"
       ],
-      "notes": [
-        {
-          "behaviour": "UpdateRealtimeLogConfig keeps the endpoint when it sends an empty list.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/update.test.ts",
-                "name": "UpdateRealtimeLogConfig keeps SamplingRate, Fields and EndPoints when it leaves them out or sends them as empty lists",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ],
+      "notes": [],
       "fields": [
         {
           "name": "StreamType",
@@ -975,21 +948,7 @@
                 "UpdateRealtimeLogConfig",
                 "ListRealtimeLogConfigs"
               ],
-              "notes": [
-                {
-                  "behaviour": "CloudFront doesn't check that the role exists, that it trusts CloudFront, or that it can write to the stream, when the configuration is created or updated.",
-                  "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accept a role and a stream that don't exist, a role with a path, and a stream in another region",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
-                  }
-                }
-              ]
+              "notes": []
             },
             {
               "name": "StreamARN",
@@ -1152,21 +1111,7 @@
                 "UpdateRealtimeLogConfig",
                 "ListRealtimeLogConfigs"
               ],
-              "notes": [
-                {
-                  "behaviour": "CloudFront doesn't check that the stream exists when the configuration is created or updated, and accepts a stream in a region other than us-east-1.",
-                  "status": "verified",
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/realtime-log-config/endpoints.test.ts",
-                        "name": "CreateRealtimeLogConfig and UpdateRealtimeLogConfig accept a role and a stream that don't exist, a role with a path, and a stream in another region",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
-                  }
-                }
-              ]
+              "notes": []
             }
           ]
         }
@@ -1236,35 +1181,18 @@
             "verifiedAt": "2026-12-13"
           }
         ]
-      },
-      "notes": [
-        {
-          "behaviour": "The JS SDK doesn't check the request against the API model. A request without a required member is sent, and CloudFront refuses it with `MalformedXML`.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/required.test.ts",
-                "name": "CreateRealtimeLogConfig without Name, SamplingRate, Fields or EndPoints is sent by the SDK and refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ]
+      }
     },
     {
       "name": "GetRealtimeLogConfig",
       "sends": [
         {
           "path": "Name",
-          "field": "Name",
-          "text": "The configuration's name. The call needs Name or ARN, and when it sends both, they must name the same configuration."
+          "field": "Name"
         },
         {
           "path": "ARN",
-          "field": "ARN",
-          "text": "The configuration's ARN. The call needs Name or ARN, and when it sends both, they must name the same configuration."
+          "field": "ARN"
         }
       ],
       "returns": [
@@ -1332,13 +1260,11 @@
       "sends": [
         {
           "path": "Name",
-          "field": "Name",
-          "text": "The configuration's name. The call needs Name or ARN, and when it sends both, they must name the same configuration."
+          "field": "Name"
         },
         {
           "path": "ARN",
-          "field": "ARN",
-          "text": "The configuration's ARN. The call needs Name or ARN, and when it sends both, they must name the same configuration."
+          "field": "ARN"
         },
         {
           "path": "SamplingRate",
@@ -1420,7 +1346,7 @@
       },
       "notes": [
         {
-          "behaviour": "The API reference says that the call sets every parameter to the request's value, so that a caller must send the whole configuration. CloudFront keeps the values of SamplingRate, Fields and EndPoints that the request leaves out, or sends as empty lists.",
+          "behaviour": "The API reference says that the call sets every parameter to the request's value, so that a caller must send the whole configuration. It keeps the values that the request leaves out (see `onOmittedFields`), and also keeps Fields and EndPoints when the request sends them as empty lists.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1440,13 +1366,11 @@
       "sends": [
         {
           "path": "Name",
-          "field": "Name",
-          "text": "The configuration's name. The call needs Name or ARN, and when it sends both, they must name the same configuration."
+          "field": "Name"
         },
         {
           "path": "ARN",
-          "field": "ARN",
-          "text": "The configuration's ARN. The call needs Name or ARN, and when it sends both, they must name the same configuration."
+          "field": "ARN"
         }
       ],
       "returns": [],
@@ -1561,7 +1485,23 @@
           }
         ]
       },
-      "pageParameter": "Marker"
+      "pageParameter": "Marker",
+      "notes": [
+        {
+          "behaviour": "A Marker that isn't the name of a configuration is refused with `InvalidArgument` and the message `The request contains an invalid real-time log marker.`",
+          "appliesTo": "sends",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/realtime-log-config/list.test.ts",
+                "name": "ListRealtimeLogConfigs with an unknown Marker is refused with InvalidArgument 'The request contains an invalid real-time log marker.'",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "operations": [
@@ -1653,22 +1593,7 @@
           ]
         }
       },
-      "notes": [
-        {
-          "behaviour": "A configuration that a cache behavior of a distribution uses can't be deleted. The distribution must stop using it first.",
-          "status": "verified",
-          "proof": {
-            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/realtime-log-config/in-use.slow.test.ts",
-                "name": "DeleteRealtimeLogConfig of a configuration that a cache behavior uses is refused with RealtimeLogConfigInUse 400, and UpdateRealtimeLogConfig still changes it",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ]
+      "notes": []
     },
     {
       "name": "list",
@@ -1746,7 +1671,7 @@
           },
           {
             "path": "tests/aws/cloudfront/realtime-log-config/identity.test.ts",
-            "name": "GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', and the configuration stays",
+            "name": "GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations, or a Name that no configuration has, are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', UpdateRealtimeLogConfig with 'Invalid parameter received. Name/ARN', and nothing changes",
             "verifiedAt": "2026-12-13"
           },
           {
@@ -1918,7 +1843,22 @@
             "verifiedAt": "2026-12-13"
           }
         ]
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "UpdateRealtimeLogConfig still changes a configuration that a distribution uses.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/realtime-log-config/in-use.slow.test.ts",
+                "name": "DeleteRealtimeLogConfig of a configuration that a cache behavior uses is refused with RealtimeLogConfigInUse 400, and UpdateRealtimeLogConfig still changes it",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "limits": [

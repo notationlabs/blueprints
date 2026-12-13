@@ -27,10 +27,20 @@ const CLOUDFRONT_ORDER = [
   ),
 ];
 
-test("CreateRealtimeLogConfig accepts all 71 documented fields at once, and the answers list them in CloudFront's order, not the request's", async () => {
+test("CreateRealtimeLogConfig accepts all 71 documented fields at once, and every answer, of Create, Get, Update and List, lists them in CloudFront's order, not the request's", async () => {
   expect(CLOUDFRONT_ORDER).toHaveLength(71);
-  const { Name } = (await create({ Fields: [...DOCUMENTED_FIELDS].reverse() }))
-    .RealtimeLogConfig!;
+  const created = await create({ Fields: [...DOCUMENTED_FIELDS].reverse() });
+  expect(created.RealtimeLogConfig!.Fields).toEqual(CLOUDFRONT_ORDER);
+  const { Name } = created.RealtimeLogConfig!;
+  let listed;
+  let Marker: string | undefined;
+  do {
+    const page = (await cloudfront.listRealtimeLogConfigs({ Marker }))
+      .RealtimeLogConfigs!;
+    listed ??= page.Items?.find((item) => item.Name === Name);
+    Marker = page.NextMarker;
+  } while (Marker && !listed);
+  expect(listed!.Fields).toEqual(CLOUDFRONT_ORDER);
   const read = await cloudfront.getRealtimeLogConfig({ Name });
   expect(read.RealtimeLogConfig!.Fields).toEqual(CLOUDFRONT_ORDER);
   const updated = await cloudfront.updateRealtimeLogConfig({

@@ -34,7 +34,7 @@ test("GetRealtimeLogConfig, UpdateRealtimeLogConfig and DeleteRealtimeLogConfig 
   );
 });
 
-test("GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', and the configuration stays", async () => {
+test("GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of different configurations, or a Name that no configuration has, are refused with InvalidArgument 'The parameter Name/ARN must refer to the same realtime log config.', UpdateRealtimeLogConfig with 'Invalid parameter received. Name/ARN', and nothing changes", async () => {
   const a = (await create()).RealtimeLogConfig!;
   const b = (await create()).RealtimeLogConfig!;
   const message =
@@ -61,8 +61,29 @@ test("GetRealtimeLogConfig and DeleteRealtimeLogConfig with a Name and an ARN of
     AwsInvalidInputError,
     invalidArgument(message),
   );
-  await cloudfront.getRealtimeLogConfig({ Name: a.Name });
-  await cloudfront.getRealtimeLogConfig({ Name: b.Name });
+  expectError(
+    await failure(
+      cloudfront.deleteRealtimeLogConfig({ Name: configName(), ARN: a.ARN }),
+    ),
+    AwsInvalidInputError,
+    invalidArgument(message),
+  );
+  // UpdateRealtimeLogConfig answers with its own message.
+  expectError(
+    await failure(
+      cloudfront.updateRealtimeLogConfig({
+        Name: b.Name,
+        ARN: a.ARN,
+        SamplingRate: 9,
+      }),
+    ),
+    AwsInvalidInputError,
+    invalidArgument("Invalid parameter received. Name/ARN"),
+  );
+  const readA = await cloudfront.getRealtimeLogConfig({ Name: a.Name });
+  const readB = await cloudfront.getRealtimeLogConfig({ Name: b.Name });
+  expect(readA.RealtimeLogConfig).toEqual(a);
+  expect(readB.RealtimeLogConfig).toEqual(b);
 });
 
 test("GetRealtimeLogConfig with the ARN of another resource type is refused with InvalidArgument 'The parameter ARN must be a realtime log config ARN.', and one that isn't an ARN with 'ARNs must start with 'arn:''", async () => {
@@ -134,20 +155,6 @@ test("UpdateRealtimeLogConfig with the ARN and another Name is refused with Inva
     AwsNotFoundError,
     { kind: "not found", code: "NoSuchRealtimeLogConfig", status: 404 },
   );
-});
-
-test("ARN stays the same when UpdateRealtimeLogConfig changes SamplingRate, Fields and EndPoints", async () => {
-  const { Name, ARN } = (await create()).RealtimeLogConfig!;
-  const updated = await cloudfront.updateRealtimeLogConfig({
-    Name,
-    SamplingRate: 77,
-    Fields: ["c-ip", "asn"],
-    EndPoints: await endpoint("bp-rlc-other-stream", "bp-rlc-other-role"),
-  });
-  expect(updated.RealtimeLogConfig!.ARN).toBe(ARN);
-  const read = await cloudfront.getRealtimeLogConfig({ ARN });
-  expect(read.RealtimeLogConfig!.ARN).toBe(ARN);
-  expect(read.RealtimeLogConfig!.SamplingRate).toBe(77);
 });
 
 test("CreateRealtimeLogConfig with an existing name, with the same or another configuration, is refused with RealtimeLogConfigAlreadyExists 409, and the configuration is unchanged", async () => {
