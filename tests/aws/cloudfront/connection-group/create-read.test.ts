@@ -84,7 +84,7 @@ test("CreateConnectionGroup with Ipv6Enabled and Enabled false answers them, and
   expect(read.ConnectionGroup!.Enabled).toBe(false);
 });
 
-test("a new connection group's Status changes from InProgress to Deployed, and nothing else of it changes", async () => {
+test("a new connection group reaches Deployed without other changes and returns to InProgress when updated", async () => {
   const created = await group("deploy", { Enabled: false });
   const Identifier = created.ConnectionGroup!.Id;
   const start = Date.now();
@@ -103,4 +103,13 @@ test("a new connection group's Status changes from InProgress to Deployed, and n
     ...withoutMetadata(created),
     ConnectionGroup: { ...created.ConnectionGroup!, Status: "Deployed" },
   });
+  const updated = await retrying(() =>
+    cloudfront.updateConnectionGroup({
+      Id: Identifier,
+      IfMatch: read.ETag,
+      Ipv6Enabled: false,
+    }),
+  );
+  expect(updated.ConnectionGroup!.Ipv6Enabled).toBe(false);
+  expect(updated.ConnectionGroup!.Status).toBe("InProgress");
 });

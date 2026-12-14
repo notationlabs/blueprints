@@ -78,7 +78,7 @@ test("UpdateConnectionGroup with no setting answers the group unchanged with a n
   const { LastModifiedTime, ...rest } = updated.ConnectionGroup!;
   const { LastModifiedTime: _, ...before } = created.ConnectionGroup!;
   expect(rest).toEqual(before);
-  console.log("ETag", created.ETag, "->", updated.ETag);
+  expect(updated.ETag).not.toBe(created.ETag);
 });
 
 test("UpdateConnectionGroup and DeleteConnectionGroup refuse a request without IfMatch with MalformedXML, one with an IfMatch that no version has with InvalidIfMatchVersion, and one with an earlier ETag with PreconditionFailed, and the group is unchanged", async () => {

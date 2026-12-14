@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/connection-group",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "ConnectionGroup",
@@ -74,7 +74,27 @@
           ]
         }
       },
-      "constraints": "`cg_` and 27 letters and digits."
+      "constraints": "`cg_` and 27 letters and digits.",
+      "requiredBy": [
+        {
+          "call": "GetConnectionGroup",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          }
+        },
+        {
+          "call": "UpdateConnectionGroup",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          }
+        },
+        {
+          "call": "DeleteConnectionGroup",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          }
+        }
+      ]
     },
     {
       "name": "Name",
@@ -211,7 +231,15 @@
             }
           ]
         }
-      }
+      },
+      "requiredBy": [
+        {
+          "call": "GetConnectionGroupByRoutingEndpoint",
+          "proof": {
+            "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+          }
+        }
+      ]
     },
     {
       "name": "Ipv6Enabled",
@@ -544,6 +572,14 @@
                   "blueprintId": "aws/cloudfront/distribution",
                   "call": "TagResource"
                 }
+              ],
+              "requiredBy": [
+                {
+                  "call": "CreateConnectionGroup",
+                  "proof": {
+                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+                  }
+                }
               ]
             },
             {
@@ -667,24 +703,14 @@
       ],
       "notes": [
         {
-          "behaviour": "A new group's Status is InProgress, and changes to Deployed without any other change to the group. It took 147 seconds in the test. UpdateConnectionGroup sets it to InProgress again.",
+          "behaviour": "CloudFront deployed a new connection group in 157 seconds. Updating Ipv6Enabled on a deployed group changed its status back to InProgress.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/cloudfront/connection-group/create-read.test.ts",
-                "name": "a new connection group's Status changes from InProgress to Deployed, and nothing else of it changes",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-group/update.test.ts",
-                "name": "UpdateConnectionGroup with only Enabled keeps Ipv6Enabled, with only Ipv6Enabled keeps Enabled, answers the group as GetConnectionGroup then reads it, and keeps Id, Name, Arn, RoutingEndpoint and CreatedTime",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/connection-group/delete.test.ts",
-                "name": "DeleteConnectionGroup refuses an enabled group with ResourceNotDisabled, deletes it once UpdateConnectionGroup disables it, while its Status is still InProgress, and the group is gone from GetConnectionGroup, GetConnectionGroupByRoutingEndpoint and ListConnectionGroups at once",
-                "verifiedAt": "2026-12-13"
+                "name": "a new connection group reaches Deployed without other changes and returns to InProgress when updated",
+                "verifiedAt": "2026-12-14"
               }
             ]
           }
@@ -707,7 +733,7 @@
       ],
       "notes": [
         {
-          "behaviour": "A group that CreateConnectionGroup creates has IsDefault false. CloudFront creates the default group, named `CreatedByCloudFront-{Id}`, for the account's first distribution tenant that names no group.",
+          "behaviour": "CreateConnectionGroup returns IsDefault false. When CreateDistributionTenant omits ConnectionGroupId, CloudFront assigns the default group.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -721,7 +747,15 @@
                 "name": "CreateDistributionTenant with a Name, a domain, the required parameter and a self-hosted managed certificate answers the tenant enabled, InProgress, in the account's default connection group, with its domain inactive and served on any IP, the parameter that it sent and not the optional one, and the ARN of its Id",
                 "verifiedAt": "2026-12-13"
               }
-            ]
+            ],
+            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_ConnectionGroup.html"
+          }
+        },
+        {
+          "behaviour": "CloudFront refuses to disable or delete the default connection group.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/custom-connection-group.html"
           }
         }
       ],
@@ -812,7 +846,7 @@
       ],
       "notes": [
         {
-          "behaviour": "The ETag is a version, not an identifier of the group: each new group gets the same ETag, and each UpdateConnectionGroup gives a new one, even when it sends no setting.",
+          "behaviour": "New groups can have the same ETag. UpdateConnectionGroup changes the ETag even when the request omits every setting.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1687,14 +1721,6 @@
       "code": "EntityNotFound",
       "kind": "not found",
       "status": 404,
-      "calls": [
-        "CreateConnectionGroup",
-        "GetConnectionGroup",
-        "GetConnectionGroupByRoutingEndpoint",
-        "UpdateConnectionGroup",
-        "DeleteConnectionGroup",
-        "ListConnectionGroups"
-      ],
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
         "tests": [
@@ -1714,6 +1740,11 @@
             "verifiedAt": "2026-12-13"
           }
         ]
+      },
+      "everyCall": {
+        "proof": {
+          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        }
       }
     },
     {
