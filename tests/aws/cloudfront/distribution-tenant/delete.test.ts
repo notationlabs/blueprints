@@ -215,12 +215,12 @@ test(
 const denied = new CloudFront({ region: process.env.AWS_REGION });
 
 test(
-  "each call of a user without CloudFront permissions on a tenant that exists is refused with AccessDenied that names the action",
+  "a user without CloudFront permissions gets EntityNotFound for inactive domain lookup and transfer and AccessDenied for the other tenant calls",
   { tags: ["cost"] },
   async () => {
     const created = await tenant("denied", { DistributionId, Enabled: false });
     const { Id, Domains } = created.DistributionTenant!;
-    const Domain = Domains![0].Domain;
+    const Domain = Domains![0].Domain!;
     const IfMatch = created.ETag;
     const calls = {
       CreateDistributionTenant: () =>
@@ -268,14 +268,27 @@ test(
     };
     for (const [action, call] of Object.entries(calls)) {
       const error = await failure(call());
-      expectError(error, AwsPermissionError, {
-        kind: "permission",
-        code: "AccessDenied",
-        status: 403,
-      });
-      expect(error.message, action).toContain(
-        `is not authorized to perform: cloudfront:${action} on resource: `,
-      );
+      if (
+        action === "GetDistributionTenantByDomain" ||
+        action === "UpdateDomainAssociation"
+      ) {
+        expectError(error, AwsNotFoundError, {
+          ...notFound,
+          message:
+            action === "GetDistributionTenantByDomain"
+              ? notFound.message
+              : "The provided Domain Name is not associated with any Resource.",
+        });
+      } else {
+        expectError(error, AwsPermissionError, {
+          kind: "permission",
+          code: "AccessDenied",
+          status: 403,
+        });
+        expect(error.message, action).toContain(
+          `is not authorized to perform: cloudfront:${action} on resource: `,
+        );
+      }
       await sleep(500);
     }
   },

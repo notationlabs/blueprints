@@ -19,9 +19,10 @@ beforeAll(async () => {
   DistributionId = await distribution();
 });
 
-async function listAll(
-  filter: { DistributionId?: string; ConnectionGroupId?: string } = {},
-) {
+async function listAll(filter?: {
+  DistributionId?: string;
+  ConnectionGroupId?: string;
+}) {
   const items = [];
   let Marker: string | undefined;
   do {
@@ -101,7 +102,7 @@ test(
     }
     const { Parameters, ...summary } = sent;
     for (const filter of [
-      {},
+      undefined,
       { DistributionId },
       { ConnectionGroupId: sent.ConnectionGroupId },
     ]) {
@@ -111,7 +112,7 @@ test(
     expectError(
       await failure(
         cloudfront.getDistributionTenantByDomain({
-          Domain: sent.Domains![0].Domain,
+          Domain: sent.Domains![0].Domain!,
         }),
       ),
       AwsNotFoundError,

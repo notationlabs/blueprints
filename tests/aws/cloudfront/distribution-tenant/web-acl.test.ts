@@ -18,21 +18,22 @@ import {
   withoutMetadata,
 } from "./helpers.ts";
 
-// Web ACLs of scope CLOUDFRONT live in us-east-1. Vitest runs afterAll hooks
+// CloudFront uses global web ACLs in us-east-1. Vitest runs afterAll hooks
 // in the reverse order of their registration, so the tenants that use the
 // web ACLs are deleted first.
 const waf = new WAFV2({ region, credentials });
-const acls: { Name: string; Id: string; ARN: string }[] = [];
+type Scope = "CLOUDFRONT" | "REGIONAL";
+const acls: { Name: string; Id: string; Scope: Scope }[] = [];
 afterAll(async () => {
-  for (const { Name, Id } of acls) {
+  for (const { Name, Id, Scope } of acls) {
     for (let attempt = 0; ; attempt++) {
       try {
         const { LockToken } = await waf.getWebACL({
           Name,
           Id,
-          Scope: "CLOUDFRONT",
+          Scope,
         });
-        await waf.deleteWebACL({ Name, Id, Scope: "CLOUDFRONT", LockToken });
+        await waf.deleteWebACL({ Name, Id, Scope, LockToken });
         break;
       } catch (error) {
         const code = (error as { name?: string }).name;
@@ -51,11 +52,11 @@ let DistributionId: string;
 let first: string;
 let second: string;
 
-async function webAcl() {
+async function webAcl(Scope: Scope) {
   const Name = name("acl");
   const { Summary } = await waf.createWebACL({
     Name,
-    Scope: "CLOUDFRONT",
+    Scope,
     DefaultAction: { Allow: {} },
     VisibilityConfig: {
       SampledRequestsEnabled: false,
@@ -63,14 +64,14 @@ async function webAcl() {
       MetricName: Name,
     },
   });
-  acls.push({ Name, Id: Summary!.Id!, ARN: Summary!.ARN! });
+  acls.push({ Name, Id: Summary!.Id!, Scope });
   return Summary!.ARN!;
 }
 
 beforeAll(async () => {
   DistributionId = await distribution();
-  first = await webAcl();
-  second = await webAcl();
+  first = await webAcl("CLOUDFRONT");
+  second = await webAcl("CLOUDFRONT");
 }, 600_000);
 
 const read = async (Identifier: string) =>
@@ -277,7 +278,7 @@ test(
       first.replace(/\/[0-9a-f]{8}-/, "/00000000-"),
       "not-an-arn",
       "",
-      first.replace("/global/", "/regional/"),
+      await webAcl("REGIONAL"),
     ]) {
       expectError(
         await failure(

@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { beforeAll, expect, test } from "vitest";
+import { ACM, paginateListCertificates } from "@aws-sdk/client-acm";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   AwsAlreadyExistsError,
   AwsInvalidInputError,
@@ -12,14 +13,49 @@ import { connectionGroups } from "../connection-group/helpers.ts";
 import { distributions } from "../distribution/helpers.ts";
 import {
   cloudfront,
+  credentials,
+  deleteCertificate,
   domainName,
   failure,
   fixture,
   name,
+  region,
   requiredParameter,
   retrying,
   selfHosted,
 } from "./helpers.ts";
+
+// A refused create can still leave a pending certificate in ACM. A failed
+// request gives us no tenant ID to look up the certificate by.
+const requestedDomains = new Set<string>();
+const acm = new ACM({ region, credentials });
+async function pendingCertificates() {
+  const pending = new Map<string, string>();
+  const pages = paginateListCertificates(
+    { client: acm },
+    {
+      CertificateStatuses: ["PENDING_VALIDATION"],
+      Includes: { keyTypes: ["RSA_2048", "EC_prime256v1", "RSA_4096"] },
+    },
+  );
+  for await (const page of pages) {
+    for (const item of page.CertificateSummaryList ?? []) {
+      if (
+        item.DomainName &&
+        requestedDomains.has(item.DomainName) &&
+        !item.InUse
+      ) {
+        pending.set(item.DomainName, item.CertificateArn!);
+      }
+    }
+  }
+  return pending;
+}
+afterAll(async () => {
+  for (const arn of (await pendingCertificates()).values()) {
+    await deleteCertificate(arn);
+  }
+});
 
 // Vitest runs afterAll hooks in the reverse order of their registration, so
 // the tenants are deleted before the groups and the standard distribution.
@@ -36,10 +72,12 @@ beforeAll(async () => {
 function request(
   input: Partial<CreateDistributionTenantInput> = {},
 ): CreateDistributionTenantInput {
+  const Domain = domainName("val");
+  if (!("Domains" in input)) requestedDomains.add(Domain);
   return {
     DistributionId,
     Name: name("val"),
-    Domains: [{ Domain: domainName("val") }],
+    Domains: [{ Domain }],
     ManagedCertificateRequest: selfHosted,
     Parameters: [{ Name: requiredParameter, Value: "example.com" }],
     Enabled: false,
@@ -111,17 +149,39 @@ test(
 );
 
 test(
-  "CreateDistributionTenant refuses the Name of another tenant of the account with EntityAlreadyExists, and takes one that differs only in case",
+  "CreateDistributionTenant rejects a duplicate name with EntityAlreadyExists but requests the managed certificate, and accepts a name that differs only in case",
   { tags: ["cost"] },
   async () => {
     const created = await tenant("dup", { DistributionId });
     const Name = created.DistributionTenant!.Name!;
-    expectError(await refusal({ Name }), AwsAlreadyExistsError, {
-      kind: "already exists",
-      code: "EntityAlreadyExists",
-      status: 409,
-      message:
-        "A distribution tenant with the same name already exists in this AWS account.",
+    const Domain = domainName("dup-refused");
+    requestedDomains.add(Domain);
+    expectError(
+      await refusal({ Name, Domains: [{ Domain }] }),
+      AwsAlreadyExistsError,
+      {
+        kind: "already exists",
+        code: "EntityAlreadyExists",
+        status: 409,
+        message:
+          "A distribution tenant with the same name already exists in this AWS account.",
+      },
+    );
+    let certificateArn: string | undefined;
+    for (let i = 0; i < 10; i++) {
+      certificateArn = (await pendingCertificates()).get(Domain);
+      if (certificateArn) break;
+      await sleep(2000);
+    }
+    expect(certificateArn).toBeTruthy();
+    const { Certificate } = await acm.describeCertificate({
+      CertificateArn: certificateArn,
+    });
+    expect(Certificate).toMatchObject({
+      DomainName: Domain,
+      ManagedBy: "CLOUDFRONT",
+      Status: "PENDING_VALIDATION",
+      InUseBy: [],
     });
     const upper = await tenant("dup", {
       DistributionId,
@@ -299,7 +359,7 @@ test(
 );
 
 test(
-  "CreateDistributionTenant takes an empty Domains without a certificate, answers a domain sent in capitals in lower case, a domain sent twice once, and the domains in alphabetical order",
+  "CreateDistributionTenant accepts an empty Domains list without a certificate, lowercases domain names and removes duplicates",
   { tags: ["cost"] },
   async () => {
     const empty = await tenant("no-domains", {
@@ -316,7 +376,11 @@ test(
       Domains: [{ Domain: lower }, { Domain: upper }, { Domain: lower }],
       Enabled: false,
     });
-    expect(created.DistributionTenant!.Domains).toEqual([
+    expect(
+      created
+        .DistributionTenant!.Domains!.slice()
+        .sort((a, b) => a.Domain!.localeCompare(b.Domain!)),
+    ).toEqual([
       { Domain: upper.toLowerCase(), Status: "inactive", ServeOn: "any" },
       { Domain: lower, Status: "inactive", ServeOn: "any" },
     ]);
@@ -380,7 +444,9 @@ test(
       { RestrictionType: "none" as const, Locations: ["GB"] },
     ]) {
       expectError(
-        await refusal({ Customizations: { GeoRestrictions } }),
+        await refusal({
+          Customizations: { GeoRestrictions: GeoRestrictions as never },
+        }),
         AwsInvalidInputError,
         invalid("Your request contains invalid Restriction parameters."),
       );

@@ -203,7 +203,9 @@ test(
       });
     }
     expectError(
-      await failure(cloudfront.verifyDnsConfiguration({ Identifier: Id })),
+      await failure(
+        cloudfront.verifyDnsConfiguration({ Identifier: Id } as never),
+      ),
       AwsInvalidInputError,
       invalid("Invalid parameter received."),
     );

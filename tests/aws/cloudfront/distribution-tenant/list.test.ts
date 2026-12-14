@@ -44,23 +44,23 @@ test(
   "ListDistributionTenants refuses an AssociationFilter with both a DistributionId and a ConnectionGroupId with InvalidArgument and a Marker that it didn't give with EntityNotFound, and answers no tenants to a filter of a distribution or a group that doesn't exist or of a value that isn't an ID",
   { tags: ["cost"] },
   async () => {
-    expectError(
-      await failure(
-        cloudfront.listDistributionTenants({
-          AssociationFilter: {
-            DistributionId,
-            ConnectionGroupId: "cg_2wjDZi3hD1ivOXf6rpZJOSNE1AB",
-          },
-        }),
-      ),
-      AwsInvalidInputError,
-      {
-        kind: "invalid input",
-        code: "InvalidArgument",
-        status: 400,
-        message: "Exactly one association filter must be set.",
-      },
-    );
+    for (const AssociationFilter of [
+      {},
+      { DistributionId, ConnectionGroupId: "cg_2wjDZi3hD1ivOXf6rpZJOSNE1AB" },
+    ]) {
+      expectError(
+        await failure(
+          cloudfront.listDistributionTenants({ AssociationFilter }),
+        ),
+        AwsInvalidInputError,
+        {
+          kind: "invalid input",
+          code: "InvalidArgument",
+          status: 400,
+          message: "Exactly one association filter must be set.",
+        },
+      );
+    }
     expectError(
       await failure(cloudfront.listDistributionTenants({ Marker: "garbage" })),
       AwsNotFoundError,

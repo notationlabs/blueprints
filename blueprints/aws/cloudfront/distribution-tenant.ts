@@ -19,6 +19,7 @@ export const values = {
     "disabled",
   ],
   OnDomainTakeover: ["allow", "reject"],
+  Status: ["InProgress", "Deployed"],
 } as const;
 
 /** The values of `Domains[].ServeOn`. */
@@ -48,6 +49,9 @@ export type DistributionTenantManagedCertificateRequestCertificateTransparencyLo
 /** The values of `OnDomainTakeover`. */
 export type DistributionTenantOnDomainTakeover =
   (typeof values.OnDomainTakeover)[number];
+
+/** The values of `Status`. */
+export type DistributionTenantStatus = (typeof values.Status)[number];
 
 /** The CloudFront distribution tenant, with the fields of all of its calls. */
 export type DistributionTenant = {
@@ -81,7 +85,7 @@ export type DistributionTenant = {
   Enabled?: boolean;
   OnDomainTakeover?: DistributionTenantOnDomainTakeover;
   Tags?: { Items?: Array<{ Key?: string; Value?: string }> };
-  Status?: string;
+  Status?: DistributionTenantStatus;
   CreatedTime?: Date;
   LastModifiedTime?: Date;
   ETag?: string;
