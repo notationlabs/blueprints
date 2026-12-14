@@ -23,15 +23,16 @@ test("GetTrustStore, UpdateTrustStore and DeleteTrustStore of a deleted trust st
   await cloudfront.deleteTrustStore({ Id: deleted, IfMatch: created.ETag! });
   for (const Id of [deleted, missingId, "bad id!"]) {
     for (const call of [
-      cloudfront.getTrustStore({ Identifier: Id }),
-      cloudfront.updateTrustStore({
-        Id,
-        IfMatch: created.ETag!,
-        UseClientCertificateOCSPEndpoint: true,
-      }),
-      cloudfront.deleteTrustStore({ Id, IfMatch: created.ETag! }),
+      () => cloudfront.getTrustStore({ Identifier: Id }),
+      () =>
+        cloudfront.updateTrustStore({
+          Id,
+          IfMatch: created.ETag!,
+          UseClientCertificateOCSPEndpoint: true,
+        }),
+      () => cloudfront.deleteTrustStore({ Id, IfMatch: created.ETag! }),
     ]) {
-      expectError(await failure(call), AwsNotFoundError, notFound);
+      expectError(await failure(call()), AwsNotFoundError, notFound);
     }
   }
 });
