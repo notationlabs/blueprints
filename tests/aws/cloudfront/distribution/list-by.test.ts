@@ -1,15 +1,14 @@
-import { setTimeout as sleep } from "node:timers/promises";
-import { afterAll, beforeAll, expect, test } from "vitest";
-import { AwsInvalidInputError } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { expectError } from "../../../helpers.ts";
-import { name, sdk } from "../helpers.ts";
 import {
   cloudfront,
   destroyDistribution,
   failure,
   minimalConfig,
+  retryThrottled,
 } from "./helpers.ts";
-import { unthrottled } from "./throttle.ts";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { AwsInvalidInputError } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { expectError } from "../../../helpers.ts";
+import { name, sdk } from "../helpers.ts";
 
 // The calls ListDistributionsByCachePolicyId, ...ByOriginRequestPolicyId and
 // ...ByResponseHeadersPolicyId refuse a managed policy's ID (see
@@ -26,7 +25,7 @@ let accountId: string;
 
 beforeAll(async () => {
   cachePolicyId = (
-    await unthrottled(() =>
+    await retryThrottled(() =>
       sdk.createCachePolicy({
         CachePolicyConfig: {
           Name: name("lbcp"),
@@ -44,7 +43,7 @@ beforeAll(async () => {
     )
   ).CachePolicy!.Id!;
   originRequestPolicyId = (
-    await unthrottled(() =>
+    await retryThrottled(() =>
       sdk.createOriginRequestPolicy({
         OriginRequestPolicyConfig: {
           Name: name("lborp"),
@@ -56,7 +55,7 @@ beforeAll(async () => {
     )
   ).OriginRequestPolicy!.Id!;
   responseHeadersPolicyId = (
-    await unthrottled(() =>
+    await retryThrottled(() =>
       sdk.createResponseHeadersPolicy({
         ResponseHeadersPolicyConfig: {
           Name: name("lbrhp"),
@@ -80,7 +79,7 @@ beforeAll(async () => {
       },
       ...(connectionMode ? { ConnectionMode: "direct" as const } : {}),
     });
-    const answer = await unthrottled(() =>
+    const answer = await retryThrottled(() =>
       cloudfront.createDistribution({ DistributionConfig: config }),
     );
     created.push(answer.Distribution!.Id);
@@ -93,58 +92,44 @@ beforeAll(async () => {
 
 const created: string[] = [];
 
-// Retries a call of the AWS SDK, whose errors carry the code in `name`, while
-// it answers Throttling.
-async function retried<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      if ((error as Error).name !== "Throttling" || attempt >= 30) throw error;
-      await sleep(2_000 * Math.min(2 ** attempt, 8) + Math.random() * 1000);
-    }
-  }
-}
-
 afterAll(async () => {
-  await Promise.all(
-    created.map((Id) => retried(() => destroyDistribution(Id))),
-  );
-  const tryDelete = async (call: () => Promise<unknown>) => {
-    try {
-      await retried(call);
-    } catch (error) {
-      console.log("cleanup", (error as Error).name, (error as Error).message);
-    }
-  };
+  await Promise.all(created.map((Id) => destroyDistribution(Id)));
+  const removals: Promise<unknown>[] = [];
   if (cachePolicyId) {
-    await tryDelete(async () => {
-      const { ETag } = await sdk.getCachePolicy({ Id: cachePolicyId });
-      await sdk.deleteCachePolicy({ Id: cachePolicyId, IfMatch: ETag });
-    });
+    removals.push(
+      retryThrottled(async () => {
+        const { ETag } = await sdk.getCachePolicy({ Id: cachePolicyId });
+        await sdk.deleteCachePolicy({ Id: cachePolicyId, IfMatch: ETag });
+      }),
+    );
   }
   if (originRequestPolicyId) {
-    await tryDelete(async () => {
-      const { ETag } = await sdk.getOriginRequestPolicy({
-        Id: originRequestPolicyId,
-      });
-      await sdk.deleteOriginRequestPolicy({
-        Id: originRequestPolicyId,
-        IfMatch: ETag,
-      });
-    });
+    removals.push(
+      retryThrottled(async () => {
+        const { ETag } = await sdk.getOriginRequestPolicy({
+          Id: originRequestPolicyId,
+        });
+        await sdk.deleteOriginRequestPolicy({
+          Id: originRequestPolicyId,
+          IfMatch: ETag,
+        });
+      }),
+    );
   }
   if (responseHeadersPolicyId) {
-    await tryDelete(async () => {
-      const { ETag } = await sdk.getResponseHeadersPolicy({
-        Id: responseHeadersPolicyId,
-      });
-      await sdk.deleteResponseHeadersPolicy({
-        Id: responseHeadersPolicyId,
-        IfMatch: ETag,
-      });
-    });
+    removals.push(
+      retryThrottled(async () => {
+        const { ETag } = await sdk.getResponseHeadersPolicy({
+          Id: responseHeadersPolicyId,
+        });
+        await sdk.deleteResponseHeadersPolicy({
+          Id: responseHeadersPolicyId,
+          IfMatch: ETag,
+        });
+      }),
+    );
   }
+  await Promise.all(removals);
 }, 1_800_000);
 
 type IdList = {
@@ -163,9 +148,8 @@ async function pageIds(
     Marker?: string;
   }) => Promise<{ DistributionIdList: IdList }>,
 ) {
-  const first = (await unthrottled(() => list({ MaxItems: 1 })))
+  const first = (await retryThrottled(() => list({ MaxItems: 1 })))
     .DistributionIdList;
-  console.log("first page", JSON.stringify(first));
   expect(first).toEqual({
     Marker: "",
     MaxItems: 1,
@@ -175,9 +159,8 @@ async function pageIds(
     NextMarker: first.Items![0],
   });
   const second = (
-    await unthrottled(() => list({ MaxItems: 1, Marker: first.NextMarker! }))
+    await retryThrottled(() => list({ MaxItems: 1, Marker: first.NextMarker! }))
   ).DistributionIdList;
-  console.log("second page", JSON.stringify(second));
   expect(second).toEqual({
     Marker: first.NextMarker,
     MaxItems: 1,
@@ -185,9 +168,8 @@ async function pageIds(
     Quantity: 1,
     Items: [expect.any(String)],
   });
-  const all = (await unthrottled(() => list({ MaxItems: 100 })))
+  const all = (await retryThrottled(() => list({ MaxItems: 100 })))
     .DistributionIdList;
-  console.log("one page", JSON.stringify(all));
   expect(all).toEqual({
     Marker: "",
     MaxItems: 100,
@@ -255,7 +237,7 @@ async function everySummary(
   const items: Summary[] = [];
   let Marker: string | undefined;
   for (;;) {
-    const page = (await unthrottled(() => list({ MaxItems: 100, Marker })))
+    const page = (await retryThrottled(() => list({ MaxItems: 100, Marker })))
       .DistributionList;
     items.push(...(page.Items ?? []));
     if (!page.IsTruncated) return items;
@@ -270,7 +252,6 @@ test("ListDistributionsByConnectionMode direct answers the summaries of the dist
       ...page,
     }),
   );
-  console.log("direct distributions", items.length);
   for (const mine of [direct, implicit]) {
     const summary = items.find((item) => item.Id === mine.Id);
     expect(summary).toMatchObject({
@@ -285,7 +266,7 @@ test("ListDistributionsByConnectionMode direct answers the summaries of the dist
   // A page of MaxItems 1 ends at its item's ID, which is the next page's
   // Marker.
   const first = (
-    await unthrottled(() =>
+    await retryThrottled(() =>
       cloudfront.listDistributionsByConnectionMode({
         ConnectionMode: "direct",
         MaxItems: 1,
@@ -300,7 +281,7 @@ test("ListDistributionsByConnectionMode direct answers the summaries of the dist
   });
   expect(first.NextMarker).toBe(first.Items![0]!.Id);
   const second = (
-    await unthrottled(() =>
+    await retryThrottled(() =>
       cloudfront.listDistributionsByConnectionMode({
         ConnectionMode: "direct",
         MaxItems: 1,
@@ -317,7 +298,7 @@ test("ListDistributionsByConnectionMode direct answers the summaries of the dist
 });
 
 test("ListDistributionsByConnectionMode with MaxItems 0 answers no items, IsTruncated true and no NextMarker", async () => {
-  const { DistributionList } = await unthrottled(() =>
+  const { DistributionList } = await retryThrottled(() =>
     cloudfront.listDistributionsByConnectionMode({
       ConnectionMode: "direct",
       MaxItems: 0,
@@ -335,7 +316,6 @@ test("ListDistributionsByWebACLId null answers the summaries of the distribution
   const items = await everySummary((page) =>
     cloudfront.listDistributionsByWebACLId({ WebACLId: "null", ...page }),
   );
-  console.log("distributions without a web ACL", items.length);
   for (const mine of [direct, implicit]) {
     expect(items.find((item) => item.Id === mine.Id)).toMatchObject({
       Id: mine.Id,
@@ -358,11 +338,10 @@ test("ListDistributionsByOwnedResource refuses a distribution's ARN and a custom
     `arn:aws:cloudfront::${accountId}:cache-policy/${cachePolicyId}`,
   ]) {
     const error = await failure(
-      unthrottled(() =>
+      retryThrottled(() =>
         cloudfront.listDistributionsByOwnedResource({ ResourceArn }),
       ),
     );
-    console.log(ResourceArn, error.code, error.status, error.message);
     expectError(error, AwsInvalidInputError, refused);
   }
 });

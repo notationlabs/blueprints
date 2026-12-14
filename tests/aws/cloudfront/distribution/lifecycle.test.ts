@@ -36,7 +36,7 @@ test(
       });
       const deployed = await waitDeployed(Id);
       console.log(`Deployed after ${(Date.now() - start) / 1000}s`);
-      await cloudfront.deleteDistribution({ Id, IfMatch: deployed.ETag });
+      await cloudfront.deleteDistribution({ Id, IfMatch: deployed.ETag! });
       const gone = await failure(cloudfront.getDistribution({ Id }));
       expectError(gone, AwsNotFoundError, {
         code: "NoSuchDistribution",

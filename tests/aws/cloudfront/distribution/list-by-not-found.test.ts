@@ -1,14 +1,12 @@
+import { cloudfront, failure, retryThrottled } from "./helpers.ts";
 import { expect, test } from "vitest";
 import {
-  AwsError,
   AwsInvalidInputError,
   AwsNotFoundError,
   AwsPermissionError,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { sdk } from "../helpers.ts";
-import { cloudfront, failure } from "./helpers.ts";
-import { unthrottled } from "./throttle.ts";
 
 // None of these calls needs a resource: each is sent an ID that no resource
 // has, or one in the wrong format.
@@ -17,7 +15,7 @@ const MISSING_UUID = "00000000-0000-4000-8000-000000000000";
 const OTHER_ACCOUNT = "000000000000";
 
 async function accountId() {
-  const { DistributionList } = await unthrottled(() =>
+  const { DistributionList } = await retryThrottled(() =>
     sdk.listDistributions({ MaxItems: 1 }),
   );
   const arn = DistributionList?.Items?.[0]?.ARN;
@@ -28,7 +26,7 @@ async function accountId() {
     .Account!;
 }
 
-const refuse = <T>(call: () => Promise<T>) => failure(unthrottled(call));
+const refuse = <T>(call: () => Promise<T>) => failure(retryThrottled(call));
 
 test("ListDistributionsByCachePolicyId of a missing or malformed ID is NoSuchCachePolicy 404, and of a managed policy's ID is InvalidArgument 400", async () => {
   const notFound = {
@@ -307,7 +305,7 @@ test("ListDistributionsByWebACLId of a missing WAFv2 ARN, a missing WAF Classic 
     MISSING_UUID,
     "nope",
   ]) {
-    const { DistributionList } = await unthrottled(() =>
+    const { DistributionList } = await retryThrottled(() =>
       cloudfront.listDistributionsByWebACLId({ WebACLId }),
     );
     expect(DistributionList).toEqual({
@@ -319,29 +317,27 @@ test("ListDistributionsByWebACLId of a missing WAFv2 ARN, a missing WAF Classic 
   }
 });
 
-test("ListDistributionsByWebACLId of an empty ID is InvalidAction 404 'UnknownError', which no entry describes", async () => {
+test("ListDistributionsByWebACLId of an empty ID is InvalidAction 404 'UnknownError'", async () => {
   const error = await refuse(() =>
     cloudfront.listDistributionsByWebACLId({ WebACLId: "" }),
   );
-  console.log(
-    "empty web ACL",
-    error.constructor.name,
-    error.code,
-    error.status,
-    error.message,
-  );
-  expect(error.constructor).toBe(AwsError);
-  expect(error).toMatchObject({ code: "InvalidAction", status: 404 });
+  expectError(error, AwsInvalidInputError, {
+    code: "InvalidAction",
+    message: "UnknownError",
+    status: 404,
+  });
 });
 
-test("ListDistributionsByConnectionMode of a value outside the enum is MalformedXML 400, which no entry describes", async () => {
+test("ListDistributionsByConnectionMode of a value outside the enum is MalformedXML 400", async () => {
   const error = await refuse(() =>
     cloudfront.listDistributionsByConnectionMode({
       ConnectionMode: "bogus" as never,
     }),
   );
-  expect(error.constructor).toBe(AwsError);
-  expect(error).toMatchObject({ code: "MalformedXML", status: 400 });
+  expectError(error, AwsInvalidInputError, {
+    code: "MalformedXML",
+    status: 400,
+  });
   expect(error.message).toBe(
     "1 validation error detected: Value 'bogus' at 'connectionMode' failed to satisfy constraint: Member must satisfy enum value set: [direct, tenant-only]",
   );

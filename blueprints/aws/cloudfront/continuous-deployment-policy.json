@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/continuous-deployment-policy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "ContinuousDeploymentPolicy",
@@ -11,7 +11,12 @@
     "fields": ["Id"],
     "notes": []
   },
-  "referencedResources": [],
+  "referencedResources": [
+    {
+      "id": "aws/cloudfront/distribution",
+      "name": "Staging distribution"
+    }
+  ],
   "fields": [
     {
       "name": "Id",
@@ -50,7 +55,18 @@
         "UpdateContinuousDeploymentPolicy",
         "ListContinuousDeploymentPolicies"
       ],
-      "notes": []
+      "notes": [],
+      "immutable": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+              "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "LastModifiedTime",
@@ -63,7 +79,8 @@
         "UpdateContinuousDeploymentPolicy",
         "ListContinuousDeploymentPolicies"
       ],
-      "notes": []
+      "notes": [],
+      "changedBy": ["UpdateContinuousDeploymentPolicy"]
     },
     {
       "name": "StagingDistributionDnsNames",
@@ -72,7 +89,7 @@
       "fields": [
         {
           "name": "Quantity",
-          "description": "The number of CloudFront domain names in your staging distribution.",
+          "description": "The number of entries in Items.",
           "type": "integer",
           "role": "input",
           "requiredBy": [
@@ -98,7 +115,28 @@
             "UpdateContinuousDeploymentPolicy",
             "ListContinuousDeploymentPolicies"
           ],
-          "notes": []
+          "notes": [],
+          "constraints": "Must match the number of entries in Items.",
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a number different from the number of entries in Items",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "error": {
+                "code": "InconsistentQuantities",
+                "kind": "invalid input",
+                "message": "The specified quantity of StagingDistributionDnsNames ({quantity}) does not match the actual quantity supplied ({actual})."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "StagingDistributionDnsNames must name exactly one enabled staging distribution by its CloudFront domain name",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Items",
@@ -114,7 +152,122 @@
             "UpdateContinuousDeploymentPolicy",
             "ListContinuousDeploymentPolicies"
           ],
-          "notes": []
+          "notes": [],
+          "references": {
+            "resource": "aws/cloudfront/distribution",
+            "field": "DomainName",
+            "whenMissing": {
+              "result": "refused",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "StagingDistributionDnsNames must name exactly one enabled staging distribution by its CloudFront domain name",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              },
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The parameter StagingDistributionDnsNames is not a default CloudFront domain name."
+              }
+            }
+          },
+          "constraints": "Exactly one default CloudFront domain name for an enabled staging distribution.",
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "an empty list",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The parameter StagingDistributionDnsNames is null or empty."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "StagingDistributionDnsNames must name exactly one enabled staging distribution by its CloudFront domain name",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              }
+            },
+            {
+              "valueOrPattern": "more than one domain name, including duplicate entries",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The parameter StagingDistributionDnsNames contains more than one staging distribution."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "StagingDistributionDnsNames must name exactly one enabled staging distribution by its CloudFront domain name",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              }
+            },
+            {
+              "valueOrPattern": "the domain name of a primary distribution",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The parameter Staging distributions contains invalid staging distributions."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "StagingDistributionDnsNames must name exactly one enabled staging distribution by its CloudFront domain name",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              }
+            },
+            {
+              "valueOrPattern": "the domain name of a disabled staging distribution",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The parameter Staging distributions contains disabled distributions."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "a policy can't name a staging distribution that is disabled: InvalidArgument 'Staging distributions contains disabled distributions'",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              }
+            },
+            {
+              "valueOrPattern": "the domain name of a staging distribution already used by another policy",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "error": {
+                "code": "StagingDistributionInUse",
+                "kind": "refused",
+                "message": "One or more staging distributions are associated with another continuous deployment policy in your account."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "a second policy can't name a staging distribution that a policy names: StagingDistributionInUse 409",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "role": "input",
@@ -145,7 +298,7 @@
     },
     {
       "name": "Enabled",
-      "description": "A Boolean that indicates whether this continuous deployment policy is enabled (in effect).",
+      "description": "Whether the policy is enabled.",
       "type": "boolean",
       "role": "input",
       "requiredBy": [
@@ -171,7 +324,22 @@
         "UpdateContinuousDeploymentPolicy",
         "ListContinuousDeploymentPolicies"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateDistributionWithStagingConfig disables the policy when it promotes the staging distribution's configuration.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/staging-deployment.test.ts",
+                "name": "UpdateDistributionWithStagingConfig takes the primary's and the staging distribution's ETags, in that order, once both are deployed; it copies the staging config to the primary but keeps the primary's CallerReference, Comment, Enabled, Staging and ContinuousDeploymentPolicyId, leaves the staging distribution as it was and disables the policy",
+                "verifiedAt": "2026-12-14"
+              }
+            ],
+            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateDistributionWithStagingConfig.html"
+          }
+        }
+      ]
     },
     {
       "name": "TrafficConfig",
@@ -211,7 +379,64 @@
                 "UpdateContinuousDeploymentPolicy",
                 "ListContinuousDeploymentPolicies"
               ],
-              "notes": []
+              "notes": [],
+              "constraints": "0 to 0.15 inclusive, with at most two decimal places.",
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "greater than 0.15 with at most two decimal places",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Weight is higher than the maximum allowed value."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Weight takes 0 to 0.15 with at most 2 decimal places",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "less than 0 with at most two decimal places",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Weight is lower than the minimum allowed value."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Weight takes 0 to 0.15 with at most 2 decimal places",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "more than two decimal places",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Weight must have less or equal to 2 decimal places."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Weight takes 0 to 0.15 with at most 2 decimal places",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "SessionStickinessConfig",
@@ -246,7 +471,46 @@
                     "UpdateContinuousDeploymentPolicy",
                     "ListContinuousDeploymentPolicies"
                   ],
-                  "notes": []
+                  "notes": [],
+                  "constraints": "300 to 3600 seconds inclusive. IdleTTL must be at most MaximumTTL.",
+                  "rejectedInputs": [
+                    {
+                      "valueOrPattern": "less than 300",
+                      "calls": ["CreateContinuousDeploymentPolicy"],
+                      "error": {
+                        "code": "InvalidArgument",
+                        "kind": "invalid input",
+                        "message": "The parameter Idle TTL is lower than the minimum allowed value."
+                      },
+                      "proof": {
+                        "tests": [
+                          {
+                            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                            "name": "IdleTTL and MaximumTTL take 300 to 3600, and MaximumTTL can't be lower than IdleTTL",
+                            "verifiedAt": "2026-12-14"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "valueOrPattern": "greater than 3600",
+                      "calls": ["CreateContinuousDeploymentPolicy"],
+                      "error": {
+                        "code": "InvalidArgument",
+                        "kind": "invalid input",
+                        "message": "The parameter Idle TTL is higher than the maximum allowed value."
+                      },
+                      "proof": {
+                        "tests": [
+                          {
+                            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                            "name": "IdleTTL and MaximumTTL take 300 to 3600, and MaximumTTL can't be lower than IdleTTL",
+                            "verifiedAt": "2026-12-14"
+                          }
+                        ]
+                      }
+                    }
+                  ]
                 },
                 {
                   "name": "MaximumTTL",
@@ -276,7 +540,64 @@
                     "UpdateContinuousDeploymentPolicy",
                     "ListContinuousDeploymentPolicies"
                   ],
-                  "notes": []
+                  "notes": [],
+                  "constraints": "300 to 3600 seconds inclusive. IdleTTL must be at most MaximumTTL.",
+                  "rejectedInputs": [
+                    {
+                      "valueOrPattern": "less than 300",
+                      "calls": ["CreateContinuousDeploymentPolicy"],
+                      "error": {
+                        "code": "InvalidArgument",
+                        "kind": "invalid input",
+                        "message": "The parameter Maximum TTL is lower than the minimum allowed value."
+                      },
+                      "proof": {
+                        "tests": [
+                          {
+                            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                            "name": "IdleTTL and MaximumTTL take 300 to 3600, and MaximumTTL can't be lower than IdleTTL",
+                            "verifiedAt": "2026-12-14"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "valueOrPattern": "greater than 3600",
+                      "calls": ["CreateContinuousDeploymentPolicy"],
+                      "error": {
+                        "code": "InvalidArgument",
+                        "kind": "invalid input",
+                        "message": "The parameter Maximum TTL is higher than the maximum allowed value."
+                      },
+                      "proof": {
+                        "tests": [
+                          {
+                            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                            "name": "IdleTTL and MaximumTTL take 300 to 3600, and MaximumTTL can't be lower than IdleTTL",
+                            "verifiedAt": "2026-12-14"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "valueOrPattern": "less than IdleTTL when both are otherwise in range",
+                      "calls": ["CreateContinuousDeploymentPolicy"],
+                      "error": {
+                        "code": "InvalidArgument",
+                        "kind": "invalid input",
+                        "message": "The parameter Maximum TTL must be larger than Inactive Session TTL."
+                      },
+                      "proof": {
+                        "tests": [
+                          {
+                            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                            "name": "IdleTTL and MaximumTTL take 300 to 3600, and MaximumTTL can't be lower than IdleTTL",
+                            "verifiedAt": "2026-12-14"
+                          }
+                        ]
+                      }
+                    }
+                  ]
                 }
               ],
               "role": "input",
@@ -289,7 +610,32 @@
                 "UpdateContinuousDeploymentPolicy",
                 "ListContinuousDeploymentPolicies"
               ],
-              "notes": []
+              "notes": [],
+              "clearedBy": ["UpdateContinuousDeploymentPolicy"],
+              "clearRequest": {
+                "omit": true,
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                      "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+                      "verifiedAt": "2026-12-14"
+                    }
+                  ]
+                }
+              },
+              "readWhenNeverSet": {
+                "omitted": true,
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                      "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+                      "verifiedAt": "2026-12-14"
+                    }
+                  ]
+                }
+              }
             }
           ],
           "role": "input",
@@ -302,7 +648,38 @@
             "UpdateContinuousDeploymentPolicy",
             "ListContinuousDeploymentPolicies"
           ],
-          "notes": []
+          "notes": [],
+          "requiredWhen": {
+            "field": "TrafficConfig.Type",
+            "is": ["SingleWeight"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                  "name": "TrafficConfig's Type must have its config, and only that config",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            },
+            "error": {
+              "code": "InvalidArgument",
+              "kind": "invalid input",
+              "message": "The parameter Weight is null or empty."
+            }
+          },
+          "acceptedWhen": {
+            "field": "TrafficConfig.Type",
+            "is": ["SingleWeight"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                  "name": "TrafficConfig's Type must have its config, and only that config",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "SingleHeaderConfig",
@@ -311,7 +688,7 @@
           "fields": [
             {
               "name": "Header",
-              "description": "The request header name that you want CloudFront to send to your staging distribution.",
+              "description": "The header name CloudFront matches to route requests to the staging distribution.",
               "type": "string",
               "role": "input",
               "requiredBy": [
@@ -337,11 +714,86 @@
                 "UpdateContinuousDeploymentPolicy",
                 "ListContinuousDeploymentPolicies"
               ],
-              "notes": []
+              "notes": [],
+              "constraints": "Starts with aws-cf-cd- and has at least one more character. Lowercase, without spaces.",
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "does not start with aws-cf-cd- or has no suffix",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Header contains {header} that is not allowed."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Header must start with aws-cf-cd- and have more after it, in lowercase, without spaces",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "uppercase letters",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Header contains {header} that contains uppercase characters."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Header must start with aws-cf-cd- and have more after it, in lowercase, without spaces",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "a space",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Header contains {header} that has illegal characters."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Header must start with aws-cf-cd- and have more after it, in lowercase, without spaces",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "300 characters after the prefix",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Header contains {header} that is too big."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Header must start with aws-cf-cd- and have more after it, in lowercase, without spaces",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Value",
-              "description": "The request header value.",
+              "description": "The header value CloudFront matches to route requests to the staging distribution.",
               "type": "string",
               "role": "input",
               "requiredBy": [
@@ -367,7 +819,46 @@
                 "UpdateContinuousDeploymentPolicy",
                 "ListContinuousDeploymentPolicies"
               ],
-              "notes": []
+              "notes": [],
+              "constraints": "Nonempty ASCII. Spaces are accepted.",
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "empty string",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Value is null or empty."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Value can't be empty or have non-ASCII characters, and takes spaces and 300 characters",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "non-ASCII characters",
+                  "calls": ["CreateContinuousDeploymentPolicy"],
+                  "error": {
+                    "code": "InvalidArgument",
+                    "kind": "invalid input",
+                    "message": "The parameter Value contains {value} that has illegal characters."
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                        "name": "Value can't be empty or have non-ASCII characters, and takes spaces and 300 characters",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ],
           "role": "input",
@@ -380,7 +871,38 @@
             "UpdateContinuousDeploymentPolicy",
             "ListContinuousDeploymentPolicies"
           ],
-          "notes": []
+          "notes": [],
+          "requiredWhen": {
+            "field": "TrafficConfig.Type",
+            "is": ["SingleHeader"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                  "name": "TrafficConfig's Type must have its config, and only that config",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            },
+            "error": {
+              "code": "InvalidArgument",
+              "kind": "invalid input",
+              "message": "The parameter Header is null or empty."
+            }
+          },
+          "acceptedWhen": {
+            "field": "TrafficConfig.Type",
+            "is": ["SingleHeader"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                  "name": "TrafficConfig's Type must have its config, and only that config",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "Type",
@@ -411,7 +933,43 @@
             "UpdateContinuousDeploymentPolicy",
             "ListContinuousDeploymentPolicies"
           ],
-          "notes": []
+          "notes": [],
+          "preservesVariantsOnRead": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                  "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+                  "verifiedAt": "2026-12-14"
+                },
+                {
+                  "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                  "name": "CreateContinuousDeploymentPolicy keeps a SessionStickinessConfig and a SingleHeader config as sent",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "a value other than SingleWeight or SingleHeader",
+              "calls": ["CreateContinuousDeploymentPolicy"],
+              "error": {
+                "code": "MalformedXML",
+                "kind": "invalid input",
+                "message": "1 validation error detected: Value '{value}' at 'continuousDeploymentPolicyConfig.trafficConfig.type' failed to satisfy constraint: Member must satisfy enum value set: [SingleWeight, SingleHeader]"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+                    "name": "TrafficConfig's Type must have its config, and only that config",
+                    "verifiedAt": "2026-12-14"
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "role": "input",
@@ -437,7 +995,91 @@
         "GetContinuousDeploymentPolicyConfig",
         "UpdateContinuousDeploymentPolicy"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "UpdateContinuousDeploymentPolicy answers InvalidIfMatchVersion for an If-Match such as EXXXXXXXXXXXX.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "UpdateDistributionWithStagingConfig also changes the policy ETag when it disables the policy.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/staging-deployment.test.ts",
+                "name": "UpdateDistributionWithStagingConfig takes the primary's and the staging distribution's ETags, in that order, once both are deployed; it copies the staging config to the primary but keeps the primary's CallerReference, Comment, Enabled, Staging and ContinuousDeploymentPolicyId, leaves the staging distribution as it was and disables the policy",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ],
+      "changedBy": ["UpdateContinuousDeploymentPolicy"],
+      "requiredBy": [
+        {
+          "call": "UpdateContinuousDeploymentPolicy",
+          "error": {
+            "code": "InvalidIfMatchVersion",
+            "kind": "invalid input",
+            "message": "The If-Match version is missing or not valid for the resource."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        },
+        {
+          "call": "DeleteContinuousDeploymentPolicy",
+          "error": {
+            "code": "InvalidIfMatchVersion",
+            "kind": "invalid input",
+            "message": "The If-Match version is missing or not valid for the resource."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ],
+      "precondition": {
+        "calls": [
+          "UpdateContinuousDeploymentPolicy",
+          "DeleteContinuousDeploymentPolicy"
+        ],
+        "error": {
+          "code": "PreconditionFailed",
+          "kind": "refused",
+          "message": "The request failed because it didn't meet the preconditions for this operation."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+              "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      }
     }
   ],
   "calls": [
@@ -490,8 +1132,30 @@
       ],
       "permission": "cloudfront:CreateContinuousDeploymentPolicy",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "CreateContinuousDeploymentPolicy sets ContinuousDeploymentPolicyId on the staging distribution before the policy is attached to a primary distribution.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/staging-deployment.test.ts",
+                "name": "CreateContinuousDeploymentPolicy associates the staging distribution, and UpdateDistribution refuses a different policy ID on staging or a missing policy ID on the primary",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "GetContinuousDeploymentPolicy",
@@ -529,7 +1193,14 @@
       ],
       "permission": "cloudfront:GetContinuousDeploymentPolicy",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -560,7 +1231,14 @@
       ],
       "permission": "cloudfront:GetContinuousDeploymentPolicy",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -615,8 +1293,16 @@
       ],
       "permission": "cloudfront:UpdateContinuousDeploymentPolicy",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
+      },
+      "onOmittedFields": "removed"
     },
     {
       "name": "DeleteContinuousDeploymentPolicy",
@@ -634,7 +1320,22 @@
       "permission": "cloudfront:DeleteContinuousDeploymentPolicy",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "After UpdateDistribution detaches the policy from the primary, DeleteContinuousDeploymentPolicy can succeed while the detach is still deploying. The staging distribution can then be disabled.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/staging-deployment.test.ts",
+                "name": "teardown: after the primary lets go of the policy, the staging distribution still can't be disabled until the policy is deleted, and the policy can be deleted while the primary is InProgress",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "ListContinuousDeploymentPolicies",
@@ -691,7 +1392,14 @@
       "pageParameter": "Marker",
       "permission": "cloudfront:ListContinuousDeploymentPolicies",
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     }
   ],
@@ -703,7 +1411,19 @@
           "oneOfCalls": ["CreateContinuousDeploymentPolicy"]
         }
       ],
-      "notes": []
+      "notes": [],
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+              "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "read",
@@ -750,16 +1470,10 @@
       "kind": "permission",
       "code": "AccessDenied",
       "status": 403,
-      "calls": [
-        "CreateContinuousDeploymentPolicy",
-        "GetContinuousDeploymentPolicy",
-        "GetContinuousDeploymentPolicyConfig",
-        "UpdateContinuousDeploymentPolicy",
-        "DeleteContinuousDeploymentPolicy",
-        "ListContinuousDeploymentPolicies"
-      ],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      "everyCall": {
+        "proof": {
+          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        }
       }
     },
     {
@@ -778,8 +1492,16 @@
       "reason": "You cannot delete a continuous deployment policy that is associated with a primary distribution.",
       "calls": ["DeleteContinuousDeploymentPolicy"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution/staging-deployment.test.ts",
+            "name": "UpdateDistribution attaches a policy to a disabled primary; while it is attached, the policy can't be deleted, its staging distribution can't be disabled or deleted, and PriceClass can't change on either distribution",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
+      },
+      "message": "The specified continuous deployment policy is currently associated with a distribution."
     },
     {
       "kind": "invalid input",
@@ -790,7 +1512,14 @@
         "UpdateContinuousDeploymentPolicy"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "StagingDistributionDnsNames must name exactly one enabled staging distribution by its CloudFront domain name",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -804,7 +1533,44 @@
         "ListContinuousDeploymentPolicies"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "Weight takes 0 to 0.15 with at most 2 decimal places",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "IdleTTL and MaximumTTL take 300 to 3600, and MaximumTTL can't be lower than IdleTTL",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "Header must start with aws-cf-cd- and have more after it, in lowercase, without spaces",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "Value can't be empty or have non-ASCII characters, and takes spaces and 300 characters",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "TrafficConfig's Type must have its config, and only that config",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "StagingDistributionDnsNames must name exactly one enabled staging distribution by its CloudFront domain name",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "a policy can't name a staging distribution that is disabled: InvalidArgument 'Staging distributions contains disabled distributions'",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -816,8 +1582,16 @@
         "DeleteContinuousDeploymentPolicy"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
+      },
+      "message": "The If-Match version is missing or not valid for the resource."
     },
     {
       "kind": "not found",
@@ -831,21 +1605,74 @@
         "ListContinuousDeploymentPolicies"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "every call on a policy ID that doesn't exist answers NoSuchContinuousDeploymentPolicy 404",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
+      },
+      "message": "The specified continuous deployment policy does not exist."
     },
     {
       "kind": "refused",
       "code": "PreconditionFailed",
       "status": 412,
-      "reason": "The precondition in one or more of the request fields evaluated to `false`.",
+      "reason": "The policy ETag is stale, or the staging distribution or an attached primary distribution still has changes deploying when the policy is deleted.",
       "calls": [
         "UpdateContinuousDeploymentPolicy",
         "DeleteContinuousDeploymentPolicy"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      }
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "UpdateContinuousDeploymentPolicy needs the current ETag, replaces the whole config, and gives a new ETag and LastModifiedTime; DeleteContinuousDeploymentPolicy needs the current ETag",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+            "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+            "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution/staging-deployment.test.ts",
+            "name": "UpdateDistribution attaches a policy to a disabled primary; while it is attached, the policy can't be deleted, its staging distribution can't be disabled or deleted, and PriceClass can't change on either distribution",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "DeleteContinuousDeploymentPolicy refuses a policy whose staging distribution is InProgress, even with the current policy ETag.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/continuous-deployment-policy/crud.test.ts",
+                "name": "CreateContinuousDeploymentPolicy with SingleWeight answers the config as sent with a UUID Id, an ETag, a LastModifiedTime and a Location, and Get, GetConfig and List answer the same; Delete fails with PreconditionFailed while the staging distribution is InProgress",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "DeleteContinuousDeploymentPolicy refuses a policy attached to a primary distribution whose changes are still deploying. In the test, the distributions reached Deployed about 170 seconds after attachment.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution/staging-deployment.test.ts",
+                "name": "UpdateDistribution attaches a policy to a disabled primary; while it is attached, the policy can't be deleted, its staging distribution can't be disabled or deleted, and PriceClass can't change on either distribution",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "kind": "refused",
@@ -857,7 +1684,14 @@
         "UpdateContinuousDeploymentPolicy"
       ],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "a second policy can't name a staging distribution that a policy names: StagingDistributionInUse 409",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -868,7 +1702,51 @@
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
       }
+    },
+    {
+      "code": "MalformedXML",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["CreateContinuousDeploymentPolicy"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/continuous-deployment-policy/validation.test.ts",
+            "name": "TrafficConfig's Type must have its config, and only that config",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
+      }
+    },
+    {
+      "code": "Throttling",
+      "kind": "retry",
+      "status": 400,
+      "message": "Rate exceeded",
+      "missingFromApiModel": true,
+      "notes": [
+        {
+          "behaviour": "CloudFront can return Throttling after the SDK retries a request that exceeded the account's shared CloudFront rate limit.",
+          "status": "unverified",
+          "testBlockedBy": "would-exhaust-shared-rate-limit",
+          "testBlockReason": "Driving requests over the limit on purpose would slow other CloudFront tests in the account."
+        }
+      ]
     }
   ],
-  "limits": []
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Continuous deployment policies per AWS account",
+      "max": "20",
+      "error": {
+        "code": "TooManyContinuousDeploymentPolicies",
+        "kind": "quota"
+      },
+      "proof": {
+        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/continuous-deployment-quotas-considerations.html"
+      }
+    }
+  ]
 }
