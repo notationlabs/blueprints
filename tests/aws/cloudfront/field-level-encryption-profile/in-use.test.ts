@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { AwsPreconditionError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { name, sdk } from "../helpers.ts";
+import { name } from "../helpers.ts";
 import {
   cloudfront,
   failure,
@@ -18,24 +18,25 @@ test("DeleteFieldLevelEncryptionProfile of a profile that a field-level encrypti
   const created = await profile();
   const { Id, FieldLevelEncryptionProfileConfig } =
     created.FieldLevelEncryptionProfile;
-  const { FieldLevelEncryption } = await sdk.createFieldLevelEncryptionConfig({
-    FieldLevelEncryptionConfig: {
-      CallerReference: name("ref"),
-      ContentTypeProfileConfig: {
-        ForwardWhenContentTypeIsUnknown: false,
-        ContentTypeProfiles: {
-          Quantity: 1,
-          Items: [
-            {
-              Format: "URLEncoded",
-              ContentType: "application/x-www-form-urlencoded",
-              ProfileId: Id,
-            },
-          ],
+  const { FieldLevelEncryption } =
+    await cloudfront.createFieldLevelEncryptionConfig({
+      FieldLevelEncryptionConfig: {
+        CallerReference: name("ref"),
+        ContentTypeProfileConfig: {
+          ForwardWhenContentTypeIsUnknown: false,
+          ContentTypeProfiles: {
+            Quantity: 1,
+            Items: [
+              {
+                Format: "URLEncoded",
+                ContentType: "application/x-www-form-urlencoded",
+                ProfileId: Id,
+              },
+            ],
+          },
         },
       },
-    },
-  });
+    });
   const configId = FieldLevelEncryption!.Id!;
   try {
     const error = await failure(
@@ -66,8 +67,10 @@ test("DeleteFieldLevelEncryptionProfile of a profile that a field-level encrypti
     ).toBe("in use");
   } finally {
     await retrying(async () => {
-      const { ETag } = await sdk.getFieldLevelEncryption({ Id: configId });
-      await sdk.deleteFieldLevelEncryptionConfig({
+      const { ETag } = await cloudfront.getFieldLevelEncryption({
+        Id: configId,
+      });
+      await cloudfront.deleteFieldLevelEncryptionConfig({
         Id: configId,
         IfMatch: ETag,
       });
@@ -77,19 +80,17 @@ test("DeleteFieldLevelEncryptionProfile of a profile that a field-level encrypti
 
 test("DeletePublicKey of a public key that a profile names is refused with PublicKeyInUse, and the key stays", async () => {
   await profile();
-  const { ETag } = await sdk.getPublicKey({ Id: key() });
-  const error = await sdk.deletePublicKey({ Id: key(), IfMatch: ETag }).then(
-    () => undefined,
-    (e: {
-      name: string;
-      message: string;
-      $metadata: { httpStatusCode: number };
-    }) => e,
+  const { ETag } = await cloudfront.getPublicKey({ Id: key() });
+  expectError(
+    await failure(cloudfront.deletePublicKey({ Id: key(), IfMatch: ETag })),
+    AwsPreconditionError,
+    {
+      kind: "refused",
+      code: "PublicKeyInUse",
+      status: 409,
+      message:
+        "The Cloudfront public key is currently associated with either Key Group or a field level encryption profile. Please disassociate the key before deleting.",
+    },
   );
-  expect(error?.name).toBe("PublicKeyInUse");
-  expect(error?.$metadata.httpStatusCode).toBe(409);
-  expect(error?.message).toBe(
-    "The Cloudfront public key is currently associated with either Key Group or a field level encryption profile. Please disassociate the key before deleting.",
-  );
-  expect((await sdk.getPublicKey({ Id: key() })).ETag).toBe(ETag);
+  expect((await cloudfront.getPublicKey({ Id: key() })).ETag).toBe(ETag);
 });

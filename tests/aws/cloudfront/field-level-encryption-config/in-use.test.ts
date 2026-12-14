@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { AwsPreconditionError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { sdk } from "../helpers.ts";
 import {
   cloudfront,
   configs,
@@ -21,7 +20,7 @@ test("DeleteFieldLevelEncryptionProfile of a profile that only a query arg profi
     QueryArgProfileConfig: queryArgs([{ QueryArg: "a", ProfileId: P2 }]),
     ContentTypeProfileConfig: contentTypes([contentType(P1)]),
   });
-  const { ETag } = await sdk.getFieldLevelEncryptionProfile({ Id: P2 });
+  const { ETag } = await cloudfront.getFieldLevelEncryptionProfile({ Id: P2 });
   const error = await failure(
     cloudfront.deleteFieldLevelEncryptionProfile({ Id: P2, IfMatch: ETag! }),
   );
@@ -32,7 +31,7 @@ test("DeleteFieldLevelEncryptionProfile of a profile that only a query arg profi
     message:
       "The field level encryption profile is currently associated with a field level encryption config. Please disassociate the profile before deleting.",
   });
-  expect((await sdk.getFieldLevelEncryptionProfile({ Id: P2 })).ETag).toBe(
-    ETag,
-  );
+  expect(
+    (await cloudfront.getFieldLevelEncryptionProfile({ Id: P2 })).ETag,
+  ).toBe(ETag);
 });

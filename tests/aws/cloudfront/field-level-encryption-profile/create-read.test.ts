@@ -85,8 +85,7 @@ test("a profile created without Comment is read with Comment ''", async () => {
   expect(config.FieldLevelEncryptionProfileConfig.Comment).toBe("");
 });
 
-test("reads return the field patterns in no fixed order, a pattern sent twice once, and patterns that differ only in case as two", async () => {
-  // The patterns in an order that the reads don't keep.
+test("a read can reorder field patterns, a pattern sent twice once, and patterns that differ only in case as two", async () => {
   const patterns = ["a", "b*", "f7", "f6", "f5", "f4", "f3", "f2"];
   const created = await profile(withPatterns(key(), patterns));
   const { Id } = created.FieldLevelEncryptionProfile;

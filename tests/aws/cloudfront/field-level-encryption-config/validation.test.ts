@@ -183,22 +183,17 @@ test("a CallerReference of 128 characters is accepted, and 129 characters or an 
     ["", "The parameter CallerReference is too small or empty."],
     [`${CallerReference}r`, "The parameter CallerReference is too big."],
   ] as const) {
-    const answer = await cloudfront
-      .createFieldLevelEncryptionConfig({
+    const answer = await settle(
+      cloudfront.createFieldLevelEncryptionConfig({
         FieldLevelEncryptionConfig: {
           ...created.FieldLevelEncryption.FieldLevelEncryptionConfig,
           CallerReference: value,
         },
-      })
-      .then(
-        (answer) => {
-          config.track(answer.FieldLevelEncryption.Id);
-          return answer;
-        },
-        (error: Error & { code?: string }) => error,
-      );
-    expect((answer as { code?: string }).code).toBe("InvalidArgument");
-    expect((answer as Error).message).toBe(message);
+      }),
+    );
+    if (!(answer instanceof Error))
+      config.track(answer.FieldLevelEncryption.Id);
+    expectError(answer, AwsInvalidInputError, { ...invalidArgument, message });
   }
 });
 

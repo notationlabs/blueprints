@@ -7,14 +7,14 @@ import {
   configs,
   contentType,
   contentTypes,
-  failure,
   invalidArgument,
   profiles,
   queryArgs,
   read,
+  settle,
 } from "./helpers.ts";
 
-const profile = profiles();
+const profile = profiles(2);
 const config = configs(profile);
 
 // The content type profile that CloudFront stores when a request has none.
@@ -130,8 +130,8 @@ test("a config created without ContentTypeProfileConfig, without content type pr
   }
 });
 
-test("reads return the query arg profiles in no fixed order and an entry sent twice once; query args that differ only in case are two, and a query arg sent twice with different profiles is refused with InvalidArgument", async () => {
-  const [P] = profile();
+test("a read can reorder query arg profiles, identical entries are stored once, query args that differ only in case stay distinct, and the same query arg with different profiles is refused with InvalidArgument", async () => {
+  const [P, otherProfile] = profile();
   const items = ["q0", "q1", "q2", "q3", "q4"].map((QueryArg) => ({
     QueryArg,
     ProfileId: P!,
@@ -140,6 +140,7 @@ test("reads return the query arg profiles in no fixed order and an entry sent tw
   const read1 = (await read(created.FieldLevelEncryption.Id))
     .FieldLevelEncryption.FieldLevelEncryptionConfig.QueryArgProfileConfig!;
   expect(read1.QueryArgProfiles!.Quantity).toBe(5);
+  expect(read1.QueryArgProfiles!.Items).toHaveLength(items.length);
   expect(read1.QueryArgProfiles!.Items).toEqual(expect.arrayContaining(items));
   expect(read1.QueryArgProfiles!.Items!.map((i) => i.QueryArg)).not.toEqual([
     "q0",
@@ -156,7 +157,8 @@ test("reads return the query arg profiles in no fixed order and an entry sent tw
     ]),
   });
   expect(
-    twice.FieldLevelEncryption.FieldLevelEncryptionConfig.QueryArgProfileConfig,
+    (await read(twice.FieldLevelEncryption.Id)).FieldLevelEncryption
+      .FieldLevelEncryptionConfig.QueryArgProfileConfig,
   ).toEqual(queryArgs([{ QueryArg: "q", ProfileId: P! }]));
 
   const cased = await config({
@@ -165,25 +167,27 @@ test("reads return the query arg profiles in no fixed order and an entry sent tw
       { QueryArg: "Q", ProfileId: P! },
     ]),
   });
-  const casedItems =
-    cased.FieldLevelEncryption.FieldLevelEncryptionConfig.QueryArgProfileConfig!
-      .QueryArgProfiles!;
+  const casedItems = (await read(cased.FieldLevelEncryption.Id))
+    .FieldLevelEncryption.FieldLevelEncryptionConfig.QueryArgProfileConfig!
+    .QueryArgProfiles!;
   expect(casedItems.Quantity).toBe(2);
   expect(casedItems.Items!.map((i) => i.QueryArg).sort()).toEqual(["Q", "q"]);
 
-  const error = await failure(
+  const error = await settle(
     cloudfront.createFieldLevelEncryptionConfig({
       FieldLevelEncryptionConfig: {
         CallerReference: name("ref"),
         QueryArgProfileConfig: queryArgs([
           { QueryArg: "q", ProfileId: P! },
-          { QueryArg: "q", ProfileId: "P2VQ9N45P0L70T" },
+          { QueryArg: "q", ProfileId: otherProfile! },
         ]),
       },
     }),
   );
+  if (!(error instanceof Error)) config.track(error.FieldLevelEncryption.Id);
   expectError(error, AwsInvalidInputError, invalidArgument);
-  expect(error.message).toBe(
+  expect(error).toHaveProperty(
+    "message",
     "The parameter QueryArgProfile:queryArg should be unique within a FieldLevelEncryptionConfig.",
   );
 });

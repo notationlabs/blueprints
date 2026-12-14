@@ -16,26 +16,25 @@ test("ListFieldLevelEncryptionProfiles pages with MaxItems and NextMarker, which
   const ids = new Set<string>();
   for (let i = 0; i < 3; i++)
     ids.add((await profile()).FieldLevelEncryptionProfile.Id);
-  const seen: string[] = [];
+  const seen = new Set<string>();
   let Marker: string | undefined;
-  let pages = 0;
   for (;;) {
     const { FieldLevelEncryptionProfileList: page } =
       await cloudfront.listFieldLevelEncryptionProfiles({
         Marker,
         MaxItems: 1,
       });
-    pages++;
     expect(page.MaxItems).toBe(1);
     expect(page.Quantity).toBe(1);
     expect(page.Items).toHaveLength(1);
-    seen.push(page.Items![0]!.Id);
-    if (!page.NextMarker) break;
-    expect(page.NextMarker).toBe(page.Items![0]!.Id);
+    const id = page.Items![0]!.Id;
+    expect(seen.has(id)).toBe(false);
+    seen.add(id);
+    if (page.NextMarker === undefined) break;
+    expect(page.NextMarker).toBe(id);
     Marker = page.NextMarker;
   }
-  expect(pages).toBe(seen.length);
-  for (const id of ids) expect(seen).toContain(id);
+  for (const id of ids) expect(seen.has(id)).toBe(true);
 
   const empty = await cloudfront.listFieldLevelEncryptionProfiles({
     MaxItems: 0,
