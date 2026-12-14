@@ -42,7 +42,7 @@ test("UpdateResponseHeadersPolicy and DeleteResponseHeadersPolicy without IfMatc
   const current = await readConfig(Id);
   const change = config({ Name, Comment: "third" });
 
-  for (const IfMatch of [undefined, "EXXXXXXXXXXXXX"]) {
+  for (const IfMatch of [undefined as never, "EXXXXXXXXXXXXX"]) {
     expectError(
       await failure(
         cloudfront.updateResponseHeadersPolicy({

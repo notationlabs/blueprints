@@ -120,6 +120,7 @@ test("a policy created without Comment has no Comment in the answers of CreateRe
     item.ResponseHeadersPolicy.ResponseHeadersPolicyConfig,
   ]) {
     expect(answer).not.toHaveProperty("Comment");
+    expect(answer).not.toHaveProperty("RemoveHeadersConfig");
   }
 });
 
@@ -134,6 +135,14 @@ test("a policy needs at least one of the five header configs: CreateResponseHead
     AwsInvalidInputError,
     noHeaderConfig,
   );
+  const listed = await cloudfront.listResponseHeadersPolicies({
+    Type: "custom",
+  });
+  expect(
+    listed.ResponseHeadersPolicyList.Items?.map(
+      (item) => item.ResponseHeadersPolicy.ResponseHeadersPolicyConfig.Name,
+    ) ?? [],
+  ).not.toContain(Name);
   const created = await create(
     { Name, RemoveHeadersConfig: { Quantity: 0 } },
     { exact: true },

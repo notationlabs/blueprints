@@ -221,7 +221,10 @@ test("the SDK sends a config without a member that the API model marks as requir
 });
 
 test("a SecurityHeadersConfig without any security header is accepted, and the reads return each header as an empty object", async () => {
-  const created = await create({ SecurityHeadersConfig: {} });
+  const created = await create(
+    { Name: name("rhp"), SecurityHeadersConfig: {} },
+    { exact: true },
+  );
   expect(
     (await readConfig(created.ResponseHeadersPolicy.Id)).SecurityHeadersConfig,
   ).toEqual({

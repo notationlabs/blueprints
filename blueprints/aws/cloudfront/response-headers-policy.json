@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/response-headers-policy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "ResponseHeadersPolicy",
@@ -10,24 +10,6 @@
   "identity": {
     "fields": ["Id"],
     "notes": [
-      {
-        "behaviour": "CloudFront assigns the Id. A name is unique in the account, with letter case, so a create with the name of an existing policy is refused, and the name can find a policy with ListResponseHeadersPolicies.",
-        "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/response-headers-policy/create-existing.test.ts",
-              "name": "CreateResponseHeadersPolicy with the name of an existing policy is refused with ResponseHeadersPolicyAlreadyExists, whether the config is the same or not, and the existing policy is unchanged",
-              "verifiedAt": "2026-12-13"
-            },
-            {
-              "path": "tests/aws/cloudfront/response-headers-policy/create-existing.test.ts",
-              "name": "names are case-sensitive: a policy can be named the upper-case form of another policy's name",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
-        }
-      },
       {
         "behaviour": "The name of a deleted policy can be used again at once.",
         "status": "verified",
@@ -163,7 +145,7 @@
       "changedBy": ["UpdateResponseHeadersPolicy"],
       "notes": [
         {
-          "behaviour": "The ETag is a version, not an identifier of the policy: each new policy gets the same ETag, `E23ZP02F085DFQ` in the tests, and each UpdateResponseHeadersPolicy gives a new one, even when it sends the policy's current config.",
+          "behaviour": "New policies shared the initial ETag `E23ZP02F085DFQ` in the tests. UpdateResponseHeadersPolicy returns a new ETag even when the request repeats the current config.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -181,7 +163,7 @@
           }
         },
         {
-          "behaviour": "An `If-Match` that isn't the ETag of any version of the policy is refused with InvalidIfMatchVersion, like a missing one.",
+          "behaviour": "CloudFront returns InvalidIfMatchVersion for an unrecognised ETag and PreconditionFailed for an earlier version of the same policy.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -223,7 +205,7 @@
       "changedBy": ["UpdateResponseHeadersPolicy"],
       "notes": [
         {
-          "behaviour": "The managed policies have the LastModifiedTime `1970-01-01T00:00:00Z`.",
+          "behaviour": "GetResponseHeadersPolicy returned the Unix epoch for `Managed-SecurityHeadersPolicy`.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -289,7 +271,19 @@
             ]
           }
         }
-      ]
+      ],
+      "immutable": {
+        "note": "ListResponseHeadersPolicies returned the same custom type before and after UpdateResponseHeadersPolicy.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/response-headers-policy/list.test.ts",
+              "name": "ListResponseHeadersPolicies with Type custom lists only the account's policies, each with Type custom, its Id, LastModifiedTime and config and no ETag, and with Type managed only AWS's, each with Type managed",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "Name",
@@ -343,7 +337,7 @@
           }
         }
       ],
-      "constraints": "1 to 128 characters of A-Z, a-z, 0-9, `-` and `_`. It can't start with `Managed-` in any letter case. Unique among the account's response headers policies, with letter case.",
+      "constraints": "1 to 128 characters of A-Z, a-z, 0-9, `-` and `_`. It can't start with `managed` in any letter case.",
       "rejectedInputs": [
         {
           "valueOrPattern": "a name with a character other than A-Z, a-z, 0-9, `-` and `_`, such as a space or a dot",
@@ -450,13 +444,13 @@
           }
         },
         {
-          "valueOrPattern": "a name that starts with `Managed-`, in any letter case",
+          "valueOrPattern": "a name that starts with `managed`, in any letter case",
           "everySetter": {
             "proof": {
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/response-headers-policy/name.test.ts",
-                  "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name that starts with Managed-, in any letter case, with InvalidArgument, and the policy is unchanged",
+                  "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name that starts with managed, in any letter case, with InvalidArgument, and the policy is unchanged",
                   "verifiedAt": "2026-12-13"
                 }
               ]
@@ -471,7 +465,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/response-headers-policy/name.test.ts",
-                "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name that starts with Managed-, in any letter case, with InvalidArgument, and the policy is unchanged",
+                "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name that starts with managed, in any letter case, with InvalidArgument, and the policy is unchanged",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -526,6 +520,19 @@
                 "path": "tests/aws/cloudfront/response-headers-policy/name.test.ts",
                 "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name with a space or a dot with InvalidArgument, whose message quotes the name, and the policy is unchanged",
                 "verifiedAt": "2026-12-13"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Policy names are case-sensitive.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/response-headers-policy/create-existing.test.ts",
+                "name": "names are case-sensitive: a policy can be named the upper-case form of another policy's name",
+                "verifiedAt": "2026-12-14"
               }
             ]
           }
@@ -614,7 +621,7 @@
       ],
       "notes": [
         {
-          "behaviour": "After a comment is cleared with `\"\"`, the reads return `Comment` as `\"\"`, not leave it out as they do for a policy that never had one. UpdateResponseHeadersPolicy keeps the comment when the request leaves `Comment` out.",
+          "behaviour": "After a caller clears the comment, CloudFront returns `Comment` as an empty string.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -3115,7 +3122,7 @@
           ],
           "notes": [
             {
-              "behaviour": "CloudFront keeps four decimal places and cuts off the rest, after reading the number as a binary floating-point value: 12.3456 is read back as 12.3455, and 0.00005 as 0. A program that compares the value it sent with the one it reads rounds both down to four places first.",
+              "behaviour": "CloudFront returned 33.3333 and 0.0001 unchanged, 12.3455 for 12.3456, and 0 for 0.00005.",
               "status": "verified",
               "proof": {
                 "tests": [
@@ -3271,7 +3278,6 @@
               ]
             }
           },
-          "constraints": "Names unique without letter case. The names and values of all the entries together at most about 10,240 characters.",
           "uniqueBy": [
             {
               "fields": ["Header"],
@@ -3752,8 +3758,8 @@
           "tests": [
             {
               "path": "tests/aws/cloudfront/response-headers-policy/create-read.test.ts",
-              "name": "a policy needs at least one of the five header configs: CreateResponseHeadersPolicy with none is refused with InvalidArgument, and an empty RemoveHeadersConfig is enough, and the reads leave out the header configs that weren't sent",
-              "verifiedAt": "2026-12-13"
+              "name": "a policy created without Comment has no Comment in the answers of CreateResponseHeadersPolicy, GetResponseHeadersPolicy, GetResponseHeadersPolicyConfig and ListResponseHeadersPolicies",
+              "verifiedAt": "2026-12-14"
             }
           ]
         }
@@ -3845,7 +3851,6 @@
               ]
             }
           },
-          "constraints": "Names unique without letter case.",
           "uniqueBy": [
             {
               "fields": ["Header"],
@@ -4079,7 +4084,7 @@
       },
       "notes": [
         {
-          "behaviour": "A config needs at least one of `CorsConfig`, `SecurityHeadersConfig`, `ServerTimingHeadersConfig`, `CustomHeadersConfig` and `RemoveHeadersConfig`. CloudFront refuses a config with none of them with InvalidArgument. An empty one counts, such as a `RemoveHeadersConfig` with `Quantity` 0, or a `SecurityHeadersConfig` without any header. The same holds for UpdateResponseHeadersPolicy, whose message says `Server-Timing headers` where CreateResponseHeadersPolicy's says `Server Timing Headers`.",
+          "behaviour": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy require at least one header config. Both accept just `RemoveHeadersConfig` with `Quantity` 0. CreateResponseHeadersPolicy also accepts just an empty `SecurityHeadersConfig`.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -4097,6 +4102,11 @@
                 "path": "tests/aws/cloudfront/response-headers-policy/required.test.ts",
                 "name": "a SecurityHeadersConfig without any security header is accepted, and the reads return each header as an empty object",
                 "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/response-headers-policy/update.test.ts",
+                "name": "UpdateResponseHeadersPolicy replaces the config: it removes each header config that the request leaves out, keeps Comment when the request leaves it out, and answers with the new config, which the reads return at once",
+                "verifiedAt": "2026-12-14"
               }
             ]
           }
@@ -4404,7 +4414,8 @@
             ]
           }
         }
-      ]
+      ],
+      "onOmittedFields": "kept"
     },
     {
       "name": "DeleteResponseHeadersPolicy",
@@ -4483,14 +4494,14 @@
         {
           "path": "MaxItems",
           "type": "integer",
-          "text": "The most policies to return."
+          "text": "CloudFront caps the page size at 100. A request for 0 returns no policies."
         }
       ],
       "returns": [
         {
           "path": "ResponseHeadersPolicyList.NextMarker",
           "type": "string",
-          "text": "The Id of the page's last policy, which the next request sends as `Marker`.",
+          "text": "The Id of the last policy on this page. Send it as `Marker` to get the next page.",
           "omittedFromResponseWhen": "No more pages remain."
         },
         {
@@ -4822,6 +4833,11 @@
             "path": "tests/aws/cloudfront/response-headers-policy/update.test.ts",
             "name": "UpdateResponseHeadersPolicy without any of the five header configs is refused with InvalidArgument, and the policy is unchanged",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/response-headers-policy/list.test.ts",
+            "name": "ListResponseHeadersPolicies refuses a negative MaxItems with InvalidArgument",
+            "verifiedAt": "2026-12-14"
           }
         ]
       },
@@ -4833,6 +4849,11 @@
               "path": "tests/aws/cloudfront/response-headers-policy/update.test.ts",
               "name": "UpdateResponseHeadersPolicy without any of the five header configs is refused with InvalidArgument, and the policy is unchanged",
               "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/response-headers-policy/create-read.test.ts",
+              "name": "a policy needs at least one of the five header configs: CreateResponseHeadersPolicy with none is refused with InvalidArgument, and an empty RemoveHeadersConfig is enough, and the reads leave out the header configs that weren't sent",
+              "verifiedAt": "2026-12-14"
             }
           ]
         }
@@ -5212,7 +5233,14 @@
       },
       "adjustable": true,
       "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+        "tests": [
+          {
+            "name": "AWS Service Quotas gives the default limits for response headers policies and allows increases",
+            "path": "tests/aws/cloudfront/response-headers-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -5221,7 +5249,14 @@
       "max": "100",
       "adjustable": true,
       "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+        "tests": [
+          {
+            "name": "AWS Service Quotas gives the default limits for response headers policies and allows increases",
+            "path": "tests/aws/cloudfront/response-headers-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -5246,6 +5281,11 @@
             "path": "tests/aws/cloudfront/response-headers-policy/custom-headers.test.ts",
             "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy accept 10 custom headers",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "name": "AWS Service Quotas gives the default limits for response headers policies and allows increases",
+            "path": "tests/aws/cloudfront/response-headers-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }
@@ -5270,9 +5310,15 @@
             "path": "tests/aws/cloudfront/response-headers-policy/remove-headers.test.ts",
             "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy accept 10 remove headers",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "name": "AWS Service Quotas gives the default limits for response headers policies and allows increases",
+            "path": "tests/aws/cloudfront/response-headers-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
           }
         ]
-      }
+      },
+      "adjustable": true
     },
     {
       "scope": "resource",
@@ -5296,6 +5342,11 @@
             "path": "tests/aws/cloudfront/response-headers-policy/security-headers.test.ts",
             "name": "CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy accept a Content-Security-Policy of 1783 characters",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "name": "AWS Service Quotas gives the default limits for response headers policies and allows increases",
+            "path": "tests/aws/cloudfront/response-headers-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }

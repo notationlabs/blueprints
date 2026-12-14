@@ -24,6 +24,25 @@ test("ListResponseHeadersPolicies with Type custom lists only the account's poli
   });
   expect(JSON.stringify(custom)).not.toContain(created.ETag);
 
+  const updated = await cloudfront.updateResponseHeadersPolicy({
+    Id,
+    IfMatch: created.ETag,
+    ResponseHeadersPolicyConfig: {
+      ...ResponseHeadersPolicyConfig,
+      Comment: "updated",
+    },
+  });
+  const after = await cloudfront.listResponseHeadersPolicies({
+    Type: "custom",
+  });
+  expect(
+    after.ResponseHeadersPolicyList.Items!.find(
+      (i) => i.ResponseHeadersPolicy.Id === Id,
+    ),
+  ).toEqual({
+    Type: "custom",
+    ResponseHeadersPolicy: updated.ResponseHeadersPolicy,
+  });
   const managed = (
     await cloudfront.listResponseHeadersPolicies({ Type: "managed" })
   ).ResponseHeadersPolicyList;
@@ -74,6 +93,8 @@ test("ListResponseHeadersPolicies with MaxItems 0 answers Quantity 0 without Ite
   const page = (await cloudfront.listResponseHeadersPolicies({ MaxItems: 0 }))
     .ResponseHeadersPolicyList;
   expect(page).toEqual({ MaxItems: 0, Quantity: 0 });
+  const big = await cloudfront.listResponseHeadersPolicies({ MaxItems: 1000 });
+  expect(big.ResponseHeadersPolicyList.MaxItems).toBe(100);
 });
 
 test("ListResponseHeadersPolicies with a Marker that is no policy's Id gives NoSuchResponseHeadersPolicy, and with an unknown Type MalformedXML", async () => {
@@ -99,6 +120,18 @@ test("ListResponseHeadersPolicies with a Marker that is no policy's Id gives NoS
       status: 400,
       message:
         "1 validation error detected: Value 'nope' at 'type' failed to satisfy constraint: Member must satisfy enum value set: [custom, managed]",
+    },
+  );
+});
+
+test("ListResponseHeadersPolicies refuses a negative MaxItems with InvalidArgument", async () => {
+  expectError(
+    await failure(cloudfront.listResponseHeadersPolicies({ MaxItems: -1 })),
+    AwsInvalidInputError,
+    {
+      code: "InvalidArgument",
+      status: 400,
+      message: "MaxItems must be a non-zero positive integer.",
     },
   );
 });

@@ -43,12 +43,21 @@ test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a list 
   ];
   const messages: string[] = [];
   for (const overrides of mismatched) {
+    const sent = config(overrides);
     const refused = await failure(
       cloudfront.createResponseHeadersPolicy({
-        ResponseHeadersPolicyConfig: config(overrides),
+        ResponseHeadersPolicyConfig: sent,
       }),
     );
     expectError(refused, AwsInvalidInputError, inconsistent);
+    const listed = await cloudfront.listResponseHeadersPolicies({
+      Type: "custom",
+    });
+    expect(
+      listed.ResponseHeadersPolicyList.Items?.map(
+        (item) => item.ResponseHeadersPolicy.ResponseHeadersPolicyConfig.Name,
+      ) ?? [],
+    ).not.toContain(sent.Name);
     const updated = await failure(
       cloudfront.updateResponseHeadersPolicy({
         Id,

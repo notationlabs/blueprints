@@ -45,8 +45,8 @@ test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name 
   );
 });
 
-test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name that starts with Managed-, in any letter case, with InvalidArgument, and the policy is unchanged", async () => {
-  for (const prefix of ["Managed-", "managed-", "MANAGED-"]) {
+test("CreateResponseHeadersPolicy and UpdateResponseHeadersPolicy refuse a Name that starts with managed, in any letter case, with InvalidArgument, and the policy is unchanged", async () => {
+  for (const prefix of ["Managed-", "managed-", "MANAGED-", "mAnAgEd"]) {
     await refused(
       { Name: `${prefix}${name("rhp")}` },
       AwsInvalidInputError,

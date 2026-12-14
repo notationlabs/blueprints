@@ -124,7 +124,9 @@ test("calls on an Id that no policy has give NoSuchResponseHeadersPolicy, and Ge
 
 test("DeleteResponseHeadersPolicy without IfMatch on an Id that no policy has gives InvalidIfMatchVersion, not NoSuchResponseHeadersPolicy", async () => {
   expectError(
-    await failure(cloudfront.deleteResponseHeadersPolicy({ Id: MISSING_ID })),
+    await failure(
+      cloudfront.deleteResponseHeadersPolicy({ Id: MISSING_ID } as never),
+    ),
     AwsInvalidInputError,
     {
       kind: "invalid input",

@@ -50,9 +50,10 @@ export function subject() {
     entry: Entry,
     updateEntry: Entry = entry,
   ) {
+    const sent = config(overrides);
     const creating = cloudfront
       .createResponseHeadersPolicy({
-        ResponseHeadersPolicyConfig: config(overrides),
+        ResponseHeadersPolicyConfig: sent,
       })
       .then((answer) => {
         // A policy that CloudFront accepted is deleted afterwards.
@@ -60,6 +61,14 @@ export function subject() {
         return answer;
       });
     expectError(await failure(creating), Class, entry);
+    const listed = await cloudfront.listResponseHeadersPolicies({
+      Type: "custom",
+    });
+    expect(
+      listed.ResponseHeadersPolicyList.Items?.map(
+        (item) => item.ResponseHeadersPolicy.ResponseHeadersPolicyConfig.Name,
+      ) ?? [],
+    ).not.toContain(sent.Name);
 
     const before = await current();
     expectError(
