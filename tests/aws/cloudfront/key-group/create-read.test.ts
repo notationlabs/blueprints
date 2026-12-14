@@ -1,7 +1,14 @@
 import { expect, test } from "vitest";
-import { name, sdk } from "../helpers.ts";
+import {
+  AwsNotFoundError,
+  CloudFront,
+} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { expectError } from "../../../helpers.ts";
+import { credentials, name } from "../helpers.ts";
 import {
   cloudfront,
+  failure,
+  noSuchResource,
   keyGroups,
   publicKeys,
   withoutMetadata,
@@ -88,11 +95,22 @@ test("in 3 rounds, GetKeyGroup and ListKeyGroups find a group at once after Crea
     expect((await cloudfront.getKeyGroup({ Id })).KeyGroup!.Id).toBe(Id);
     expect(await listed(Id)).toBeDefined();
     await cloudfront.deleteKeyGroup({ Id, IfMatch: ETag });
-    await expect(sdk.getKeyGroup({ Id })).rejects.toHaveProperty(
-      "name",
-      "NoSuchResource",
+    expectError(
+      await failure(cloudfront.getKeyGroup({ Id })),
+      AwsNotFoundError,
+      noSuchResource,
     );
     expect(await listed(Id)).toBeUndefined();
   }
+  await key.destroy(pk.PublicKey!.Id);
+});
+
+test("a client configured for eu-north-1 reads the group created through us-east-1 by its Id", async () => {
+  const pk = await key();
+  const created = await group({ Items: [pk.PublicKey!.Id] });
+  const Id = created.KeyGroup!.Id;
+  const other = new CloudFront({ credentials, region: "eu-north-1" });
+  expect((await other.getKeyGroup({ Id })).KeyGroup).toEqual(created.KeyGroup);
+  await group.destroy(Id);
   await key.destroy(pk.PublicKey!.Id);
 });

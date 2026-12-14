@@ -12,7 +12,7 @@ import {
 const key = publicKeys();
 const group = keyGroups();
 
-test("ListKeyGroups pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a Marker that isn't a group's Id with InvalidArgument", async () => {
+test("ListKeyGroups pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument", async () => {
   const pk = (await key()).PublicKey!.Id;
   const a = await group({ Items: [pk] });
   const b = await group({ Items: [pk] });
@@ -27,9 +27,14 @@ test("ListKeyGroups pages with MaxItems and Marker, answering NextMarker until t
     pages++;
     expect(KeyGroupList!.MaxItems).toBe(1);
     expect(KeyGroupList!.Quantity).toBe(KeyGroupList!.Items?.length ?? 0);
-    for (const item of KeyGroupList!.Items ?? []) ids.add(item.KeyGroup.Id);
+    expect(KeyGroupList!.Quantity).toBeLessThanOrEqual(1);
+    for (const item of KeyGroupList!.Items ?? []) {
+      expect(ids.has(item.KeyGroup.Id)).toBe(false);
+      ids.add(item.KeyGroup.Id);
+    }
     Marker = KeyGroupList!.NextMarker;
   } while (Marker);
+  expect(Marker).toBeUndefined();
   expect(pages).toBeGreaterThanOrEqual(2);
   expect(ids).toContain(a.KeyGroup!.Id);
   expect(ids).toContain(b.KeyGroup!.Id);

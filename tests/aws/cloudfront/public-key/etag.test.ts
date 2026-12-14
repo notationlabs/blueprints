@@ -70,9 +70,10 @@ test("UpdatePublicKey and DeletePublicKey without IfMatch, or with a value that 
   await cloudfront.deletePublicKey({ Id, IfMatch: updated.ETag });
 });
 
-test("every new key has the same first ETag, and each UpdatePublicKey, even one that changes nothing, answers a new ETag that the reads return", async () => {
+test("two new keys share an initial ETag, and even an unchanged configuration gives a new ETag on UpdatePublicKey that the reads return", async () => {
   const a = await key();
   const b = await key();
+  expect(a.PublicKey!.Id).not.toBe(b.PublicKey!.Id);
   expect(a.ETag).toBe(b.ETag);
   const { Id, PublicKeyConfig } = a.PublicKey!;
   const seen = new Set([a.ETag]);

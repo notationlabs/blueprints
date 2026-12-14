@@ -1,7 +1,15 @@
 import { expect, test } from "vitest";
-import { name, sdk } from "../helpers.ts";
+import {
+  AwsNotFoundError,
+  CloudFront,
+} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { expectError } from "../../../helpers.ts";
+import { retryThrottled } from "../distribution/helpers.ts";
+import { credentials, name } from "../helpers.ts";
 import {
   cloudfront,
+  failure,
+  noSuchPublicKey,
   keyConfig,
   publicKeys,
   withoutMetadata,
@@ -13,7 +21,9 @@ const key = publicKeys();
 async function listed(Id: string) {
   let Marker: string | undefined;
   do {
-    const { PublicKeyList } = await cloudfront.listPublicKeys({ Marker });
+    const { PublicKeyList } = await retryThrottled(() =>
+      cloudfront.listPublicKeys({ Marker }),
+    );
     const found = PublicKeyList!.Items?.find((item) => item.Id === Id);
     if (found) return found;
     Marker = PublicKeyList!.NextMarker;
@@ -84,10 +94,21 @@ test("in 3 rounds, GetPublicKey and ListPublicKeys find a key at once after Crea
     expect((await cloudfront.getPublicKey({ Id })).PublicKey!.Id).toBe(Id);
     expect(await listed(Id)).toBeDefined();
     await cloudfront.deletePublicKey({ Id, IfMatch: ETag });
-    await expect(sdk.getPublicKey({ Id })).rejects.toHaveProperty(
-      "name",
-      "NoSuchPublicKey",
+    expectError(
+      await failure(cloudfront.getPublicKey({ Id })),
+      AwsNotFoundError,
+      noSuchPublicKey,
     );
     expect(await listed(Id)).toBeUndefined();
   }
+});
+
+test("a client configured for eu-north-1 reads the key created through us-east-1 by its Id", async () => {
+  const created = await key();
+  const Id = created.PublicKey!.Id;
+  const other = new CloudFront({ credentials, region: "eu-north-1" });
+  expect((await other.getPublicKey({ Id })).PublicKey).toEqual(
+    created.PublicKey,
+  );
+  await key.destroy(Id);
 });

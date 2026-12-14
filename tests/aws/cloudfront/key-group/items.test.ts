@@ -74,6 +74,8 @@ test("the answers and reads of CreateKeyGroup and UpdateKeyGroup return each ID 
 
 test("CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a public key that doesn't exist, with InvalidArgument, and the refused creates make no group", async () => {
   const pk = await key();
+  const missingId = (await key()).PublicKey!.Id;
+  await key.destroy(missingId);
   const created = await group({ Items: [pk.PublicKey!.Id] });
   const { Id, KeyGroupConfig } = created.KeyGroup!;
   const refused: string[] = [];
@@ -87,8 +89,8 @@ test("CreateKeyGroup and UpdateKeyGroup refuse empty Items, and the ID of a publ
   };
   for (const [Items, entry] of [
     [[], empty],
-    [["K1234567890ABC"], missing],
-    [[pk.PublicKey!.Id, "K1234567890ABC"], missing],
+    [[missingId], missing],
+    [[pk.PublicKey!.Id, missingId], missing],
   ] as const) {
     const refusedName = name("kg");
     refused.push(refusedName);
@@ -139,12 +141,7 @@ test("a group of 5 public keys is accepted, and 6 are refused with TooManyPublic
     AwsQuotaExceededError,
     tooMany,
   );
-  const { KeyGroupList } = await cloudfront.listKeyGroups({});
-  expect(
-    (KeyGroupList!.Items ?? []).map(
-      (item) => item.KeyGroup.KeyGroupConfig.Name,
-    ),
-  ).not.toContain(refusedName);
+  expect(await groupNames()).not.toContain(refusedName);
   const created = await group({ Items: ids.slice(0, 5) });
   const { Id, KeyGroupConfig } = created.KeyGroup!;
   expect(KeyGroupConfig.Items).toHaveLength(5);
@@ -159,9 +156,9 @@ test("a group of 5 public keys is accepted, and 6 are refused with TooManyPublic
     AwsQuotaExceededError,
     tooMany,
   );
-  expect(
-    (await cloudfront.getKeyGroup({ Id })).KeyGroup!.KeyGroupConfig.Items,
-  ).toHaveLength(5);
+  const read = await cloudfront.getKeyGroup({ Id });
+  expect(read.ETag).toBe(created.ETag);
+  expect(read.KeyGroup).toEqual(created.KeyGroup);
   await group.destroy(Id);
   for (const id of ids) await key.destroy(id);
 });

@@ -77,10 +77,11 @@ test("UpdateKeyGroup and DeleteKeyGroup without IfMatch, or with a value that is
   await key.destroy(pk);
 });
 
-test("every new group has the same first ETag, and each UpdateKeyGroup, even one that changes nothing, answers a new ETag and LastModifiedTime that the reads return", async () => {
+test("two new groups share an initial ETag, and even an unchanged configuration gives a new ETag on UpdateKeyGroup and a later LastModifiedTime that the reads return", async () => {
   const pk = (await key()).PublicKey!.Id;
   const a = await group({ Items: [pk] });
   const b = await group({ Items: [pk] });
+  expect(a.KeyGroup!.Id).not.toBe(b.KeyGroup!.Id);
   expect(a.ETag).toBe(b.ETag);
   const { Id, KeyGroupConfig } = a.KeyGroup!;
   const seen = new Set([a.ETag]);

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { AwsPreconditionError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { name, sdk } from "../helpers.ts";
+import { name } from "../helpers.ts";
 import { cloudfront, failure, publicKeys } from "./helpers.ts";
 
 const key = publicKeys();
@@ -9,7 +9,7 @@ const key = publicKeys();
 test("DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409, and the key stays until the group leaves it out", async () => {
   const kept = await key();
   const removed = await key();
-  const group = await sdk.createKeyGroup({
+  const group = await cloudfront.createKeyGroup({
     KeyGroupConfig: {
       Name: name("kg"),
       Items: [kept.PublicKey!.Id, removed.PublicKey!.Id],
@@ -30,7 +30,7 @@ test("DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409
       },
     );
     expect((await cloudfront.getPublicKey({ Id })).ETag).toBe(removed.ETag);
-    await sdk.updateKeyGroup({
+    await cloudfront.updateKeyGroup({
       Id: groupId,
       IfMatch: group.ETag,
       KeyGroupConfig: {
@@ -40,8 +40,8 @@ test("DeletePublicKey of a key in a key group is refused with PublicKeyInUse 409
     });
     await cloudfront.deletePublicKey({ Id, IfMatch: removed.ETag });
   } finally {
-    const { ETag } = await sdk.getKeyGroup({ Id: groupId });
-    await sdk.deleteKeyGroup({ Id: groupId, IfMatch: ETag });
+    const { ETag } = await cloudfront.getKeyGroup({ Id: groupId });
+    await cloudfront.deleteKeyGroup({ Id: groupId, IfMatch: ETag });
   }
   await key.destroy(kept.PublicKey!.Id);
 });

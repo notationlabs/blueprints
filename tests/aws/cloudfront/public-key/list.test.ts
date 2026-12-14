@@ -5,7 +5,7 @@ import { cloudfront, failure, invalidArgument, publicKeys } from "./helpers.ts";
 
 const key = publicKeys();
 
-test("ListPublicKeys pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a Marker that isn't a key's Id with InvalidArgument", async () => {
+test("ListPublicKeys pages with MaxItems and Marker, answering NextMarker until the last page, and refuses a malformed Marker with InvalidArgument", async () => {
   const a = await key();
   const b = await key();
   const ids = new Set<string>();
@@ -19,13 +19,18 @@ test("ListPublicKeys pages with MaxItems and Marker, answering NextMarker until 
     pages++;
     expect(PublicKeyList!.MaxItems).toBe(1);
     expect(PublicKeyList!.Quantity).toBe(PublicKeyList!.Items?.length ?? 0);
-    for (const item of PublicKeyList!.Items ?? []) ids.add(item.Id);
+    expect(PublicKeyList!.Quantity).toBeLessThanOrEqual(1);
+    for (const item of PublicKeyList!.Items ?? []) {
+      expect(ids.has(item.Id)).toBe(false);
+      ids.add(item.Id);
+    }
     if (PublicKeyList!.NextMarker) {
       // The marker is the Id of the last key on the page.
       expect(PublicKeyList!.NextMarker).toBe(PublicKeyList!.Items!.at(-1)!.Id);
     }
     Marker = PublicKeyList!.NextMarker;
   } while (Marker);
+  expect(Marker).toBeUndefined();
   expect(pages).toBeGreaterThanOrEqual(2);
   expect(ids).toContain(a.PublicKey!.Id);
   expect(ids).toContain(b.PublicKey!.Id);
