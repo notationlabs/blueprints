@@ -10,7 +10,6 @@ import {
   entries,
   failure,
   oacs,
-  refusedCreate,
   retrying,
   update,
   type OacConfig,
@@ -39,7 +38,7 @@ test("CreateOriginAccessControl accepts each origin type, s3, lambda, mediastore
   ] as const) {
     await accepted({ OriginAccessControlOriginType: type });
   }
-  const error = await refusedCreate(
+  const error = await oac.refused(
     config({ OriginAccessControlOriginType: "execute-api" as never }),
   );
   expectError(error, AwsPermissionError, entries.denied);
@@ -61,7 +60,7 @@ test("sigv4a is accepted with s3 and lambda origins, and refused with mediastore
       OriginAccessControlOriginType: type,
     });
     for (const error of [
-      await refusedCreate(refused),
+      await oac.refused(refused),
       await failure(() => update(Id, refused)),
     ]) {
       expectError(error, AwsInvalidInputError, {
@@ -92,7 +91,7 @@ test("never and no-override are accepted with s3 and lambda origins, and always-
       OriginAccessControlOriginType: type,
     });
     for (const error of [
-      await refusedCreate(refused),
+      await oac.refused(refused),
       await failure(() => update(Id, refused)),
     ]) {
       expectError(error, AwsInvalidInputError, {
@@ -126,7 +125,7 @@ test("a SigningProtocol, SigningBehavior or OriginAccessControlOriginType outsid
   for (const { overrides, message } of cases) {
     const refused = config(overrides as never);
     for (const error of [
-      await refusedCreate(refused),
+      await oac.refused(refused),
       await failure(() => update(Id, refused)),
     ]) {
       expectError(error, AwsInvalidInputError, entries.malformed);

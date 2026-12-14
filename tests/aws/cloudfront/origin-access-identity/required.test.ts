@@ -7,7 +7,6 @@ import {
   failure,
   oais,
   reads,
-  refusedCreate,
   update,
   type OaiConfig,
 } from "./helpers.ts";
@@ -24,7 +23,7 @@ test("CreateCloudFrontOriginAccessIdentity and UpdateCloudFrontOriginAccessIdent
   ]) {
     const message = `1 validation error detected: Value null at 'cloudFrontOriginAccessIdentityConfig.${member}' failed to satisfy constraint: Member must not be null`;
     for (const error of [
-      await refusedCreate({
+      await oai.refused({
         ...config(),
         [field]: undefined,
       } as unknown as OaiConfig),

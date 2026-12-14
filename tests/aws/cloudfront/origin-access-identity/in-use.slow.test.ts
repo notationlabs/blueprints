@@ -12,6 +12,7 @@ import {
 } from "./helpers.ts";
 
 let Id: string;
+let distributionId: string;
 const distribution = s3Distribution(async () => {
   if (Id) await destroy(Id);
 });
@@ -24,7 +25,7 @@ beforeAll(async () => {
       }),
     )
   ).CloudFrontOriginAccessIdentity!.Id;
-  await distribution({
+  distributionId = await distribution({
     S3OriginConfig: {
       OriginAccessIdentity: `origin-access-identity/cloudfront/${Id}`,
     },
@@ -49,4 +50,13 @@ test("DeleteCloudFrontOriginAccessIdentity of an identity that an S3 origin of a
     },
   );
   expect(await reads(Id)).toEqual(before);
+});
+
+test("a distribution's S3 origin takes the identity as origin-access-identity/cloudfront/{Id}, and GetDistributionConfig returns it in that form", async () => {
+  const { DistributionConfig } = await retrying(() =>
+    cloudfront.getDistributionConfig({ Id: distributionId }),
+  );
+  expect(
+    DistributionConfig!.Origins!.Items![0].S3OriginConfig!.OriginAccessIdentity,
+  ).toBe(`origin-access-identity/cloudfront/${Id}`);
 });

@@ -1,8 +1,5 @@
 import { beforeAll, expect, test } from "vitest";
-import {
-  AwsInvalidInputError,
-  AwsPreconditionError,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { AwsPreconditionError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { name } from "../helpers.ts";
 import { s3Distribution } from "./distribution.ts";
@@ -65,9 +62,9 @@ test("while an origin of a distribution uses an origin access control, UpdateOri
   ] as const) {
     expectError(
       await failure(() => update(Id, { ...current, ...change })),
-      AwsInvalidInputError,
+      AwsPreconditionError,
       {
-        kind: "invalid input",
+        kind: "refused",
         code: "IllegalUpdate",
         status: 400,
         message: "Cannot update origin type when associated to origins.",

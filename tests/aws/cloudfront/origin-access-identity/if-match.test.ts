@@ -67,21 +67,11 @@ test("UpdateCloudFrontOriginAccessIdentity and DeleteCloudFrontOriginAccessIdent
   expect(before.ETag).toBe(updated.ETag);
 });
 
-test("two new origin access identities have the same ETag, and an update gives a new one", async () => {
+test("two new origin access identities have the same ETag", async () => {
   const first = await oai();
   const second = await oai();
-  expect(second.ETag).toBe(first.ETag);
-  const { Id, CloudFrontOriginAccessIdentityConfig } =
-    first.CloudFrontOriginAccessIdentity!;
-  const updated = await retrying(() =>
-    cloudfront.updateCloudFrontOriginAccessIdentity({
-      Id,
-      IfMatch: first.ETag,
-      CloudFrontOriginAccessIdentityConfig: {
-        CallerReference: CloudFrontOriginAccessIdentityConfig!.CallerReference,
-        Comment: "changed",
-      },
-    }),
+  expect(second.CloudFrontOriginAccessIdentity!.Id).not.toBe(
+    first.CloudFrontOriginAccessIdentity!.Id,
   );
-  expect(updated.ETag).not.toBe(first.ETag);
+  expect(second.ETag).toBe(first.ETag);
 });

@@ -1,10 +1,10 @@
 import { afterAll } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
 import { name, sdk } from "../helpers.ts";
-import { cloudfront, retrying } from "../origin-access-control/helpers.ts";
+import {
+  cloudfront,
+  failure,
+  retrying,
+} from "../origin-access-control/helpers.ts";
 
 export {
   cloudfront,
@@ -62,33 +62,9 @@ export function oais() {
     return answer;
   };
   create.track = (Id: string) => ids.add(Id);
+  // Track unexpected successes so the test also cleans up after a failed assertion.
+  create.refused = (input: OaiConfig) => failure(() => create(input));
   return create;
-}
-
-/**
- * Creates an origin access identity with a call that is expected to be
- * refused. If it isn't, deletes what it made unless it already existed, and
- * fails.
- */
-export async function refusedCreate(
-  CloudFrontOriginAccessIdentityConfig: OaiConfig,
-): Promise<AwsError> {
-  let answer;
-  try {
-    answer = await retrying(() =>
-      cloudfront.createCloudFrontOriginAccessIdentity({
-        CloudFrontOriginAccessIdentityConfig,
-      }),
-    );
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error(
-    `expected the create to be refused, but it answered ${answer.CloudFrontOriginAccessIdentity!.Id}`,
-  );
 }
 
 /** Updates an origin access identity from its current ETag. */

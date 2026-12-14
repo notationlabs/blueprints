@@ -11,7 +11,6 @@ import {
   entries,
   failure,
   oacs,
-  refusedCreate,
   retrying,
   update,
   withoutMetadata,
@@ -31,7 +30,7 @@ test("a Name of 64 characters, counted as characters and not bytes, is accepted,
   ).toBe(long);
   const tooLong = long + "é";
   for (const error of [
-    await refusedCreate(config({ Name: tooLong })),
+    await oac.refused(config({ Name: tooLong })),
     await failure(() => update(Id, config({ Name: tooLong }))),
   ]) {
     expectError(error, AwsInvalidInputError, {
@@ -44,7 +43,7 @@ test("a Name of 64 characters, counted as characters and not bytes, is accepted,
 test("an empty Name is refused by CreateOriginAccessControl and UpdateOriginAccessControl with InvalidArgument 'The parameter Name is too small or empty.'", async () => {
   const Id = (await oac()).OriginAccessControl!.Id;
   for (const error of [
-    await refusedCreate(config({ Name: "" })),
+    await oac.refused(config({ Name: "" })),
     await failure(() => update(Id, config({ Name: "" }))),
   ]) {
     expectError(error, AwsInvalidInputError, {
@@ -72,8 +71,8 @@ test("a name that another origin access control has is refused by CreateOriginAc
     await retrying(() => cloudfront.getOriginAccessControl({ Id })),
   );
   for (const error of [
-    await refusedCreate(sent),
-    await refusedCreate({
+    await oac.refused(sent),
+    await oac.refused({
       ...sent,
       SigningBehavior: "never",
       Description: "x",

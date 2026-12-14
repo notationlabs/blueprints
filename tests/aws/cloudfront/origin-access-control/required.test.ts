@@ -7,7 +7,6 @@ import {
   entries,
   failure,
   oacs,
-  refusedCreate,
   retrying,
   type OacConfig,
 } from "./helpers.ts";
@@ -31,7 +30,7 @@ test("CreateOriginAccessControl and UpdateOriginAccessControl refuse a config wi
     const without = { ...config(), [field]: undefined } as unknown as OacConfig;
     const message = `1 validation error detected: Value null at 'originAccessControlConfig.${member}' failed to satisfy constraint: Member must not be null`;
     const errors = [
-      await refusedCreate(without),
+      await oac.refused(without),
       await failure(() =>
         cloudfront.updateOriginAccessControl({
           Id,

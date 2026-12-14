@@ -102,29 +102,9 @@ export function oacs() {
     return answer;
   };
   create.track = (Id: string) => ids.push(Id);
+  // Track unexpected successes so the test also cleans up after a failed assertion.
+  create.refused = (input: OacConfig) => failure(() => create(input));
   return create;
-}
-
-/**
- * Creates an origin access control with a call that is expected to be
- * refused. If it isn't, deletes what it made and returns the call's error
- * anyway, so that the test fails on its assertion.
- */
-export async function refusedCreate(
-  OriginAccessControlConfig: OacConfig,
-): Promise<AwsError> {
-  try {
-    const answer = await retrying(() =>
-      cloudfront.createOriginAccessControl({ OriginAccessControlConfig }),
-    );
-    await destroy(answer.OriginAccessControl!.Id);
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the create to be refused, but it succeeded");
 }
 
 /** Updates an origin access control from its current ETag. */

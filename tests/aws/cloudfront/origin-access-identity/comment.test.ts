@@ -7,7 +7,6 @@ import {
   failure,
   oais,
   reads,
-  refusedCreate,
   retrying,
   update,
 } from "./helpers.ts";
@@ -20,7 +19,7 @@ test("a Comment of 128 characters is accepted, and 129 are refused by CreateClou
   const Id = (await oai(sent)).CloudFrontOriginAccessIdentity!.Id;
   expect((await reads(Id)).config).toEqual(sent);
   for (const error of [
-    await refusedCreate(config({ Comment: Comment + "c" })),
+    await oai.refused(config({ Comment: Comment + "c" })),
     await failure(() => update(Id, { ...sent, Comment: Comment + "c" })),
   ]) {
     expectError(error, AwsInvalidInputError, {
@@ -51,8 +50,7 @@ test("an empty Comment is stored as none: the reads leave Comment out, and so do
     config: without,
     list: { Id, S3CanonicalUserId },
   };
-  expect(await reads(Id)).toMatchObject(expected);
-  expect((await reads(Id)).list).not.toHaveProperty("Comment");
+  expect(await reads(Id)).toStrictEqual({ ...expected, ETag: created.ETag });
   // An update from a comment to an empty one removes the comment.
   await retrying(() => update(Id, { ...sent, Comment: "x" }));
   expect((await reads(Id)).config).toEqual({ ...sent, Comment: "x" });
@@ -61,7 +59,5 @@ test("an empty Comment is stored as none: the reads leave Comment out, and so do
     answer.CloudFrontOriginAccessIdentity!.CloudFrontOriginAccessIdentityConfig,
   ).toEqual(sent);
   const after = await reads(Id);
-  expect(after).toMatchObject(expected);
-  expect(after.config).toEqual(without);
-  expect(after.list).not.toHaveProperty("Comment");
+  expect(after).toStrictEqual({ ...expected, ETag: answer.ETag });
 });

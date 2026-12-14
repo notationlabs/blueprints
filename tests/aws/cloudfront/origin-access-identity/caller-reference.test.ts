@@ -13,7 +13,6 @@ import {
   failure,
   oais,
   reads,
-  refusedCreate,
   retrying,
   update,
   withoutMetadata,
@@ -34,7 +33,7 @@ test("CreateCloudFrontOriginAccessIdentity with the CallerReference of an identi
   );
   expect(again).toEqual(created);
   expectError(
-    await refusedCreate({ ...sent, Comment: "second" }),
+    await oai.refused({ ...sent, Comment: "second" }),
     AwsAlreadyExistsError,
     entries.alreadyExists,
   );
@@ -43,7 +42,7 @@ test("CreateCloudFrontOriginAccessIdentity with the CallerReference of an identi
   );
   // The create now compares with the current Comment.
   expectError(
-    await refusedCreate(sent),
+    await oai.refused(sent),
     AwsAlreadyExistsError,
     entries.alreadyExists,
   );
@@ -94,9 +93,7 @@ test("a CallerReference of 128 characters is accepted, 129 are refused with Inva
     .Id;
   expect((await reads(Id)).config?.CallerReference).toBe(CallerReference);
   expectError(
-    await refusedCreate(
-      config({ CallerReference: name("r").padEnd(129, "r") }),
-    ),
+    await oai.refused(config({ CallerReference: name("r").padEnd(129, "r") })),
     AwsInvalidInputError,
     {
       ...entries.invalidArgument,
@@ -104,7 +101,7 @@ test("a CallerReference of 128 characters is accepted, 129 are refused with Inva
     },
   );
   expectError(
-    await refusedCreate(config({ CallerReference: "" })),
+    await oai.refused(config({ CallerReference: "" })),
     AwsInvalidInputError,
     {
       ...entries.invalidArgument,

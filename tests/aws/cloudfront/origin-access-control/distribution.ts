@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
 import type { CreateDistributionInput } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { name, sdk } from "../helpers.ts";
-import { retrying } from "./helpers.ts";
+import { cloudfront, retrying } from "./helpers.ts";
 
 // The ID of the managed cache policy CachingDisabled.
 const CACHING_DISABLED = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad";
@@ -39,7 +39,7 @@ export function s3Distribution(after: () => Promise<void>) {
   }, 1_800_000);
   return async (origin: Omit<Origin, "Id" | "DomainName">) => {
     const { Distribution } = await retrying(() =>
-      sdk.createDistribution({
+      cloudfront.createDistribution({
         DistributionConfig: {
           CallerReference: name("dist"),
           Comment: `bp-test ${name("in-use")}`,
@@ -62,7 +62,7 @@ export function s3Distribution(after: () => Promise<void>) {
         },
       }),
     );
-    Id = Distribution!.Id;
+    Id = Distribution.Id;
     return Id;
   };
 }

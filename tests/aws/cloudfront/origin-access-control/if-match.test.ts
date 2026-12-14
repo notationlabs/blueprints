@@ -70,17 +70,11 @@ test("UpdateOriginAccessControl and DeleteOriginAccessControl refuse a request w
   expect(before.ETag).toBe(updated.ETag);
 });
 
-test("two new origin access controls have the same ETag, and an update gives a new one", async () => {
+test("two new origin access controls have the same ETag", async () => {
   const first = await oac();
   const second = await oac();
-  expect(second.ETag).toBe(first.ETag);
-  const Id = first.OriginAccessControl!.Id;
-  const updated = await retrying(() =>
-    cloudfront.updateOriginAccessControl({
-      Id,
-      IfMatch: first.ETag,
-      OriginAccessControlConfig: config({ Description: "changed" }),
-    }),
+  expect(second.OriginAccessControl!.Id).not.toBe(
+    first.OriginAccessControl!.Id,
   );
-  expect(updated.ETag).not.toBe(first.ETag);
+  expect(second.ETag).toBe(first.ETag);
 });

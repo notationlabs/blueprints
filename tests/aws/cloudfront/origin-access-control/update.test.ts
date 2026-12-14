@@ -8,7 +8,6 @@ import {
   entries,
   failure,
   oacs,
-  refusedCreate,
   retrying,
   update,
   withoutMetadata,
@@ -103,8 +102,8 @@ test("an empty Description is stored as none: the answers of CreateOriginAccessC
     without,
     without,
   ]);
-  // An update from a description to an empty one.
   await retrying(() => update(Id, { ...sent, Description: "x" }));
+  expect((await reads(Id)).get?.Description).toBe("x");
   const answer = await retrying(() => update(Id, sent));
   expect(answer.OriginAccessControl!.OriginAccessControlConfig).toEqual(sent);
   after = await reads(Id);
@@ -120,7 +119,7 @@ test("a Description of 256 characters is accepted, and 257 are refused by Create
   const Id = (await oac({ Description })).OriginAccessControl!.Id;
   expect((await reads(Id)).get?.Description).toBe(Description);
   for (const error of [
-    await refusedCreate(config({ Description: Description + "d" })),
+    await oac.refused(config({ Description: Description + "d" })),
     await failure(() => update(Id, config({ Description: Description + "d" }))),
   ]) {
     expectError(error, AwsInvalidInputError, {
