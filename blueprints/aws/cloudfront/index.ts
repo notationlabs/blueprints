@@ -1391,6 +1391,13 @@ const errors = {
       callMayHaveApplied: false,
     },
     { kind: "invalid input", code: "InvalidTagging", status: 400 },
+    {
+      kind: "invalid input",
+      code: "InternalFailure",
+      status: 500,
+      message: "UnknownError",
+      callMayHaveApplied: false,
+    },
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
   ],
@@ -1728,10 +1735,10 @@ const errors = {
         "A connection group with the same name already exists in this AWS account.",
     },
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "invalid input", code: "InvalidTagging", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -1746,8 +1753,8 @@ const errors = {
       status: 404,
       message: "The specified connection group does not exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -1762,8 +1769,8 @@ const errors = {
       status: 404,
       message: "The specified connection group does not exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -1806,7 +1813,6 @@ const errors = {
         "A connection group with the same name already exists in this AWS account.",
     },
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     {
       kind: "invalid input",
@@ -1836,6 +1842,7 @@ const errors = {
         "1 validation error detected: Value null at '{member}' failed to satisfy constraint: Member must not be null",
     },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -1857,7 +1864,6 @@ const errors = {
       status: 404,
       message: "The specified connection group does not exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "invalid input",
       code: "InvalidIfMatchVersion",
@@ -1893,6 +1899,7 @@ const errors = {
         "1 validation error detected: Value null at '{member}' failed to satisfy constraint: Member must not be null",
     },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -1901,9 +1908,9 @@ const errors = {
     },
   ],
   listConnectionGroups: [
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2083,6 +2090,12 @@ const errors = {
     { kind: "quota", code: "TooManyContinuousDeploymentPolicies", status: 400 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   getContinuousDeploymentPolicy: [
     {
@@ -2092,6 +2105,12 @@ const errors = {
       message: "The specified continuous deployment policy does not exist.",
     },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   getContinuousDeploymentPolicyConfig: [
     {
@@ -2101,6 +2120,12 @@ const errors = {
       message: "The specified continuous deployment policy does not exist.",
     },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   updateContinuousDeploymentPolicy: [
     {
@@ -2139,6 +2164,12 @@ const errors = {
     { kind: "refused", code: "PreconditionFailed", status: 412 },
     { kind: "refused", code: "StagingDistributionInUse", status: 409 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   deleteContinuousDeploymentPolicy: [
     {
@@ -2170,6 +2201,12 @@ const errors = {
     },
     { kind: "refused", code: "PreconditionFailed", status: 412 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listContinuousDeploymentPolicies: [
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
@@ -2180,6 +2217,12 @@ const errors = {
       message: "The specified continuous deployment policy does not exist.",
     },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   createInvalidationForDistributionTenant: [
     {
@@ -2398,7 +2441,6 @@ const errors = {
       status: 400,
       message: "Tag key cannot start with 'aws:'.",
     },
-    { kind: "already exists", code: "CNAMEAlreadyExists", status: 409 },
     {
       kind: "already exists",
       code: "EntityAlreadyExists",
@@ -2406,8 +2448,9 @@ const errors = {
       message:
         "A distribution tenant with the same name already exists in this AWS account.",
     },
+    { kind: "already exists", code: "CNAMEAlreadyExists", status: 409 },
+    { kind: "already exists", code: "EntityAlreadyExists", status: 409 },
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     {
       kind: "refused",
@@ -2418,6 +2461,7 @@ const errors = {
     { kind: "invalid input", code: "InvalidTagging", status: 400 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2432,8 +2476,8 @@ const errors = {
       status: 404,
       message: "The specified distribution tenant doesn't exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2448,8 +2492,8 @@ const errors = {
       status: 404,
       message: "The specified distribution tenant doesn't exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2463,6 +2507,13 @@ const errors = {
       code: "InvalidArgument",
       status: 400,
       message: "The specified distribution is an invalid type for the request.",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message:
+        "You can't update a connection group or multi-tenant distribution while a CloudFront managed ACM certificate is pending.",
     },
     {
       kind: "not found",
@@ -2507,6 +2558,13 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value null at 'customizations.geoRestrictions.restrictionType' failed to satisfy constraint: Member must not be null",
+    },
+    {
+      kind: "invalid input",
       code: "InvalidArgument",
       status: 400,
       message: "Your request contains invalid Restriction parameters.",
@@ -2543,15 +2601,8 @@ const errors = {
       message: "The specified distribution tenant doesn't exist.",
     },
     { kind: "already exists", code: "CNAMEAlreadyExists", status: 409 },
-    {
-      kind: "already exists",
-      code: "EntityAlreadyExists",
-      status: 409,
-      message:
-        "A distribution tenant with the same name already exists in this AWS account.",
-    },
+    { kind: "already exists", code: "EntityAlreadyExists", status: 409 },
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     {
       kind: "refused",
@@ -2574,6 +2625,7 @@ const errors = {
     },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2595,7 +2647,6 @@ const errors = {
       status: 404,
       message: "The specified distribution tenant doesn't exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "invalid input",
       code: "InvalidIfMatchVersion",
@@ -2618,6 +2669,7 @@ const errors = {
     },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2626,9 +2678,9 @@ const errors = {
     },
   ],
   listDistributionTenants: [
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2637,9 +2689,9 @@ const errors = {
     },
   ],
   listDistributionTenantsByCustomization: [
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2669,7 +2721,6 @@ const errors = {
       message: "The specified distribution tenant doesn't exist.",
     },
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     {
       kind: "invalid input",
@@ -2685,6 +2736,7 @@ const errors = {
         "Your request is missing requirements for this operation. Update your request and try again.",
     },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2699,7 +2751,6 @@ const errors = {
       status: 404,
       message: "The specified distribution tenant doesn't exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     {
       kind: "invalid input",
@@ -2715,6 +2766,7 @@ const errors = {
         "Your request is missing requirements for this operation. Update your request and try again.",
     },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2729,8 +2781,8 @@ const errors = {
       status: 404,
       message: "The specified distribution tenant doesn't exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2745,9 +2797,9 @@ const errors = {
       status: 404,
       message: "The specified distribution tenant doesn't exist.",
     },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2756,9 +2808,9 @@ const errors = {
     },
   ],
   listDomainConflicts: [
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -2768,7 +2820,6 @@ const errors = {
   ],
   updateDomainAssociation: [
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
-    { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     {
       kind: "refused",
@@ -2791,6 +2842,7 @@ const errors = {
     },
     { kind: "invalid input", code: "IllegalUpdate", status: 400 },
     { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "not found", code: "EntityNotFound", status: 404 },
     {
       kind: "retry",
       code: "Throttling",
@@ -3202,6 +3254,12 @@ const errors = {
     { kind: "not found", code: "TrustedKeyGroupDoesNotExist", status: 400 },
     { kind: "not found", code: "TrustedSignerDoesNotExist", status: 400 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   createDistributionWithTags: [
     {
@@ -3569,14 +3627,32 @@ const errors = {
     { kind: "not found", code: "TrustedKeyGroupDoesNotExist", status: 400 },
     { kind: "not found", code: "TrustedSignerDoesNotExist", status: 400 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   getDistribution: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "not found", code: "NoSuchDistribution", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   getDistributionConfig: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "not found", code: "NoSuchDistribution", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   updateDistribution: [
     {
@@ -3761,6 +3837,20 @@ const errors = {
         "1 validation error detected: Value '{value}' at 'distributionConfig.priceClass' failed to satisfy constraint: Member must satisfy enum value set: [PriceClass_100, PriceClass_200, PriceClass_All, None]",
     },
     {
+      kind: "refused",
+      code: "IllegalUpdate",
+      status: 400,
+      message:
+        "One or more fields updated are not supported for continuous deployment. The fields are [priceClass].",
+    },
+    {
+      kind: "refused",
+      code: "StagingDistributionInUse",
+      status: 409,
+      message:
+        "The specified staging distribution is currently used by a continuous deployment policy. Please update the policy before deleting.",
+    },
+    {
       kind: "invalid input",
       code: "InvalidLocationCode",
       status: 400,
@@ -3779,6 +3869,26 @@ const errors = {
       status: 400,
       message:
         "You can't specify the IsIPV6Enabled field for a multi-tenant distribution.",
+    },
+    {
+      kind: "refused",
+      code: "IllegalUpdate",
+      status: 400,
+      message:
+        "The continuous deployment policy id cannot be changed for a staging distribution.",
+    },
+    {
+      kind: "refused",
+      code: "ContinuousDeploymentPolicyInUse",
+      status: 409,
+      message:
+        "The specified continuous deployment policy is currently associated with a distribution.",
+    },
+    {
+      kind: "refused",
+      code: "IllegalUpdate",
+      status: 400,
+      message: "The isStaging status cannot be changed.",
     },
     {
       kind: "invalid input",
@@ -3941,6 +4051,12 @@ const errors = {
     { kind: "not found", code: "TrustedSignerDoesNotExist", status: 400 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "retry", code: "ServiceUnavailable", status: 503 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   deleteDistribution: [
     { kind: "permission", code: "AccessDenied", status: 403 },
@@ -3949,71 +4065,161 @@ const errors = {
     { kind: "not found", code: "NoSuchDistribution", status: 404 },
     { kind: "refused", code: "PreconditionFailed", status: 412 },
     { kind: "refused", code: "ResourceInUse", status: 409 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributions: [
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByAnycastIpListId: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByConnectionFunction: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByConnectionMode: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByRealtimeLogConfig: [
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByTrustStore: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByWebACLId: [
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "invalid input", code: "InvalidWebACLId", status: 400 },
     { kind: "invalid input", code: "InvalidAction", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByCachePolicyId: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "not found", code: "NoSuchCachePolicy", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByKeyGroup: [
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "not found", code: "NoSuchResource", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByOriginRequestPolicyId: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "not found", code: "NoSuchOriginRequestPolicy", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByResponseHeadersPolicyId: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "not found", code: "NoSuchResponseHeadersPolicy", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByVpcOriginId: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listDistributionsByOwnedResource: [
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "not found", code: "EntityNotFound", status: 404 },
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   copyDistribution: [
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message: "Your request must specify Staging as true.",
+    },
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "already exists", code: "CNAMEAlreadyExists", status: 409 },
     { kind: "already exists", code: "DistributionAlreadyExists", status: 409 },
@@ -4150,6 +4356,12 @@ const errors = {
     { kind: "quota", code: "TooManyTrustedSigners", status: 400 },
     { kind: "not found", code: "TrustedKeyGroupDoesNotExist", status: 400 },
     { kind: "not found", code: "TrustedSignerDoesNotExist", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   updateDistributionWithStagingConfig: [
     { kind: "permission", code: "AccessDenied", status: 403 },
@@ -4287,6 +4499,12 @@ const errors = {
     { kind: "quota", code: "TooManyTrustedSigners", status: 400 },
     { kind: "not found", code: "TrustedKeyGroupDoesNotExist", status: 400 },
     { kind: "not found", code: "TrustedSignerDoesNotExist", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   associateAlias: [
     { kind: "permission", code: "AccessDenied", status: 403 },
@@ -4294,10 +4512,22 @@ const errors = {
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "not found", code: "NoSuchDistribution", status: 404 },
     { kind: "quota", code: "TooManyDistributionCNAMEs", status: 400 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listConflictingAliases: [
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "not found", code: "NoSuchDistribution", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   associateDistributionWebACL: [
     { kind: "permission", code: "AccessDenied", status: 403 },
@@ -4306,6 +4536,12 @@ const errors = {
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "invalid input", code: "InvalidIfMatchVersion", status: 400 },
     { kind: "refused", code: "PreconditionFailed", status: 412 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   disassociateDistributionWebACL: [
     { kind: "permission", code: "AccessDenied", status: 403 },
@@ -4313,6 +4549,12 @@ const errors = {
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "invalid input", code: "InvalidIfMatchVersion", status: 400 },
     { kind: "refused", code: "PreconditionFailed", status: 412 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   tagResource: [
     {
@@ -4346,6 +4588,12 @@ const errors = {
     { kind: "not found", code: "NoSuchResource", status: 404 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "permission", code: "InvalidClientTokenId", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   untagResource: [
     {
@@ -4366,6 +4614,12 @@ const errors = {
     { kind: "not found", code: "NoSuchResource", status: 404 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "permission", code: "InvalidClientTokenId", status: 403 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listTagsForResource: [
     {
@@ -4378,6 +4632,12 @@ const errors = {
     { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "invalid input", code: "InvalidTagging", status: 400 },
     { kind: "not found", code: "NoSuchResource", status: 404 },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   createFieldLevelEncryptionConfig: [
     {
@@ -5196,6 +5456,13 @@ const errors = {
       message: "{count} validation error{s} detected: {details}",
       callMayHaveApplied: false,
     },
+    {
+      kind: "invalid input",
+      code: "InternalFailure",
+      status: 500,
+      message: "UnknownError",
+      callMayHaveApplied: false,
+    },
     { kind: "permission", code: "AccessDenied", status: 403 },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
   ],
@@ -5923,6 +6190,13 @@ const errors = {
       code: "MalformedXML",
       status: 400,
       message: "{count} validation error{s} detected: {details}",
+    },
+    {
+      kind: "invalid input",
+      code: "InternalFailure",
+      status: 500,
+      message: "UnknownError",
+      callMayHaveApplied: false,
     },
     { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
@@ -8011,8 +8285,22 @@ const errors = {
       message:
         "1 validation error detected: Value null at 'policyDocument' failed to satisfy constraint: Member must not be null",
     },
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message:
+        "The specified policy format isn't valid. Verify that the format is valid JSON and try again.",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidArgument",
+      status: 400,
+      message:
+        "The specified policy isn't valid (InvalidPolicy). Verify that it's both valid JSON, and that the ARN specified in the policy is the same ARN in the ResourceARN parameter",
+    },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
-    { kind: "invalid input", code: "IllegalUpdate", status: 400 },
+    { kind: "refused", code: "IllegalUpdate", status: 400 },
     { kind: "refused", code: "PreconditionFailed", status: 412 },
     { kind: "permission", code: "AccessDenied", status: 403 },
     {
@@ -9391,11 +9679,24 @@ const errors = {
     { kind: "invalid input", code: "MalformedXML", status: 400 },
     { kind: "invalid input", code: "InvalidTagging", status: 400 },
     {
+      kind: "invalid input",
+      code: "InternalFailure",
+      status: 500,
+      message: "UnknownError",
+      callMayHaveApplied: false,
+    },
+    {
       kind: "permission",
       code: "AccessDenied",
       status: 403,
       message:
         "User: {principal} is not authorized to perform: cloudfront:{action} on resource: {resource} because no identity-based policy allows the cloudfront:{action} action",
+    },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
     },
   ],
   getTrustStore: [
@@ -9418,6 +9719,12 @@ const errors = {
       status: 403,
       message:
         "User: {principal} is not authorized to perform: cloudfront:{action} on resource: {resource} because no identity-based policy allows the cloudfront:{action} action",
+    },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
     },
   ],
   updateTrustStore: [
@@ -9492,6 +9799,12 @@ const errors = {
       message:
         "User: {principal} is not authorized to perform: cloudfront:{action} on resource: {resource} because no identity-based policy allows the cloudfront:{action} action",
     },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   deleteTrustStore: [
     {
@@ -9544,6 +9857,12 @@ const errors = {
       message:
         "User: {principal} is not authorized to perform: cloudfront:{action} on resource: {resource} because no identity-based policy allows the cloudfront:{action} action",
     },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
+    },
   ],
   listTrustStores: [
     { kind: "not found", code: "EntityNotFound", status: 404 },
@@ -9559,6 +9878,12 @@ const errors = {
       status: 403,
       message:
         "User: {principal} is not authorized to perform: cloudfront:{action} on resource: {resource} because no identity-based policy allows the cloudfront:{action} action",
+    },
+    {
+      kind: "retry",
+      code: "Throttling",
+      status: 400,
+      message: "Rate exceeded",
     },
   ],
   createVpcOrigin: [
@@ -9703,7 +10028,6 @@ const errors = {
       status: 400,
       message: "Tag key cannot start with 'aws:'.",
     },
-    { kind: "permission", code: "AccessDenied", status: 403 },
     {
       kind: "already exists",
       code: "EntityAlreadyExists",
@@ -9713,10 +10037,11 @@ const errors = {
     },
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
     { kind: "invalid input", code: "InconsistentQuantities", status: 400 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
     { kind: "invalid input", code: "InvalidTagging", status: 400 },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "retry",
       code: "Throttling",
@@ -9731,15 +10056,15 @@ const errors = {
       status: 400,
       message: "Id format is invalid",
     },
-    { kind: "permission", code: "AccessDenied", status: 403 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "not found",
       code: "EntityNotFound",
       status: 404,
       message: "The specified vpc origin does not exist",
     },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "retry",
       code: "Throttling",
@@ -9835,7 +10160,6 @@ const errors = {
       message:
         "1 validation error detected: Value 'ipv6' at 'vpcOriginEndpointConfig.ipAddressType' failed to satisfy constraint: Member must satisfy enum value set: [ipv4, dualstack]",
     },
-    { kind: "permission", code: "AccessDenied", status: 403 },
     {
       kind: "already exists",
       code: "EntityAlreadyExists",
@@ -9845,8 +10169,6 @@ const errors = {
     },
     { kind: "quota", code: "EntityLimitExceeded", status: 400 },
     { kind: "invalid input", code: "InconsistentQuantities", status: 400 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "refused",
       code: "CannotUpdateEntityWhileInUse",
@@ -9881,6 +10203,9 @@ const errors = {
         "The request failed because it didn't meet the preconditions in one or more request-header fields.",
     },
     { kind: "invalid input", code: "MalformedXML", status: 400 },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "retry",
       code: "Throttling",
@@ -9889,9 +10214,6 @@ const errors = {
     },
   ],
   deleteVpcOrigin: [
-    { kind: "permission", code: "AccessDenied", status: 403 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "refused",
       code: "CannotDeleteEntityWhileInUse",
@@ -9925,6 +10247,9 @@ const errors = {
       message:
         "The request failed because it didn't meet the preconditions in one or more request-header fields.",
     },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "retry",
       code: "Throttling",
@@ -9933,15 +10258,15 @@ const errors = {
     },
   ],
   listVpcOrigins: [
-    { kind: "permission", code: "AccessDenied", status: 403 },
-    { kind: "invalid input", code: "InvalidArgument", status: 400 },
-    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "invalid input",
       code: "EntityNotFound",
       status: 404,
       message: "The request contains an invalid marker.",
     },
+    { kind: "permission", code: "AccessDenied", status: 403 },
+    { kind: "invalid input", code: "InvalidArgument", status: 400 },
+    { kind: "refused", code: "UnsupportedOperation", status: 400 },
     {
       kind: "retry",
       code: "Throttling",
@@ -10096,28 +10421,19 @@ export type CreateCachePolicyInput = {
       EnableAcceptEncodingGzip: boolean;
       EnableAcceptEncodingBrotli?: boolean;
       HeadersConfig:
-        | {
-            HeaderBehavior: "none";
-            Headers?: { Quantity: number; Items?: Array<string> };
-          }
+        | { HeaderBehavior: "none" }
         | {
             HeaderBehavior: "whitelist";
             Headers: { Quantity: number; Items?: Array<string> };
           };
       CookiesConfig:
-        | {
-            CookieBehavior: "none" | "all";
-            Cookies?: { Quantity: number; Items?: Array<string> };
-          }
+        | { CookieBehavior: "none" | "all" }
         | {
             CookieBehavior: "whitelist" | "allExcept";
             Cookies: { Quantity: number; Items?: Array<string> };
           };
       QueryStringsConfig:
-        | {
-            QueryStringBehavior: "none" | "all";
-            QueryStrings?: { Quantity: number; Items?: Array<string> };
-          }
+        | { QueryStringBehavior: "none" | "all" }
         | {
             QueryStringBehavior: "whitelist" | "allExcept";
             QueryStrings: { Quantity: number; Items?: Array<string> };
@@ -10140,18 +10456,24 @@ export type CreateCachePolicyOutput = {
       ParametersInCacheKeyAndForwardedToOrigin: {
         EnableAcceptEncodingGzip: boolean;
         EnableAcceptEncodingBrotli: boolean;
-        HeadersConfig: {
-          HeaderBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginHeadersConfigHeaderBehavior;
-          Headers?: { Quantity: number; Items?: Array<string> };
-        };
-        CookiesConfig: {
-          CookieBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginCookiesConfigCookieBehavior;
-          Cookies?: { Quantity: number; Items?: Array<string> };
-        };
-        QueryStringsConfig: {
-          QueryStringBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginQueryStringsConfigQueryStringBehavior;
-          QueryStrings?: { Quantity: number; Items?: Array<string> };
-        };
+        HeadersConfig:
+          | { HeaderBehavior: "none" }
+          | {
+              HeaderBehavior: "whitelist";
+              Headers: { Quantity: number; Items?: Array<string> };
+            };
+        CookiesConfig:
+          | { CookieBehavior: "none" | "all" }
+          | {
+              CookieBehavior: "whitelist" | "allExcept";
+              Cookies: { Quantity: number; Items?: Array<string> };
+            };
+        QueryStringsConfig:
+          | { QueryStringBehavior: "none" | "all" }
+          | {
+              QueryStringBehavior: "whitelist" | "allExcept";
+              QueryStrings: { Quantity: number; Items?: Array<string> };
+            };
       };
     };
   };
@@ -10176,18 +10498,24 @@ export type GetCachePolicyOutput = {
       ParametersInCacheKeyAndForwardedToOrigin: {
         EnableAcceptEncodingGzip: boolean;
         EnableAcceptEncodingBrotli: boolean;
-        HeadersConfig: {
-          HeaderBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginHeadersConfigHeaderBehavior;
-          Headers?: { Quantity: number; Items?: Array<string> };
-        };
-        CookiesConfig: {
-          CookieBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginCookiesConfigCookieBehavior;
-          Cookies?: { Quantity: number; Items?: Array<string> };
-        };
-        QueryStringsConfig: {
-          QueryStringBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginQueryStringsConfigQueryStringBehavior;
-          QueryStrings?: { Quantity: number; Items?: Array<string> };
-        };
+        HeadersConfig:
+          | { HeaderBehavior: "none" }
+          | {
+              HeaderBehavior: "whitelist";
+              Headers: { Quantity: number; Items?: Array<string> };
+            };
+        CookiesConfig:
+          | { CookieBehavior: "none" | "all" }
+          | {
+              CookieBehavior: "whitelist" | "allExcept";
+              Cookies: { Quantity: number; Items?: Array<string> };
+            };
+        QueryStringsConfig:
+          | { QueryStringBehavior: "none" | "all" }
+          | {
+              QueryStringBehavior: "whitelist" | "allExcept";
+              QueryStrings: { Quantity: number; Items?: Array<string> };
+            };
       };
     };
   };
@@ -10208,18 +10536,24 @@ export type GetCachePolicyConfigOutput = {
     ParametersInCacheKeyAndForwardedToOrigin: {
       EnableAcceptEncodingGzip: boolean;
       EnableAcceptEncodingBrotli: boolean;
-      HeadersConfig: {
-        HeaderBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginHeadersConfigHeaderBehavior;
-        Headers?: { Quantity: number; Items?: Array<string> };
-      };
-      CookiesConfig: {
-        CookieBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginCookiesConfigCookieBehavior;
-        Cookies?: { Quantity: number; Items?: Array<string> };
-      };
-      QueryStringsConfig: {
-        QueryStringBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginQueryStringsConfigQueryStringBehavior;
-        QueryStrings?: { Quantity: number; Items?: Array<string> };
-      };
+      HeadersConfig:
+        | { HeaderBehavior: "none" }
+        | {
+            HeaderBehavior: "whitelist";
+            Headers: { Quantity: number; Items?: Array<string> };
+          };
+      CookiesConfig:
+        | { CookieBehavior: "none" | "all" }
+        | {
+            CookieBehavior: "whitelist" | "allExcept";
+            Cookies: { Quantity: number; Items?: Array<string> };
+          };
+      QueryStringsConfig:
+        | { QueryStringBehavior: "none" | "all" }
+        | {
+            QueryStringBehavior: "whitelist" | "allExcept";
+            QueryStrings: { Quantity: number; Items?: Array<string> };
+          };
     };
   };
   ETag: string;
@@ -10239,28 +10573,19 @@ export type UpdateCachePolicyInput = {
       EnableAcceptEncodingGzip: boolean;
       EnableAcceptEncodingBrotli?: boolean;
       HeadersConfig:
-        | {
-            HeaderBehavior: "none";
-            Headers?: { Quantity: number; Items?: Array<string> };
-          }
+        | { HeaderBehavior: "none" }
         | {
             HeaderBehavior: "whitelist";
             Headers: { Quantity: number; Items?: Array<string> };
           };
       CookiesConfig:
-        | {
-            CookieBehavior: "none" | "all";
-            Cookies?: { Quantity: number; Items?: Array<string> };
-          }
+        | { CookieBehavior: "none" | "all" }
         | {
             CookieBehavior: "whitelist" | "allExcept";
             Cookies: { Quantity: number; Items?: Array<string> };
           };
       QueryStringsConfig:
-        | {
-            QueryStringBehavior: "none" | "all";
-            QueryStrings?: { Quantity: number; Items?: Array<string> };
-          }
+        | { QueryStringBehavior: "none" | "all" }
         | {
             QueryStringBehavior: "whitelist" | "allExcept";
             QueryStrings: { Quantity: number; Items?: Array<string> };
@@ -10283,18 +10608,24 @@ export type UpdateCachePolicyOutput = {
       ParametersInCacheKeyAndForwardedToOrigin: {
         EnableAcceptEncodingGzip: boolean;
         EnableAcceptEncodingBrotli: boolean;
-        HeadersConfig: {
-          HeaderBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginHeadersConfigHeaderBehavior;
-          Headers?: { Quantity: number; Items?: Array<string> };
-        };
-        CookiesConfig: {
-          CookieBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginCookiesConfigCookieBehavior;
-          Cookies?: { Quantity: number; Items?: Array<string> };
-        };
-        QueryStringsConfig: {
-          QueryStringBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginQueryStringsConfigQueryStringBehavior;
-          QueryStrings?: { Quantity: number; Items?: Array<string> };
-        };
+        HeadersConfig:
+          | { HeaderBehavior: "none" }
+          | {
+              HeaderBehavior: "whitelist";
+              Headers: { Quantity: number; Items?: Array<string> };
+            };
+        CookiesConfig:
+          | { CookieBehavior: "none" | "all" }
+          | {
+              CookieBehavior: "whitelist" | "allExcept";
+              Cookies: { Quantity: number; Items?: Array<string> };
+            };
+        QueryStringsConfig:
+          | { QueryStringBehavior: "none" | "all" }
+          | {
+              QueryStringBehavior: "whitelist" | "allExcept";
+              QueryStrings: { Quantity: number; Items?: Array<string> };
+            };
       };
     };
   };
@@ -10331,18 +10662,24 @@ export type ListCachePoliciesOutput = {
           ParametersInCacheKeyAndForwardedToOrigin: {
             EnableAcceptEncodingGzip: boolean;
             EnableAcceptEncodingBrotli: boolean;
-            HeadersConfig: {
-              HeaderBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginHeadersConfigHeaderBehavior;
-              Headers?: { Quantity: number; Items?: Array<string> };
-            };
-            CookiesConfig: {
-              CookieBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginCookiesConfigCookieBehavior;
-              Cookies?: { Quantity: number; Items?: Array<string> };
-            };
-            QueryStringsConfig: {
-              QueryStringBehavior: cachePolicy.CachePolicyParametersInCacheKeyAndForwardedToOriginQueryStringsConfigQueryStringBehavior;
-              QueryStrings?: { Quantity: number; Items?: Array<string> };
-            };
+            HeadersConfig:
+              | { HeaderBehavior: "none" }
+              | {
+                  HeaderBehavior: "whitelist";
+                  Headers: { Quantity: number; Items?: Array<string> };
+                };
+            CookiesConfig:
+              | { CookieBehavior: "none" | "all" }
+              | {
+                  CookieBehavior: "whitelist" | "allExcept";
+                  Cookies: { Quantity: number; Items?: Array<string> };
+                };
+            QueryStringsConfig:
+              | { QueryStringBehavior: "none" | "all" }
+              | {
+                  QueryStringBehavior: "whitelist" | "allExcept";
+                  QueryStrings: { Quantity: number; Items?: Array<string> };
+                };
           };
         };
       };
@@ -10990,7 +11327,7 @@ export type CreateDistributionTenantOutput = {
     DistributionId: string;
     Name: string;
     Arn: string;
-    Domains: Array<{
+    Domains?: Array<{
       Domain: string;
       ServeOn: distributionTenant.DistributionTenantDomainsServeOn;
       Status: distributionTenant.DistributionTenantDomainsStatus;
@@ -11027,7 +11364,7 @@ export type GetDistributionTenantOutput = {
     DistributionId: string;
     Name: string;
     Arn: string;
-    Domains: Array<{
+    Domains?: Array<{
       Domain: string;
       ServeOn: distributionTenant.DistributionTenantDomainsServeOn;
       Status: distributionTenant.DistributionTenantDomainsStatus;
@@ -11063,7 +11400,7 @@ export type GetDistributionTenantByDomainOutput = {
     DistributionId: string;
     Name: string;
     Arn: string;
-    Domains: Array<{
+    Domains?: Array<{
       Domain: string;
       ServeOn: distributionTenant.DistributionTenantDomainsServeOn;
       Status: distributionTenant.DistributionTenantDomainsStatus;
@@ -11124,7 +11461,7 @@ export type UpdateDistributionTenantOutput = {
     DistributionId: string;
     Name: string;
     Arn: string;
-    Domains: Array<{
+    Domains?: Array<{
       Domain: string;
       ServeOn: distributionTenant.DistributionTenantDomainsServeOn;
       Status: distributionTenant.DistributionTenantDomainsStatus;
@@ -11170,7 +11507,7 @@ export type ListDistributionTenantsOutput = {
     DistributionId: string;
     Name: string;
     Arn: string;
-    Domains: Array<{
+    Domains?: Array<{
       Domain: string;
       ServeOn: distributionTenant.DistributionTenantDomainsServeOn;
       Status: distributionTenant.DistributionTenantDomainsStatus;
@@ -11211,7 +11548,7 @@ export type ListDistributionTenantsByCustomizationOutput = {
     DistributionId: string;
     Name: string;
     Arn: string;
-    Domains: Array<{
+    Domains?: Array<{
       Domain: string;
       ServeOn: distributionTenant.DistributionTenantDomainsServeOn;
       Status: distributionTenant.DistributionTenantDomainsStatus;
@@ -11613,7 +11950,7 @@ export type CreateDistributionOutput = {
     }>;
     DistributionConfig: {
       CallerReference: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       DefaultRootObject: string;
       Origins: {
         Quantity: number;
@@ -11670,7 +12007,7 @@ export type CreateDistributionOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -11689,7 +12026,7 @@ export type CreateDistributionOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -11802,7 +12139,7 @@ export type CreateDistributionOutput = {
         Bucket?: string;
         Prefix?: string;
       };
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -11822,9 +12159,9 @@ export type CreateDistributionOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
-      ContinuousDeploymentPolicyId: string;
-      Staging: boolean;
+      IsIPV6Enabled?: boolean;
+      ContinuousDeploymentPolicyId?: string;
+      Staging?: boolean;
       AnycastIpListId?: string;
       TenantConfig?: {
         ParameterDefinitions?: Array<{
@@ -12132,7 +12469,7 @@ export type CreateDistributionWithTagsOutput = {
     }>;
     DistributionConfig: {
       CallerReference: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       DefaultRootObject: string;
       Origins: {
         Quantity: number;
@@ -12189,7 +12526,7 @@ export type CreateDistributionWithTagsOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -12208,7 +12545,7 @@ export type CreateDistributionWithTagsOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -12321,7 +12658,7 @@ export type CreateDistributionWithTagsOutput = {
         Bucket?: string;
         Prefix?: string;
       };
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -12341,9 +12678,9 @@ export type CreateDistributionWithTagsOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
-      ContinuousDeploymentPolicyId: string;
-      Staging: boolean;
+      IsIPV6Enabled?: boolean;
+      ContinuousDeploymentPolicyId?: string;
+      Staging?: boolean;
       AnycastIpListId?: string;
       TenantConfig?: {
         ParameterDefinitions?: Array<{
@@ -12408,7 +12745,7 @@ export type GetDistributionOutput = {
     }>;
     DistributionConfig: {
       CallerReference: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       DefaultRootObject: string;
       Origins: {
         Quantity: number;
@@ -12465,7 +12802,7 @@ export type GetDistributionOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -12484,7 +12821,7 @@ export type GetDistributionOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -12597,7 +12934,7 @@ export type GetDistributionOutput = {
         Bucket?: string;
         Prefix?: string;
       };
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -12617,9 +12954,9 @@ export type GetDistributionOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
-      ContinuousDeploymentPolicyId: string;
-      Staging: boolean;
+      IsIPV6Enabled?: boolean;
+      ContinuousDeploymentPolicyId?: string;
+      Staging?: boolean;
       AnycastIpListId?: string;
       TenantConfig?: {
         ParameterDefinitions?: Array<{
@@ -12656,7 +12993,7 @@ export type GetDistributionConfigInput = { Id: string };
 export type GetDistributionConfigOutput = {
   DistributionConfig: {
     CallerReference: string;
-    Aliases: { Quantity: number; Items?: Array<string> };
+    Aliases?: { Quantity: number; Items?: Array<string> };
     DefaultRootObject: string;
     Origins: {
       Quantity: number;
@@ -12713,7 +13050,7 @@ export type GetDistributionConfigOutput = {
     };
     DefaultCacheBehavior: {
       TargetOriginId: string;
-      TrustedSigners: {
+      TrustedSigners?: {
         Enabled: boolean;
         Quantity: number;
         Items?: Array<string>;
@@ -12732,7 +13069,7 @@ export type GetDistributionConfigOutput = {
           Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
         };
       };
-      SmoothStreaming: boolean;
+      SmoothStreaming?: boolean;
       Compress: boolean;
       LambdaFunctionAssociations: {
         Quantity: number;
@@ -12845,7 +13182,7 @@ export type GetDistributionConfigOutput = {
       Bucket?: string;
       Prefix?: string;
     };
-    PriceClass: distribution.DistributionPriceClass;
+    PriceClass?: distribution.DistributionPriceClass;
     Enabled: boolean;
     ViewerCertificate: {
       CloudFrontDefaultCertificate?: boolean;
@@ -12865,9 +13202,9 @@ export type GetDistributionConfigOutput = {
     };
     WebACLId: string;
     HttpVersion: distribution.DistributionHttpVersion;
-    IsIPV6Enabled: boolean;
-    ContinuousDeploymentPolicyId: string;
-    Staging: boolean;
+    IsIPV6Enabled?: boolean;
+    ContinuousDeploymentPolicyId?: string;
+    Staging?: boolean;
     AnycastIpListId?: string;
     TenantConfig?: {
       ParameterDefinitions?: Array<{
@@ -12902,15 +13239,15 @@ export type UpdateDistributionInput = {
   IfMatch: string;
   DistributionConfig: {
     CallerReference: string;
-    Aliases: { Quantity: number; Items?: Array<string> };
+    Aliases?: { Quantity: number; Items?: Array<string> };
     DefaultRootObject: string;
     Origins: {
       Quantity: number;
       Items: Array<{
         Id: string;
         DomainName: string;
-        OriginPath?: string;
-        CustomHeaders?: {
+        OriginPath: string;
+        CustomHeaders: {
           Quantity: number;
           Items?: Array<{ HeaderName: string; HeaderValue: string }>;
         };
@@ -12922,12 +13259,12 @@ export type UpdateDistributionInput = {
           HTTPPort: number;
           HTTPSPort: number;
           OriginProtocolPolicy: distribution.DistributionOriginsItemsCustomOriginConfigOriginProtocolPolicy;
-          OriginSslProtocols?: {
+          OriginSslProtocols: {
             Quantity: number;
             Items: Array<distribution.DistributionOriginsItemsCustomOriginConfigOriginSslProtocolsItems>;
           };
-          OriginReadTimeout?: number;
-          OriginKeepaliveTimeout?: number;
+          OriginReadTimeout: number;
+          OriginKeepaliveTimeout: number;
           IpAddressType?: distribution.DistributionOriginsItemsCustomOriginConfigIpAddressType;
           OriginMtlsConfig?: { ClientCertificateArn: string };
           OriginHttpVersion?: distribution.DistributionOriginsItemsCustomOriginConfigOriginHttpVersion;
@@ -12970,7 +13307,7 @@ export type UpdateDistributionInput = {
         Items?: Array<string>;
       };
       ViewerProtocolPolicy: distribution.DistributionDefaultCacheBehaviorViewerProtocolPolicy;
-      AllowedMethods?: {
+      AllowedMethods: {
         Quantity: number;
         Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsItems>;
         CachedMethods?: {
@@ -12979,8 +13316,8 @@ export type UpdateDistributionInput = {
         };
       };
       SmoothStreaming?: boolean;
-      Compress?: boolean;
-      LambdaFunctionAssociations?: {
+      Compress: boolean;
+      LambdaFunctionAssociations: {
         Quantity: number;
         Items?: Array<{
           LambdaFunctionARN: string;
@@ -12995,7 +13332,7 @@ export type UpdateDistributionInput = {
           EventType: distribution.DistributionDefaultCacheBehaviorFunctionAssociationsItemsEventType;
         }>;
       };
-      FieldLevelEncryptionId?: string;
+      FieldLevelEncryptionId: string;
       RealtimeLogConfigArn?: string;
       CachePolicyId?: string;
       OriginRequestPolicyId?: string;
@@ -13091,7 +13428,7 @@ export type UpdateDistributionInput = {
       Bucket?: string;
       Prefix?: string;
     };
-    PriceClass: distribution.DistributionPriceClass;
+    PriceClass?: distribution.DistributionPriceClass;
     Enabled: boolean;
     ViewerCertificate: {
       CloudFrontDefaultCertificate?: boolean;
@@ -13172,7 +13509,7 @@ export type UpdateDistributionOutput = {
     }>;
     DistributionConfig: {
       CallerReference: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       DefaultRootObject: string;
       Origins: {
         Quantity: number;
@@ -13229,7 +13566,7 @@ export type UpdateDistributionOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -13248,7 +13585,7 @@ export type UpdateDistributionOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -13361,7 +13698,7 @@ export type UpdateDistributionOutput = {
         Bucket?: string;
         Prefix?: string;
       };
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -13381,9 +13718,9 @@ export type UpdateDistributionOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
-      ContinuousDeploymentPolicyId: string;
-      Staging: boolean;
+      IsIPV6Enabled?: boolean;
+      ContinuousDeploymentPolicyId?: string;
+      Staging?: boolean;
       AnycastIpListId?: string;
       TenantConfig?: {
         ParameterDefinitions?: Array<{
@@ -13437,7 +13774,7 @@ export type ListDistributionsOutput = {
       Status: string;
       LastModifiedTime: Date;
       DomainName: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       Origins: {
         Quantity: number;
         Items: Array<{
@@ -13493,7 +13830,7 @@ export type ListDistributionsOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -13512,7 +13849,7 @@ export type ListDistributionsOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -13619,7 +13956,7 @@ export type ListDistributionsOutput = {
         }>;
       };
       Comment: string;
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -13639,12 +13976,12 @@ export type ListDistributionsOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
+      IsIPV6Enabled?: boolean;
       AliasICPRecordals?: Array<{
         CNAME: string;
         ICPRecordalStatus: distribution.DistributionAliasICPRecordalsICPRecordalStatus;
       }>;
-      Staging: boolean;
+      Staging?: boolean;
       ConnectionMode?: distribution.DistributionConnectionMode;
       AnycastIpListId?: string;
       ViewerMtlsConfig?: {
@@ -13682,7 +14019,7 @@ export type ListDistributionsByAnycastIpListIdOutput = {
       Status: string;
       LastModifiedTime: Date;
       DomainName: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       Origins: {
         Quantity: number;
         Items: Array<{
@@ -13738,7 +14075,7 @@ export type ListDistributionsByAnycastIpListIdOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -13757,7 +14094,7 @@ export type ListDistributionsByAnycastIpListIdOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -13864,7 +14201,7 @@ export type ListDistributionsByAnycastIpListIdOutput = {
         }>;
       };
       Comment: string;
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -13884,12 +14221,12 @@ export type ListDistributionsByAnycastIpListIdOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
+      IsIPV6Enabled?: boolean;
       AliasICPRecordals?: Array<{
         CNAME: string;
         ICPRecordalStatus: distribution.DistributionAliasICPRecordalsICPRecordalStatus;
       }>;
-      Staging: boolean;
+      Staging?: boolean;
       ConnectionMode?: distribution.DistributionConnectionMode;
       AnycastIpListId?: string;
       ViewerMtlsConfig?: {
@@ -13927,7 +14264,7 @@ export type ListDistributionsByConnectionFunctionOutput = {
       Status: string;
       LastModifiedTime: Date;
       DomainName: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       Origins: {
         Quantity: number;
         Items: Array<{
@@ -13983,7 +14320,7 @@ export type ListDistributionsByConnectionFunctionOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -14002,7 +14339,7 @@ export type ListDistributionsByConnectionFunctionOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -14109,7 +14446,7 @@ export type ListDistributionsByConnectionFunctionOutput = {
         }>;
       };
       Comment: string;
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -14129,12 +14466,12 @@ export type ListDistributionsByConnectionFunctionOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
+      IsIPV6Enabled?: boolean;
       AliasICPRecordals?: Array<{
         CNAME: string;
         ICPRecordalStatus: distribution.DistributionAliasICPRecordalsICPRecordalStatus;
       }>;
-      Staging: boolean;
+      Staging?: boolean;
       ConnectionMode?: distribution.DistributionConnectionMode;
       AnycastIpListId?: string;
       ViewerMtlsConfig?: {
@@ -14172,7 +14509,7 @@ export type ListDistributionsByConnectionModeOutput = {
       Status: string;
       LastModifiedTime: Date;
       DomainName: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       Origins: {
         Quantity: number;
         Items: Array<{
@@ -14228,7 +14565,7 @@ export type ListDistributionsByConnectionModeOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -14247,7 +14584,7 @@ export type ListDistributionsByConnectionModeOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -14354,7 +14691,7 @@ export type ListDistributionsByConnectionModeOutput = {
         }>;
       };
       Comment: string;
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -14374,12 +14711,12 @@ export type ListDistributionsByConnectionModeOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
+      IsIPV6Enabled?: boolean;
       AliasICPRecordals?: Array<{
         CNAME: string;
         ICPRecordalStatus: distribution.DistributionAliasICPRecordalsICPRecordalStatus;
       }>;
-      Staging: boolean;
+      Staging?: boolean;
       ConnectionMode?: distribution.DistributionConnectionMode;
       AnycastIpListId?: string;
       ViewerMtlsConfig?: {
@@ -14418,7 +14755,7 @@ export type ListDistributionsByRealtimeLogConfigOutput = {
       Status: string;
       LastModifiedTime: Date;
       DomainName: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       Origins: {
         Quantity: number;
         Items: Array<{
@@ -14474,7 +14811,7 @@ export type ListDistributionsByRealtimeLogConfigOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -14493,7 +14830,7 @@ export type ListDistributionsByRealtimeLogConfigOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -14600,7 +14937,7 @@ export type ListDistributionsByRealtimeLogConfigOutput = {
         }>;
       };
       Comment: string;
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -14620,12 +14957,12 @@ export type ListDistributionsByRealtimeLogConfigOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
+      IsIPV6Enabled?: boolean;
       AliasICPRecordals?: Array<{
         CNAME: string;
         ICPRecordalStatus: distribution.DistributionAliasICPRecordalsICPRecordalStatus;
       }>;
-      Staging: boolean;
+      Staging?: boolean;
       ConnectionMode?: distribution.DistributionConnectionMode;
       AnycastIpListId?: string;
       ViewerMtlsConfig?: {
@@ -14663,7 +15000,7 @@ export type ListDistributionsByTrustStoreOutput = {
       Status: string;
       LastModifiedTime: Date;
       DomainName: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       Origins: {
         Quantity: number;
         Items: Array<{
@@ -14719,7 +15056,7 @@ export type ListDistributionsByTrustStoreOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -14738,7 +15075,7 @@ export type ListDistributionsByTrustStoreOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -14845,7 +15182,7 @@ export type ListDistributionsByTrustStoreOutput = {
         }>;
       };
       Comment: string;
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -14865,12 +15202,12 @@ export type ListDistributionsByTrustStoreOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
+      IsIPV6Enabled?: boolean;
       AliasICPRecordals?: Array<{
         CNAME: string;
         ICPRecordalStatus: distribution.DistributionAliasICPRecordalsICPRecordalStatus;
       }>;
-      Staging: boolean;
+      Staging?: boolean;
       ConnectionMode?: distribution.DistributionConnectionMode;
       AnycastIpListId?: string;
       ViewerMtlsConfig?: {
@@ -14908,7 +15245,7 @@ export type ListDistributionsByWebACLIdOutput = {
       Status: string;
       LastModifiedTime: Date;
       DomainName: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       Origins: {
         Quantity: number;
         Items: Array<{
@@ -14964,7 +15301,7 @@ export type ListDistributionsByWebACLIdOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -14983,7 +15320,7 @@ export type ListDistributionsByWebACLIdOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -15090,7 +15427,7 @@ export type ListDistributionsByWebACLIdOutput = {
         }>;
       };
       Comment: string;
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -15110,12 +15447,12 @@ export type ListDistributionsByWebACLIdOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
+      IsIPV6Enabled?: boolean;
       AliasICPRecordals?: Array<{
         CNAME: string;
         ICPRecordalStatus: distribution.DistributionAliasICPRecordalsICPRecordalStatus;
       }>;
-      Staging: boolean;
+      Staging?: boolean;
       ConnectionMode?: distribution.DistributionConnectionMode;
       AnycastIpListId?: string;
       ViewerMtlsConfig?: {
@@ -15285,7 +15622,7 @@ export type CopyDistributionOutput = {
     }>;
     DistributionConfig: {
       CallerReference: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       DefaultRootObject: string;
       Origins: {
         Quantity: number;
@@ -15342,7 +15679,7 @@ export type CopyDistributionOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -15361,7 +15698,7 @@ export type CopyDistributionOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -15474,7 +15811,7 @@ export type CopyDistributionOutput = {
         Bucket?: string;
         Prefix?: string;
       };
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -15494,9 +15831,9 @@ export type CopyDistributionOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
-      ContinuousDeploymentPolicyId: string;
-      Staging: boolean;
+      IsIPV6Enabled?: boolean;
+      ContinuousDeploymentPolicyId?: string;
+      Staging?: boolean;
       AnycastIpListId?: string;
       TenantConfig?: {
         ParameterDefinitions?: Array<{
@@ -15565,7 +15902,7 @@ export type UpdateDistributionWithStagingConfigOutput = {
     }>;
     DistributionConfig: {
       CallerReference: string;
-      Aliases: { Quantity: number; Items?: Array<string> };
+      Aliases?: { Quantity: number; Items?: Array<string> };
       DefaultRootObject: string;
       Origins: {
         Quantity: number;
@@ -15622,7 +15959,7 @@ export type UpdateDistributionWithStagingConfigOutput = {
       };
       DefaultCacheBehavior: {
         TargetOriginId: string;
-        TrustedSigners: {
+        TrustedSigners?: {
           Enabled: boolean;
           Quantity: number;
           Items?: Array<string>;
@@ -15641,7 +15978,7 @@ export type UpdateDistributionWithStagingConfigOutput = {
             Items: Array<distribution.DistributionDefaultCacheBehaviorAllowedMethodsCachedMethodsItems>;
           };
         };
-        SmoothStreaming: boolean;
+        SmoothStreaming?: boolean;
         Compress: boolean;
         LambdaFunctionAssociations: {
           Quantity: number;
@@ -15754,7 +16091,7 @@ export type UpdateDistributionWithStagingConfigOutput = {
         Bucket?: string;
         Prefix?: string;
       };
-      PriceClass: distribution.DistributionPriceClass;
+      PriceClass?: distribution.DistributionPriceClass;
       Enabled: boolean;
       ViewerCertificate: {
         CloudFrontDefaultCertificate?: boolean;
@@ -15774,9 +16111,9 @@ export type UpdateDistributionWithStagingConfigOutput = {
       };
       WebACLId: string;
       HttpVersion: distribution.DistributionHttpVersion;
-      IsIPV6Enabled: boolean;
-      ContinuousDeploymentPolicyId: string;
-      Staging: boolean;
+      IsIPV6Enabled?: boolean;
+      ContinuousDeploymentPolicyId?: string;
+      Staging?: boolean;
       AnycastIpListId?: string;
       TenantConfig?: {
         ParameterDefinitions?: Array<{
@@ -15879,7 +16216,7 @@ export type ListTagsForResourceInput = { Resource: string };
 
 /** What the method `listTagsForResource` returns. */
 export type ListTagsForResourceOutput = {
-  Tags: { Items: Array<{ Key?: string; Value: string }> };
+  Tags: { Items: Array<{ Key: string; Value: string }> };
 };
 
 /** The input of the method `createFieldLevelEncryptionConfig`. */
@@ -17017,18 +17354,25 @@ export type CreateOriginRequestPolicyOutput = {
     OriginRequestPolicyConfig: {
       Name: string;
       Comment?: string;
-      HeadersConfig: {
-        HeaderBehavior: originRequestPolicy.OriginRequestPolicyHeadersConfigHeaderBehavior;
-        Headers?: { Quantity: number; Items?: Array<string> };
-      };
-      CookiesConfig: {
-        CookieBehavior: originRequestPolicy.OriginRequestPolicyCookiesConfigCookieBehavior;
-        Cookies?: { Quantity: number; Items?: Array<string> };
-      };
-      QueryStringsConfig: {
-        QueryStringBehavior: originRequestPolicy.OriginRequestPolicyQueryStringsConfigQueryStringBehavior;
-        QueryStrings?: { Quantity: number; Items?: Array<string> };
-      };
+      HeadersConfig:
+        | { HeaderBehavior: "none" | "allViewer" }
+        | {
+            HeaderBehavior:
+              "whitelist" | "allViewerAndWhitelistCloudFront" | "allExcept";
+            Headers: { Quantity: number; Items?: Array<string> };
+          };
+      CookiesConfig:
+        | { CookieBehavior: "none" | "all" }
+        | {
+            CookieBehavior: "whitelist" | "allExcept";
+            Cookies: { Quantity: number; Items?: Array<string> };
+          };
+      QueryStringsConfig:
+        | { QueryStringBehavior: "none" | "all" }
+        | {
+            QueryStringBehavior: "whitelist" | "allExcept";
+            QueryStrings: { Quantity: number; Items?: Array<string> };
+          };
     };
   };
   ETag: string;
@@ -17046,18 +17390,25 @@ export type GetOriginRequestPolicyOutput = {
     OriginRequestPolicyConfig: {
       Name: string;
       Comment?: string;
-      HeadersConfig: {
-        HeaderBehavior: originRequestPolicy.OriginRequestPolicyHeadersConfigHeaderBehavior;
-        Headers?: { Quantity: number; Items?: Array<string> };
-      };
-      CookiesConfig: {
-        CookieBehavior: originRequestPolicy.OriginRequestPolicyCookiesConfigCookieBehavior;
-        Cookies?: { Quantity: number; Items?: Array<string> };
-      };
-      QueryStringsConfig: {
-        QueryStringBehavior: originRequestPolicy.OriginRequestPolicyQueryStringsConfigQueryStringBehavior;
-        QueryStrings?: { Quantity: number; Items?: Array<string> };
-      };
+      HeadersConfig:
+        | { HeaderBehavior: "none" | "allViewer" }
+        | {
+            HeaderBehavior:
+              "whitelist" | "allViewerAndWhitelistCloudFront" | "allExcept";
+            Headers: { Quantity: number; Items?: Array<string> };
+          };
+      CookiesConfig:
+        | { CookieBehavior: "none" | "all" }
+        | {
+            CookieBehavior: "whitelist" | "allExcept";
+            Cookies: { Quantity: number; Items?: Array<string> };
+          };
+      QueryStringsConfig:
+        | { QueryStringBehavior: "none" | "all" }
+        | {
+            QueryStringBehavior: "whitelist" | "allExcept";
+            QueryStrings: { Quantity: number; Items?: Array<string> };
+          };
     };
   };
   ETag: string;
@@ -17071,18 +17422,25 @@ export type GetOriginRequestPolicyConfigOutput = {
   OriginRequestPolicyConfig: {
     Name: string;
     Comment?: string;
-    HeadersConfig: {
-      HeaderBehavior: originRequestPolicy.OriginRequestPolicyHeadersConfigHeaderBehavior;
-      Headers?: { Quantity: number; Items?: Array<string> };
-    };
-    CookiesConfig: {
-      CookieBehavior: originRequestPolicy.OriginRequestPolicyCookiesConfigCookieBehavior;
-      Cookies?: { Quantity: number; Items?: Array<string> };
-    };
-    QueryStringsConfig: {
-      QueryStringBehavior: originRequestPolicy.OriginRequestPolicyQueryStringsConfigQueryStringBehavior;
-      QueryStrings?: { Quantity: number; Items?: Array<string> };
-    };
+    HeadersConfig:
+      | { HeaderBehavior: "none" | "allViewer" }
+      | {
+          HeaderBehavior:
+            "whitelist" | "allViewerAndWhitelistCloudFront" | "allExcept";
+          Headers: { Quantity: number; Items?: Array<string> };
+        };
+    CookiesConfig:
+      | { CookieBehavior: "none" | "all" }
+      | {
+          CookieBehavior: "whitelist" | "allExcept";
+          Cookies: { Quantity: number; Items?: Array<string> };
+        };
+    QueryStringsConfig:
+      | { QueryStringBehavior: "none" | "all" }
+      | {
+          QueryStringBehavior: "whitelist" | "allExcept";
+          QueryStrings: { Quantity: number; Items?: Array<string> };
+        };
   };
   ETag: string;
 };
@@ -17124,18 +17482,25 @@ export type UpdateOriginRequestPolicyOutput = {
     OriginRequestPolicyConfig: {
       Name: string;
       Comment?: string;
-      HeadersConfig: {
-        HeaderBehavior: originRequestPolicy.OriginRequestPolicyHeadersConfigHeaderBehavior;
-        Headers?: { Quantity: number; Items?: Array<string> };
-      };
-      CookiesConfig: {
-        CookieBehavior: originRequestPolicy.OriginRequestPolicyCookiesConfigCookieBehavior;
-        Cookies?: { Quantity: number; Items?: Array<string> };
-      };
-      QueryStringsConfig: {
-        QueryStringBehavior: originRequestPolicy.OriginRequestPolicyQueryStringsConfigQueryStringBehavior;
-        QueryStrings?: { Quantity: number; Items?: Array<string> };
-      };
+      HeadersConfig:
+        | { HeaderBehavior: "none" | "allViewer" }
+        | {
+            HeaderBehavior:
+              "whitelist" | "allViewerAndWhitelistCloudFront" | "allExcept";
+            Headers: { Quantity: number; Items?: Array<string> };
+          };
+      CookiesConfig:
+        | { CookieBehavior: "none" | "all" }
+        | {
+            CookieBehavior: "whitelist" | "allExcept";
+            Cookies: { Quantity: number; Items?: Array<string> };
+          };
+      QueryStringsConfig:
+        | { QueryStringBehavior: "none" | "all" }
+        | {
+            QueryStringBehavior: "whitelist" | "allExcept";
+            QueryStrings: { Quantity: number; Items?: Array<string> };
+          };
     };
   };
   ETag: string;
@@ -17165,18 +17530,25 @@ export type ListOriginRequestPoliciesOutput = {
         OriginRequestPolicyConfig: {
           Name: string;
           Comment?: string;
-          HeadersConfig: {
-            HeaderBehavior: originRequestPolicy.OriginRequestPolicyHeadersConfigHeaderBehavior;
-            Headers?: { Quantity: number; Items?: Array<string> };
-          };
-          CookiesConfig: {
-            CookieBehavior: originRequestPolicy.OriginRequestPolicyCookiesConfigCookieBehavior;
-            Cookies?: { Quantity: number; Items?: Array<string> };
-          };
-          QueryStringsConfig: {
-            QueryStringBehavior: originRequestPolicy.OriginRequestPolicyQueryStringsConfigQueryStringBehavior;
-            QueryStrings?: { Quantity: number; Items?: Array<string> };
-          };
+          HeadersConfig:
+            | { HeaderBehavior: "none" | "allViewer" }
+            | {
+                HeaderBehavior:
+                  "whitelist" | "allViewerAndWhitelistCloudFront" | "allExcept";
+                Headers: { Quantity: number; Items?: Array<string> };
+              };
+          CookiesConfig:
+            | { CookieBehavior: "none" | "all" }
+            | {
+                CookieBehavior: "whitelist" | "allExcept";
+                Cookies: { Quantity: number; Items?: Array<string> };
+              };
+          QueryStringsConfig:
+            | { QueryStringBehavior: "none" | "all" }
+            | {
+                QueryStringBehavior: "whitelist" | "allExcept";
+                QueryStrings: { Quantity: number; Items?: Array<string> };
+              };
         };
       };
     }>;
