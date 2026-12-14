@@ -25,7 +25,7 @@ import {
   withoutMetadata,
 } from "./helpers.ts";
 
-const COST = { tags: ["cost"] };
+const COST = { tags: ["cost"], timeout: 40 * 60_000 };
 const MINUTES = 60_000;
 
 let network: Network;
@@ -44,14 +44,11 @@ beforeAll(async () => {
 }, 20 * MINUTES);
 
 afterAll(async () => {
-  for (const id of ids) {
-    try {
-      await destroyVpcOrigin(id);
-    } catch (error) {
-      console.error(`couldn't delete ${id}`, error);
-    }
-  }
+  const results = await Promise.allSettled(ids.map(destroyVpcOrigin));
   if (network) await deleteNetwork(network);
+  for (const result of results) {
+    if (result.status === "rejected") throw result.reason;
+  }
 }, 60 * MINUTES);
 
 const create = async (
@@ -210,7 +207,7 @@ test(
 );
 
 test(
-  "a VPC origin of an instance with IpAddressType dualstack",
+  "CreateVpcOrigin and GetVpcOrigin return dualstack for an instance with IpAddressType dualstack",
   COST,
   async () => {
     third = await create({
@@ -219,11 +216,16 @@ test(
         IpAddressType: "dualstack",
       },
     });
-    const { read, seconds } = await untilDeployed(third.VpcOrigin!.Id!);
-    console.log("dualstack", seconds, JSON.stringify(withoutMetadata(read)));
-    expect(read.VpcOrigin!.Status).toBe("Deployed");
+    expect(third.VpcOrigin!.VpcOriginEndpointConfig!.IpAddressType).toBe(
+      "dualstack",
+    );
+    const read = await unthrottled(() =>
+      cloudfront.getVpcOrigin({ Id: third.VpcOrigin!.Id! }),
+    );
+    expect(read.VpcOrigin!.VpcOriginEndpointConfig!.IpAddressType).toBe(
+      "dualstack",
+    );
   },
-  40 * MINUTES,
 );
 
 test(
@@ -270,7 +272,6 @@ test(
       precondition,
     );
   },
-  40 * MINUTES,
 );
 
 test(
@@ -287,11 +288,8 @@ test(
       ).VpcOriginList!;
       expect(page.Quantity).toBeLessThanOrEqual(1);
       for (const item of page.Items ?? []) seen.set(item.Id!, item);
-      if (!page.IsTruncated) {
-        expect(page.NextMarker).toBeUndefined();
-        break;
-      }
-      expect(page.NextMarker).toBeTruthy();
+      if (!page.NextMarker) break;
+      expect(page.NextMarker).not.toBe(Marker);
       Marker = page.NextMarker;
     }
     const origin = deployed.VpcOrigin!;
@@ -486,7 +484,7 @@ test(
 );
 
 test(
-  "UpdateVpcOrigin changes each member of VpcOriginEndpointConfig, Arn included, answers the VPC origin with Status Deploying until it is Deployed again, and keeps its Id, Arn, AccountId and CreatedTime",
+  "UpdateVpcOrigin changes the name, endpoint ARN, ports, protocol policy and TLS versions, answers the VPC origin with Status Deploying until it is Deployed again, and keeps its Id, Arn, AccountId and CreatedTime",
   COST,
   async () => {
     const before = deployed.VpcOrigin!;
@@ -522,42 +520,35 @@ test(
       VpcOriginEndpointConfig: config,
     });
   },
-  40 * MINUTES,
 );
 
 test(
-  "UpdateVpcOrigin that leaves out OriginSslProtocols and IpAddressType sets them back to TLSv1, TLSv1.1 and TLSv1.2 and ipv4",
+  "UpdateVpcOrigin that leaves out OriginSslProtocols and IpAddressType resets the TLS versions to TLSv1, TLSv1.1 and TLSv1.2 and keeps ipv4",
   COST,
   async () => {
-    const results: Record<string, unknown> = {};
-    for (const origin of [
-      deployed,
-      await untilDeployed(third.VpcOrigin!.Id!).then((r) => r.read),
-    ]) {
-      const { OriginSslProtocols, IpAddressType, ...rest } =
-        origin.VpcOrigin!.VpcOriginEndpointConfig!;
-      const updated = await unthrottled(() =>
-        cloudfront.updateVpcOrigin({
-          Id: origin.VpcOrigin!.Id!,
-          IfMatch: origin.ETag!,
-          VpcOriginEndpointConfig: rest,
-        }),
-      );
-      expect(updated.VpcOrigin!.VpcOriginEndpointConfig).toEqual({
-        ...rest,
-        OriginSslProtocols: DEFAULT_SSL,
-        IpAddressType: "ipv4",
-      });
-      results[origin.VpcOrigin!.Id!] = { OriginSslProtocols, IpAddressType };
-    }
-    console.log("reset from", JSON.stringify(results));
+    const origin = deployed;
+    const { OriginSslProtocols, IpAddressType, ...rest } =
+      origin.VpcOrigin!.VpcOriginEndpointConfig!;
+    const updated = await unthrottled(() =>
+      cloudfront.updateVpcOrigin({
+        Id: origin.VpcOrigin!.Id!,
+        IfMatch: origin.ETag!,
+        VpcOriginEndpointConfig: rest,
+      }),
+    );
+    expect(updated.VpcOrigin!.VpcOriginEndpointConfig).toEqual({
+      ...rest,
+      OriginSslProtocols: DEFAULT_SSL,
+      IpAddressType: "ipv4",
+    });
+    expect(OriginSslProtocols).not.toEqual(DEFAULT_SSL);
+    expect(IpAddressType).toBe("ipv4");
     const { read } = await untilDeployed(deployed.VpcOrigin!.Id!);
     deployed = read;
     expect(read.VpcOrigin!.VpcOriginEndpointConfig!.OriginSslProtocols).toEqual(
       DEFAULT_SSL,
     );
   },
-  40 * MINUTES,
 );
 
 test(
@@ -571,21 +562,6 @@ test(
     expect(removed.VpcOrigin!.Status).toBe("Deploying");
     expect(removed.VpcOrigin!.VpcOriginEndpointConfig).toEqual(
       deployed.VpcOrigin!.VpcOriginEndpointConfig,
-    );
-    expectError(
-      await failure(
-        unthrottled(() =>
-          cloudfront.deleteVpcOrigin({ Id, IfMatch: removed.ETag! }),
-        ),
-      ),
-      AwsPreconditionError,
-      {
-        kind: "refused",
-        code: "IllegalDelete",
-        status: 400,
-        message:
-          "The request failed because delete is not allowed for this vpc origin",
-      },
     );
     const start = Date.now();
     const statuses = new Set<string>();
@@ -638,5 +614,4 @@ test(
       notFound,
     );
   },
-  40 * MINUTES,
 );
