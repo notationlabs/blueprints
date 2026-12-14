@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/origin-request-policy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "OriginRequestPolicy",
@@ -9,21 +9,7 @@
   "summary": "The headers, cookies and query strings that CloudFront includes in its requests to the origin, beyond those of the cache key, for the cache behaviors that use the policy.",
   "identity": {
     "fields": ["Id"],
-    "notes": [
-      {
-        "behaviour": "CloudFront assigns the Id. A policy's name is unique in the account.",
-        "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/origin-request-policy/name.test.ts",
-              "name": "CreateOriginRequestPolicy with the name of an existing policy is refused with OriginRequestPolicyAlreadyExists 409, with the same config or another one",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
-        }
-      }
-    ]
+    "notes": []
   },
   "referencedResources": [],
   "fields": [
@@ -159,7 +145,7 @@
       },
       "notes": [
         {
-          "behaviour": "The ETag is a version, not an identifier of the policy: each new policy gets the same ETag, `E23ZP02F085DFQ` in the tests, and each UpdateOriginRequestPolicy gives a new one, even when it sends the policy's current config.",
+          "behaviour": "New policies shared the initial ETag `E23ZP02F085DFQ` in the tests. UpdateOriginRequestPolicy returns a new ETag even when the request repeats the current config.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -172,7 +158,7 @@
           }
         },
         {
-          "behaviour": "An `If-Match` that isn't the ETag of any version of the policy, such as `E123`, is refused with InvalidIfMatchVersion, like a missing one.",
+          "behaviour": "CloudFront returns InvalidIfMatchVersion for an unrecognised ETag and PreconditionFailed for an earlier version of the same policy.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -293,7 +279,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -310,7 +296,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -472,7 +458,7 @@
       ],
       "notes": [
         {
-          "behaviour": "Names are compared with their letter case: a policy named `a` doesn't stop another policy being named `A`.",
+          "behaviour": "Policy names are case-sensitive.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -558,7 +544,7 @@
       },
       "notes": [
         {
-          "behaviour": "After a comment is cleared with `\"\"`, the reads return `Comment` as `\"\"`, not leave it out as they do for a policy that never had one.",
+          "behaviour": "After a caller clears the comment, CloudFront returns `Comment` as an empty string.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -619,7 +605,7 @@
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                     "verifiedAt": "2026-12-13"
                   }
                 ]
@@ -635,7 +621,7 @@
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                     "verifiedAt": "2026-12-13"
                   }
                 ]
@@ -672,7 +658,18 @@
               }
             }
           ],
-          "notes": []
+          "notes": [],
+          "preservesVariantsOnRead": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/origin-request-policy/variants.test.ts",
+                  "name": "GetOriginRequestPolicy, GetOriginRequestPolicyConfig and ListOriginRequestPolicies preserve each behaviour and its list of names",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "Headers",
@@ -746,7 +743,41 @@
                   }
                 }
               ],
-              "notes": []
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "CreateOriginRequestPolicy",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
+                        "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "UpdateOriginRequestPolicy",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
+                        "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Items",
@@ -1054,7 +1085,7 @@
           },
           "notes": [
             {
-              "behaviour": "A list with `Quantity` 0 and no `Items` is refused like a missing list.",
+              "behaviour": "When the behaviour requires a list, CloudFront treats `Quantity` 0 without `Items` as a missing list.",
               "status": "verified",
               "proof": {
                 "tests": [
@@ -1066,7 +1097,20 @@
                 ]
               }
             }
-          ]
+          ],
+          "acceptedWhen": {
+            "field": "HeadersConfig.HeaderBehavior",
+            "is": ["whitelist", "allViewerAndWhitelistCloudFront", "allExcept"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/origin-request-policy/lists.test.ts",
+                  "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse a list of names, even an empty one, with none, all or allViewer with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          }
         }
       ],
       "requiredBy": [
@@ -1080,7 +1124,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1096,7 +1140,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1160,7 +1204,7 @@
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                     "verifiedAt": "2026-12-13"
                   }
                 ]
@@ -1176,7 +1220,7 @@
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                     "verifiedAt": "2026-12-13"
                   }
                 ]
@@ -1213,7 +1257,18 @@
               }
             }
           ],
-          "notes": []
+          "notes": [],
+          "preservesVariantsOnRead": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/origin-request-policy/variants.test.ts",
+                  "name": "GetOriginRequestPolicy, GetOriginRequestPolicyConfig and ListOriginRequestPolicies preserve each behaviour and its list of names",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "Cookies",
@@ -1287,7 +1342,41 @@
                   }
                 }
               ],
-              "notes": []
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "CreateOriginRequestPolicy",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
+                        "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "UpdateOriginRequestPolicy",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
+                        "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Items",
@@ -1537,7 +1626,7 @@
           },
           "notes": [
             {
-              "behaviour": "A list with `Quantity` 0 and no `Items` is refused like a missing list.",
+              "behaviour": "When the behaviour requires a list, CloudFront treats `Quantity` 0 without `Items` as a missing list.",
               "status": "verified",
               "proof": {
                 "tests": [
@@ -1549,7 +1638,20 @@
                 ]
               }
             }
-          ]
+          ],
+          "acceptedWhen": {
+            "field": "CookiesConfig.CookieBehavior",
+            "is": ["whitelist", "allExcept"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/origin-request-policy/lists.test.ts",
+                  "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse a list of names, even an empty one, with none, all or allViewer with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          }
         }
       ],
       "requiredBy": [
@@ -1563,7 +1665,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1579,7 +1681,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -1648,7 +1750,7 @@
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                     "verifiedAt": "2026-12-13"
                   }
                 ]
@@ -1664,7 +1766,7 @@
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                    "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                     "verifiedAt": "2026-12-13"
                   }
                 ]
@@ -1701,7 +1803,18 @@
               }
             }
           ],
-          "notes": []
+          "notes": [],
+          "preservesVariantsOnRead": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/origin-request-policy/variants.test.ts",
+                  "name": "GetOriginRequestPolicy, GetOriginRequestPolicyConfig and ListOriginRequestPolicies preserve each behaviour and its list of names",
+                  "verifiedAt": "2026-12-14"
+                }
+              ]
+            }
+          }
         },
         {
           "name": "QueryStrings",
@@ -1775,7 +1888,41 @@
                   }
                 }
               ],
-              "notes": []
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "CreateOriginRequestPolicy",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
+                        "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "UpdateOriginRequestPolicy",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
+                        "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
+                        "verifiedAt": "2026-12-14"
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "Items",
@@ -2021,7 +2168,7 @@
           },
           "notes": [
             {
-              "behaviour": "A list with `Quantity` 0 and no `Items` is refused like a missing list.",
+              "behaviour": "When the behaviour requires a list, CloudFront treats `Quantity` 0 without `Items` as a missing list.",
               "status": "verified",
               "proof": {
                 "tests": [
@@ -2033,7 +2180,20 @@
                 ]
               }
             }
-          ]
+          ],
+          "acceptedWhen": {
+            "field": "QueryStringsConfig.QueryStringBehavior",
+            "is": ["whitelist", "allExcept"],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/origin-request-policy/lists.test.ts",
+                  "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse a list of names, even an empty one, with none, all or allViewer with InvalidArgument",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
+          }
         }
       ],
       "requiredBy": [
@@ -2047,7 +2207,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -2063,7 +2223,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -2156,7 +2316,7 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
                 "verifiedAt": "2026-12-13"
               }
             ]
@@ -2412,30 +2572,6 @@
       },
       "notes": [
         {
-          "behaviour": "UpdateOriginRequestPolicy replaces the policy's config. The request can leave out only `Comment`, which the policy then keeps, and the lists of names, which the policy then loses.",
-          "status": "verified",
-          "proof": {
-            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateOriginRequestPolicy.html",
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/origin-request-policy/update.test.ts",
-                "name": "UpdateOriginRequestPolicy replaces the name and the headers, cookies and query strings config, returns the new policy, and GetOriginRequestPolicy by the same Id returns it at once",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/origin-request-policy/update.test.ts",
-                "name": "UpdateOriginRequestPolicy without Comment keeps it, and with Comment \"\" clears it, after which the reads return Comment \"\"",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-                "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        },
-        {
           "behaviour": "CloudFront checks that `If-Match` is present before it checks the config, and checks the config before it compares `If-Match` with the current version: a request with an invalid config is refused with InvalidIfMatchVersion when it has no `If-Match`, and for the config when it has an earlier ETag.",
           "status": "verified",
           "proof": {
@@ -2533,7 +2669,7 @@
         {
           "path": "MaxItems",
           "type": "integer",
-          "text": "The most policies to return. CloudFront returns at most 100, and answers a larger number with `MaxItems` 100. With 0 it returns no policies."
+          "text": "CloudFront caps the page size at 100. A request for 0 returns no policies."
         }
       ],
       "returns": [
@@ -2572,7 +2708,7 @@
         {
           "path": "OriginRequestPolicyList.NextMarker",
           "type": "string",
-          "text": "The `Marker` of the next page, the Id of the last policy on this one.",
+          "text": "The Id of the last policy on this page. Send it as `Marker` to get the next page.",
           "omittedFromResponseWhen": "the page is the last"
         },
         {
@@ -2798,6 +2934,11 @@
           "tests": [
             {
               "path": "tests/aws/cloudfront/origin-request-policy/name.test.ts",
+              "name": "CreateOriginRequestPolicy with the name of an existing policy is refused with OriginRequestPolicyAlreadyExists 409, with the same config or another one",
+              "verifiedAt": "2026-12-13"
+            },
+            {
+              "path": "tests/aws/cloudfront/origin-request-policy/name.test.ts",
               "name": "UpdateOriginRequestPolicy that renames a policy to the name of another is refused with OriginRequestPolicyAlreadyExists 409 and changes nothing",
               "verifiedAt": "2026-12-13"
             }
@@ -2878,19 +3019,28 @@
       "code": "MalformedXML",
       "kind": "invalid input",
       "status": 400,
-      "calls": ["CreateOriginRequestPolicy", "UpdateOriginRequestPolicy"],
+      "calls": [
+        "CreateOriginRequestPolicy",
+        "UpdateOriginRequestPolicy",
+        "ListOriginRequestPolicies"
+      ],
       "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
             "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
-            "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML",
+            "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML",
             "verifiedAt": "2026-12-13"
           },
           {
             "path": "tests/aws/cloudfront/origin-request-policy/required.test.ts",
             "name": "CreateOriginRequestPolicy and UpdateOriginRequestPolicy with a behaviour outside the enum are refused with MalformedXML naming the allowed values",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/origin-request-policy/list.test.ts",
+            "name": "ListOriginRequestPolicies refuses an unknown Type with MalformedXML",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }
@@ -3140,7 +3290,14 @@
       },
       "adjustable": true,
       "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
+        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
+        "tests": [
+          {
+            "name": "AWS Service Quotas gives the default limits for origin request policies and allows increases",
+            "path": "tests/aws/cloudfront/origin-request-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {
@@ -3165,6 +3322,11 @@
             "path": "tests/aws/cloudfront/origin-request-policy/lists.test.ts",
             "name": "CreateOriginRequestPolicy accepts 20 headers or cookies of 128 characters with allExcept and 11 headers with allViewerAndWhitelistCloudFront, and refuses 11 query strings with allExcept with TooManyQueryStringsInOriginRequestPolicy",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "name": "AWS Service Quotas gives the default limits for origin request policies and allows increases",
+            "path": "tests/aws/cloudfront/origin-request-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }
@@ -3191,6 +3353,11 @@
             "path": "tests/aws/cloudfront/origin-request-policy/lists.test.ts",
             "name": "CreateOriginRequestPolicy accepts 20 headers or cookies of 128 characters with allExcept and 11 headers with allViewerAndWhitelistCloudFront, and refuses 11 query strings with allExcept with TooManyQueryStringsInOriginRequestPolicy",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "name": "AWS Service Quotas gives the default limits for origin request policies and allows increases",
+            "path": "tests/aws/cloudfront/origin-request-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }
@@ -3217,6 +3384,11 @@
             "path": "tests/aws/cloudfront/origin-request-policy/lists.test.ts",
             "name": "CreateOriginRequestPolicy accepts 20 headers or cookies of 128 characters with allExcept and 11 headers with allViewerAndWhitelistCloudFront, and refuses 11 query strings with allExcept with TooManyQueryStringsInOriginRequestPolicy",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "name": "AWS Service Quotas gives the default limits for origin request policies and allows increases",
+            "path": "tests/aws/cloudfront/origin-request-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }
@@ -3230,7 +3402,6 @@
         "kind": "invalid input",
         "message": "The parameter {list} contains items which are too long or too many."
       },
-      "adjustable": false,
       "proof": {
         "tests": [
           {
@@ -3246,9 +3417,16 @@
       "scope": "resource",
       "measure": "distributions that use the same origin request policy",
       "max": "100",
-      "adjustable": false,
+      "adjustable": true,
       "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies"
+        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html#limits-policies",
+        "tests": [
+          {
+            "name": "AWS Service Quotas gives the default limits for origin request policies and allows increases",
+            "path": "tests/aws/cloudfront/origin-request-policy/quotas.test.ts",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     }
   ]

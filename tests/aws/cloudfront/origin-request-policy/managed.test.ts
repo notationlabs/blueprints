@@ -28,7 +28,7 @@ test("a managed policy, which GetOriginRequestPolicy returns like a custom one, 
       cloudfront.updateOriginRequestPolicy({
         Id: ALL_VIEWER,
         IfMatch: read.ETag,
-        OriginRequestPolicyConfig: policy.OriginRequestPolicyConfig!,
+        OriginRequestPolicyConfig: policy.OriginRequestPolicyConfig,
       }),
     ),
     AwsPreconditionError,

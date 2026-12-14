@@ -94,7 +94,7 @@ test("every new policy gets the same ETag, and UpdateOriginRequestPolicy with th
   const updated = await cloudfront.updateOriginRequestPolicy({
     Id,
     IfMatch: first.ETag,
-    OriginRequestPolicyConfig: OriginRequestPolicyConfig!,
+    OriginRequestPolicyConfig: OriginRequestPolicyConfig,
   });
   expect(updated.ETag).not.toBe(first.ETag);
   expect(updated.OriginRequestPolicy!.OriginRequestPolicyConfig).toEqual(

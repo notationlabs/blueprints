@@ -79,7 +79,7 @@ test("UpdateOriginRequestPolicy replaces the name and the headers, cookies and q
 test('UpdateOriginRequestPolicy without Comment keeps it, and with Comment "" clears it, after which the reads return Comment ""', async () => {
   const created = await create({ Comment: "kept" });
   const { Id, OriginRequestPolicyConfig } = created.OriginRequestPolicy!;
-  const { Comment: _, ...withoutComment } = OriginRequestPolicyConfig!;
+  const { Comment: _, ...withoutComment } = OriginRequestPolicyConfig;
 
   const omitted = await cloudfront.updateOriginRequestPolicy({
     Id,

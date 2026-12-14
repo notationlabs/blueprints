@@ -24,11 +24,44 @@ const missing = (path: string) =>
     `1 validation error detected: Value null at 'originRequestPolicyConfig.${path}' failed to satisfy constraint: Member must not be null`,
   );
 
-test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config or its behaviour are sent by the SDK and refused with MalformedXML", async () => {
+test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *Config, its behaviour or list Quantity are sent by the SDK and refused with MalformedXML", async () => {
   const policy = await create();
   const { Id, OriginRequestPolicyConfig } = policy.OriginRequestPolicy!;
   const cases: [Partial<OriginRequestPolicyConfig>, string][] = [
     [{ ...NOTHING }, "name"],
+    [
+      {
+        Name: name("orp"),
+        ...NOTHING,
+        HeadersConfig: {
+          HeaderBehavior: "whitelist",
+          Headers: { Items: ["x-a"] } as never,
+        },
+      },
+      "headersConfig.headers.quantity",
+    ],
+    [
+      {
+        Name: name("orp"),
+        ...NOTHING,
+        CookiesConfig: {
+          CookieBehavior: "whitelist",
+          Cookies: { Items: ["x-a"] } as never,
+        },
+      },
+      "cookiesConfig.cookies.quantity",
+    ],
+    [
+      {
+        Name: name("orp"),
+        ...NOTHING,
+        QueryStringsConfig: {
+          QueryStringBehavior: "whitelist",
+          QueryStrings: { Items: ["x-a"] } as never,
+        },
+      },
+      "queryStringsConfig.queryStrings.quantity",
+    ],
     [
       { Name: name("orp"), ...NOTHING, HeadersConfig: undefined },
       "headersConfig",
@@ -68,7 +101,7 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy without Name, a *C
           OriginRequestPolicyConfig: {
             ...config,
             ...(path !== "name" && { Name: OriginRequestPolicyConfig!.Name }),
-          } as OriginRequestPolicyConfig,
+          } as never,
         }),
       ),
       AwsInvalidInputError,
@@ -114,7 +147,7 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy with a behaviour o
           Id,
           IfMatch: policy.ETag,
           OriginRequestPolicyConfig: {
-            ...OriginRequestPolicyConfig!,
+            ...OriginRequestPolicyConfig,
             ...overrides,
           },
         }),

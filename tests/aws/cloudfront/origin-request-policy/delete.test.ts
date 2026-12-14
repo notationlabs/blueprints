@@ -67,7 +67,9 @@ test("GetOriginRequestPolicy, GetOriginRequestPolicyConfig, UpdateOriginRequestP
   // Without If-Match, DeleteOriginRequestPolicy is refused for the If-Match
   // before CloudFront looks for the policy.
   const error = await failure(
-    cloudfront.deleteOriginRequestPolicy({ Id: MISSING_ID }),
+    cloudfront.deleteOriginRequestPolicy({
+      Id: MISSING_ID,
+    } as never),
   );
   expect(error.code).toBe("InvalidIfMatchVersion");
 });

@@ -29,7 +29,7 @@ test("ListOriginRequestPolicies with Type custom lists the account's policy with
     Id,
     IfMatch: created.ETag,
     OriginRequestPolicyConfig: {
-      ...created.OriginRequestPolicy!.OriginRequestPolicyConfig!,
+      ...created.OriginRequestPolicy!.OriginRequestPolicyConfig,
       Comment: "updated",
     },
   });
@@ -100,6 +100,21 @@ test("ListOriginRequestPolicies with a Marker that isn't a policy's Id gives NoS
       kind: "invalid input",
       status: 400,
       message: "MaxItems must be a non-zero positive integer.",
+    },
+  );
+});
+
+test("ListOriginRequestPolicies refuses an unknown Type with MalformedXML", async () => {
+  expectError(
+    await failure(
+      cloudfront.listOriginRequestPolicies({ Type: "nope" as never }),
+    ),
+    AwsInvalidInputError,
+    {
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value 'nope' at 'type' failed to satisfy constraint: Member must satisfy enum value set: [custom, managed]",
     },
   );
 });

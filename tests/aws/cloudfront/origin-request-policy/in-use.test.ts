@@ -49,7 +49,7 @@ test("DeleteOriginRequestPolicy of a policy that a distribution uses is refused 
     Id,
     IfMatch: read.ETag,
     OriginRequestPolicyConfig: {
-      ...read.OriginRequestPolicy!.OriginRequestPolicyConfig!,
+      ...read.OriginRequestPolicy!.OriginRequestPolicyConfig,
       Comment: "updated in use",
     },
   });

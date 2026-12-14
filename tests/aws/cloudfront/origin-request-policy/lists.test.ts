@@ -34,16 +34,15 @@ type Policy = Awaited<ReturnType<typeof create>>;
 // UpdateOriginRequestPolicy of `policy`, and returns both errors.
 async function refusedBoth(policy: Policy, overrides: Overrides) {
   const { Id, OriginRequestPolicyConfig } = policy.OriginRequestPolicy!;
+  const sent = { Name: name("orp"), ...NOTHING, ...overrides };
   const errors = [
-    await failure(
-      createRefused({ Name: name("orp"), ...NOTHING, ...overrides }),
-    ),
+    await failure(createRefused(sent)),
     await failure(
       cloudfront.updateOriginRequestPolicy({
         Id,
         IfMatch: policy.ETag,
         OriginRequestPolicyConfig: {
-          ...OriginRequestPolicyConfig!,
+          ...OriginRequestPolicyConfig,
           ...overrides,
         },
       }),
@@ -54,6 +53,12 @@ async function refusedBoth(policy: Policy, overrides: Overrides) {
   expect((await cloudfront.getOriginRequestPolicy({ Id })).ETag).toBe(
     policy.ETag,
   );
+  const listed = await cloudfront.listOriginRequestPolicies({ Type: "custom" });
+  expect(
+    listed.OriginRequestPolicyList!.Items?.map(
+      (item) => item.OriginRequestPolicy!.OriginRequestPolicyConfig!.Name,
+    ) ?? [],
+  ).not.toContain(sent.Name);
   return errors;
 }
 
@@ -68,7 +73,10 @@ async function acceptedBoth(policy: Policy, overrides: Overrides) {
   const updated = await cloudfront.updateOriginRequestPolicy({
     Id,
     IfMatch: policy.ETag,
-    OriginRequestPolicyConfig: { ...OriginRequestPolicyConfig!, ...overrides },
+    OriginRequestPolicyConfig: {
+      ...OriginRequestPolicyConfig,
+      ...overrides,
+    },
   });
   return { ...policy, ETag: updated.ETag };
 }
@@ -138,7 +146,7 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse whitelist, 
     "allViewerAndWhitelistCloudFront",
   ] as const) {
     cases.push([
-      { HeadersConfig: { HeaderBehavior } },
+      { HeadersConfig: { HeaderBehavior } as never },
       "Headers",
       "HeaderBehavior",
       HeaderBehavior,
@@ -146,7 +154,7 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse whitelist, 
   }
   for (const CookieBehavior of ["whitelist", "allExcept"] as const) {
     cases.push([
-      { CookiesConfig: { CookieBehavior } },
+      { CookiesConfig: { CookieBehavior } as never },
       "Cookies",
       "CookieBehavior",
       CookieBehavior,
@@ -154,7 +162,7 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy refuse whitelist, 
   }
   for (const QueryStringBehavior of ["whitelist", "allExcept"] as const) {
     cases.push([
-      { QueryStringsConfig: { QueryStringBehavior } },
+      { QueryStringsConfig: { QueryStringBehavior } as never },
       "QueryStrings",
       "QueryStringBehavior",
       QueryStringBehavior,
@@ -275,16 +283,14 @@ test("CreateOriginRequestPolicy accepts 20 headers or cookies of 128 characters 
     HeadersConfig: { HeaderBehavior: "allExcept", Headers: names(long) },
   });
   expect(
-    headers.OriginRequestPolicy!.OriginRequestPolicyConfig!.HeadersConfig!
-      .Headers!.Quantity,
-  ).toBe(20);
+    headers.OriginRequestPolicy.OriginRequestPolicyConfig.HeadersConfig,
+  ).toMatchObject({ Headers: { Quantity: 20 } });
   const cookies = await create({
     CookiesConfig: { CookieBehavior: "allExcept", Cookies: names(long) },
   });
   expect(
-    cookies.OriginRequestPolicy!.OriginRequestPolicyConfig!.CookiesConfig!
-      .Cookies!.Quantity,
-  ).toBe(20);
+    cookies.OriginRequestPolicy.OriginRequestPolicyConfig.CookiesConfig,
+  ).toMatchObject({ Cookies: { Quantity: 20 } });
   const cloudFront = await create({
     HeadersConfig: {
       HeaderBehavior: "allViewerAndWhitelistCloudFront",
@@ -292,9 +298,8 @@ test("CreateOriginRequestPolicy accepts 20 headers or cookies of 128 characters 
     },
   });
   expect(
-    cloudFront.OriginRequestPolicy!.OriginRequestPolicyConfig!.HeadersConfig!
-      .Headers!.Quantity,
-  ).toBe(11);
+    cloudFront.OriginRequestPolicy.OriginRequestPolicyConfig.HeadersConfig,
+  ).toMatchObject({ Headers: { Quantity: 11 } });
   expectError(
     await failure(
       createRefused({
@@ -458,20 +463,24 @@ test("CreateOriginRequestPolicy refuses Accept-Encoding, Connection, Cookie, Exp
   }
   const excepted = await create(headers(forbidden, "allExcept"));
   expect(
-    [
-      ...excepted.OriginRequestPolicy!.OriginRequestPolicyConfig!.HeadersConfig!
-        .Headers!.Items!,
-    ].sort(),
-  ).toEqual([...forbidden].sort());
+    excepted.OriginRequestPolicy.OriginRequestPolicyConfig.HeadersConfig,
+  ).toMatchObject({
+    Headers: {
+      Quantity: forbidden.length,
+      Items: expect.arrayContaining(forbidden),
+    },
+  });
   await destroy(excepted.OriginRequestPolicy!.Id);
   const accepted = ["Authorization", "Host", "Origin", "Via"];
   const { OriginRequestPolicy } = await create(headers(accepted));
   expect(
-    [
-      ...OriginRequestPolicy!.OriginRequestPolicyConfig!.HeadersConfig!.Headers!
-        .Items!,
-    ].sort(),
-  ).toEqual(accepted);
+    OriginRequestPolicy.OriginRequestPolicyConfig.HeadersConfig,
+  ).toMatchObject({
+    Headers: {
+      Quantity: accepted.length,
+      Items: expect.arrayContaining(accepted),
+    },
+  });
 });
 
 test("the reads drop a name that the request repeats exactly, keep names that differ only in letter case, and return the names in an order that is neither the request's nor sorted", async () => {
@@ -492,17 +501,25 @@ test("the reads drop a name that the request repeats exactly, keep names that di
   const { Id } = OriginRequestPolicy!;
   const { OriginRequestPolicyConfig: read } =
     await cloudfront.getOriginRequestPolicyConfig({ Id });
-  const headers = read!.HeadersConfig!.Headers!;
+  const headers =
+    "Headers" in read.HeadersConfig ? read.HeadersConfig.Headers : undefined;
+  expect.assert(headers);
   expect(headers.Quantity).toBe(3);
   expect([...headers.Items!].sort()).toEqual(["X-C", "x-a", "x-b"]);
   // Neither the request's order nor sorted, with or without letter case.
   expect(headers.Items).not.toEqual(["x-b", "X-C", "x-a"]);
   expect(headers.Items).not.toEqual(["X-C", "x-a", "x-b"]);
   expect(headers.Items).not.toEqual(["x-a", "x-b", "X-C"]);
-  const cookies = read!.CookiesConfig!.Cookies!;
+  const cookies =
+    "Cookies" in read.CookiesConfig ? read.CookiesConfig.Cookies : undefined;
+  expect.assert(cookies);
   expect(cookies.Quantity).toBe(2);
   expect([...cookies.Items!].sort()).toEqual(["C", "c"]);
-  const queryStrings = read!.QueryStringsConfig!.QueryStrings!;
+  const queryStrings =
+    "QueryStrings" in read.QueryStringsConfig
+      ? read.QueryStringsConfig.QueryStrings
+      : undefined;
+  expect.assert(queryStrings);
   expect(queryStrings.Quantity).toBe(2);
   expect([...queryStrings.Items!].sort()).toEqual(["Q", "q"]);
 });

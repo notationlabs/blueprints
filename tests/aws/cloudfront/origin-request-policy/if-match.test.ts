@@ -28,14 +28,14 @@ test("UpdateOriginRequestPolicy and DeleteOriginRequestPolicy without If-Match, 
   const before = withoutMetadata(
     await cloudfront.getOriginRequestPolicy({ Id }),
   );
-  for (const IfMatch of [undefined, "E123"]) {
+  for (const IfMatch of [undefined as never, "E123"]) {
     expectError(
       await failure(
         cloudfront.updateOriginRequestPolicy({
           Id,
-          ...(IfMatch && { IfMatch }),
+          IfMatch,
           OriginRequestPolicyConfig: {
-            ...OriginRequestPolicyConfig!,
+            ...OriginRequestPolicyConfig,
             Comment: "after",
           },
         }),
@@ -47,7 +47,7 @@ test("UpdateOriginRequestPolicy and DeleteOriginRequestPolicy without If-Match, 
       await failure(
         cloudfront.deleteOriginRequestPolicy({
           Id,
-          ...(IfMatch && { IfMatch }),
+          IfMatch,
         }),
       ),
       AwsInvalidInputError,
@@ -60,10 +60,10 @@ test("UpdateOriginRequestPolicy and DeleteOriginRequestPolicy without If-Match, 
       cloudfront.updateOriginRequestPolicy({
         Id,
         OriginRequestPolicyConfig: {
-          ...OriginRequestPolicyConfig!,
+          ...OriginRequestPolicyConfig,
           Name: "a b",
         },
-      }),
+      } as never),
     ),
     AwsInvalidInputError,
     invalid,
@@ -80,7 +80,7 @@ test("UpdateOriginRequestPolicy and DeleteOriginRequestPolicy with the ETag of a
     Id,
     IfMatch: created.ETag,
     OriginRequestPolicyConfig: {
-      ...OriginRequestPolicyConfig!,
+      ...OriginRequestPolicyConfig,
       Comment: "second",
     },
   });
@@ -94,7 +94,7 @@ test("UpdateOriginRequestPolicy and DeleteOriginRequestPolicy with the ETag of a
         Id,
         IfMatch: created.ETag,
         OriginRequestPolicyConfig: {
-          ...OriginRequestPolicyConfig!,
+          ...OriginRequestPolicyConfig,
           Comment: "third",
         },
       }),
@@ -119,7 +119,10 @@ test("UpdateOriginRequestPolicy and DeleteOriginRequestPolicy with the ETag of a
     cloudfront.updateOriginRequestPolicy({
       Id,
       IfMatch: created.ETag,
-      OriginRequestPolicyConfig: { ...OriginRequestPolicyConfig!, Name: "a b" },
+      OriginRequestPolicyConfig: {
+        ...OriginRequestPolicyConfig,
+        Name: "a b",
+      },
     }),
   );
   expect(refused.code).toBe("InvalidArgument");

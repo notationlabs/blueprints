@@ -38,16 +38,15 @@ async function refusedBoth(
   overrides: { Name?: string; Comment?: string },
 ) {
   const { Id, OriginRequestPolicyConfig } = policy.OriginRequestPolicy!;
+  const sent = { Name: name("orp"), ...NOTHING, ...overrides };
   const errors = [
-    await failure(
-      createRefused({ Name: name("orp"), ...NOTHING, ...overrides }),
-    ),
+    await failure(createRefused(sent)),
     await failure(
       cloudfront.updateOriginRequestPolicy({
         Id,
         IfMatch: policy.ETag,
         OriginRequestPolicyConfig: {
-          ...OriginRequestPolicyConfig!,
+          ...OriginRequestPolicyConfig,
           ...overrides,
         },
       }),
@@ -58,6 +57,12 @@ async function refusedBoth(
   expect((await cloudfront.getOriginRequestPolicy({ Id })).ETag).toBe(
     policy.ETag,
   );
+  const listed = await cloudfront.listOriginRequestPolicies({ Type: "custom" });
+  expect(
+    listed.OriginRequestPolicyList!.Items?.map(
+      (item) => item.OriginRequestPolicy!.OriginRequestPolicyConfig!.Name,
+    ) ?? [],
+  ).not.toContain(sent.Name);
   return errors;
 }
 
@@ -80,6 +85,11 @@ test("CreateOriginRequestPolicy with the name of an existing policy is refused w
     AwsAlreadyExistsError,
     exists,
   );
+  const after = await cloudfront.getOriginRequestPolicy({
+    Id: existing.OriginRequestPolicy!.Id,
+  });
+  expect(after.OriginRequestPolicy).toEqual(existing.OriginRequestPolicy);
+  expect(after.ETag).toBe(existing.ETag);
 });
 
 test("UpdateOriginRequestPolicy that renames a policy to the name of another is refused with OriginRequestPolicyAlreadyExists 409 and changes nothing", async () => {
@@ -95,7 +105,7 @@ test("UpdateOriginRequestPolicy that renames a policy to the name of another is 
         Id,
         IfMatch: second.ETag,
         OriginRequestPolicyConfig: {
-          ...second.OriginRequestPolicy!.OriginRequestPolicyConfig!,
+          ...second.OriginRequestPolicy!.OriginRequestPolicyConfig,
           Name: first.OriginRequestPolicy!.OriginRequestPolicyConfig!.Name,
         },
       }),
@@ -192,7 +202,7 @@ test("CreateOriginRequestPolicy and UpdateOriginRequestPolicy accept a comment o
     Id: policy.OriginRequestPolicy!.Id,
     IfMatch: policy.ETag,
     OriginRequestPolicyConfig: {
-      ...policy.OriginRequestPolicy!.OriginRequestPolicyConfig!,
+      ...policy.OriginRequestPolicy!.OriginRequestPolicyConfig,
       Comment: "d".repeat(128),
     },
   });
