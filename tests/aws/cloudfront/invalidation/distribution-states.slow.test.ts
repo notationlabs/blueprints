@@ -126,7 +126,7 @@ test(
       }
       const listed = (
         await cloudfront.listInvalidations({ DistributionId })
-      ).InvalidationList.Items.map((item) => item.Id);
+      ).InvalidationList.Items!.map((item) => item.Id);
       expect(listed).toEqual([...ids].reverse());
 
       // Deleted.

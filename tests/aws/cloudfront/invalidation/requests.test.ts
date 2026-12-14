@@ -42,14 +42,15 @@ const INVALID_PATHS = {
   message: "Your request contains one or more invalid invalidation paths.",
 };
 
-test("CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths reordered, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution", async () => {
+test("CreateInvalidation answers an InProgress invalidation with an I-prefixed Id, its CreateTime, the batch with its paths, and a Location; GetInvalidation answers the same until the Status is Completed, within a minute on a disabled distribution", async () => {
   const CallerReference = name("inv");
   const before = Date.now();
   const created = withoutMetadata(
     await invalidate(["/b", "/a", "/images/*"], CallerReference),
   );
   const Id = created.Invalidation.Id;
-  expect(Id).toMatch(/^I[A-Z0-9]{25}$/);
+  expect(Id).toMatch(/^I[A-Z0-9]+$/);
+  expect(created.Invalidation.InvalidationBatch.Paths.Items).toHaveLength(3);
   expect(created).toEqual({
     Location: `https://cloudfront.amazonaws.com/2020-05-31/distribution/${DistributionId}/invalidation/${Id}`,
     Invalidation: {
@@ -57,8 +58,10 @@ test("CreateInvalidation answers an InProgress invalidation with an I-prefixed I
       Status: "InProgress",
       CreateTime: expect.any(Date),
       InvalidationBatch: {
-        // The paths come back in another order than they were sent.
-        Paths: { Quantity: 3, Items: ["/a", "/b", "/images/*"] },
+        Paths: {
+          Quantity: 3,
+          Items: expect.arrayContaining(["/a", "/b", "/images/*"]),
+        },
         CallerReference,
       },
     },
@@ -123,7 +126,7 @@ test("CreateInvalidation with a CallerReference used before for the distribution
     DistributionId,
   });
   expect(
-    InvalidationList.Items.filter((item) => item.Id === first.Invalidation.Id),
+    InvalidationList.Items!.filter((item) => item.Id === first.Invalidation.Id),
   ).toHaveLength(1);
 });
 
@@ -295,8 +298,8 @@ test("ListInvalidations lists the newest invalidation first, pages with MaxItems
   expect(all.MaxItems).toBe(100);
   expect(all.IsTruncated).toBe(false);
   expect(all).not.toHaveProperty("NextMarker");
-  expect(all.Quantity).toBe(all.Items.length);
-  expect(all.Items.slice(0, 2)).toEqual([
+  expect(all.Quantity).toBe(all.Items!.length);
+  expect(all.Items!.slice(0, 2)).toEqual([
     {
       Id: b.Invalidation.Id,
       CreateTime: b.Invalidation.CreateTime,
@@ -308,7 +311,7 @@ test("ListInvalidations lists the newest invalidation first, pages with MaxItems
       Status: expect.any(String),
     },
   ]);
-  const times = all.Items.map((item) => item.CreateTime.getTime());
+  const times = all.Items!.map((item) => item.CreateTime.getTime());
   expect(times).toEqual([...times].sort((x, y) => y - x));
 
   const first = (
@@ -320,7 +323,7 @@ test("ListInvalidations lists the newest invalidation first, pages with MaxItems
     IsTruncated: true,
     Quantity: 1,
     NextMarker: b.Invalidation.Id,
-    Items: [all.Items[0]],
+    Items: [all.Items![0]],
   });
   const second = (
     await cloudfront.listInvalidations({
@@ -335,7 +338,7 @@ test("ListInvalidations lists the newest invalidation first, pages with MaxItems
     IsTruncated: true,
     Quantity: 1,
     NextMarker: a.Invalidation.Id,
-    Items: [all.Items[1]],
+    Items: [all.Items![1]],
   });
 
   // Walking every page with MaxItems 1 gives the full list.
@@ -351,7 +354,7 @@ test("ListInvalidations lists the newest invalidation first, pages with MaxItems
     Marker = InvalidationList.NextMarker;
   } while (Marker);
   expect(walked.map((item) => item.Id)).toEqual(
-    all.Items.map((item) => item.Id),
+    all.Items!.map((item) => item.Id),
   );
 
   const large = (

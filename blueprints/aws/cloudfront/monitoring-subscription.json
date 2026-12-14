@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/monitoring-subscription",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "MonitoringSubscription",
@@ -44,7 +44,7 @@
           }
         },
         "whenDeleted": {
-          "behaviour": "The subscription is deleted with the distribution: deleting the distribution isn't blocked by an `Enabled` subscription, and afterwards GetMonitoringSubscription and DeleteMonitoringSubscription answer `NoSuchDistribution`.",
+          "behaviour": "An enabled subscription does not block deletion of the distribution. GetMonitoringSubscription then returns `NoSuchDistribution`.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -122,24 +122,78 @@
       ]
     },
     {
-      "name": "RealtimeMetricsSubscriptionConfig",
-      "description": "A subscription configuration for additional CloudWatch metrics.",
+      "name": "MonitoringSubscription",
       "type": "object",
+      "description": "The monitoring settings for the distribution.",
+      "role": "input",
       "fields": [
         {
-          "name": "RealtimeMetricsSubscriptionStatus",
-          "description": "A flag that indicates whether additional CloudWatch metrics are enabled for a given CloudFront distribution.",
-          "type": "enum",
-          "values": ["Enabled", "Disabled"],
-          "role": "input",
-          "requiredBy": [
+          "name": "RealtimeMetricsSubscriptionConfig",
+          "description": "A subscription configuration for additional CloudWatch metrics.",
+          "type": "object",
+          "fields": [
             {
-              "call": "CreateMonitoringSubscription",
-              "error": {
-                "code": "MalformedXML",
-                "kind": "invalid input",
-                "message": "1 validation error detected: Value null at '{path}' failed to satisfy constraint: Member must not be null"
-              },
+              "name": "RealtimeMetricsSubscriptionStatus",
+              "description": "A flag that indicates whether additional CloudWatch metrics are enabled for a given CloudFront distribution.",
+              "type": "enum",
+              "values": ["Enabled", "Disabled"],
+              "role": "input",
+              "requiredBy": [
+                {
+                  "call": "CreateMonitoringSubscription",
+                  "error": {
+                    "code": "MalformedXML",
+                    "kind": "invalid input",
+                    "message": "1 validation error detected: Value null at '{path}' failed to satisfy constraint: Member must not be null"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+                        "name": "CreateMonitoringSubscription without MonitoringSubscription, or with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus, is MalformedXML 400; with an empty MonitoringSubscription it answers Disabled and keeps no subscription",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "setOnCreateBy": ["CreateMonitoringSubscription"],
+              "returnedBy": [
+                "CreateMonitoringSubscription",
+                "GetMonitoringSubscription"
+              ],
+              "notes": [
+                {
+                  "behaviour": "CreateMonitoringSubscription with `Disabled` answers `Disabled` but stores nothing: GetMonitoringSubscription and DeleteMonitoringSubscription then answer `NoSuchMonitoringSubscription`, and Create can be made again. So a subscription that exists is always `Enabled`, and the way to go from `Enabled` to `Disabled` is DeleteMonitoringSubscription.",
+                  "status": "verified",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+                        "name": "CreateMonitoringSubscription with Disabled answers Disabled but keeps no subscription: GetMonitoringSubscription and DeleteMonitoringSubscription answer NoSuchMonitoringSubscription, and a second Create with Disabled succeeds",
+                        "verifiedAt": "2026-12-13"
+                      },
+                      {
+                        "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
+                        "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
+                        "verifiedAt": "2026-12-13"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "role": "input",
+          "setOnCreateBy": ["CreateMonitoringSubscription"],
+          "returnedBy": [
+            "CreateMonitoringSubscription",
+            "GetMonitoringSubscription"
+          ],
+          "notes": [
+            {
+              "behaviour": "CreateMonitoringSubscription with an empty `MonitoringSubscription`, without `RealtimeMetricsSubscriptionConfig`, is accepted, answers `Disabled` and stores nothing.",
+              "status": "verified",
               "proof": {
                 "tests": [
                   {
@@ -150,44 +204,17 @@
                 ]
               }
             }
-          ],
-          "setOnCreateBy": ["CreateMonitoringSubscription"],
-          "returnedBy": [
-            "CreateMonitoringSubscription",
-            "GetMonitoringSubscription"
-          ],
-          "notes": [
-            {
-              "behaviour": "CreateMonitoringSubscription with `Disabled` answers `Disabled` but stores nothing: GetMonitoringSubscription and DeleteMonitoringSubscription then answer `NoSuchMonitoringSubscription`, and Create can be made again. So a subscription that exists is always `Enabled`, and the way to go from `Enabled` to `Disabled` is DeleteMonitoringSubscription.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                    "name": "CreateMonitoringSubscription with Disabled answers Disabled but keeps no subscription: GetMonitoringSubscription and DeleteMonitoringSubscription answer NoSuchMonitoringSubscription, and a second Create with Disabled succeeds",
-                    "verifiedAt": "2026-12-13"
-                  },
-                  {
-                    "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                    "name": "after Create with Disabled, Create with Enabled succeeds; then Get answers Enabled, a second Create with Enabled or Disabled is MonitoringSubscriptionAlreadyExists 409 and leaves it Enabled, and Delete answers nothing, after which Get and Delete are NoSuchMonitoringSubscription",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
-              }
-            }
           ]
         }
       ],
-      "role": "input",
-      "setOnCreateBy": ["CreateMonitoringSubscription"],
-      "returnedBy": [
-        "CreateMonitoringSubscription",
-        "GetMonitoringSubscription"
-      ],
-      "notes": [
+      "requiredBy": [
         {
-          "behaviour": "CreateMonitoringSubscription with an empty `MonitoringSubscription`, without `RealtimeMetricsSubscriptionConfig`, is accepted, answers `Disabled` and stores nothing.",
-          "status": "verified",
+          "call": "CreateMonitoringSubscription",
+          "error": {
+            "code": "MalformedXML",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at '{path}' failed to satisfy constraint: Member must not be null"
+          },
           "proof": {
             "tests": [
               {
@@ -198,7 +225,13 @@
             ]
           }
         }
-      ]
+      ],
+      "setOnCreateBy": ["CreateMonitoringSubscription"],
+      "returnedBy": [
+        "CreateMonitoringSubscription",
+        "GetMonitoringSubscription"
+      ],
+      "notes": []
     }
   ],
   "calls": [
@@ -210,35 +243,20 @@
           "field": "DistributionId"
         },
         {
-          "path": "MonitoringSubscription.RealtimeMetricsSubscriptionConfig",
-          "field": "RealtimeMetricsSubscriptionConfig"
+          "path": "MonitoringSubscription",
+          "field": "MonitoringSubscription"
         }
       ],
       "returns": [
         {
-          "path": "MonitoringSubscription.RealtimeMetricsSubscriptionConfig",
-          "field": "RealtimeMetricsSubscriptionConfig"
+          "path": "MonitoringSubscription",
+          "field": "MonitoringSubscription"
         }
       ],
       "permission": "cloudfront:CreateMonitoringSubscription",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
-      },
-      "notes": [
-        {
-          "behaviour": "The request is refused with `MalformedXML` 400 when it has no `MonitoringSubscription`, with the message `1 validation error detected: Value null at 'monitoringSubscription' failed to satisfy constraint: Member must not be null`.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/monitoring-subscription/create-read-delete.test.ts",
-                "name": "CreateMonitoringSubscription without MonitoringSubscription, or with a RealtimeMetricsSubscriptionConfig without RealtimeMetricsSubscriptionStatus, is MalformedXML 400; with an empty MonitoringSubscription it answers Disabled and keeps no subscription",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ]
+      }
     },
     {
       "name": "GetMonitoringSubscription",
@@ -250,8 +268,8 @@
       ],
       "returns": [
         {
-          "path": "MonitoringSubscription.RealtimeMetricsSubscriptionConfig",
-          "field": "RealtimeMetricsSubscriptionConfig"
+          "path": "MonitoringSubscription",
+          "field": "MonitoringSubscription"
         }
       ],
       "permission": "cloudfront:GetMonitoringSubscription",

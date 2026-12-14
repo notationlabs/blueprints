@@ -2,20 +2,20 @@
 
 /** The values that each field accepts, by the field's path. */
 export const values = {
-  "RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus": [
-    "Enabled",
-    "Disabled",
-  ],
+  "MonitoringSubscription.RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus":
+    ["Enabled", "Disabled"],
 } as const;
 
-/** The values of `RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus`. */
+/** The values of `MonitoringSubscription.RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus`. */
 export type MonitoringSubscriptionRealtimeMetricsSubscriptionConfigRealtimeMetricsSubscriptionStatus =
-  (typeof values)["RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus"][number];
+  (typeof values)["MonitoringSubscription.RealtimeMetricsSubscriptionConfig.RealtimeMetricsSubscriptionStatus"][number];
 
 /** The CloudFront monitoring subscription, with the fields of all of its calls. */
 export type MonitoringSubscription = {
   DistributionId: string;
-  RealtimeMetricsSubscriptionConfig?: {
-    RealtimeMetricsSubscriptionStatus?: MonitoringSubscriptionRealtimeMetricsSubscriptionConfigRealtimeMetricsSubscriptionStatus;
+  MonitoringSubscription?: {
+    RealtimeMetricsSubscriptionConfig?: {
+      RealtimeMetricsSubscriptionStatus?: MonitoringSubscriptionRealtimeMetricsSubscriptionConfigRealtimeMetricsSubscriptionStatus;
+    };
   };
 };

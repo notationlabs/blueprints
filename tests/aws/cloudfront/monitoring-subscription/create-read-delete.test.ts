@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "vitest";
 import {
   AwsAlreadyExistsError,
-  AwsError,
+  AwsInvalidInputError,
   AwsNotFoundError,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
@@ -99,7 +99,10 @@ test("CreateMonitoringSubscription without MonitoringSubscription, or with a Rea
     const error = await failure(
       cloudfront.createMonitoringSubscription(input as never),
     );
-    expectError(error, AwsError, { code: "MalformedXML", status: 400 });
+    expectError(error, AwsInvalidInputError, {
+      code: "MalformedXML",
+      status: 400,
+    });
     expect(error.message).toBe(
       `1 validation error detected: Value null at '${path}' failed to satisfy constraint: Member must not be null`,
     );
