@@ -1,8 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { afterAll, beforeAll, expect } from "vitest";
 import {
   AwsError,
   AwsNetworkError,
   CloudFront,
+  type CreateAnycastIpListInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { credentials, region, sdk } from "../helpers.ts";
 
@@ -36,35 +38,57 @@ export async function failure(call: () => Promise<unknown>): Promise<AwsError> {
   }
 }
 
-/** The names of the account's Anycast IP lists. */
-export async function listNames(): Promise<string[]> {
-  const names: string[] = [];
+async function listAll() {
+  const items = [];
   let Marker: string | undefined;
   do {
     const { AnycastIpLists } = await sdk.listAnycastIpLists({ Marker });
-    for (const item of AnycastIpLists?.Items ?? []) names.push(item.Name!);
+    items.push(...(AnycastIpLists?.Items ?? []));
     Marker = AnycastIpLists?.NextMarker;
   } while (Marker);
-  return names;
+  return items;
 }
 
-/**
- * Deletes the lists of the given names, for a create that was expected to be
- * refused but wasn't. Waits for each to be deployed, since the ETag may change.
- */
-export async function deleteLists(names: string[]): Promise<void> {
-  const { AnycastIpLists } = await sdk.listAnycastIpLists({});
-  for (const item of AnycastIpLists?.Items ?? []) {
-    if (!names.includes(item.Name!)) continue;
-    for (let attempt = 0; attempt < 120; attempt++) {
-      const { ETag, AnycastIpList } = await sdk.getAnycastIpList({
-        Id: item.Id!,
-      });
-      if (AnycastIpList?.Status !== "Deploying") {
-        await sdk.deleteAnycastIpList({ Id: item.Id!, IfMatch: ETag! });
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10_000));
+/** Waits for deployment so the delete uses the current ETag. */
+async function deleteList(Id: string): Promise<void> {
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const { ETag, AnycastIpList } = await sdk.getAnycastIpList({ Id });
+    if (AnycastIpList?.Status !== "Deploying") {
+      await sdk.deleteAnycastIpList({ Id, IfMatch: ETag });
+      return;
     }
+    await sleep(10_000);
   }
+  throw new Error(`Anycast IP list ${Id} is still deploying`);
+}
+
+export function refusedCreate(client = cloudfront) {
+  const existingIds = new Set<string | undefined>();
+  const sentNames = new Set<string | undefined>();
+  const createdIds: string[] = [];
+
+  beforeAll(async () => {
+    for (const item of await listAll()) existingIds.add(item.Id);
+  });
+
+  afterAll(async () => {
+    try {
+      const made = (await listAll()).filter(
+        ({ Id, Name }) => !existingIds.has(Id) && sentNames.has(Name),
+      );
+      expect(made).toEqual([]);
+    } finally {
+      // A name match can reveal an unexpected side effect. Only the create
+      // response identifies a list this suite can safely delete.
+      await Promise.all(createdIds.map(deleteList));
+    }
+  }, 21 * 60_000);
+
+  return async (input: CreateAnycastIpListInput) => {
+    sentNames.add(input.Name);
+    return failure(async () => {
+      const { AnycastIpList } = await client.createAnycastIpList(input);
+      createdIds.push(AnycastIpList.Id);
+    });
+  };
 }

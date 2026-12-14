@@ -1,17 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { afterAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { AwsQuotaExceededError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { name } from "../helpers.ts";
-import { cloudfront, deleteLists, failure, listNames } from "./helpers.ts";
+import { refusedCreate } from "./helpers.ts";
 
-const sent: string[] = [];
-
-afterAll(async () => {
-  const made = (await listNames()).filter((n) => sent.includes(n));
-  await deleteLists(made);
-  expect(made).toEqual([]);
-});
+const create = refusedCreate();
 
 // The account's quota L-6A19EDFD is 0. If it is raised, each create makes a
 // billed list, which afterAll deletes, and the test fails.
@@ -28,11 +22,8 @@ test(
       { IpCount: 3, Name: "q".repeat(56) + randomBytes(4).toString("hex") },
     ];
     for (const input of inputs) {
-      const Name = "Name" in input ? input.Name : name("aip-quota");
-      sent.push(Name);
-      const error = await failure(() =>
-        cloudfront.createAnycastIpList({ ...input, Name }),
-      );
+      const Name = input.Name ?? name("aip-quota");
+      const error = await create({ ...input, Name });
       expect(error.message).toBe(
         "To request a limit increase for your Anycast static IP list, contact AWS Support: https://us-east-1.console.aws.amazon.com/servicequotas/home/services/cloudfront/quotas/L-6A19EDFD",
       );
