@@ -1,29 +1,15 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/resource-policy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "ResourcePolicy",
   "title": "CloudFront resource policy",
-  "summary": "A resource-based policy on a VPC origin, which lets other accounts use the VPC origin in their distributions.",
+  "summary": "A JSON policy that controls access to a CloudFront VPC origin.",
   "identity": {
     "fields": ["ResourceArn"],
-    "notes": [
-      {
-        "behaviour": "Only a VPC origin takes a resource policy. A VPC origin has at most one, which PutResourcePolicy replaces.",
-        "status": "verified",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/resource-policy/refusals.test.ts",
-              "name": "PutResourcePolicy and DeleteResourcePolicy refuse the ARN of a resource that isn't a VPC origin with InvalidArgument 'The specified resource type isn't valid. Specify a VPC origin and try again.', and GetResourcePolicy with 'The ResourceArn parameter is required. Specify a valid ARN and try again.'",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
-        }
-      }
-    ]
+    "notes": []
   },
   "referencedResources": [
     {
@@ -190,7 +176,7 @@
     },
     {
       "name": "PolicyDocument",
-      "description": "The policy, as a JSON string, that lets other accounts use the VPC origin.",
+      "description": "The resource policy as a JSON string.",
       "type": "string",
       "role": "input",
       "requiredBy": [
@@ -215,7 +201,84 @@
       "setOnCreateBy": ["PutResourcePolicy"],
       "updatedBy": ["PutResourcePolicy"],
       "returnedBy": ["GetResourcePolicy"],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "CloudFront accepts a statement that allows cloudfront:GetVpcOrigin on the specified VPC origin. GetResourcePolicy returns the AWS account ID in Principal.AWS as the account’s IAM root ARN.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+                "name": "PutResourcePolicy stores GetVpcOrigin, expands the account ID to a root ARN and replaces the document",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "{}",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+              "name": "GetResourcePolicy returns an empty object as text and DeleteResourcePolicy fails while the origin deploys",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      },
+      "clearedBy": ["DeleteResourcePolicy"],
+      "clearRequest": {
+        "removes": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+              "name": "DeleteResourcePolicy restores the empty document and succeeds again on an empty policy",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "An empty string, invalid JSON or a policy with an empty Statement array.",
+          "calls": ["PutResourcePolicy"],
+          "error": {
+            "kind": "invalid input",
+            "code": "InvalidArgument",
+            "message": "The specified policy format isn't valid. Verify that the format is valid JSON and try again."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+                "name": "PutResourcePolicy refuses malformed JSON and the CreateDistribution action",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "A statement granting cloudfront:CreateDistribution on the VPC origin.",
+          "calls": ["PutResourcePolicy"],
+          "error": {
+            "kind": "invalid input",
+            "code": "InvalidArgument",
+            "message": "The specified policy isn't valid (InvalidPolicy). Verify that it's both valid JSON, and that the ARN specified in the policy is the same ARN in the ResourceARN parameter"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+                "name": "PutResourcePolicy refuses malformed JSON and the CreateDistribution action",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "calls": [
@@ -245,6 +308,11 @@
             "path": "tests/aws/cloudfront/resource-policy/refusals.test.ts",
             "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+            "name": "PutResourcePolicy stores GetVpcOrigin, expands the account ID to a root ARN and replaces the document",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }
@@ -275,8 +343,25 @@
             "path": "tests/aws/cloudfront/resource-policy/refusals.test.ts",
             "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+            "name": "PutResourcePolicy stores GetVpcOrigin, expands the account ID to a root ARN and replaces the document",
+            "verifiedAt": "2026-12-14"
           }
         ]
+      },
+      "notFound": {
+        "succeeds": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+              "name": "DeleteResourcePolicy restores the empty document and succeeds again on an empty policy",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
       }
     },
     {
@@ -296,9 +381,41 @@
             "path": "tests/aws/cloudfront/resource-policy/refusals.test.ts",
             "name": "each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+            "name": "DeleteResourcePolicy restores the empty document and succeeds again on an empty policy",
+            "verifiedAt": "2026-12-14"
           }
         ]
-      }
+      },
+      "notFound": {
+        "succeeds": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+              "name": "DeleteResourcePolicy restores the empty document and succeeds again on an empty policy",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "While CloudFront deploys a newly created origin, DeleteResourcePolicy fails with IllegalDelete, even when the origin has no policy.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+                "name": "GetResourcePolicy returns an empty object as text and DeleteResourcePolicy fails while the origin deploys",
+                "verifiedAt": "2026-12-14"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "operations": [
@@ -309,7 +426,19 @@
           "oneOfCalls": ["PutResourcePolicy"]
         }
       ],
-      "notes": []
+      "notes": [],
+      "onCreateIfExists": {
+        "differentInput": "changed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+              "name": "PutResourcePolicy stores GetVpcOrigin, expands the account ID to a root ARN and replaces the document",
+              "verifiedAt": "2026-12-14"
+            }
+          ]
+        }
+      }
     },
     {
       "name": "read",
@@ -430,6 +559,11 @@
             "path": "tests/aws/cloudfront/resource-policy/refusals.test.ts",
             "name": "PutResourcePolicy without PolicyDocument is refused with MalformedXML 400, and each call without ResourceArn with InvalidArgument 'Resource should not be null'",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+            "name": "PutResourcePolicy refuses malformed JSON and the CreateDistribution action",
+            "verifiedAt": "2026-12-14"
           }
         ]
       }
@@ -452,7 +586,7 @@
     },
     {
       "code": "IllegalUpdate",
-      "kind": "invalid input",
+      "kind": "refused",
       "status": 400,
       "calls": ["PutResourcePolicy"],
       "proof": {
@@ -465,7 +599,14 @@
       "status": 400,
       "calls": ["DeleteResourcePolicy"],
       "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/resource-policy/lifecycle.slow.test.ts",
+            "name": "GetResourcePolicy returns an empty object as text and DeleteResourcePolicy fails while the origin deploys",
+            "verifiedAt": "2026-12-14"
+          }
+        ]
       }
     },
     {

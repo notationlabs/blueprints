@@ -18,17 +18,10 @@ import {
 
 export const cloudfront = new CloudFront({ region, credentials });
 
-/**
- * The account of the organization's management account, which exists, so that
- * a policy can name it as a principal. CloudFront refuses a principal that
- * doesn't exist.
- */
-export const OTHER_ACCOUNT = "479051611438";
-
-/** A policy that lets `principal` use the VPC origin `arn` in a distribution. */
+/** Names the origin's own account so a test never grants another account access. */
 export function policy(
   arn: string,
-  principal: unknown = { AWS: OTHER_ACCOUNT },
+  principal: unknown = { AWS: arn.split(":")[4] },
   statement: object = {},
 ): string {
   return JSON.stringify({
@@ -37,7 +30,7 @@ export function policy(
       {
         Effect: "Allow",
         Principal: principal,
-        Action: "cloudfront:CreateDistribution",
+        Action: "cloudfront:GetVpcOrigin",
         Resource: arn,
         ...statement,
       },
