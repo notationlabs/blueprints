@@ -5,6 +5,7 @@ import { afterAll, expect, test } from "vitest";
 import {
   AwsPermissionError,
   CloudFront,
+  type CreateRealtimeLogConfigInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { credentials, name, region } from "../helpers.ts";
@@ -131,7 +132,12 @@ test("CreateRealtimeLogConfig and UpdateRealtimeLogConfig need iam:PassRole on t
   const EndPoints = await endpoint();
   const Name = configName();
   create.track(Name);
-  const input = { Name, SamplingRate: 5, Fields: ["timestamp"], EndPoints };
+  const input: CreateRealtimeLogConfigInput = {
+    Name,
+    SamplingRate: 5,
+    Fields: ["timestamp"],
+    EndPoints,
+  };
   const refusedCreate = await failure(without.createRealtimeLogConfig(input));
   expectError(refusedCreate, AwsPermissionError, denied);
   expect(refusedCreate.message).toContain(`iam:PassRole on resource: ${role}`);

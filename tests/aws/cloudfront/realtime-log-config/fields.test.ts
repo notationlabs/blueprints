@@ -55,7 +55,7 @@ test("CreateRealtimeLogConfig accepts all 71 documented fields at once, and ever
 });
 
 test("Fields may repeat a field and have more than 40 entries: 500 entries of one field are accepted and returned", async () => {
-  const fields = Array<string>(500).fill("asn");
+  const fields = Array<"asn">(500).fill("asn");
   const created = await create({ Fields: fields });
   expect(created.RealtimeLogConfig!.Fields).toEqual(fields);
   const read = await cloudfront.getRealtimeLogConfig({
@@ -67,7 +67,7 @@ test("Fields may repeat a field and have more than 40 entries: 500 entries of on
 test("a field name that CloudFront doesn't know, or in another letter case, is refused with InvalidArgument by CreateRealtimeLogConfig and UpdateRealtimeLogConfig", async () => {
   for (const field of ["Timestamp", "no-such-field"]) {
     expectError(
-      await failure(create({ Fields: ["timestamp", field] })),
+      await failure(create({ Fields: ["timestamp", field as never] })),
       AwsInvalidInputError,
       invalidArgument(
         `The parameter Fields contains an invalid "${field}" field.`,
@@ -77,7 +77,10 @@ test("a field name that CloudFront doesn't know, or in another letter case, is r
   const { Name } = (await create()).RealtimeLogConfig!;
   expectError(
     await failure(
-      cloudfront.updateRealtimeLogConfig({ Name, Fields: ["Timestamp"] }),
+      cloudfront.updateRealtimeLogConfig({
+        Name,
+        Fields: ["Timestamp" as never],
+      }),
     ),
     AwsInvalidInputError,
     invalidArgument("Invalid parameter received. Fields"),
