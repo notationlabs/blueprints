@@ -25,7 +25,10 @@ async function refusals(overrides: Partial<CachePolicyConfig>) {
       cloudfront.updateCachePolicy({
         Id: CachePolicy!.Id,
         IfMatch: ETag,
-        CachePolicyConfig: { ...CachePolicy!.CachePolicyConfig!, ...overrides },
+        CachePolicyConfig: {
+          ...CachePolicy!.CachePolicyConfig!,
+          ...overrides,
+        },
       }),
     ),
   ];
@@ -59,11 +62,15 @@ test("CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above
     ["MaxTTL", { MinTTL: 0, DefaultTTL: 0, MaxTTL: -1 }],
     ["MaxTTL", { MaxTTL: 3_153_600_001 }],
     [
+      "DefaultTTL",
+      { MinTTL: 0, DefaultTTL: 3_153_600_001, MaxTTL: 3_153_600_000 },
+    ],
+    [
       "MinTTL",
       {
         MinTTL: 3_153_600_001,
-        DefaultTTL: 3_153_600_001,
-        MaxTTL: 3_153_600_001,
+        DefaultTTL: 3_153_600_000,
+        MaxTTL: 3_153_600_000,
       },
     ],
   ];
@@ -87,7 +94,10 @@ test("CreateCachePolicy and UpdateCachePolicy refuse a negative TTL or one above
   const updated = await cloudfront.updateCachePolicy({
     Id: CachePolicy!.Id,
     IfMatch: ETag,
-    CachePolicyConfig: { ...CachePolicy!.CachePolicyConfig!, ...longest },
+    CachePolicyConfig: {
+      ...CachePolicy!.CachePolicyConfig!,
+      ...longest,
+    },
   });
   expect(updated.CachePolicy!.CachePolicyConfig).toMatchObject(longest);
 });
@@ -109,20 +119,38 @@ test("with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse EnableAcc
         message: `The parameter ${flag} is invalid for policy with caching disabled.`,
       });
     }
-    const created = await create({
+    const enabled = {
       ...disabled,
       MaxTTL: 1,
       ParametersInCacheKeyAndForwardedToOrigin: parameters,
+    };
+    const created = await create(enabled);
+    const original = await create(disabled);
+    const updated = await cloudfront.updateCachePolicy({
+      Id: original.CachePolicy!.Id,
+      IfMatch: original.ETag,
+      CachePolicyConfig: {
+        ...original.CachePolicy!.CachePolicyConfig!,
+        ...enabled,
+      },
     });
-    expect(
-      created.CachePolicy!.CachePolicyConfig!
-        .ParametersInCacheKeyAndForwardedToOrigin![flag],
-    ).toBe(true);
+    for (const policy of [created.CachePolicy!, updated.CachePolicy!]) {
+      expect(
+        policy.CachePolicyConfig!.ParametersInCacheKeyAndForwardedToOrigin![
+          flag
+        ],
+      ).toBe(true);
+    }
   }
 });
 
-test("with every TTL 0, CreateCachePolicy refuses a header, cookie or query string behaviour other than none with InvalidArgument", async () => {
-  const cases = [
+test("with every TTL 0, CreateCachePolicy and UpdateCachePolicy refuse a header, cookie or query string behaviour other than none with InvalidArgument", async () => {
+  const cases: [
+    string,
+    Partial<
+      NonNullable<CachePolicyConfig["ParametersInCacheKeyAndForwardedToOrigin"]>
+    >,
+  ][] = [
     [
       "HeaderBehavior",
       {
@@ -137,20 +165,18 @@ test("with every TTL 0, CreateCachePolicy refuses a header, cookie or query stri
       "QueryStringBehavior",
       { QueryStringsConfig: { QueryStringBehavior: "all" } },
     ],
-  ] as const;
+  ];
   for (const [member, change] of cases) {
-    const error = await failure(
-      cloudfront.createCachePolicy({
-        CachePolicyConfig: config({
-          ...disabled,
-          ParametersInCacheKeyAndForwardedToOrigin: { ...NOTHING, ...change },
-        }),
-      }),
-    );
-    expectError(error, AwsInvalidInputError, {
-      code: "InvalidArgument",
-      status: 400,
-      message: `The parameter ${member} is invalid for policy with caching disabled.`,
+    const errors = await refusals({
+      ...disabled,
+      ParametersInCacheKeyAndForwardedToOrigin: { ...NOTHING, ...change },
     });
+    for (const error of errors) {
+      expectError(error, AwsInvalidInputError, {
+        code: "InvalidArgument",
+        status: 400,
+        message: `The parameter ${member} is invalid for policy with caching disabled.`,
+      });
+    }
   }
 });

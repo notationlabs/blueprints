@@ -58,9 +58,9 @@ async function accepts(
   return updated;
 }
 
-test("CreateCachePolicy and UpdateCachePolicy with a name that starts with Managed-, in any letter case, are refused with InvalidArgument", async () => {
+test("CreateCachePolicy and UpdateCachePolicy with a name that starts with managed, in any letter case, are refused with InvalidArgument", async () => {
   const target = await create();
-  for (const prefix of ["Managed-", "managed-", "MANAGED-"]) {
+  for (const prefix of ["Managed-", "managed-", "MANAGED-", "mAnAgEd"]) {
     const errors = await refusals(target, { Name: `${prefix}${name("cp")}` });
     for (const error of errors) {
       expectError(error, AwsInvalidInputError, {
@@ -135,7 +135,7 @@ const taken = {
 
 test("CreateCachePolicy with the name of an existing policy is refused with CachePolicyAlreadyExists 409, with the same config or another one", async () => {
   const existing = await create();
-  const sent = existing.CachePolicy!.CachePolicyConfig!;
+  const sent = existing.CachePolicy!.CachePolicyConfig;
   expectError(
     await failure(cloudfront.createCachePolicy({ CachePolicyConfig: sent })),
     AwsAlreadyExistsError,
@@ -150,6 +150,11 @@ test("CreateCachePolicy with the name of an existing policy is refused with Cach
     AwsAlreadyExistsError,
     taken,
   );
+  const after = await cloudfront.getCachePolicy({
+    Id: existing.CachePolicy!.Id,
+  });
+  expect(after.CachePolicy).toEqual(existing.CachePolicy);
+  expect(after.ETag).toBe(existing.ETag);
 });
 
 test("UpdateCachePolicy that renames a policy to the name of another is refused with CachePolicyAlreadyExists 409 and changes nothing", async () => {

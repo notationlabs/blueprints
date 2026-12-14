@@ -18,26 +18,30 @@ const denied = new CloudFront({ region });
 
 test("a user without CloudFront permissions is refused each call with AccessDenied 403", async () => {
   const calls = {
-    CreateCachePolicy: denied.createCachePolicy({
-      CachePolicyConfig: config(),
-    }),
-    GetCachePolicy: denied.getCachePolicy({ Id: CACHING_OPTIMIZED }),
-    GetCachePolicyConfig: denied.getCachePolicyConfig({
-      Id: CACHING_OPTIMIZED,
-    }),
-    UpdateCachePolicy: denied.updateCachePolicy({
-      Id: MISSING_ID,
-      IfMatch: FIRST_ETAG,
-      CachePolicyConfig: config(),
-    }),
-    DeleteCachePolicy: denied.deleteCachePolicy({
-      Id: MISSING_ID,
-      IfMatch: FIRST_ETAG,
-    }),
-    ListCachePolicies: denied.listCachePolicies({}),
+    CreateCachePolicy: () =>
+      denied.createCachePolicy({
+        CachePolicyConfig: config(),
+      }),
+    GetCachePolicy: () => denied.getCachePolicy({ Id: CACHING_OPTIMIZED }),
+    GetCachePolicyConfig: () =>
+      denied.getCachePolicyConfig({
+        Id: CACHING_OPTIMIZED,
+      }),
+    UpdateCachePolicy: () =>
+      denied.updateCachePolicy({
+        Id: MISSING_ID,
+        IfMatch: FIRST_ETAG,
+        CachePolicyConfig: config(),
+      }),
+    DeleteCachePolicy: () =>
+      denied.deleteCachePolicy({
+        Id: MISSING_ID,
+        IfMatch: FIRST_ETAG,
+      }),
+    ListCachePolicies: () => denied.listCachePolicies({}),
   };
-  for (const [call, promise] of Object.entries(calls)) {
-    const error = await failure(promise);
+  for (const [call, send] of Object.entries(calls)) {
+    const error = await failure(send());
     expectError(error, AwsPermissionError, {
       code: "AccessDenied",
       status: 403,

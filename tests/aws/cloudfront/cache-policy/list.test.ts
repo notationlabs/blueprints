@@ -32,7 +32,10 @@ test("ListCachePolicies with Type custom lists the account's policy with Type cu
   const updated = await cloudfront.updateCachePolicy({
     Id,
     IfMatch: ETag,
-    CachePolicyConfig: { ...CachePolicy!.CachePolicyConfig!, Comment: "new" },
+    CachePolicyConfig: {
+      ...CachePolicy!.CachePolicyConfig!,
+      Comment: "new",
+    },
   });
   const after = (await all("custom")).find(
     (item) => item.CachePolicy!.Id === Id,
@@ -40,6 +43,9 @@ test("ListCachePolicies with Type custom lists the account's policy with Type cu
   expect(after).toEqual({ Type: "custom", CachePolicy: updated.CachePolicy });
 
   const managed = await all("managed");
+  expect(
+    managed.map((item) => item.CachePolicy!.CachePolicyConfig!.Name),
+  ).toContain("UseOriginCacheControlHeaders");
   expect(managed.length).toBeGreaterThan(0);
   for (const item of managed) {
     expect(item.Type).toBe("managed");
@@ -64,6 +70,7 @@ test("ListCachePolicies pages with MaxItems and Marker, gives NextMarker only wh
     expect(CachePolicyList!.Items!.length).toBeLessThanOrEqual(2);
     seen.push(...CachePolicyList!.Items!.map((item) => item.CachePolicy!.Id));
     Marker = CachePolicyList!.NextMarker;
+    if (Marker) expect(Marker).toBe(seen.at(-1));
     pages++;
   } while (Marker);
   expect(pages).toBe(Math.ceil(everything.length / 2));
@@ -95,4 +102,29 @@ test("ListCachePolicies with a Marker that isn't a policy's Id gives NoSuchCache
       },
     );
   }
+});
+
+test("ListCachePolicies refuses a negative MaxItems with InvalidArgument", async () => {
+  expectError(
+    await failure(cloudfront.listCachePolicies({ MaxItems: -1 })),
+    AwsInvalidInputError,
+    {
+      code: "InvalidArgument",
+      status: 400,
+      message: "MaxItems must be a non-zero positive integer.",
+    },
+  );
+});
+
+test("ListCachePolicies refuses an unknown Type with MalformedXML", async () => {
+  expectError(
+    await failure(cloudfront.listCachePolicies({ Type: "nope" as never })),
+    AwsInvalidInputError,
+    {
+      code: "MalformedXML",
+      status: 400,
+      message:
+        "1 validation error detected: Value 'nope' at 'type' failed to satisfy constraint: Member must satisfy enum value set: [custom, managed]",
+    },
+  );
 });

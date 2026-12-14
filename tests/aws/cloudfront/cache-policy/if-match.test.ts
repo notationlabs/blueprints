@@ -11,13 +11,16 @@ const create = policies();
 test("UpdateCachePolicy and DeleteCachePolicy without If-Match, or with one that is no version of the policy, are refused with InvalidIfMatchVersion 400 and change nothing", async () => {
   const { CachePolicy, ETag } = await create({ Comment: "unchanged" });
   const { Id, CachePolicyConfig } = CachePolicy!;
-  for (const IfMatch of [undefined, "E123"]) {
+  for (const IfMatch of [undefined as never, "E123"]) {
     const errors = [
       await failure(
         cloudfront.updateCachePolicy({
           Id,
           IfMatch,
-          CachePolicyConfig: { ...CachePolicyConfig!, Comment: "changed" },
+          CachePolicyConfig: {
+            ...CachePolicyConfig!,
+            Comment: "changed",
+          },
         }),
       ),
       await failure(cloudfront.deleteCachePolicy({ Id, IfMatch })),
@@ -49,7 +52,10 @@ test("UpdateCachePolicy and DeleteCachePolicy with the ETag of an earlier versio
       cloudfront.updateCachePolicy({
         Id,
         IfMatch: first,
-        CachePolicyConfig: { ...CachePolicyConfig!, Comment: "v3" },
+        CachePolicyConfig: {
+          ...CachePolicyConfig!,
+          Comment: "v3",
+        },
       }),
     ),
     await failure(cloudfront.deleteCachePolicy({ Id, IfMatch: first })),

@@ -5,7 +5,24 @@ import { cloudfront, config, NOTHING, policies } from "./helpers.ts";
 const create = policies();
 
 test("UpdateCachePolicy replaces the name, TTLs and parameters, returns the new policy, and GetCachePolicy by the same Id returns it at once", async () => {
-  const { CachePolicy, ETag } = await create({ Comment: "before" });
+  const { CachePolicy, ETag } = await create({
+    Comment: "before",
+    ParametersInCacheKeyAndForwardedToOrigin: {
+      ...NOTHING,
+      HeadersConfig: {
+        HeaderBehavior: "whitelist",
+        Headers: { Quantity: 1, Items: ["x-before"] },
+      },
+      CookiesConfig: {
+        CookieBehavior: "whitelist",
+        Cookies: { Quantity: 1, Items: ["before"] },
+      },
+      QueryStringsConfig: {
+        QueryStringBehavior: "whitelist",
+        QueryStrings: { Quantity: 1, Items: ["before"] },
+      },
+    },
+  });
   const Id = CachePolicy!.Id;
   const sent = config({
     Name: name("cp-renamed"),
@@ -40,6 +57,20 @@ test("UpdateCachePolicy replaces the name, TTLs and parameters, returns the new 
   const read = await cloudfront.getCachePolicy({ Id });
   expect(read.CachePolicy).toEqual(updated.CachePolicy);
   expect(read.ETag).toBe(updated.ETag);
+  await cloudfront.updateCachePolicy({
+    Id,
+    IfMatch: updated.ETag,
+    CachePolicyConfig: {
+      ...sent,
+      ParametersInCacheKeyAndForwardedToOrigin: NOTHING,
+    },
+  });
+  const cleared = await cloudfront.getCachePolicyConfig({ Id });
+  const parameters =
+    cleared.CachePolicyConfig!.ParametersInCacheKeyAndForwardedToOrigin!;
+  expect(parameters.HeadersConfig).toEqual(NOTHING.HeadersConfig);
+  expect(parameters.CookiesConfig).toEqual(NOTHING.CookiesConfig);
+  expect(parameters.QueryStringsConfig).toEqual(NOTHING.QueryStringsConfig);
 });
 
 test("UpdateCachePolicy without Comment or EnableAcceptEncodingBrotli keeps their values", async () => {

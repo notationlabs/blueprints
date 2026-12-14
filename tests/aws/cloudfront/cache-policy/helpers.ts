@@ -57,9 +57,7 @@ export const NOTHING = {
  * A config with a new name, every TTL and parameters that put nothing in the
  * cache key, with `overrides` on top.
  */
-export function config(
-  overrides: Partial<CachePolicyConfig> = {},
-): CachePolicyConfig {
+export function config(overrides: Partial<CachePolicyConfig> = {}) {
   return {
     Name: name("cp"),
     MinTTL: 1,

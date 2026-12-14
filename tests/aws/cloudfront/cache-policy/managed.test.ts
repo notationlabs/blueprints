@@ -19,7 +19,7 @@ test("a managed policy, which GetCachePolicy returns like a custom one, is refus
       cloudfront.updateCachePolicy({
         Id,
         IfMatch: ETag,
-        CachePolicyConfig: CachePolicy!.CachePolicyConfig!,
+        CachePolicyConfig: CachePolicy!.CachePolicyConfig,
       }),
     ),
     AwsPreconditionError,
