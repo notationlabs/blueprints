@@ -4,38 +4,19 @@ import { afterAll, beforeAll } from "vitest";
 import {
   AwsError,
   AwsNetworkError,
-  CloudFront,
   type CreateKeyValueStoreInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { credentials, name, sdk } from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+import { cloudfront, retryThrottled } from "../function/helpers.ts";
+export { cloudfront };
 
 /** The ETag that CloudFront gives each new store. */
 export const FIRST_ETAG = "ETVPDKIKX0DER";
 
-// Retries a call while CloudFront throttles the account, whose rate limit the
-// other tests of the account share.
-export async function retrying<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code =
-        (error as { code?: string; name?: string }).code ??
-        (error as { name?: string }).name;
-      if (attempt < 10 && code === "Throttling") {
-        await sleep(2000 * (attempt + 1));
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
 /** Deletes a store that a test created. Ignores one that doesn't exist. */
 export async function destroyStore(Name: string): Promise<void> {
-  await retrying(async () => {
+  await retryThrottled(async () => {
     try {
       const { ETag } = await sdk.describeKeyValueStore({ Name });
       await sdk.deleteKeyValueStore({ Name, IfMatch: ETag });
@@ -60,7 +41,7 @@ export function stores() {
   const create = async (input: Partial<CreateKeyValueStoreInput> = {}) => {
     const Name = input.Name ?? name("kvs");
     names.add(Name);
-    return retrying(() => cloudfront.createKeyValueStore({ Name, ...input }));
+    return cloudfront.createKeyValueStore({ Name, ...input });
   };
   create.track = (Name: string) => names.add(Name);
   return create;
@@ -73,9 +54,7 @@ export function stores() {
 export async function waitReady(Name: string) {
   const start = Date.now();
   for (;;) {
-    const answer = await retrying(() =>
-      cloudfront.describeKeyValueStore({ Name }),
-    );
+    const answer = await cloudfront.describeKeyValueStore({ Name });
     if (answer.KeyValueStore.Status !== "PROVISIONING") {
       return { answer, seconds: (Date.now() - start) / 1000 };
     }
@@ -137,7 +116,7 @@ export async function readingFunction(storeArn: string, key = "a") {
     `  return { statusCode: 200, statusDescription: await kvs.get(${JSON.stringify(key)}) };`,
     "}",
   ].join("\n");
-  const answer = await retrying(() =>
+  const answer = await retryThrottled(() =>
     sdk.createFunction({
       Name,
       FunctionCode: new TextEncoder().encode(code),
@@ -156,7 +135,7 @@ export async function readingFunction(storeArn: string, key = "a") {
 
 /** Deletes a function that a test created. */
 export async function destroyFunction(Name: string): Promise<void> {
-  await retrying(async () => {
+  await retryThrottled(async () => {
     const { ETag } = await sdk.describeFunction({ Name });
     await sdk.deleteFunction({ Name, IfMatch: ETag });
   });
@@ -176,7 +155,7 @@ export async function runFunction(Name: string, IfMatch: string) {
       querystring: {},
     },
   };
-  const { TestResult } = await retrying(() =>
+  const { TestResult } = await retryThrottled(() =>
     sdk.testFunction({
       Name,
       IfMatch,

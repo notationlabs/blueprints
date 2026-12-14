@@ -5,7 +5,7 @@ import { expectError } from "../../../helpers.ts";
 import {
   distributions,
   minimalConfig,
-  waitDeployed,
+  retryThrottled,
 } from "../distribution/helpers.ts";
 import { sdk } from "../helpers.ts";
 import { cloudfront, code, failure, functions } from "./helpers.ts";
@@ -37,7 +37,7 @@ async function watchStatus(
 }
 
 test(
-  "once a cache behavior uses the function, both copies' Status becomes DEPLOYED and DeleteFunction is refused with FunctionInUse 409, while UpdateFunction and PublishFunction are accepted; once the behavior leaves the function out and the distribution is deployed, DeleteFunction is accepted",
+  "once a cache behavior uses the published function, both copies' Status goes from IN_PROGRESS to DEPLOYED, DeleteFunction is refused with FunctionInUse 409, and UpdateFunction and PublishFunction are accepted; DeleteFunction is accepted as soon as UpdateDistribution leaves the function out",
   { tags: ["cost"], timeout: 3_600_000 },
   async () => {
     const created = await fn();
@@ -57,79 +57,69 @@ test(
       },
     });
     const { Id } = Distribution!;
+    console.log("distribution", Id);
     const associated = await watchStatus(
       Name,
       (development, live) => development === "DEPLOYED" && live === "DEPLOYED",
     );
     console.log("statuses after the association", associated);
+    // Deployment can finish between the two stage reads.
+    expect(associated[0]![0]).toBe("IN_PROGRESS/IN_PROGRESS");
     expect(associated.at(-1)![0]).toBe("DEPLOYED/DEPLOYED");
 
     const { ETag } = await cloudfront.describeFunction({ Name });
-    const error = await failure(
-      cloudfront.deleteFunction({ Name, IfMatch: ETag }),
+    expectError(
+      await failure(cloudfront.deleteFunction({ Name, IfMatch: ETag })),
+      AwsPreconditionError,
+      {
+        kind: "refused",
+        code: "FunctionInUse",
+        status: 409,
+        message: `Cannot delete function ${Name}, it is in use by 1 distributions`,
+      },
     );
-    console.log("delete of a function in use", error.message);
-    expectError(error, AwsPreconditionError, {
-      kind: "refused",
-      code: "FunctionInUse",
-      status: 409,
-    });
     expect((await cloudfront.describeFunction({ Name })).ETag).toBe(ETag);
 
+    // UpdateFunction answers the DEVELOPMENT copy's Status, and
+    // PublishFunction the LIVE copy's, which is deployed again.
     const updated = await cloudfront.updateFunction({
       Name,
       IfMatch: ETag,
       FunctionConfig: { Comment: "changed", Runtime: "cloudfront-js-2.0" },
       FunctionCode: code("b"),
     });
+    expect(updated.FunctionSummary!.Status).toBe("DEPLOYED");
     const published = await cloudfront.publishFunction({
       Name,
       IfMatch: updated.ETag,
     });
-    console.log(
-      "Status answered by the update and the publish",
-      updated.FunctionSummary!.Status,
-      published.FunctionSummary!.Status,
+    expect(published.FunctionSummary!.Status).toBe("IN_PROGRESS");
+    const republished = await watchStatus(
+      Name,
+      (d, l) => d === "DEPLOYED" && l === "DEPLOYED",
     );
-    console.log(
-      "statuses after the publish",
-      await watchStatus(Name, (d, l) => d === "DEPLOYED" && l === "DEPLOYED"),
-    );
+    console.log("statuses after the publish", republished);
+    expect(republished.at(-1)![0]).toBe("DEPLOYED/DEPLOYED");
 
     // The behavior leaves the function out.
-    const current = await sdk.getDistributionConfig({ Id });
-    await sdk.updateDistribution({
+    const current = await retryThrottled(() =>
+      sdk.getDistributionConfig({ Id }),
+    );
+    const removed = await cloudfront.updateDistribution({
       Id,
-      IfMatch: current.ETag,
+      IfMatch: current.ETag!,
       DistributionConfig: {
         ...current.DistributionConfig!,
         DefaultCacheBehavior: {
           ...current.DistributionConfig!.DefaultCacheBehavior!,
           FunctionAssociations: { Quantity: 0, Items: [] },
         },
-      },
+      } as never,
     });
-    const right = await cloudfront
-      .deleteFunction({ Name, IfMatch: updated.ETag })
-      .then(
-        () => "deleted",
-        (e: { code?: string; message?: string }) => `${e.code} ${e.message}`,
-      );
-    console.log("delete right after the distribution's update", right);
-    if (right === "deleted") return;
-
-    const started = Date.now();
-    await waitDeployed(Id);
-    console.log(
-      "seconds until the distribution was deployed",
-      (Date.now() - started) / 1000,
-    );
-    const released = await watchStatus(
-      Name,
-      (d, l) => d !== "DEPLOYED" && l !== "DEPLOYED",
-    );
-    console.log("statuses after the distribution was deployed", released);
-    expect(released.at(-1)![0]).toBe("UNASSOCIATED/UNASSOCIATED");
+    expect(
+      removed.Distribution!.DistributionConfig!.DefaultCacheBehavior!
+        .FunctionAssociations!.Quantity,
+    ).toBe(0);
     await cloudfront.deleteFunction({ Name, IfMatch: updated.ETag });
   },
 );

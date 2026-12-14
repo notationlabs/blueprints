@@ -49,23 +49,34 @@ test("ListKeyValueStores pages with MaxItems and NextMarker, and leaves NextMark
 });
 
 test("ListKeyValueStores with Status lists only the stores with that status", async () => {
-  const provisioning = (await store()).KeyValueStore.Name;
   const ready = (await store()).KeyValueStore.Name;
   await waitReady(ready);
-  const status = await cloudfront.describeKeyValueStore({ Name: provisioning });
-  // The test needs one store of each status.
-  expect(status.KeyValueStore.Status).toBe("PROVISIONING");
-  for (const [Status, mine, other] of [
-    ["PROVISIONING", provisioning, ready],
-    ["READY", ready, provisioning],
-  ]) {
-    const items = (await listAll(undefined, Status)).flatMap(
-      (page) => page.Items!,
+  // A new store is PROVISIONING for a few seconds. The lists count only when
+  // it is still PROVISIONING after them; otherwise the test tries a new store.
+  for (let attempt = 1; ; attempt++) {
+    const provisioning = (await store()).KeyValueStore.Name;
+    const [inProvisioning, inReady] = await Promise.all(
+      ["PROVISIONING", "READY"].map(async (Status) =>
+        (await listAll(undefined, Status)).flatMap((page) => page.Items!),
+      ),
     );
-    expect(items.every((item) => item.Status === Status)).toBe(true);
-    const names = items.map((item) => item.Name);
-    expect(names).toContain(mine);
-    expect(names).not.toContain(other);
+    const after = await cloudfront.describeKeyValueStore({
+      Name: provisioning,
+    });
+    if (after.KeyValueStore.Status !== "PROVISIONING") {
+      expect(attempt).toBeLessThan(3);
+      continue;
+    }
+    for (const [Status, items, mine, other] of [
+      ["PROVISIONING", inProvisioning!, provisioning, ready],
+      ["READY", inReady!, ready, provisioning],
+    ] as const) {
+      expect(items.every((item) => item.Status === Status)).toBe(true);
+      const names = items.map((item) => item.Name);
+      expect(names).toContain(mine);
+      expect(names).not.toContain(other);
+    }
+    return;
   }
 });
 

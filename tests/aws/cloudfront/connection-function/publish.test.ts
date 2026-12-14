@@ -1,3 +1,4 @@
+import { retryThrottled } from "../function/helpers.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 import { expect, test } from "vitest";
 import {
@@ -17,17 +18,14 @@ import {
   connectionFunctions,
   failure,
   text,
-  unthrottled,
   withoutMetadata,
 } from "./helpers.ts";
 
 const fn = connectionFunctions();
 
-const describe = (Identifier: string, Stage?: "DEVELOPMENT" | "LIVE") =>
-  unthrottled(async () =>
-    withoutMetadata(
-      await cloudfront.describeConnectionFunction({ Identifier, Stage }),
-    ),
+const describe = async (Identifier: string, Stage?: "DEVELOPMENT" | "LIVE") =>
+  withoutMetadata(
+    await cloudfront.describeConnectionFunction({ Identifier, Stage }),
   );
 
 test("PublishConnectionFunction answers the LIVE copy with Status PUBLISHING, copies the DEVELOPMENT copy's config, code and ETag to LIVE, and sets the Status of both copies to UNASSOCIATED, leaving the DEVELOPMENT copy's ETag, CreatedTime and LastModifiedTime unchanged", async () => {
@@ -171,17 +169,26 @@ test("UpdateConnectionFunction of a published function changes only the DEVELOPM
 test("PublishConnectionFunction refuses code that doesn't compile with InvalidArgument, although CreateConnectionFunction accepted it, and TestConnectionFunction answers the failure in ConnectionFunctionErrorMessage", async () => {
   const created = await fn({ ConnectionFunctionCode: bytes("function (((") });
   const { Id } = created.ConnectionFunctionSummary;
-  const tested = await cloudfront.testConnectionFunction({
+  const updated = await cloudfront.updateConnectionFunction({
     Id,
     IfMatch: created.ETag,
+    ConnectionFunctionConfig: config(),
+    ConnectionFunctionCode: bytes("function )"),
+  });
+  const tested = await cloudfront.testConnectionFunction({
+    Id,
+    IfMatch: updated.ETag,
     ConnectionObject: CONNECTION,
   });
   expect(
     tested.ConnectionFunctionTestResult!.ConnectionFunctionErrorMessage,
-  ).not.toBe("");
+  ).toBeTruthy();
+  expect(
+    JSON.parse(tested.ConnectionFunctionTestResult!.ConnectionFunctionOutput!),
+  ).toEqual({ customLogData: "" });
   expectError(
     await failure(
-      cloudfront.publishConnectionFunction({ Id, IfMatch: created.ETag }),
+      cloudfront.publishConnectionFunction({ Id, IfMatch: updated.ETag }),
     ),
     AwsInvalidInputError,
     {
@@ -211,7 +218,7 @@ test("ListConnectionFunctions without Stage lists both copies of a published fun
     do {
       // The generated client always sends Stage DEVELOPMENT, so the test
       // lists with the SDK.
-      const page = await unthrottled(() =>
+      const page = await retryThrottled(() =>
         sdk.listConnectionFunctions({ Marker, Stage }),
       );
       for (const f of page.ConnectionFunctions ?? []) {

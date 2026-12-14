@@ -14,7 +14,6 @@ import {
   invalidName,
   source,
   trustStores,
-  unthrottled,
 } from "./helpers.ts";
 
 const trustStore = trustStores();
@@ -37,12 +36,10 @@ test("CreateTrustStore without Name, or with an empty Name, one of more than 64 
   ]) {
     expectError(
       await failure(
-        unthrottled(() =>
-          cloudfront.createTrustStore({
-            Name,
-            CaCertificatesBundleSource,
-          } as never),
-        ),
+        cloudfront.createTrustStore({
+          Name,
+          CaCertificatesBundleSource,
+        } as never),
       ),
       AwsInvalidInputError,
       invalidName,

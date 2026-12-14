@@ -1,11 +1,6 @@
 import { expect, test } from "vitest";
 import { stores, waitReady } from "../key-value-store/helpers.ts";
-import {
-  cloudfront,
-  config,
-  connectionFunctions,
-  unthrottled,
-} from "./helpers.ts";
+import { cloudfront, config, connectionFunctions } from "./helpers.ts";
 
 // Vitest runs the afterAll hooks in reverse order: the functions are deleted
 // before the store that one of them uses.
@@ -34,9 +29,10 @@ test("ListConnectionFunctions answers each function's Name, Id, ARN, Runtime, ke
   let Marker: string | undefined;
   let pages = 0;
   for (;;) {
-    const page = await unthrottled(() =>
-      cloudfront.listConnectionFunctions({ MaxItems: 2, Marker }),
-    );
+    const page = await cloudfront.listConnectionFunctions({
+      MaxItems: 2,
+      Marker,
+    });
     pages++;
     const items = page.ConnectionFunctions ?? [];
     expect(items.length).toBeLessThanOrEqual(2);

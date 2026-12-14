@@ -29,6 +29,22 @@ const associations = (arns: readonly string[], Quantity = arns.length) => ({
   Items: arns.map((KeyValueStoreARN) => ({ KeyValueStoreARN })),
 });
 
+// The FunctionConfig that ListFunctions answers for the DEVELOPMENT copy of
+// the function `Name`.
+async function listedConfig(Name: string) {
+  let Marker: string | undefined;
+  do {
+    const { FunctionList } = await cloudfront.listFunctions({
+      Stage: "DEVELOPMENT",
+      Marker,
+    });
+    const item = FunctionList!.Items?.find((entry) => entry.Name === Name);
+    if (item) return item.FunctionConfig;
+    Marker = FunctionList!.NextMarker;
+  } while (Marker);
+  return undefined;
+}
+
 const invalidArgument = (message: string) => ({
   kind: "invalid input",
   code: "InvalidArgument",
@@ -36,7 +52,7 @@ const invalidArgument = (message: string) => ({
   message,
 });
 
-test("CreateFunction and UpdateFunction associate a key value store, which the reads answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items", async () => {
+test("CreateFunction and UpdateFunction associate a key value store, which DescribeFunction and ListFunctions answer; UpdateFunction replaces it, and removes it when KeyValueStoreAssociations is omitted or has Quantity 0 and no Items", async () => {
   const [a, b] = await twoStores();
   const config = (arns?: readonly string[]) => ({
     Comment: "",
@@ -50,6 +66,10 @@ test("CreateFunction and UpdateFunction associate a key value store, which the r
     (await cloudfront.describeFunction({ Name })).FunctionSummary!
       .FunctionConfig;
   expect(await read()).toEqual(config([a]));
+  expect(await listedConfig(Name)).toEqual({
+    Runtime: "cloudfront-js-2.0",
+    KeyValueStoreAssociations: associations([a]),
+  });
 
   let ETag = created.ETag;
   for (const [FunctionConfig, expected] of [

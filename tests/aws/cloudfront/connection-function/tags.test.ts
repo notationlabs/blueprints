@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { expectLeftOut } from "../../../helpers.ts";
 import {
   ALLOW,
+  CONNECTION,
   bytes,
   cloudfront,
   config,
@@ -55,7 +56,15 @@ test("TagResource adds or changes and UntagResource removes the tags of a connec
     Identifier: Id,
   });
   const code = await cloudfront.getConnectionFunction({ Identifier: Id });
+  const tested = await cloudfront.testConnectionFunction({
+    Id,
+    IfMatch: updated.ETag,
+    ConnectionObject: CONNECTION,
+  });
   const listed = await cloudfront.listConnectionFunctions({});
+  expect(listed.ConnectionFunctions?.some((entry) => entry.Id === Id)).toBe(
+    true,
+  );
   expectLeftOut(
     {
       CreateConnectionFunction: withoutMetadata(created),
@@ -67,6 +76,7 @@ test("TagResource adds or changes and UntagResource removes the tags of a connec
         ConnectionFunctionCode: null,
       },
       ListConnectionFunctions: withoutMetadata(listed),
+      TestConnectionFunction: withoutMetadata(tested),
     },
     {
       Tags: null,

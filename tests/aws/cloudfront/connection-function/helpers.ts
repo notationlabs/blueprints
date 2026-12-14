@@ -1,14 +1,13 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
 import {
   AwsError,
   AwsNetworkError,
-  CloudFront,
   type CreateConnectionFunctionInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { name, sdk } from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+import { cloudfront, retryThrottled } from "../function/helpers.ts";
+export { cloudfront };
 
 /** The bytes of `text`, as the calls take code and connection objects. */
 export const bytes = (text: string) => new TextEncoder().encode(text);
@@ -36,29 +35,12 @@ export const config = (Comment = "bp-test") => ({
 });
 
 /**
- * Makes the call that `call` starts, again while CloudFront answers
- * Throttling. Other sessions share the account's rate limits.
- */
-export async function unthrottled<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code =
-        (error as { code?: string }).code ?? (error as { name?: string }).name;
-      if (code !== "Throttling" || attempt >= 20) throw error;
-      await sleep(2000 + Math.random() * 3000);
-    }
-  }
-}
-
-/**
  * Deletes a connection function that a test created. Ignores one that doesn't
  * exist.
  */
 export async function destroyConnectionFunction(Id: string): Promise<void> {
   try {
-    await unthrottled(async () => {
+    await retryThrottled(async () => {
       const { ETag } = await sdk.describeConnectionFunction({ Identifier: Id });
       await sdk.deleteConnectionFunction({ Id, IfMatch: ETag });
     });
@@ -85,14 +67,12 @@ export function connectionFunctions() {
     if (errors.length) throw new AggregateError(errors);
   });
   const create = async (input: Partial<CreateConnectionFunctionInput> = {}) => {
-    const answer = await unthrottled(() =>
-      cloudfront.createConnectionFunction({
-        Name: name("cfn"),
-        ConnectionFunctionConfig: config(),
-        ConnectionFunctionCode: bytes(ALLOW),
-        ...input,
-      }),
-    );
+    const answer = await cloudfront.createConnectionFunction({
+      Name: name("cfn"),
+      ConnectionFunctionConfig: config(),
+      ConnectionFunctionCode: bytes(ALLOW),
+      ...input,
+    });
     ids.add(answer.ConnectionFunctionSummary!.Id);
     return answer;
   };

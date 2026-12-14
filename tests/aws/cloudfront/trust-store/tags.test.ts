@@ -6,6 +6,7 @@ import {
   certificate,
   cloudfront,
   failure,
+  listTrustStorePage,
   source,
   trustStores,
   withoutMetadata,
@@ -61,7 +62,7 @@ test("CreateTrustStore sets Tags, which ListTagsForResource reads by the trust s
     UseClientCertificateOCSPEndpoint: true,
   });
   const read = await cloudfront.getTrustStore({ Identifier: Id });
-  const listed = await cloudfront.listTrustStores({ MaxItems: 100 });
+  const listed = await listTrustStorePage(Id);
   expectLeftOut(
     {
       CreateTrustStore: withoutMetadata(created),

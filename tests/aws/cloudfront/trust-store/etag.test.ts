@@ -12,7 +12,6 @@ import {
   failure,
   source,
   trustStores,
-  unthrottled,
   withoutMetadata,
 } from "./helpers.ts";
 
@@ -117,9 +116,11 @@ test("every new trust store has the same first ETag; an UpdateTrustStore that ch
   for (const [change, changes] of steps) {
     // LastModifiedTime has millisecond precision.
     await sleep(10);
-    const answer = await unthrottled(() =>
-      cloudfront.updateTrustStore({ Id, IfMatch: current.ETag!, ...change }),
-    );
+    const answer = await cloudfront.updateTrustStore({
+      Id,
+      IfMatch: current.ETag!,
+      ...change,
+    });
     const modified = answer.TrustStore!.LastModifiedTime!.getTime();
     const previous = current.TrustStore!.LastModifiedTime!.getTime();
     if (changes) {
@@ -131,16 +132,12 @@ test("every new trust store has the same first ETag; an UpdateTrustStore that ch
     }
     seen.add(answer.ETag);
     current = answer;
-    const read = await unthrottled(() =>
-      cloudfront.getTrustStore({ Identifier: Id }),
-    );
+    const read = await cloudfront.getTrustStore({ Identifier: Id });
     expect(read.ETag).toBe(answer.ETag);
     expect(read.TrustStore!.LastModifiedTime).toEqual(
       answer.TrustStore!.LastModifiedTime,
     );
-    const listed = await unthrottled(() =>
-      cloudfront.listTrustStores({ MaxItems: 100 }),
-    );
+    const listed = await cloudfront.listTrustStores({ MaxItems: 100 });
     expect(listed.TrustStoreList?.find((store) => store.Id === Id)?.ETag).toBe(
       answer.ETag,
     );

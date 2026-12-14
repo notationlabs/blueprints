@@ -30,7 +30,12 @@ test("CreateFunction with the name of an existing function is refused with Funct
     expectError(
       await failure(cloudfront.createFunction(request)),
       AwsAlreadyExistsError,
-      { kind: "already exists", code: "FunctionAlreadyExists", status: 409 },
+      {
+        kind: "already exists",
+        code: "FunctionAlreadyExists",
+        status: 409,
+        message: "UnknownError",
+      },
     );
   }
   expect(withoutMetadata(await cloudfront.describeFunction({ Name }))).toEqual(

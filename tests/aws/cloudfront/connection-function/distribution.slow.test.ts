@@ -19,12 +19,7 @@ import {
   source,
   trustStores,
 } from "../trust-store/helpers.ts";
-import {
-  cloudfront,
-  connectionFunctions,
-  failure,
-  unthrottled,
-} from "./helpers.ts";
+import { cloudfront, connectionFunctions, failure } from "./helpers.ts";
 
 // Vitest runs the afterAll hooks in reverse order: the bucket is deleted
 // first, then the distributions, the trust stores and the functions.
@@ -40,9 +35,7 @@ const elapsed = () => `${Math.round((Date.now() - started) / 1000)}s`;
 async function published() {
   const created = await connectionFunction();
   const { Id } = created.ConnectionFunctionSummary!;
-  await unthrottled(() =>
-    cloudfront.publishConnectionFunction({ Id, IfMatch: created.ETag! }),
-  );
+  await cloudfront.publishConnectionFunction({ Id, IfMatch: created.ETag! });
   return created.ConnectionFunctionSummary!;
 }
 
@@ -57,29 +50,24 @@ async function newTrustStore() {
 /** The Status of the function's DEVELOPMENT and LIVE stages. */
 async function statuses(Identifier: string) {
   const stage = async (Stage: "DEVELOPMENT" | "LIVE") =>
-    (
-      await unthrottled(() =>
-        cloudfront.describeConnectionFunction({ Identifier, Stage }),
-      )
-    ).ConnectionFunctionSummary!.Status;
+    (await cloudfront.describeConnectionFunction({ Identifier, Stage }))
+      .ConnectionFunctionSummary!.Status;
   return { DEVELOPMENT: await stage("DEVELOPMENT"), LIVE: await stage("LIVE") };
 }
 
 /** The IDs of the distributions that ListDistributionsByConnectionFunction answers. */
 async function listedBy(ConnectionFunctionIdentifier: string) {
-  const answer = await unthrottled(() =>
-    cloudfront.listDistributionsByConnectionFunction({
-      ConnectionFunctionIdentifier,
-    }),
-  );
+  const answer = await cloudfront.listDistributionsByConnectionFunction({
+    ConnectionFunctionIdentifier,
+  });
   return (answer.DistributionList!.Items ?? []).map(({ Id }) => Id);
 }
 
 /** Deletes the connection function with its current ETag. */
 async function deleteFunction(Id: string) {
-  const { ETag } = await unthrottled(() =>
-    cloudfront.describeConnectionFunction({ Identifier: Id }),
-  );
+  const { ETag } = await cloudfront.describeConnectionFunction({
+    Identifier: Id,
+  });
   return cloudfront.deleteConnectionFunction({ Id, IfMatch: ETag! });
 }
 
@@ -235,26 +223,22 @@ test.concurrent(
     const { ETag } = await cloudfront.describeConnectionFunction({
       Identifier: fn.Id,
     });
-    const updated = await unthrottled(() =>
-      cloudfront.updateConnectionFunction({
-        Id: fn.Id,
-        IfMatch: ETag!,
-        ConnectionFunctionConfig: {
-          Comment: "bp-test updated",
-          Runtime: "cloudfront-js-2.0",
-        },
-        ConnectionFunctionCode: new TextEncoder().encode(
-          "function connectionHandler(connection) { connection.deny(); }",
-        ),
-      }),
-    );
+    const updated = await cloudfront.updateConnectionFunction({
+      Id: fn.Id,
+      IfMatch: ETag!,
+      ConnectionFunctionConfig: {
+        Comment: "bp-test updated",
+        Runtime: "cloudfront-js-2.0",
+      },
+      ConnectionFunctionCode: new TextEncoder().encode(
+        "function connectionHandler(connection) { connection.deny(); }",
+      ),
+    });
     expect(updated.ConnectionFunctionSummary!.Status).toBe("IN_PROGRESS");
-    const republished = await unthrottled(() =>
-      cloudfront.publishConnectionFunction({
-        Id: fn.Id,
-        IfMatch: updated.ETag!,
-      }),
-    );
+    const republished = await cloudfront.publishConnectionFunction({
+      Id: fn.Id,
+      IfMatch: updated.ETag!,
+    });
     expect(republished.ConnectionFunctionSummary!.Stage).toBe("LIVE");
 
     await waitDeployed(DistributionId);
@@ -265,8 +249,11 @@ test.concurrent(
 
     await destroyDistribution(DistributionId);
     console.log(elapsed(), "distribution deleted", DistributionId);
-    console.log(elapsed(), "statuses after deletion", await statuses(fn.Id));
-    console.log(elapsed(), "listed after deletion", await listedBy(fn.Id));
+    expect(await statuses(fn.Id)).toEqual({
+      DEVELOPMENT: "UNASSOCIATED",
+      LIVE: "UNASSOCIATED",
+    });
+    expect(await listedBy(fn.Id)).toEqual([]);
     await deleteFunction(fn.Id);
     console.log(elapsed(), "function deleted");
   },
@@ -315,29 +302,27 @@ test.concurrent(
     expect(
       added.Distribution!.DistributionConfig!.ConnectionFunctionAssociation,
     ).toEqual({ Id: fn.Id });
-    console.log(elapsed(), "statuses after adding", await statuses(fn.Id));
+    expect(await statuses(fn.Id)).toEqual({
+      DEVELOPMENT: "IN_PROGRESS",
+      LIVE: "IN_PROGRESS",
+    });
     expect(await listedBy(fn.Id)).toEqual([Id]);
     await waitDeployed(Id);
     console.log(elapsed(), "deployed with association", Id);
-    console.log(elapsed(), "statuses when deployed", await statuses(fn.Id));
+    expect(await statuses(fn.Id)).toEqual({
+      DEVELOPMENT: "DEPLOYED",
+      LIVE: "DEPLOYED",
+    });
 
     const removed = await update();
     expect(
       removed.Distribution!.DistributionConfig!.ConnectionFunctionAssociation,
     ).toBeUndefined();
-    console.log(elapsed(), "statuses after removing", await statuses(fn.Id));
-    console.log(elapsed(), "listed after removing", await listedBy(fn.Id));
-    const early = await deleteFunction(fn.Id).then(
-      () => "deleted",
-      (error) => `${error.code} ${error.status} ${error.message}`,
-    );
-    console.log(elapsed(), "delete right after removing:", early);
-    if (early !== "deleted") {
-      await waitDeployed(Id);
-      console.log(elapsed(), "deployed without association again", Id);
-      console.log(elapsed(), "statuses then", await statuses(fn.Id));
-      await deleteFunction(fn.Id);
-      console.log(elapsed(), "function deleted");
-    }
+    expect(await statuses(fn.Id)).toEqual({
+      DEVELOPMENT: "UNASSOCIATED",
+      LIVE: "UNASSOCIATED",
+    });
+    expect(await listedBy(fn.Id)).toEqual([]);
+    await deleteFunction(fn.Id);
   },
 );

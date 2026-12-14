@@ -14,7 +14,6 @@ import {
   config,
   connectionFunctions,
   failure,
-  unthrottled,
   withoutMetadata,
 } from "./helpers.ts";
 
@@ -355,14 +354,12 @@ test("CreateConnectionFunction refuses a tag key with characters outside the all
     const Name = name("cfn");
     expectError(
       await failure(
-        unthrottled(() =>
-          cloudfront.createConnectionFunction({
-            Name,
-            ConnectionFunctionConfig: config(),
-            ConnectionFunctionCode: bytes(ALLOW),
-            Tags: { Items: [{ Key, Value: "x" }] },
-          }),
-        ),
+        cloudfront.createConnectionFunction({
+          Name,
+          ConnectionFunctionConfig: config(),
+          ConnectionFunctionCode: bytes(ALLOW),
+          Tags: { Items: [{ Key, Value: "x" }] },
+        }),
       ),
       AwsInvalidInputError,
       malformed(

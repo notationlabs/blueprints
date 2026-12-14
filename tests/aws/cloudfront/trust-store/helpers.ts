@@ -2,18 +2,17 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { S3 } from "@aws-sdk/client-s3";
 import { afterAll, beforeAll } from "vitest";
 import {
   AwsError,
   AwsNetworkError,
-  CloudFront,
   type CreateTrustStoreInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { credentials, name, sdk } from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+import { cloudfront, retryThrottled } from "../function/helpers.ts";
+export { cloudfront };
 
 // The account's service control policy denies creating S3 buckets in
 // us-east-1. The tests keep their bundles in eu-north-1.
@@ -111,25 +110,20 @@ export function source(location: Location) {
   return { CaCertificatesBundleS3Location: location };
 }
 
-// Makes the call that `call` starts, again while CloudFront answers
-// Throttling. Other tests share the account's rate limits.
-export async function unthrottled<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code =
-        (error as { code?: string }).code ?? (error as { name?: string }).name;
-      if (code !== "Throttling" || attempt >= 20) throw error;
-      await sleep(2000 + Math.random() * 3000);
-    }
-  }
+export async function listTrustStorePage(Id: string) {
+  let Marker: string | undefined;
+  do {
+    const page = await cloudfront.listTrustStores({ MaxItems: 100, Marker });
+    if (page.TrustStoreList?.some((store) => store.Id === Id)) return page;
+    Marker = page.NextMarker;
+  } while (Marker);
+  throw new Error(`ListTrustStores did not return ${Id}`);
 }
 
 /** Deletes a trust store that a test created. Ignores one that doesn't exist. */
 export async function destroyTrustStore(Id: string): Promise<void> {
   try {
-    await unthrottled(async () => {
+    await retryThrottled(async () => {
       const { ETag } = await sdk.getTrustStore({ Identifier: Id });
       await sdk.deleteTrustStore({ Id, IfMatch: ETag });
     });
@@ -157,9 +151,10 @@ export function trustStores() {
   const create = async (
     input: Omit<CreateTrustStoreInput, "Name"> & { Name?: string },
   ) => {
-    const answer = await unthrottled(() =>
-      cloudfront.createTrustStore({ Name: name("ts"), ...input }),
-    );
+    const answer = await cloudfront.createTrustStore({
+      Name: name("ts"),
+      ...input,
+    });
     ids.add(answer.TrustStore!.Id!);
     return answer;
   };

@@ -51,13 +51,18 @@ test("no call answers the ImportSource that the store was created with", async (
   const ImportSource = { SourceType: "S3", SourceARN } as const;
   const created = await store({ ImportSource });
   const { Name } = created.KeyValueStore;
-  const read = await cloudfront.describeKeyValueStore({ Name });
+  const { answer: read } = await waitReady(Name);
   const updated = await cloudfront.updateKeyValueStore({
     Name,
     IfMatch: read.ETag,
     Comment: "updated",
   });
-  const listed = await cloudfront.listKeyValueStores({});
+  let listed = await cloudfront.listKeyValueStores({});
+  while (!listed.KeyValueStoreList!.Items?.some((item) => item.Name === Name)) {
+    const Marker = listed.KeyValueStoreList!.NextMarker;
+    if (!Marker) throw new Error(`ListKeyValueStores did not return ${Name}`);
+    listed = await cloudfront.listKeyValueStores({ Marker });
+  }
   expectLeftOut(
     {
       CreateKeyValueStore: withoutMetadata(created),
@@ -70,10 +75,10 @@ test("no call answers the ImportSource that the store was created with", async (
 });
 
 test("CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN", async () => {
-  const data: { key: string; value: string }[] = [];
-  for (let i = 0; JSON.stringify({ data }).length <= 5_300_000; i++) {
-    data.push({ key: `k${i}`, value: "v".repeat(1000) });
-  }
+  const data = Array.from({ length: 5300 }, (_, i) => ({
+    key: `k${i}`,
+    value: "v".repeat(1000),
+  }));
   const cases: [string, string][] = [
     [
       await bucket.put("invalid.json", "not json"),

@@ -13,11 +13,11 @@ import {
   cloudfront,
   failure,
   invalidBundle,
+  listTrustStorePage,
   type Location,
   s3,
   source,
   trustStores,
-  unthrottled,
   withoutMetadata,
 } from "./helpers.ts";
 
@@ -33,12 +33,10 @@ async function refusedByCreate(
 ) {
   expectError(
     await failure(
-      unthrottled(() =>
-        cloudfront.createTrustStore({
-          Name: `bp-ts-refused-${Math.random().toString(36).slice(2, 10)}`,
-          CaCertificatesBundleSource: source(bad),
-        }),
-      ),
+      cloudfront.createTrustStore({
+        Name: `bp-ts-refused-${Math.random().toString(36).slice(2, 10)}`,
+        CaCertificatesBundleSource: source(bad),
+      }),
     ),
     Class,
     entry,
@@ -232,7 +230,7 @@ test("no answer of CreateTrustStore, GetTrustStore, UpdateTrustStore or ListTrus
     CaCertificatesBundleSource: source(second),
   });
   const read = await cloudfront.getTrustStore({ Identifier: Id });
-  const listed = await cloudfront.listTrustStores({ MaxItems: 100 });
+  const listed = await listTrustStorePage(Id);
   const sent = (location: Location) => ({
     // Only the names of these are checked.
     CaCertificatesBundleSource: null,
