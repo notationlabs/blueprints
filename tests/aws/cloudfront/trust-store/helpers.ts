@@ -10,8 +10,8 @@ import {
   type CreateTrustStoreInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { credentials, name, sdk } from "../helpers.ts";
-
 import { cloudfront, retryThrottled } from "../function/helpers.ts";
+
 export { cloudfront };
 
 // The account's service control policy denies creating S3 buckets in

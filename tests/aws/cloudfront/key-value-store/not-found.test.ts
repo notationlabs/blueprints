@@ -15,15 +15,20 @@ import {
 
 test("DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'", async () => {
   const calls = (Name: string) => [
-    cloudfront.describeKeyValueStore({ Name }),
-    cloudfront.updateKeyValueStore({ Name, IfMatch: FIRST_ETAG, Comment: "" }),
-    cloudfront.deleteKeyValueStore({ Name, IfMatch: FIRST_ETAG }),
+    () => cloudfront.describeKeyValueStore({ Name }),
+    () =>
+      cloudfront.updateKeyValueStore({
+        Name,
+        IfMatch: FIRST_ETAG,
+        Comment: "",
+      }),
+    () => cloudfront.deleteKeyValueStore({ Name, IfMatch: FIRST_ETAG }),
   ];
   for (const call of calls(name("kvs-missing"))) {
-    expectError(await failure(call), AwsNotFoundError, entityNotFound);
+    expectError(await failure(call()), AwsNotFoundError, entityNotFound);
   }
   for (const call of calls("bad name!")) {
-    expectError(await failure(call), AwsInvalidInputError, {
+    expectError(await failure(call()), AwsInvalidInputError, {
       ...invalidArgument,
       message: "Invalid parameter received.",
     });

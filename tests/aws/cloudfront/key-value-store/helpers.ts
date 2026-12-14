@@ -7,9 +7,10 @@ import {
   type CreateKeyValueStoreInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { credentials, name, sdk } from "../helpers.ts";
+import { cloudfront, event, retryThrottled } from "../function/helpers.ts";
 
-import { cloudfront, retryThrottled } from "../function/helpers.ts";
 export { cloudfront };
+export { destroyFunction } from "../function/helpers.ts";
 
 /** The ETag that CloudFront gives each new store. */
 export const FIRST_ETAG = "ETVPDKIKX0DER";
@@ -103,7 +104,7 @@ export function importFile(pairs: Record<string, string>): string {
 }
 
 /**
- * Creates a CloudFront function, with the SDK, that is associated with the
+ * Creates a CloudFront function that is associated with the
  * store and answers the value of `key` in the store as its status
  * description. Returns the function's name and ETag.
  */
@@ -116,54 +117,30 @@ export async function readingFunction(storeArn: string, key = "a") {
     `  return { statusCode: 200, statusDescription: await kvs.get(${JSON.stringify(key)}) };`,
     "}",
   ].join("\n");
-  const answer = await retryThrottled(() =>
-    sdk.createFunction({
-      Name,
-      FunctionCode: new TextEncoder().encode(code),
-      FunctionConfig: {
-        Comment: "",
-        Runtime: "cloudfront-js-2.0",
-        KeyValueStoreAssociations: {
-          Quantity: 1,
-          Items: [{ KeyValueStoreARN: storeArn }],
-        },
+  const answer = await cloudfront.createFunction({
+    Name,
+    FunctionCode: new TextEncoder().encode(code),
+    FunctionConfig: {
+      Comment: "",
+      Runtime: "cloudfront-js-2.0",
+      KeyValueStoreAssociations: {
+        Quantity: 1,
+        Items: [{ KeyValueStoreARN: storeArn }],
       },
-    }),
-  );
-  return { Name, ETag: answer.ETag! };
-}
-
-/** Deletes a function that a test created. */
-export async function destroyFunction(Name: string): Promise<void> {
-  await retryThrottled(async () => {
-    const { ETag } = await sdk.describeFunction({ Name });
-    await sdk.deleteFunction({ Name, IfMatch: ETag });
+    },
   });
+  return { Name, ETag: answer.ETag };
 }
 
 /** Runs the function's DEVELOPMENT stage on a viewer request. */
 export async function runFunction(Name: string, IfMatch: string) {
-  const event = {
-    version: "1.0",
-    context: { eventType: "viewer-request" },
-    viewer: { ip: "192.0.2.1" },
-    request: {
-      method: "GET",
-      uri: "/",
-      headers: {},
-      cookies: {},
-      querystring: {},
-    },
-  };
-  const { TestResult } = await retryThrottled(() =>
-    sdk.testFunction({
-      Name,
-      IfMatch,
-      Stage: "DEVELOPMENT",
-      EventObject: new TextEncoder().encode(JSON.stringify(event)),
-    }),
-  );
-  return TestResult!;
+  const { TestResult } = await cloudfront.testFunction({
+    Name,
+    IfMatch,
+    Stage: "DEVELOPMENT",
+    EventObject: event,
+  });
+  return TestResult;
 }
 
 // Awaits a call that must fail and returns the error that AWS answered with,

@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { AwsNotFoundError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { sdk } from "../helpers.ts";
 import {
   ALLOW,
   CONNECTION,
@@ -111,7 +110,7 @@ test("CreateConnectionFunction with Tags tags the function, as ListTagsForResour
     Tags: { Items },
     ConnectionFunctionCode: bytes(ALLOW),
   });
-  const { Tags } = await sdk.listTagsForResource({
+  const { Tags } = await cloudfront.listTagsForResource({
     Resource: created.ConnectionFunctionSummary.ConnectionFunctionArn,
   });
   expect(Tags!.Items).toEqual(expect.arrayContaining(Items));

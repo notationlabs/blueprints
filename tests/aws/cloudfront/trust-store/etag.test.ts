@@ -10,6 +10,7 @@ import {
   certificate,
   cloudfront,
   failure,
+  listTrustStorePage,
   source,
   trustStores,
   withoutMetadata,
@@ -137,7 +138,7 @@ test("every new trust store has the same first ETag; an UpdateTrustStore that ch
     expect(read.TrustStore!.LastModifiedTime).toEqual(
       answer.TrustStore!.LastModifiedTime,
     );
-    const listed = await cloudfront.listTrustStores({ MaxItems: 100 });
+    const listed = await listTrustStorePage(Id);
     expect(listed.TrustStoreList?.find((store) => store.Id === Id)?.ETag).toBe(
       answer.ETag,
     );

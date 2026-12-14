@@ -29,11 +29,11 @@ test("UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused wi
   );
 
   const missing = [
-    cloudfront.updateKeyValueStore({ Name, Comment: "third" } as never),
-    cloudfront.deleteKeyValueStore({ Name } as never),
+    () => cloudfront.updateKeyValueStore({ Name, Comment: "third" } as never),
+    () => cloudfront.deleteKeyValueStore({ Name } as never),
   ];
   for (const call of missing) {
-    expectError(await failure(call), AwsInvalidInputError, {
+    expectError(await failure(call()), AwsInvalidInputError, {
       ...malformed,
       message:
         "1 validation error detected: Value null at 'ifMatch' failed to satisfy constraint: Member must not be null",

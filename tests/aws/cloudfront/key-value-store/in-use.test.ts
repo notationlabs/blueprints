@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
-import { AwsPreconditionError } from "../../../../blueprints/aws/cloudfront/index.ts";
+import {
+  AwsInvalidInputError,
+  AwsPreconditionError,
+} from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
 import {
   cloudfront,
@@ -47,19 +50,17 @@ test("DeleteKeyValueStore of a store that a function is associated with is refus
 test("a function can't be associated with a store until the store is READY", async () => {
   const created = await store();
   const { Name, ARN } = created.KeyValueStore;
-  let refused: { name?: string; message?: string } | undefined;
-  try {
-    const fn = await readingFunction(ARN);
-    await destroyFunction(fn.Name);
-  } catch (error) {
-    refused = error as { name?: string; message?: string };
-  }
-  // The store must still have been PROVISIONING for the test to show the
-  // refusal.
-  expect(refused?.name).toBe("InvalidArgument");
-  expect(refused?.message).toBe(
-    `The parameter KeyValueStoreAssociationArn is invalid; ${ARN} cannot be associated before the resource is provisioned.`,
+  const refused = await failure(
+    readingFunction(ARN).then(async ({ Name }) => {
+      await destroyFunction(Name);
+    }),
   );
+  expectError(refused, AwsInvalidInputError, {
+    kind: "invalid input",
+    code: "InvalidArgument",
+    status: 400,
+    message: `The parameter KeyValueStoreAssociationArn is invalid; ${ARN} cannot be associated before the resource is provisioned.`,
+  });
   await waitReady(Name);
   const fn = await readingFunction(ARN);
   await destroyFunction(fn.Name);

@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import {
-  AwsError,
   AwsInvalidInputError,
   AwsPreconditionError,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
@@ -165,7 +164,7 @@ test(
           ConnectionFunctionAssociation: { Id: live.ConnectionFunctionArn },
         }),
       ),
-      AwsError,
+      AwsInvalidInputError,
       {
         code: "MalformedXML",
         status: 400,
