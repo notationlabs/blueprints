@@ -7,6 +7,7 @@ export const values = {
     "PENDING",
     "CASE_OPENED",
     "APPROVED",
+    "PARTIALLY_APPROVED",
     "DENIED",
     "CASE_CLOSED",
     "NOT_APPROVED",

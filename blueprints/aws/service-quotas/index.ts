@@ -167,7 +167,14 @@ export type GetRequestedServiceQuotaChangeOutput = {
 /** The input of the method `listRequestedServiceQuotaChangeHistory`. */
 export type ListRequestedServiceQuotaChangeHistoryInput = {
   ServiceCode?: string;
-  Status?: requestedServiceQuotaChange.RequestedServiceQuotaChangeStatus;
+  Status?:
+    | "PENDING"
+    | "CASE_OPENED"
+    | "APPROVED"
+    | "DENIED"
+    | "CASE_CLOSED"
+    | "NOT_APPROVED"
+    | "INVALID_REQUEST";
   NextToken?: string;
   MaxResults?: number;
   QuotaRequestedAtLevel?: requestedServiceQuotaChange.RequestedServiceQuotaChangeQuotaRequestedAtLevel;
@@ -206,7 +213,14 @@ export type ListRequestedServiceQuotaChangeHistoryOutput = {
 export type ListRequestedServiceQuotaChangeHistoryByQuotaInput = {
   ServiceCode: string;
   QuotaCode: string;
-  Status?: requestedServiceQuotaChange.RequestedServiceQuotaChangeStatus;
+  Status?:
+    | "PENDING"
+    | "CASE_OPENED"
+    | "APPROVED"
+    | "DENIED"
+    | "CASE_CLOSED"
+    | "NOT_APPROVED"
+    | "INVALID_REQUEST";
   NextToken?: string;
   MaxResults?: number;
   QuotaRequestedAtLevel?: requestedServiceQuotaChange.RequestedServiceQuotaChangeQuotaRequestedAtLevel;
