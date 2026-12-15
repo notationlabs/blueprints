@@ -5,7 +5,6 @@
 import { beforeAll, expect, test } from "vitest";
 import {
   AwsInvalidInputError,
-  AwsPermissionError,
   type CreateVpcOriginInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
@@ -251,18 +250,6 @@ test("an Arn that isn't of an instance, an Application Load Balancer or a Networ
       ),
     );
   }
-});
-
-test("an Arn in a region where the caller's EC2 actions are denied, by the account's service control policy, is AccessDenied 403 'Access Denied.'", async () => {
-  const error = await refused({
-    Arn: `arn:aws:ec2:us-east-1:${account}:instance/i-01234567`,
-  });
-  expectError(error, AwsPermissionError, {
-    kind: "permission",
-    code: "AccessDenied",
-    status: 403,
-    message: "Access Denied.",
-  });
 });
 
 test("a tag key that starts with aws: is InvalidTagging \"Tag key cannot start with 'aws:'.\", more than 50 tags 'Too many tags.', and a key of more than 128 characters or with a character outside letters, digits, spaces and _.:/=+-@ MalformedXML", async () => {

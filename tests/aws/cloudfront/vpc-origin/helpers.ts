@@ -11,8 +11,6 @@ import {
 import { credentials, name, region } from "../helpers.ts";
 
 export const cloudfront = new CloudFront({ region, credentials });
-// The account's service control policy denies EC2 outside the region of
-// .env, eu-north-1, which has VPC origins.
 export const networkRegion = process.env.AWS_REGION!;
 export const ec2 = new EC2({ region: networkRegion, credentials });
 
