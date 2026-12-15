@@ -65,6 +65,18 @@ The blueprint schema captures:
 
 Blueprints contain citations to canonical sources (such as the provider's docs) and references to tests that verify documented behaviours against live APIs, as well as transparently labelling when a fact is unknown or it contradicts the provider's own docs.
 
+## Running live AWS tests
+
+Set `AWS_PROFILE` and `AWS_REGION` in `.env` for a dedicated test account. The tests create and delete real resources. Some CloudFront tests also create temporary IAM roles to check which permissions each call requires.
+
+For the `notation-e2e` IAM Identity Center profile, sign in and check the account and role before running a test.
+
+```sh
+aws sso login --profile notation-e2e
+aws sts get-caller-identity --profile notation-e2e
+pok test tests/aws/cloudfront/trust-store/bundle-permission.test.ts
+```
+
 ## Licence 
 
 MIT
