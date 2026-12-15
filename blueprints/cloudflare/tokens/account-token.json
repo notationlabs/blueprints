@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/tokens/account-token",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "provider": "Cloudflare",
   "service": "Tokens",
   "name": "AccountToken",
@@ -9,6 +9,39 @@
   "summary": "An API token that the account owns, with policies that grant permission groups on resources, and a secret value that authenticates calls to Cloudflare's API.",
   "identity": {
     "fields": ["account_id", "id"],
+    "lookups": [
+      {
+        "fields": ["account_id", "name"],
+        "via": "list",
+        "unique": false,
+        "mutable": true,
+        "normalization": "trim-or-null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/update.test.ts",
+              "name": "a PUT with only a name renames the token and keeps its policies, condition, expires_on, not_before and status",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+              "name": "whitespace around a name is trimmed: the POST and GET return the name without it",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+              "name": "a name of only whitespace is accepted, and the token is returned by the POST, GET and the list with the name null",
+              "verifiedAt": "2026-12-10"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+              "name": "names aren't unique: a second token with the name of another is created, with its own id",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    ],
     "notes": [
       {
         "behaviour": "Cloudflare assigns `id`. A token's name isn't unique: a create with the name of a token that exists makes another token with its own `id`. A create whose outcome is unknown can't be checked by its name alone, and a retried create can make a second token.",
@@ -1680,6 +1713,40 @@
       "role": "output",
       "sensitive": true,
       "changedBy": ["PUT /accounts/{account_id}/tokens/{token_id}/value"],
+      "issuance": {
+        "propagation": "eventual",
+        "onlyReturnedBy": true,
+        "proof": {
+          "source": "https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/",
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-read.test.ts",
+              "name": "a created token is returned with its value by the POST, and read at once by GET item and GET list without the value",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/tokens/account-token/value.test.ts",
+              "name": "a new token's value is refused with 401, code 10000, `Authentication error` at once, and accepted within seconds",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
+      "rotation": {
+        "call": "PUT /accounts/{account_id}/tokens/{token_id}/value",
+        "preservesIdentity": true,
+        "invalidatesPrevious": true,
+        "propagation": "eventual",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/roll.test.ts",
+              "name": "a roll with an empty body answers the new value as `result`, which is accepted within seconds while the old value is refused, and changes only the token's suffix and modified_on",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
       "returnedBy": [
         "POST /accounts/{account_id}/tokens",
         "PUT /accounts/{account_id}/tokens/{token_id}/value"
@@ -3278,6 +3345,18 @@
     {
       "name": "create",
       "steps": [{ "oneOfCalls": ["POST /accounts/{account_id}/tokens"] }],
+      "onCreateIfExists": {
+        "sameInput": "duplicate",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/tokens/account-token/create-name.test.ts",
+              "name": "names aren't unique: a second token with the name of another is created, with its own id",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
       "notes": [],
       "readLag": {
         "seconds": 0,

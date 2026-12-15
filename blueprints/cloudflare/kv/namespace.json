@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/kv/namespace",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "provider": "Cloudflare",
   "service": "KV",
   "name": "Namespace",
@@ -9,6 +9,34 @@
   "summary": "A key-value store of an account, which Workers read and write through a binding.",
   "identity": {
     "fields": ["account_id", "id"],
+    "lookups": [
+      {
+        "fields": ["account_id", "title"],
+        "via": "list",
+        "unique": true,
+        "mutable": true,
+        "normalization": "preserve-whitespace",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/kv/namespace/title.test.ts",
+              "name": "leading and trailing whitespace and a newline in a title are kept as sent",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
+              "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
+              "verifiedAt": "2026-12-09"
+            },
+            {
+              "path": "tests/cloudflare/kv/namespace/update.test.ts",
+              "name": "a PUT renames the namespace, keeps its id, and the next GET and the list show the new title",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      }
+    ],
     "reuseDelay": {
       "seconds": 0,
       "proof": {
@@ -1206,6 +1234,24 @@
       "steps": [
         { "oneOfCalls": ["POST /accounts/{account_id}/storage/kv/namespaces"] }
       ],
+      "onCreateIfExists": {
+        "sameInput": "refused",
+        "differentInput": "refused",
+        "error": {
+          "code": "10014",
+          "kind": "already exists",
+          "message": "a namespace with this account ID and title already exists"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/kv/namespace/already-exists.test.ts",
+              "name": "a second POST with the same title is refused with 400 10014 already exists, also with another jurisdiction, and creates nothing",
+              "verifiedAt": "2026-12-09"
+            }
+          ]
+        }
+      },
       "readLag": {
         "seconds": 0,
         "proof": {

@@ -206,3 +206,15 @@ export const ignoredOnUpdateByFits: Check = ({ fields }) =>
         ),
     ]),
   );
+
+// A field's `rotation.call` returns a replacement credential, so it must be in
+// the field's `returnedBy`.
+export const rotationCallsReturn: Check = ({ fields }) =>
+  fields.flatMap(({ path, field }) => {
+    if (!field.rotation) return [];
+    return ownCalls(field.returnedBy).includes(field.rotation.call)
+      ? []
+      : [
+          `field ${path}.rotation.call names ${field.rotation.call}, which is not in its returnedBy`,
+        ];
+  });

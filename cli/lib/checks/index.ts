@@ -20,6 +20,7 @@ import {
   returningCallsMap,
   readOnlyValuesAreValues,
   requiredCallsSend,
+  rotationCallsReturn,
   uniqueByFieldsExist,
 } from "./fields.ts";
 import { idIsUnique, idMatchesPath, versionIsBumped } from "./file.ts";
@@ -36,6 +37,7 @@ import {
 } from "./functions.ts";
 import {
   dependsOnNamesSteps,
+  lookupsMatchOperations,
   stepsAreOrdered,
   pollCallsReturn,
 } from "./operations.ts";
@@ -71,6 +73,7 @@ const CHECKS: Check[] = [
   neverReturnedIsNotMapped,
   everySetterHasSetters,
   ignoredOnUpdateByFits,
+  rotationCallsReturn,
   conditionalFieldsAreNotRequired,
   readOnlyValuesAreValues,
   immutableIsNotReplaced,
@@ -78,6 +81,7 @@ const CHECKS: Check[] = [
   requiredWhenIsAccepted,
   preservesVariantsOnReadHasVariants,
   dependsOnNamesSteps,
+  lookupsMatchOperations,
   stepsAreOrdered,
   pollCallsReturn,
   noteTargetsExist,

@@ -52,3 +52,16 @@ export const pollCallsReturn: Check = ({ blueprint }) =>
       ];
     }),
   );
+
+// Each lookup locates candidates through a `read` or `list` operation, so the
+// blueprint must define that operation.
+export const lookupsMatchOperations: Check = ({ blueprint }) => {
+  const operations = new Set(blueprint.operations.map((op) => op.name));
+  return (blueprint.identity.lookups ?? []).flatMap((lookup, i) =>
+    operations.has(lookup.via)
+      ? []
+      : [
+          `identity.lookups[${i}] uses via "${lookup.via}", and the blueprint has no ${lookup.via} operation`,
+        ],
+  );
+};
