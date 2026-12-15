@@ -588,6 +588,41 @@ const field = withRules(
         "Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.",
       )
       .optional(),
+    issuance: z
+      .strictObject({
+        propagation: choice({
+          eventual: "The new credential may not be accepted at once.",
+          immediate: "The new credential works immediately.",
+        }),
+        onlyReturnedBy: z
+          .boolean()
+          .describe(
+            "The recorded returnedBy calls are exhaustive for this credential.",
+          ),
+        proof,
+      })
+      .describe(
+        "Availability of a sensitive output after create, independent of resource read lag.",
+      )
+      .optional(),
+    rotation: z
+      .strictObject({
+        call: z
+          .string()
+          .describe("Call that returns a replacement credential."),
+        preservesIdentity: z.boolean(),
+        invalidatesPrevious: z.boolean(),
+        propagation: choice({
+          eventual:
+            "Acceptance of the replacement and revocation of the previous value may lag independently. No bound or overlap is promised.",
+          immediate: "Both effects are synchronous.",
+        }).optional(),
+        proof,
+      })
+      .describe(
+        "Effect of rotating this sensitive output. Omission means unknown.",
+      )
+      .optional(),
     immutable: z
       .strictObject({
         note: z
@@ -771,6 +806,20 @@ const field = withRules(
     },
     {
       description:
+        "Only a `sensitive` `output` field can have `issuance` or `rotation`.",
+      if: {
+        anyOf: [{ required: ["issuance"] }, { required: ["rotation"] }],
+      },
+      then: {
+        required: ["sensitive"],
+        properties: {
+          role: { const: "output" },
+          sensitive: { const: true },
+        },
+      },
+    },
+    {
+      description:
         "`createOnly` says that no call changes the field, so a field with it has no `updatedBy`.",
       not: { required: ["createOnly", "updatedBy"] },
     },
@@ -883,6 +932,8 @@ const step = z
 
 const createResult = choice({
   refused: "The call fails.",
+  duplicate:
+    "The call succeeds with a distinct resource under the same lookup fields.",
   kept: "The call succeeds without changing the resource.",
   changed: "The call succeeds and modifies the resource.",
 }).meta({ id: "createResult" });
@@ -916,7 +967,7 @@ const operation = z
       }),
       {
         description:
-          "Provider behaviour when a create request targets an existing identifier.",
+          "Provider behaviour when a create request matches an existing identifier or lookup.",
       },
       [
         {
@@ -931,7 +982,7 @@ const operation = z
           .number()
           .min(0)
           .describe(
-            "Delay in seconds, or `0` if reads reflect the new state immediately.",
+            "Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound.",
           ),
         proof: proof.optional(),
       })
@@ -1216,6 +1267,41 @@ export const blueprint = z
       fields: nonEmpty(fieldPath).describe(
         "Fields whose combined values uniquely identify a resource.",
       ),
+      lookups: nonEmpty(
+        z.strictObject({
+          fields: nonEmpty(fieldPath).describe(
+            "Match all fields, including the account or parent scope.",
+          ),
+          via: choice({
+            read: "Read by the alternative key.",
+            list: "Match candidates in the list.",
+          }),
+          unique: z
+            .boolean()
+            .describe(
+              "At most one match in this scope according to the cited evidence. This does not establish ownership or stability.",
+            ),
+          mutable: z
+            .boolean()
+            .describe("A lookup field can change without changing identity.")
+            .optional(),
+          normalization: choice({
+            "preserve-whitespace": "Surrounding whitespace is kept.",
+            "trim-or-null":
+              "On create, surrounding whitespace is removed and a blank name becomes null.",
+            "reject-uppercase": "Upper-case names are rejected, not folded.",
+          })
+            .describe(
+              "Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule.",
+            )
+            .optional(),
+          proof,
+        }),
+      )
+        .describe(
+          "Alternative ways to locate candidates without the canonical ID.",
+        )
+        .optional(),
       reuseDelay: z
         .strictObject({
           seconds: z

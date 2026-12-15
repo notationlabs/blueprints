@@ -39,6 +39,53 @@ export interface Blueprint {
      */
     fields: [FieldPath, ...FieldPath[]];
     /**
+     * Alternative ways to locate candidates without the canonical ID.
+     */
+    lookups?: [
+      {
+        /**
+         * Match all fields, including the account or parent scope.
+         */
+        fields: [FieldPath, ...FieldPath[]];
+        via: "read" | "list";
+        /**
+         * At most one match in this scope according to the cited evidence. This does not establish ownership or stability.
+         */
+        unique: boolean;
+        /**
+         * A lookup field can change without changing identity.
+         */
+        mutable?: boolean;
+        /**
+         * Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule.
+         */
+        normalization?:
+          "preserve-whitespace" | "trim-or-null" | "reject-uppercase";
+        proof: Proof;
+      },
+      ...{
+        /**
+         * Match all fields, including the account or parent scope.
+         */
+        fields: [FieldPath, ...FieldPath[]];
+        via: "read" | "list";
+        /**
+         * At most one match in this scope according to the cited evidence. This does not establish ownership or stability.
+         */
+        unique: boolean;
+        /**
+         * A lookup field can change without changing identity.
+         */
+        mutable?: boolean;
+        /**
+         * Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule.
+         */
+        normalization?:
+          "preserve-whitespace" | "trim-or-null" | "reject-uppercase";
+        proof: Proof;
+      }[],
+    ];
+    /**
      * How long after deletion before the same identifier can be reused.
      */
     reuseDelay?: {
@@ -111,34 +158,6 @@ export interface Blueprint {
 export type FieldPath = string;
 
 /**
- * The kind of error.
- */
-export type ErrorKind =
-  | "refused"
-  | "not found"
-  | "already exists"
-  | "retry"
-  | "quota"
-  | "invalid input"
-  | "permission"
-  | "unknown";
-
-/**
- * Reference to an entry in `errors`.
- */
-export interface ErrorRef {
-  /**
-   * Provider error code.
-   */
-  code?: string;
-  kind: ErrorKind;
-  /**
-   * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
-   */
-  message?: string;
-}
-
-/**
  * Sources and tests that prove a behaviour.
  */
 export interface Proof {
@@ -174,6 +193,34 @@ export interface Test {
    * Date the test last passed, as `YYYY-MM-DD`.
    */
   verifiedAt: string;
+}
+
+/**
+ * The kind of error.
+ */
+export type ErrorKind =
+  | "refused"
+  | "not found"
+  | "already exists"
+  | "retry"
+  | "quota"
+  | "invalid input"
+  | "permission"
+  | "unknown";
+
+/**
+ * Reference to an entry in `errors`.
+ */
+export interface ErrorRef {
+  /**
+   * Provider error code.
+   */
+  code?: string;
+  kind: ErrorKind;
+  /**
+   * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
+   */
+  message?: string;
 }
 
 /**
@@ -397,6 +444,30 @@ export interface Field {
    * Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.
    */
   changedBy?: CallRefs;
+  /**
+   * Availability of a sensitive output after create, independent of resource read lag.
+   */
+  issuance?: {
+    propagation: "eventual" | "immediate";
+    /**
+     * The recorded returnedBy calls are exhaustive for this credential.
+     */
+    onlyReturnedBy: boolean;
+    proof: Proof;
+  };
+  /**
+   * Effect of rotating this sensitive output. Omission means unknown.
+   */
+  rotation?: {
+    /**
+     * Call that returns a replacement credential.
+     */
+    call: string;
+    preservesIdentity: boolean;
+    invalidatesPrevious: boolean;
+    propagation?: "eventual" | "immediate";
+    proof: Proof;
+  };
   /**
    * The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An input field that can't be changed has `createOnly` instead.
    */
@@ -883,7 +954,7 @@ export interface Operation {
    */
   steps: [Step, ...Step[]];
   /**
-   * Provider behaviour when a create request targets an existing identifier.
+   * Provider behaviour when a create request matches an existing identifier or lookup.
    */
   onCreateIfExists?: {
     /**
@@ -905,7 +976,7 @@ export interface Operation {
    */
   readLag?: {
     /**
-     * Delay in seconds, or `0` if reads reflect the new state immediately.
+     * Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound.
      */
     seconds: number;
     proof?: Proof;
@@ -969,7 +1040,7 @@ export interface Step {
   };
 }
 
-export type CreateResult = "refused" | "kept" | "changed";
+export type CreateResult = "refused" | "duplicate" | "kept" | "changed";
 
 /**
  * An error the provider can return. One entry per code and kind.

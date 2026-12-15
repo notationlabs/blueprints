@@ -45,6 +45,67 @@
           "items": { "$ref": "#/$defs/fieldPath" },
           "description": "Fields whose combined values uniquely identify a resource."
         },
+        "lookups": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fields": {
+                "minItems": 1,
+                "type": "array",
+                "items": { "$ref": "#/$defs/fieldPath" },
+                "description": "Match all fields, including the account or parent scope."
+              },
+              "via": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "read",
+                    "description": "Read by the alternative key."
+                  },
+                  {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Match candidates in the list."
+                  }
+                ]
+              },
+              "unique": {
+                "type": "boolean",
+                "description": "At most one match in this scope according to the cited evidence. This does not establish ownership or stability."
+              },
+              "mutable": {
+                "type": "boolean",
+                "description": "A lookup field can change without changing identity."
+              },
+              "normalization": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "preserve-whitespace",
+                    "description": "Surrounding whitespace is kept."
+                  },
+                  {
+                    "type": "string",
+                    "const": "trim-or-null",
+                    "description": "On create, surrounding whitespace is removed and a blank name becomes null."
+                  },
+                  {
+                    "type": "string",
+                    "const": "reject-uppercase",
+                    "description": "Upper-case names are rejected, not folded."
+                  }
+                ],
+                "description": "Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule."
+              },
+              "proof": { "$ref": "#/$defs/proof" }
+            },
+            "required": ["fields", "via", "unique", "proof"],
+            "additionalProperties": false
+          },
+          "description": "Alternative ways to locate candidates without the canonical ID."
+        },
         "reuseDelay": {
           "type": "object",
           "properties": {
@@ -159,6 +220,61 @@
       "type": "string",
       "description": "Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`."
     },
+    "proof": {
+      "type": "object",
+      "properties": {
+        "source": { "$ref": "#/$defs/source" },
+        "tests": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/test" },
+          "description": "Tests that prove the behaviour."
+        },
+        "contradicts": {
+          "description": "Source whose claim is disproved by a test.",
+          "$ref": "#/$defs/source"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Sources and tests that prove a behaviour.",
+      "allOf": [
+        {
+          "description": "A proof must include `source` or `tests`.",
+          "anyOf": [{ "required": ["source"] }, { "required": ["tests"] }]
+        },
+        {
+          "description": "A proof with `contradicts` must include `tests`.",
+          "dependentRequired": { "contradicts": ["tests"] }
+        }
+      ]
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^https:\\/\\/",
+      "description": "URL of the provider's docs, API model, or source code."
+    },
+    "test": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^tests\\/",
+          "description": "Path to the test file in this repository."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the test that proves the claim."
+        },
+        "verifiedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Date the test last passed, as `YYYY-MM-DD`."
+        }
+      },
+      "required": ["path", "name", "verifiedAt"],
+      "additionalProperties": false,
+      "description": "A test in this repository. A test outranks a source that disagrees with it."
+    },
     "errorKind": {
       "anyOf": [
         {
@@ -217,61 +333,6 @@
       "required": ["kind"],
       "additionalProperties": false,
       "description": "Reference to an entry in `errors`."
-    },
-    "proof": {
-      "type": "object",
-      "properties": {
-        "source": { "$ref": "#/$defs/source" },
-        "tests": {
-          "minItems": 1,
-          "type": "array",
-          "items": { "$ref": "#/$defs/test" },
-          "description": "Tests that prove the behaviour."
-        },
-        "contradicts": {
-          "description": "Source whose claim is disproved by a test.",
-          "$ref": "#/$defs/source"
-        }
-      },
-      "additionalProperties": false,
-      "description": "Sources and tests that prove a behaviour.",
-      "allOf": [
-        {
-          "description": "A proof must include `source` or `tests`.",
-          "anyOf": [{ "required": ["source"] }, { "required": ["tests"] }]
-        },
-        {
-          "description": "A proof with `contradicts` must include `tests`.",
-          "dependentRequired": { "contradicts": ["tests"] }
-        }
-      ]
-    },
-    "source": {
-      "type": "string",
-      "pattern": "^https:\\/\\/",
-      "description": "URL of the provider's docs, API model, or source code."
-    },
-    "test": {
-      "type": "object",
-      "properties": {
-        "path": {
-          "type": "string",
-          "pattern": "^tests\\/",
-          "description": "Path to the test file in this repository."
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the test that proves the claim."
-        },
-        "verifiedAt": {
-          "type": "string",
-          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "Date the test last passed, as `YYYY-MM-DD`."
-        }
-      },
-      "required": ["path", "name", "verifiedAt"],
-      "additionalProperties": false,
-      "description": "A test in this repository. A test outranks a source that disagrees with it."
     },
     "note": {
       "type": "object",
@@ -613,6 +674,67 @@
           "description": "Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. An output field that can't change has `immutable` instead.",
           "$ref": "#/$defs/callRefs"
         },
+        "issuance": {
+          "type": "object",
+          "properties": {
+            "propagation": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "eventual",
+                  "description": "The new credential may not be accepted at once."
+                },
+                {
+                  "type": "string",
+                  "const": "immediate",
+                  "description": "The new credential works immediately."
+                }
+              ]
+            },
+            "onlyReturnedBy": {
+              "type": "boolean",
+              "description": "The recorded returnedBy calls are exhaustive for this credential."
+            },
+            "proof": { "$ref": "#/$defs/proof" }
+          },
+          "required": ["propagation", "onlyReturnedBy", "proof"],
+          "additionalProperties": false,
+          "description": "Availability of a sensitive output after create, independent of resource read lag."
+        },
+        "rotation": {
+          "type": "object",
+          "properties": {
+            "call": {
+              "type": "string",
+              "description": "Call that returns a replacement credential."
+            },
+            "preservesIdentity": { "type": "boolean" },
+            "invalidatesPrevious": { "type": "boolean" },
+            "propagation": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "eventual",
+                  "description": "Acceptance of the replacement and revocation of the previous value may lag independently. No bound or overlap is promised."
+                },
+                {
+                  "type": "string",
+                  "const": "immediate",
+                  "description": "Both effects are synchronous."
+                }
+              ]
+            },
+            "proof": { "$ref": "#/$defs/proof" }
+          },
+          "required": [
+            "call",
+            "preservesIdentity",
+            "invalidatesPrevious",
+            "proof"
+          ],
+          "additionalProperties": false,
+          "description": "Effect of rotating this sensitive output. Omission means unknown."
+        },
         "immutable": {
           "type": "object",
           "properties": {
@@ -829,6 +951,22 @@
             ]
           },
           "then": { "properties": { "role": { "const": "output" } } }
+        },
+        {
+          "description": "Only a `sensitive` `output` field can have `issuance` or `rotation`.",
+          "if": {
+            "anyOf": [
+              { "required": ["issuance"] },
+              { "required": ["rotation"] }
+            ]
+          },
+          "then": {
+            "required": ["sensitive"],
+            "properties": {
+              "role": { "const": "output" },
+              "sensitive": { "const": true }
+            }
+          }
         },
         {
           "description": "`createOnly` says that no call changes the field, so a field with it has no `updatedBy`.",
@@ -1444,7 +1582,7 @@
             "proof": { "$ref": "#/$defs/proof" }
           },
           "additionalProperties": false,
-          "description": "Provider behaviour when a create request targets an existing identifier.",
+          "description": "Provider behaviour when a create request matches an existing identifier or lookup.",
           "allOf": [
             {
               "description": "`onCreateIfExists` cannot be empty.",
@@ -1458,7 +1596,7 @@
             "seconds": {
               "type": "number",
               "minimum": 0,
-              "description": "Delay in seconds, or `0` if reads reflect the new state immediately."
+              "description": "Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound."
             },
             "proof": { "$ref": "#/$defs/proof" }
           },
@@ -1555,6 +1693,11 @@
           "type": "string",
           "const": "refused",
           "description": "The call fails."
+        },
+        {
+          "type": "string",
+          "const": "duplicate",
+          "description": "The call succeeds with a distinct resource under the same lookup fields."
         },
         {
           "type": "string",

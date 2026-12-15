@@ -36,12 +36,16 @@ const fromIdentity = ({ blueprint: { identity } }: Subject) => [
     error("identity.reuseDelay.error", ref),
   ),
   ...asArray(identity.fields).map((key) => field("identity.fields", key)),
+  ...(identity.lookups ?? []).flatMap((lookup, i) =>
+    lookup.fields.map((key) => field(`identity.lookups[${i}].fields`, key)),
+  ),
 ];
 
 const fromFields = ({ fields }: Subject) =>
   fields.flatMap(({ path, field: f }) => {
     const at = (prop: string) => `field ${path}.${prop}`;
     return [
+      ...asArray(f.rotation?.call).map((c) => call(at("rotation.call"), c)),
       ...asArray(f.setOnCreateBy).map((c) => call(at("setOnCreateBy"), c)),
       ...ownCalls(f.updatedBy).map((c) => call(at("updatedBy"), c)),
       ...ownCalls(f.changedBy).map((c) => call(at("changedBy"), c)),
