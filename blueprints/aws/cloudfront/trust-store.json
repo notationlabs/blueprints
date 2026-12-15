@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/trust-store",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "TrustStore",
@@ -724,12 +724,6 @@
               }
             ]
           }
-        },
-        {
-          "behaviour": "It isn't known whether CreateTrustStore and UpdateTrustStore need the caller to be allowed s3:GetObject on the object, or read it with CloudFront's own identity.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The only credentials with CloudFront permissions are the admin user's, which can also read every object, so a test can't take s3:GetObject away from a caller that can create a trust store."
         }
       ]
     },
@@ -1157,7 +1151,7 @@
           "field": "ETag"
         }
       ],
-      "permission": "cloudfront:CreateTrustStore; cloudfront:TagResource with Tags",
+      "permission": "cloudfront:CreateTrustStore; cloudfront:TagResource with Tags; s3:GetObject on the bundle object if Version is omitted, or s3:GetObjectVersion if Version is supplied",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
         "tests": [
@@ -1175,6 +1169,11 @@
             "path": "tests/aws/cloudfront/trust-store/tags.test.ts",
             "name": "CreateTrustStore sets Tags, which ListTagsForResource reads by the trust store's ARN, TagResource adds or changes and UntagResource removes, and no answer of the trust store's own calls has them",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+            "name": "CreateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+            "verifiedAt": "2026-12-15"
           }
         ]
       }
@@ -1344,7 +1343,7 @@
           ]
         }
       },
-      "permission": "cloudfront:UpdateTrustStore",
+      "permission": "cloudfront:UpdateTrustStore; when replacing the bundle, s3:GetObject on the bundle object if Version is omitted, or s3:GetObjectVersion if Version is supplied",
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
         "tests": [
@@ -1352,6 +1351,16 @@
             "path": "tests/aws/cloudfront/trust-store/update.test.ts",
             "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+            "name": "UpdateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+            "verifiedAt": "2026-12-15"
+          },
+          {
+            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+            "name": "UpdateTrustStore changes only UseClientCertificateOCSPEndpoint without S3 permissions",
+            "verifiedAt": "2026-12-15"
           }
         ]
       },
@@ -1750,12 +1759,22 @@
             "path": "tests/aws/cloudfront/trust-store/list.test.ts",
             "name": "ListTrustStores with a Marker that isn't the Id of a trust store is refused with EntityNotFound",
             "verifiedAt": "2026-12-13"
+          },
+          {
+            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+            "name": "CreateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+            "verifiedAt": "2026-12-15"
+          },
+          {
+            "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+            "name": "UpdateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+            "verifiedAt": "2026-12-15"
           }
         ]
       },
       "notes": [
         {
-          "behaviour": "CreateTrustStore and UpdateTrustStore return it when the bundle's object doesn't exist, with the message `The specified CA Certificates Bundle does not exist.`. The other calls return it for a trust store that doesn't exist, with the message `The specified trust store does not exist.`.",
+          "behaviour": "CreateTrustStore and UpdateTrustStore report `The specified CA Certificates Bundle does not exist.` when the bundle is missing or the caller lacks permission to read it. GetTrustStore, UpdateTrustStore and DeleteTrustStore report `The specified trust store does not exist.` for a missing trust store. ListTrustStores reports the same error when Marker does not identify a trust store.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1773,6 +1792,16 @@
                 "path": "tests/aws/cloudfront/trust-store/list.test.ts",
                 "name": "ListTrustStores with a Marker that isn't the Id of a trust store is refused with EntityNotFound",
                 "verifiedAt": "2026-12-13"
+              },
+              {
+                "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+                "name": "CreateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+                "verifiedAt": "2026-12-15"
+              },
+              {
+                "path": "tests/aws/cloudfront/trust-store/bundle-permission.test.ts",
+                "name": "UpdateTrustStore returns EntityNotFound for $bundle without $action and succeeds with it",
+                "verifiedAt": "2026-12-15"
               }
             ]
           }
