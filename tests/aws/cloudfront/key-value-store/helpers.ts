@@ -63,9 +63,7 @@ export async function waitReady(Name: string) {
   }
 }
 
-// The region of the bucket of the import tests. The account's service control
-// policy refuses buckets in us-east-1.
-const bucketRegion = "eu-north-1";
+const bucketRegion = "eu-west-2";
 const s3 = new S3({ region: bucketRegion, credentials });
 
 /**

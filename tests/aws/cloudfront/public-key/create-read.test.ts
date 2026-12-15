@@ -103,10 +103,10 @@ test("in 3 rounds, GetPublicKey and ListPublicKeys find a key at once after Crea
   }
 });
 
-test("a client configured for eu-north-1 reads the key created through us-east-1 by its Id", async () => {
+test("a client configured for eu-west-2 reads the key created through us-east-1 by its Id", async () => {
   const created = await key();
   const Id = created.PublicKey!.Id;
-  const other = new CloudFront({ credentials, region: "eu-north-1" });
+  const other = new CloudFront({ credentials, region: "eu-west-2" });
   expect((await other.getPublicKey({ Id })).PublicKey).toEqual(
     created.PublicKey,
   );

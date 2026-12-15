@@ -14,9 +14,7 @@ import { cloudfront, retryThrottled } from "../function/helpers.ts";
 
 export { cloudfront };
 
-// The account's service control policy denies creating S3 buckets in
-// us-east-1. The tests keep their bundles in eu-north-1.
-export const bucketRegion = "eu-north-1";
+export const bucketRegion = "eu-west-2";
 export const s3 = new S3({ region: bucketRegion, credentials });
 
 /**
@@ -68,39 +66,41 @@ export type Location = {
  * Call it after `trustStores()`, so that its afterAll runs first: Vitest runs
  * the afterAll hooks in reverse order and stops at the first that throws.
  *
- * Registers a beforeAll that creates a versioned S3 bucket in eu-north-1 and an
+ * Registers a beforeAll that creates a versioned S3 bucket and an
  * afterAll that empties and deletes it. `put(body)` uploads a bundle and
  * returns its location, with the object's version.
  */
-export function bundles() {
+export function bundles(region: "us-east-1" | "eu-west-2" = bucketRegion) {
+  const client = new S3({ region, credentials });
   const Bucket = name("ts").toLowerCase();
   beforeAll(async () => {
-    await s3.createBucket({
+    await client.createBucket({
       Bucket,
-      CreateBucketConfiguration: { LocationConstraint: bucketRegion },
+      CreateBucketConfiguration:
+        region === "us-east-1" ? undefined : { LocationConstraint: region },
     });
-    await s3.putBucketVersioning({
+    await client.putBucketVersioning({
       Bucket,
       VersioningConfiguration: { Status: "Enabled" },
     });
   });
   afterAll(async () => {
-    const versions = await s3.listObjectVersions({ Bucket });
+    const versions = await client.listObjectVersions({ Bucket });
     const objects = [
       ...(versions.Versions ?? []),
       ...(versions.DeleteMarkers ?? []),
     ].map(({ Key, VersionId }) => ({ Key: Key!, VersionId }));
     if (objects.length) {
-      await s3.deleteObjects({ Bucket, Delete: { Objects: objects } });
+      await client.deleteObjects({ Bucket, Delete: { Objects: objects } });
     }
-    await s3.deleteBucket({ Bucket });
+    await client.deleteBucket({ Bucket });
   });
   const put = async (
     body: string,
     Key = `${name("bundle")}.pem`,
   ): Promise<Location> => {
-    const { VersionId } = await s3.putObject({ Bucket, Key, Body: body });
-    return { Bucket, Key, Region: bucketRegion, Version: VersionId };
+    const { VersionId } = await client.putObject({ Bucket, Key, Body: body });
+    return { Bucket, Key, Region: region, Version: VersionId };
   };
   return { Bucket, put };
 }
