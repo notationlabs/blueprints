@@ -2,10 +2,10 @@ import { test } from "vitest";
 import {
   AwsNotFoundError,
   AwsPermissionError,
-  CloudFront,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { name, region } from "../helpers.ts";
+import { clientAllowing } from "../permissions.ts";
+import { name } from "../helpers.ts";
 import {
   bundles,
   certificate,
@@ -19,8 +19,7 @@ import {
 const trustStore = trustStores();
 const bucket = bundles();
 
-// The default user in .env has no CloudFront permissions.
-const denied = new CloudFront({ region });
+const denied = clientAllowing();
 
 const accessDenied = {
   kind: "permission",

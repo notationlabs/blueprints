@@ -5,9 +5,9 @@ import {
   AwsNotFoundError,
   AwsPermissionError,
   AwsPreconditionError,
-  CloudFront,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
+import { clientAllowing } from "../permissions.ts";
 import { connectionGroups } from "../connection-group/helpers.ts";
 import {
   cloudfront,
@@ -211,8 +211,7 @@ test(
   },
 );
 
-// The default user in .env has no CloudFront permissions.
-const denied = new CloudFront({ region: process.env.AWS_REGION });
+const denied = clientAllowing();
 
 test(
   "a user without CloudFront permissions gets EntityNotFound for inactive domain lookup and transfer and AccessDenied for the other tenant calls",

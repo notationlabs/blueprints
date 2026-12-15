@@ -2,22 +2,15 @@ import { expect, test } from "vitest";
 import {
   AwsNotFoundError,
   AwsPermissionError,
-  CloudFront,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { name, region } from "../helpers.ts";
+import { clientAllowing } from "../permissions.ts";
+import { name } from "../helpers.ts";
 import { entityNotFound, failure, FIRST_ETAG, stores } from "./helpers.ts";
 
 const store = stores();
 
-// The default user of the test account, which has no CloudFront permissions.
-const denied = new CloudFront({
-  region,
-  credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
-  },
-});
+const denied = clientAllowing();
 
 const accessDenied = {
   kind: "permission",

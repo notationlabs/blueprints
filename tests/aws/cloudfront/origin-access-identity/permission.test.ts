@@ -1,14 +1,10 @@
 import { expect, test } from "vitest";
-import {
-  AwsPermissionError,
-  CloudFront,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { AwsPermissionError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { region } from "../helpers.ts";
+import { clientAllowing } from "../permissions.ts";
 import { config, entries, failure, missingId } from "./helpers.ts";
 
-// The default user in .env has no CloudFront permissions.
-const denied = new CloudFront({ region });
+const denied = clientAllowing();
 
 test("each call of a user without CloudFront permissions is refused with AccessDenied that names the action", async () => {
   const Id = missingId;

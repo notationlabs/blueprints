@@ -3,14 +3,12 @@ import { expect, test } from "vitest";
 import {
   AwsNotFoundError,
   AwsPermissionError,
-  CloudFront,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { region } from "../helpers.ts";
+import { clientAllowing } from "../permissions.ts";
 import { connectionGroups, failure } from "./helpers.ts";
 
-// The default user in .env has no CloudFront permissions.
-const denied = new CloudFront({ region });
+const denied = clientAllowing();
 
 const group = connectionGroups();
 

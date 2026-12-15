@@ -23,12 +23,8 @@ import type { BucketJurisdiction } from "../../../../blueprints/cloudflare/r2/bu
 import { accountId } from "./helpers";
 
 const region = process.env.AWS_REGION!;
-const adminCredentials = {
-  accessKeyId: process.env.AWS_ADMIN_ACCESS_KEY_ID!,
-  secretAccessKey: process.env.AWS_ADMIN_SECRET_ACCESS_KEY!,
-};
-const s3 = new S3Client({ region, credentials: adminCredentials });
-const iam = new IAMClient({ region, credentials: adminCredentials });
+const s3 = new S3Client({ region });
+const iam = new IAMClient({ region });
 
 // Each fixture adds a function that removes what it made. `cleanUp` runs them
 // in reverse order and keeps going when one fails, so that one failure doesn't

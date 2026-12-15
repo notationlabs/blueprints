@@ -1,15 +1,12 @@
 import { STS } from "@aws-sdk/client-sts";
 import { expect, test } from "vitest";
-import {
-  AwsPermissionError,
-  CloudFront,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { AwsPermissionError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
+import { clientAllowing } from "../permissions.ts";
 import { credentials, name, region } from "../helpers.ts";
 import { failure, missingId, refusedCreate, someETag } from "./helpers.ts";
 
-// The default user in .env has no CloudFront permissions.
-const denied = new CloudFront({ region });
+const denied = clientAllowing();
 const create = refusedCreate(denied);
 
 test("a caller whose policies don't allow the call is AccessDenied 403 from CreateAnycastIpList, GetAnycastIpList, UpdateAnycastIpList, DeleteAnycastIpList and ListAnycastIpLists, naming arn:aws:cloudfront::{account}:anycast-ip-list/{Id} or, for create and list, anycast-ip-list/*", async () => {

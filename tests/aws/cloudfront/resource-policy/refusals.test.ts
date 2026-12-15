@@ -4,9 +4,9 @@ import {
   AwsInvalidInputError,
   AwsNotFoundError,
   AwsPermissionError,
-  CloudFront,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
+import { clientAllowing } from "../permissions.ts";
 import { credentials, region } from "../helpers.ts";
 import { missingId } from "../vpc-origin/helpers.ts";
 import { cloudfront, failure, invalidArgument, policy } from "./helpers.ts";
@@ -130,8 +130,7 @@ test("PutResourcePolicy without PolicyDocument is refused with MalformedXML 400,
 });
 
 test("each call made by a user without CloudFront permissions is refused with AccessDenied 403 that names the call's action", async () => {
-  // The default user of .env has no CloudFront permissions.
-  const plain = new CloudFront({ region });
+  const plain = clientAllowing();
   const ResourceArn = `arn:aws:cloudfront::${await account()}:vpcorigin/${missingId}`;
   const calls = {
     PutResourcePolicy: () =>

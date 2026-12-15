@@ -2,23 +2,10 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { ECR } from "@aws-sdk/client-ecr";
 import { afterAll, beforeAll } from "vitest";
-import { name } from "../helpers.ts";
-import { admin } from "./vpc.ts";
+import { name, region } from "../helpers.ts";
 
-// The tests' user, e2euser, has no ECR permissions, so this file makes the
-// repository, pushes the image and deletes both with the admin keys (see
-// vpc.ts). The image is pushed through ECR's API, so the tests need no
-// Docker. Every Lambda call is made with the tests' user.
-//
-// Without a repository policy, CreateFunction with an image from the
-// repository is refused with AccessDeniedException 'Lambda does not have
-// permission to access the ECR image. Check the ECR permissions.': Lambda
-// adds a policy that lets it pull the image only when the caller may call
-// ecr:GetRepositoryPolicy and ecr:SetRepositoryPolicy, which the tests' user
-// may not. So the admin keys set that policy themselves, which lets Lambda
-// pull the repository's images and nothing else. It is deleted with the
-// repository.
-export const ecr = new ECR(admin);
+// Push through the ECR API so the tests can run without Docker.
+export const ecr = new ECR({ region });
 
 /** A new ECR repository with one image, for Image functions. */
 export interface Repository {
@@ -112,7 +99,7 @@ async function pushImage(repositoryName: string, tag: string) {
 }
 
 /**
- * Makes a repository with one image in beforeAll, with the admin keys, and
+ * Makes a repository with one image in beforeAll and
  * deletes the repository and its images after the file's tests. Call it
  * before `functions()`. The returned object is filled in once beforeAll has
  * run.
@@ -154,7 +141,7 @@ export function repository(): Repository {
   return made as Repository;
 }
 
-/** Deletes the repository's image, with the admin keys. */
+/** Deletes the repository's image. */
 export async function deleteImage({ repositoryName, imageDigest }: Repository) {
   await ecr.batchDeleteImage({
     repositoryName,

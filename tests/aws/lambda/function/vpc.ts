@@ -3,20 +3,7 @@ import { EC2 } from "@aws-sdk/client-ec2";
 import { afterAll, beforeAll } from "vitest";
 import { name, region } from "../helpers.ts";
 
-// The tests' user, e2euser, may not create or delete a VPC, a subnet or a
-// security group, so this file makes them with the admin keys,
-// AWS_ADMIN_ACCESS_KEY_ID and AWS_ADMIN_SECRET_ACCESS_KEY in .env. The admin
-// keys make only these calls, on resources named and tagged bp-. Every
-// Lambda call, and the execution role, is made with the tests' user.
-export const admin = {
-  region,
-  credentials: {
-    accessKeyId: process.env.AWS_ADMIN_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.AWS_ADMIN_SECRET_ACCESS_KEY!,
-  },
-};
-
-const ec2 = new EC2(admin);
+const ec2 = new EC2({ region });
 
 // Lambda keeps its network interfaces in the subnet for up to about 20
 // minutes after the function's VPC is removed or the function is deleted, and
@@ -58,7 +45,7 @@ const tags = (
 ) => [{ ResourceType: resourceType, Tags: [{ Key: "Name", Value: Name }] }];
 
 /**
- * Makes a network in beforeAll, with the admin keys, and deletes it after the
+ * Makes a network in beforeAll and deletes it after the
  * file's tests, waiting for Lambda to release its network interfaces. Call it
  * after `roles()` and before `functions()`, so that the functions are deleted
  * before the network and the roles after it. The returned object is filled in
