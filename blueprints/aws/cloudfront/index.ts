@@ -11405,7 +11405,6 @@ export type GetDistributionTenantByDomainOutput = {
       ServeOn: distributionTenant.DistributionTenantDomainsServeOn;
       Status: distributionTenant.DistributionTenantDomainsStatus;
     }>;
-    Tags?: { Items?: Array<{ Key?: string; Value?: string }> };
     Customizations?: {
       WebAcl?: {
         Action?: distributionTenant.DistributionTenantCustomizationsWebAclAction;

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/distribution-tenant",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "DistributionTenant",
@@ -543,10 +543,17 @@
               }
             },
             {
-              "behaviour": "A domain becomes active once the certificate that covers it is issued.",
-              "status": "unverified",
-              "testBlockedBy": "credentials-lack-permission",
-              "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+              "behaviour": "A tenant created with an issued ACM certificate covering its domain and a CNAME pointing to its connection group reports the domain as `active`.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+                    "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+                    "verifiedAt": "2026-12-15"
+                  }
+                ]
+              }
             }
           ]
         }
@@ -1216,9 +1223,16 @@
               "notes": [
                 {
                   "behaviour": "A tenant takes an issued ACM certificate in us-east-1 that covers its domains, and ListDistributionTenantsByCustomization with its CertificateArn lists the tenant.",
-                  "status": "unverified",
-                  "testBlockedBy": "credentials-lack-permission",
-                  "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+                  "status": "verified",
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+                        "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+                        "verifiedAt": "2026-12-15"
+                      }
+                    ]
+                  }
                 }
               ],
               "rejectedInputs": [
@@ -1897,8 +1911,8 @@
         {
           "behaviour": "OnDomainTakeover `allow` moves an active domain from the standard distribution or tenant that has it to this tenant, and `reject` refuses the request.",
           "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+          "testBlockedBy": "needs-active-domain-transfer",
+          "testBlockReason": "The tenant test verifies one active domain. A transfer test needs a separate target that can serve that same domain."
         }
       ]
     },
@@ -1921,7 +1935,6 @@
               "setOnCreateBy": ["CreateDistributionTenant"],
               "returnedBy": [
                 "CreateDistributionTenant",
-                "GetDistributionTenantByDomain",
                 {
                   "blueprintId": "aws/cloudfront/distribution",
                   "call": "ListTagsForResource"
@@ -1972,7 +1985,6 @@
               "setOnCreateBy": ["CreateDistributionTenant"],
               "returnedBy": [
                 "CreateDistributionTenant",
-                "GetDistributionTenantByDomain",
                 {
                   "blueprintId": "aws/cloudfront/distribution",
                   "call": "ListTagsForResource"
@@ -1991,7 +2003,6 @@
           "setOnCreateBy": ["CreateDistributionTenant"],
           "returnedBy": [
             "CreateDistributionTenant",
-            "GetDistributionTenantByDomain",
             {
               "blueprintId": "aws/cloudfront/distribution",
               "call": "ListTagsForResource"
@@ -2033,7 +2044,6 @@
       "setOnCreateBy": ["CreateDistributionTenant"],
       "returnedBy": [
         "CreateDistributionTenant",
-        "GetDistributionTenantByDomain",
         {
           "blueprintId": "aws/cloudfront/distribution",
           "call": "ListTagsForResource"
@@ -2054,10 +2064,17 @@
           }
         },
         {
-          "behaviour": "GetDistributionTenantByDomain answers the tenant's tags, as the API model says.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+          "behaviour": "GetDistributionTenantByDomain omits Tags even when CreateDistributionTenant returned them.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+                "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+                "verifiedAt": "2026-12-15"
+              }
+            ]
+          }
         }
       ],
       "updatedBy": [
@@ -2439,6 +2456,16 @@
             "path": "tests/aws/cloudfront/distribution-tenant/delete.test.ts",
             "name": "a user without CloudFront permissions gets EntityNotFound for inactive domain lookup and transfer and AccessDenied for the other tenant calls",
             "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+            "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+            "verifiedAt": "2026-12-15"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/hosted-certificate.test.ts",
+            "name": "CreateDistributionTenant refuses CloudFront-hosted validation until DNS points to its routing endpoint, then the managed certificate is issued",
+            "verifiedAt": "2026-12-15"
           }
         ]
       }
@@ -2567,10 +2594,6 @@
           "field": "Domains"
         },
         {
-          "path": "DistributionTenant.Tags",
-          "field": "Tags"
-        },
-        {
           "path": "DistributionTenant.Customizations",
           "field": "Customizations"
         },
@@ -2606,7 +2629,14 @@
       ],
       "permission": "cloudfront:GetDistributionTenantByDomain",
       "proof": {
-        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html"
+        "source": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazoncloudfront.html",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+            "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+            "verifiedAt": "2026-12-15"
+          }
+        ]
       },
       "notFound": {
         "error": {
@@ -2650,9 +2680,16 @@
         },
         {
           "behaviour": "GetDistributionTenantByDomain finds a tenant by an active domain.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+                "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+                "verifiedAt": "2026-12-15"
+              }
+            ]
+          }
         }
       ]
     },
@@ -3051,6 +3088,11 @@
             "path": "tests/aws/cloudfront/distribution-tenant/web-acl.test.ts",
             "name": "ListDistributionTenantsByCustomization with MaxItems 1 answers one tenant and a NextMarker, and the pages that the markers give list each tenant of the web ACL once, the last without NextMarker, with the fields that ListDistributionTenants gives",
             "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+            "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+            "verifiedAt": "2026-12-15"
           }
         ]
       },
@@ -3267,6 +3309,11 @@
             "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
             "name": "GetManagedCertificateDetails reads the certificate that CloudFront requested for a tenant's domains, by the tenant's Id, Name or Arn: its ARN, the status pending-validation, the ValidationTokenHost self-hosted and, for each domain, the URL that serves the validation token and the URL to redirect it to, and ACM has the certificate, managed by CloudFront",
             "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/hosted-certificate.test.ts",
+            "name": "CreateDistributionTenant refuses CloudFront-hosted validation until DNS points to its routing endpoint, then the managed certificate is issued",
+            "verifiedAt": "2026-12-15"
           }
         ]
       },
@@ -3314,10 +3361,17 @@
           }
         },
         {
-          "behaviour": "CertificateStatus changes from pending-validation to issued once ACM validates the certificate.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+          "behaviour": "With ValidationTokenHost set to `cloudfront`, CreateDistributionTenant rejected a domain without a DNS record. After a CNAME pointed the domain to the connection group, the same request succeeded and GetManagedCertificateDetails reported CertificateStatus `issued`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/hosted-certificate.test.ts",
+                "name": "CreateDistributionTenant refuses CloudFront-hosted validation until DNS points to its routing endpoint, then the managed certificate is issued",
+                "verifiedAt": "2026-12-15"
+              }
+            ]
+          }
         }
       ]
     },
@@ -3376,6 +3430,11 @@
             "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
             "name": "VerifyDnsConfiguration of a domain of the tenant, by the tenant's Id, Name or Arn, answers the domain with the status unknown-configuration when no DNS record points it to CloudFront, refuses a request without Domain or with a domain that the tenant doesn't have with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
             "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+            "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+            "verifiedAt": "2026-12-15"
           }
         ]
       },
@@ -3425,9 +3484,16 @@
         },
         {
           "behaviour": "A domain whose DNS record points to the routing endpoint of the tenant's connection group has the Status `valid-configuration`.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+                "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+                "verifiedAt": "2026-12-15"
+              }
+            ]
+          }
         }
       ]
     },
@@ -3487,12 +3553,12 @@
         {
           "path": "DomainConflicts[].ResourceId",
           "type": "string",
-          "text": "The ID of the resource that has the domain."
+          "text": "The ID of the resource that has the domain. For a distribution tenant, CloudFront masks part of the ID."
         },
         {
           "path": "DomainConflicts[].AccountId",
           "type": "string",
-          "text": "The ID of the account of the resource that has the domain."
+          "text": "The account ID of the resource owner. For a distribution tenant, CloudFront masks part of the ID."
         },
         {
           "path": "NextMarker",
@@ -3514,6 +3580,11 @@
             "path": "tests/aws/cloudfront/distribution-tenant/domains.test.ts",
             "name": "ListDomainConflicts refuses a tenant whose certificate isn't issued, a multi-tenant distribution, both or neither of a tenant and a distribution with InvalidArgument, and a tenant that doesn't exist with EntityNotFound",
             "verifiedAt": "2026-12-14"
+          },
+          {
+            "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+            "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+            "verifiedAt": "2026-12-15"
           }
         ]
       },
@@ -3533,10 +3604,17 @@
           }
         },
         {
-          "behaviour": "ListDomainConflicts lists the resources that have a domain that a tenant's issued certificate covers.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+          "behaviour": "ListDomainConflicts includes the active tenant itself when its own ID validates control of the domain. Its resource type is `distribution-tenant`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/distribution-tenant/custom-certificate.test.ts",
+                "name": "an issued ACM certificate activates the tenant's domain, lookup omits Tags, domain conflicts mask the tenant and account IDs, and the routing CNAME gives valid DNS configuration",
+                "verifiedAt": "2026-12-15"
+              }
+            ]
+          }
         }
       ]
     },
@@ -3616,8 +3694,8 @@
         {
           "behaviour": "UpdateDomainAssociation moves an active domain to the target tenant or standard distribution.",
           "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "The tests' domains are names under the test zone notation.run, and the Cloudflare token in .env can't write the zone's DNS records. So no domain can point to CloudFront, and no certificate of a domain can be validated: each tenant's managed certificate stays pending-validation and each domain inactive."
+          "testBlockedBy": "needs-active-domain-transfer",
+          "testBlockReason": "The tenant test verifies one active domain. A transfer test needs a separate target that can serve that same domain."
         }
       ]
     }
