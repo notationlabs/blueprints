@@ -1,7 +1,7 @@
 import "../connection-group/retries.ts";
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { ACM } from "@aws-sdk/client-acm";
+import { deleteCertificate } from "../certificate.ts";
 import { afterAll } from "vitest";
 import type { CreateDistributionTenantInput } from "../../../../blueprints/aws/cloudfront/index.ts";
 import {
@@ -10,7 +10,7 @@ import {
   minimalConfig,
   type DistributionConfig,
 } from "../distribution/helpers.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { name, sdk } from "../helpers.ts";
 import { retrying } from "../connection-group/helpers.ts";
 
 export {
@@ -21,7 +21,7 @@ export {
 export { credentials, name, region, sdk } from "../helpers.ts";
 export { retrying } from "../connection-group/helpers.ts";
 
-const acm = new ACM({ region, credentials });
+export { deleteCertificate };
 
 // The error's code: an AwsError's `code`, or the SDK's error name.
 const code = (error: unknown) => {
@@ -29,12 +29,8 @@ const code = (error: unknown) => {
   return code ?? name;
 };
 
-// A zone of the test accounts. The tenants' domains are names under it that
-// no DNS record has. CloudFront takes such a domain only with a managed
-// certificate whose validation token is self-hosted: the account can't
-// validate a certificate of the zone, so the certificate stays pending and
-// the domain inactive.
-export const zone = "notation.run";
+// Pending-certificate tests leave their generated domains out of DNS.
+export const zone = process.env.CLOUDFLARE_TEST_ZONE_NAME!;
 
 /** A domain under the test zone that no other run uses. */
 export function domainName(label: string): string {
@@ -124,23 +120,6 @@ export async function destroyTenant(Id: string): Promise<void> {
     }
   }
   if (certificate) await deleteCertificate(certificate);
-}
-
-/** Deletes an ACM certificate, retrying while it is in use. */
-export async function deleteCertificate(CertificateArn: string) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await acm.deleteCertificate({ CertificateArn });
-      return;
-    } catch (error) {
-      if (code(error) === "ResourceNotFoundException") return;
-      if (attempt < 20 && code(error) === "ResourceInUseException") {
-        await sleep(15_000);
-        continue;
-      }
-      throw error;
-    }
-  }
 }
 
 /**
