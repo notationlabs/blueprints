@@ -1,4 +1,4 @@
-import { readJson } from "../../utils/json.ts";
+import { readJson, walkObjects } from "../../utils/json.ts";
 import {
   idFromPath,
   scopedFiles,
@@ -54,6 +54,7 @@ import {
   referencedResourcesAreUsed,
   sensitiveIsInNonLifecycleCalls,
 } from "./references.ts";
+import { schemaErrors } from "./schema.ts";
 import { type Check, toSubject } from "./subject.ts";
 
 const CHECKS: Check[] = [
@@ -114,20 +115,35 @@ export function checkBlueprints(scope?: string) {
   const selected = new Set(scopedFiles(scope));
   const files = readBlueprints(scope);
   const subjects = files.map(toSubject);
+  const skipped: string[] = [];
   if (scope) {
     const dependencies = new Set(
       files.flatMap(({ blueprint }) =>
         blueprint.referencedResources.map((resource) => resource.id),
       ),
     );
+    for (const { blueprint } of files) {
+      walkObjects(blueprint, (object) => {
+        if (typeof object.blueprintId === "string")
+          dependencies.add(object.blueprintId);
+      });
+    }
+    const prefix = scope.split("/").slice(0, 2).join("/") + "/";
     for (const file of scopedFiles()) {
       if (selected.has(file)) continue;
       const id = idFromPath(file);
-      if (
-        dependencies.has(id) ||
-        id.startsWith(scope.split("/").slice(0, 2).join("/") + "/")
-      ) {
-        subjects.push(toSubject({ filePath: file, blueprint: readJson(file) }));
+      if (!dependencies.has(id) && !id.startsWith(prefix)) continue;
+      try {
+        const blueprint = readJson(file);
+        const issues = schemaErrors(blueprint);
+        if (issues.length) throw new Error(issues[0]);
+        subjects.push(toSubject({ filePath: file, blueprint }));
+      } catch (error) {
+        if (dependencies.has(id) || !(error instanceof Error))
+          throw new Error("Invalid dependency " + file, { cause: error });
+        skipped.push(
+          "Skipped incomplete sibling " + file + " in scoped checks",
+        );
       }
     }
   }
@@ -146,7 +162,10 @@ export function checkBlueprints(scope?: string) {
       .map((subject) => ({
         filePath: subject.filePath,
         errors: CHECKS.flatMap((check) => check(subject, subjects)),
-        warnings: WARNINGS.flatMap((check) => check(subject, subjects)),
+        warnings: [
+          ...skipped,
+          ...WARNINGS.flatMap((check) => check(subject, subjects)),
+        ],
       })),
     ...misplaced,
   ];

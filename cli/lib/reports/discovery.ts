@@ -1,7 +1,7 @@
 import { fetchJsonCached } from "../../utils/http.ts";
 import { listOperations, type ApiModel } from "../providers/index.ts";
 
-type Ref = { target: string };
+type Ref = { target: string; traits?: Record<string, unknown> };
 type Shape = {
   type: string;
   input?: Ref;
@@ -58,17 +58,41 @@ export function smithyInventory(
     const shape = byName.get(operation);
     if (!shape) throw new Error("Missing operation shape for " + operation);
     const input = members(shape.input);
+    const parameters = shape.input
+      ? (shapes[shape.input.target]?.members ?? {})
+      : {};
+    const marked = (trait: string) =>
+      Object.keys(parameters)
+        .filter(
+          (key) =>
+            parameters[key]?.traits?.["smithy.api#" + trait] !== undefined,
+        )
+        .sort();
     if (operation === selected)
       return {
         operation,
         resources: owners.get(operation) ?? [],
         input,
+        required: marked("required"),
         output: members(shape.output),
         errors: shape.errors?.map((e) => short(e.target)) ?? [],
       };
-    const ids = Object.keys(input)
-      .filter((name) => /(Id|ID|Arn|ARN|Name|Identifier)$/.test(name))
+    const labels = marked("httpLabel");
+    const candidates = Object.keys(input)
+      .filter(
+        (name) =>
+          /(Id|ID|Arn|ARN|Name|Identifier|Key)$/.test(name) ||
+          /(Name|Identifier|Key)$/.test(input[name]!),
+      )
       .sort();
+    const required = marked("required").filter((key) =>
+      candidates.includes(key),
+    );
+    const ids = labels.length
+      ? labels
+      : required.length
+        ? required
+        : candidates;
     const label =
       owners.get(operation)?.join(", ") ??
       (ids.length ? "Input: " + ids.join(", ") : "Other operations");

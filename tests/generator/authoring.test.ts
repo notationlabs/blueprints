@@ -101,3 +101,27 @@ test("preflight preserves missing applied quotas and follows pagination", async 
     { source: "applied", quota: { QuotaCode: "B", Value: 2 } },
   ]);
 });
+
+test("a failed cleanup leaves only the failed fixture in the inventory", async () => {
+  const { fixtureStack } = await import("../aws/fixtures.ts");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blueprint-fixtures-"));
+  try {
+    const { register, cleanup } = fixtureStack(dir);
+    const order: string[] = [];
+    register("parent", async () => order.push("parent"));
+    register("child", async () => {
+      order.push("child");
+      throw new Error("in use");
+    });
+    expect(fs.readdirSync(dir)).toHaveLength(2);
+    await expect(cleanup()).rejects.toThrow("child");
+    expect(order).toEqual(["child", "parent"]);
+    expect(
+      fs
+        .readdirSync(dir)
+        .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).id),
+    ).toEqual(["child"]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

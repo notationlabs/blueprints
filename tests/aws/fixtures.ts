@@ -1,13 +1,37 @@
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { afterAll } from "vitest";
 
-/** Registers each cleanup immediately and unwinds dependants first, even after a failure. */
-export function fixtures() {
-  const stack: { id: string; remove: () => Promise<unknown> }[] = [];
-  afterAll(async () => {
+/** Keeps the exact IDs of outstanding fixtures available after an interrupted run. */
+export function fixtureStack(directory: string) {
+  const stack: {
+    id: string;
+    remove: () => Promise<unknown>;
+    record: string;
+  }[] = [];
+  function register(id: string, remove: () => Promise<unknown>) {
+    const record = path.join(directory, randomUUID() + ".json");
+    stack.push({ id, remove, record });
+    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(
+      record,
+      JSON.stringify({
+        id,
+        region: process.env.AWS_REGION,
+        createdAt: new Date(),
+      }),
+      { flag: "wx", mode: 0o600 },
+    );
+  }
+
+  async function cleanup() {
     const failures: Error[] = [];
-    for (const { id, remove } of stack.reverse()) {
+    while (stack.length) {
+      const { id, remove, record } = stack.pop()!;
       try {
         await remove();
+        fs.rmSync(record, { force: true });
       } catch (error) {
         failures.push(new Error("Cleanup failed for " + id, { cause: error }));
       }
@@ -17,8 +41,14 @@ export function fixtures() {
         failures,
         failures.map((f) => f.message).join("\n"),
       );
-  });
-  return (id: string, remove: () => Promise<unknown>) => {
-    stack.push({ id, remove });
-  };
+  }
+  return { register, cleanup };
+}
+
+export function fixtures() {
+  const { register, cleanup } = fixtureStack(
+    "node_modules/.cache/blueprints/fixtures",
+  );
+  afterAll(cleanup);
+  return register;
 }

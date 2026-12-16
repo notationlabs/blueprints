@@ -81,3 +81,16 @@ test("scoped generation ignores malformed JSON in unrelated resources and reject
   );
   expect(() => readBlueprints("aws/a")).toThrow();
 });
+
+test("resource checks isolate an incomplete sibling and report it", async () => {
+  const { checkBlueprints } = await import("../../cli/lib/checks/index.ts");
+  const source = "blueprints/aws/sqs/queue.json";
+  const text = fs.readFileSync(source, "utf8");
+  const draft = "blueprints/aws/sqs/draft.json";
+  inTree([source, draft]);
+  fs.writeFileSync(source, text);
+  fs.writeFileSync(draft, "{");
+  expect(checkBlueprints("aws/sqs/queue")[0]?.warnings).toContain(
+    "Skipped incomplete sibling " + draft + " in scoped checks",
+  );
+});
