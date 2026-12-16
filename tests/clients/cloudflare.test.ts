@@ -6,6 +6,13 @@ import {
 } from "../../blueprints/cloudflare/client.ts";
 import { KV } from "../../blueprints/cloudflare/kv.ts";
 import type {
+  CreateIndexInput,
+  GetIndexOutput,
+  GetVectorsByIdsOutput,
+  QueryVectorsInput,
+  QueryVectorsOutput,
+} from "../../blueprints/cloudflare/vectorize.ts";
+import type {
   CreateAccountTokenOutput,
   GetAccountTokenOutput,
   ListAccountTokensOutput,
@@ -546,6 +553,49 @@ test("createVersion requires each binding's type and name, and the members of it
     name: string;
     namespace_id: string;
   }>();
+  expectTypeOf<Extract<Binding, { type: "vectorize" }>>().toEqualTypeOf<{
+    type: "vectorize";
+    name: string;
+    index_name: string;
+  }>();
+});
+
+test("Vectorize accepts a preset or explicit configuration and always returns the resolved dimensions and metric", () => {
+  type Config = CreateIndexInput["config"];
+  type Preset = { preset: "@cf/baai/bge-small-en-v1.5" };
+  type Explicit = { dimensions: number; metric: "cosine" };
+  expectTypeOf<Preset>().toExtend<Config>();
+  expectTypeOf<Explicit>().toExtend<Config>();
+  expectTypeOf<Preset & Explicit>().toExtend<Config>();
+  expectTypeOf<{ dimensions: number }>().not.toExtend<Config>();
+  expectTypeOf<{ metric: "cosine" }>().not.toExtend<Config>();
+  expectTypeOf<GetIndexOutput["config"]>().toExtend<{
+    dimensions: number;
+    metric: "cosine" | "euclidean" | "dot-product";
+  }>();
+});
+
+test("Vectorize queries need an embedding or the ID of a stored vector", () => {
+  type Index = { account_id: string; index_name: string };
+  expectTypeOf<Index>().not.toExtend<QueryVectorsInput>();
+  expectTypeOf<Index & { vector: number[] }>().toExtend<QueryVectorsInput>();
+  expectTypeOf<Index & { vectorId: string }>().toExtend<QueryVectorsInput>();
+});
+
+test("Vectorize lookups return nullable fields and query matches can omit them", () => {
+  type Row = GetVectorsByIdsOutput[number];
+  type Match = QueryVectorsOutput["matches"][number];
+  expectTypeOf<Row["values"]>().toEqualTypeOf<number[]>();
+  expectTypeOf<Row["namespace"]>().toEqualTypeOf<string | null>();
+  expectTypeOf<Row["metadata"]>().toEqualTypeOf<Record<
+    string,
+    unknown
+  > | null>();
+  expectTypeOf<Match["values"]>().toEqualTypeOf<number[] | undefined>();
+  expectTypeOf<Match["namespace"]>().toEqualTypeOf<string | undefined>();
+  expectTypeOf<Match["metadata"]>().toEqualTypeOf<
+    Record<string, unknown> | undefined
+  >();
 });
 
 test("the rules that an R2 bucket's lifecycle and lock GETs read can be sent back to their PUTs", () => {
