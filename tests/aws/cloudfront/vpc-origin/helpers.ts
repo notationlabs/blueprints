@@ -87,7 +87,10 @@ const tagged = (ResourceType: string, label: string) =>
  * subnet with IPv6, and `count` t3.micro instances in the subnet without public
  * addresses, and waits until they run. Each instance is billed while it runs.
  */
-export async function createNetwork(count: number): Promise<Network> {
+export async function createNetwork(
+  count: number,
+  primaryIpv6 = false,
+): Promise<Network> {
   const account = await accountId();
   const vpc = await ec2.createVpc({
     CidrBlock: "10.77.0.0/16",
@@ -146,6 +149,7 @@ export async function createNetwork(count: number): Promise<Network> {
       MaxCount: count,
       SubnetId: network.subnetId,
       Ipv6AddressCount: 1,
+      ...(primaryIpv6 && { EnablePrimaryIpv6: true }),
       TagSpecifications: tagged("instance", "vpco"),
     });
     network.instanceIds = run.Instances!.map((i) => i.InstanceId!);
