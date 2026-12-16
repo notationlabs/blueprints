@@ -1,0 +1,117 @@
+import { afterAll } from "vitest";
+import { type CreateOriginAccessControlInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import {
+  cloudfront,
+  failure,
+  retryThrottled as retrying,
+  name,
+  sdk,
+} from "../helpers.ts";
+
+export { cloudfront, failure, retrying };
+export { withoutMetadata } from "../helpers.ts";
+
+/** The configuration that CreateOriginAccessControl takes. */
+export type OacConfig =
+  CreateOriginAccessControlInput["OriginAccessControlConfig"];
+
+/** An Id in the form of an origin access control's that none has. */
+export const missingId = "E1111111111111";
+
+/** A configuration with a new name, sigv4, always and an S3 origin. */
+export function config(overrides: Partial<OacConfig> = {}): OacConfig {
+  return {
+    Name: name("oac"),
+    SigningProtocol: "sigv4",
+    SigningBehavior: "always",
+    OriginAccessControlOriginType: "s3",
+    ...overrides,
+  };
+}
+
+/** Deletes an origin access control. Ignores one that doesn't exist. */
+export async function destroy(Id: string): Promise<void> {
+  try {
+    const { ETag } = await retrying(() => sdk.getOriginAccessControl({ Id }));
+    await retrying(() => sdk.deleteOriginAccessControl({ Id, IfMatch: ETag }));
+  } catch (error) {
+    if ((error as { name?: string }).name === "NoSuchOriginAccessControl") {
+      return;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Registers an afterAll that deletes every origin access control that the
+ * returned function creates. The returned function creates one from
+ * `config(overrides)` and returns CreateOriginAccessControl's answer.
+ * `create.track(id)` deletes one that a test created itself.
+ */
+export function oacs() {
+  const ids: string[] = [];
+  afterAll(async () => {
+    for (const Id of ids) await destroy(Id);
+  });
+  const create = async (overrides: Partial<OacConfig> = {}) => {
+    const answer = await retrying(() =>
+      cloudfront.createOriginAccessControl({
+        OriginAccessControlConfig: config(overrides),
+      }),
+    );
+    ids.push(answer.OriginAccessControl!.Id);
+    return answer;
+  };
+  create.track = (Id: string) => ids.push(Id);
+  // Track unexpected successes so the test also cleans up after a failed assertion.
+  create.refused = (input: OacConfig) => failure(() => create(input));
+  return create;
+}
+
+/** Updates an origin access control from its current ETag. */
+export async function update(Id: string, OriginAccessControlConfig: OacConfig) {
+  const { ETag } = await retrying(() =>
+    cloudfront.getOriginAccessControl({ Id }),
+  );
+  return cloudfront.updateOriginAccessControl({
+    Id,
+    IfMatch: ETag,
+    OriginAccessControlConfig,
+  });
+}
+
+/** The blueprint's entries, as the tests check them. */
+export const entries = {
+  invalidArgument: {
+    kind: "invalid input",
+    code: "InvalidArgument",
+    status: 400,
+  },
+  malformed: { kind: "invalid input", code: "MalformedXML", status: 400 },
+  alreadyExists: {
+    kind: "already exists",
+    code: "OriginAccessControlAlreadyExists",
+    status: 409,
+    message: "An origin access control with the same name already exists.",
+  },
+  notFound: {
+    kind: "not found",
+    code: "NoSuchOriginAccessControl",
+    status: 404,
+    message: "The specified origin access control does not exist.",
+  },
+  ifMatch: {
+    kind: "invalid input",
+    code: "InvalidIfMatchVersion",
+    status: 400,
+    message: "The If-Match version is missing or not valid for the resource.",
+  },
+  precondition: {
+    kind: "refused",
+    code: "PreconditionFailed",
+    status: 412,
+    message:
+      "The request failed because it didn't meet the preconditions in one or more request-header fields.",
+  },
+  denied: { kind: "permission", code: "AccessDenied", status: 403 },
+} as const;

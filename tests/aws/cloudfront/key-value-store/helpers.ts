@@ -1,0 +1,158 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import { S3 } from "@aws-sdk/client-s3";
+import { afterAll, beforeAll } from "vitest";
+import { type CreateKeyValueStoreInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { credentials, name, sdk } from "../helpers.ts";
+import { cloudfront, event, retryThrottled } from "../function/helpers.ts";
+
+export { cloudfront };
+export { destroyFunction } from "../function/helpers.ts";
+
+/** The ETag that CloudFront gives each new store. */
+export const FIRST_ETAG = "ETVPDKIKX0DER";
+
+/** Deletes a store that a test created. Ignores one that doesn't exist. */
+export async function destroyStore(Name: string): Promise<void> {
+  await retryThrottled(async () => {
+    try {
+      const { ETag } = await sdk.describeKeyValueStore({ Name });
+      await sdk.deleteKeyValueStore({ Name, IfMatch: ETag });
+    } catch (error) {
+      if ((error as { name?: string }).name === "EntityNotFound") return;
+      throw error;
+    }
+  });
+}
+
+/**
+ * Registers an afterAll that deletes each store that the returned function
+ * creates. The function creates a store with a new name and `input` on top,
+ * and returns CreateKeyValueStore's answer. `create.track(name)` registers a
+ * store that a test created itself.
+ */
+export function stores() {
+  const names = new Set<string>();
+  afterAll(async () => {
+    for (const Name of names) await destroyStore(Name);
+  });
+  const create = async (input: Partial<CreateKeyValueStoreInput> = {}) => {
+    const Name = input.Name ?? name("kvs");
+    names.add(Name);
+    return cloudfront.createKeyValueStore({ Name, ...input });
+  };
+  create.track = (Name: string) => names.add(Name);
+  return create;
+}
+
+/**
+ * Reads the store until it is READY and returns the read's answer and how
+ * many seconds the store took.
+ */
+export async function waitReady(Name: string) {
+  const start = Date.now();
+  for (;;) {
+    const answer = await cloudfront.describeKeyValueStore({ Name });
+    if (answer.KeyValueStore.Status !== "PROVISIONING") {
+      return { answer, seconds: (Date.now() - start) / 1000 };
+    }
+    await sleep(2000);
+  }
+}
+
+const bucketRegion = "eu-west-2";
+const s3 = new S3({ region: bucketRegion, credentials });
+
+/**
+ * Registers a beforeAll that creates an S3 bucket, and an afterAll that
+ * deletes it with the objects that `put` puts in it. `put` returns the ARN of
+ * the object.
+ */
+export function importBucket() {
+  const Bucket = name("kvs");
+  const keys = new Set<string>();
+  beforeAll(async () => {
+    await s3.createBucket({
+      Bucket,
+      CreateBucketConfiguration: { LocationConstraint: bucketRegion },
+    });
+  });
+  afterAll(async () => {
+    for (const Key of keys) await s3.deleteObject({ Bucket, Key });
+    await s3.deleteBucket({ Bucket });
+  });
+  return {
+    arn: (Key: string) => `arn:aws:s3:::${Bucket}/${Key}`,
+    put: async (Key: string, Body: string) => {
+      keys.add(Key);
+      await s3.putObject({ Bucket, Key, Body });
+      return `arn:aws:s3:::${Bucket}/${Key}`;
+    },
+  };
+}
+
+/** The body of an import source with `pairs`. */
+export function importFile(pairs: Record<string, string>): string {
+  return JSON.stringify({
+    data: Object.entries(pairs).map(([key, value]) => ({ key, value })),
+  });
+}
+
+/**
+ * Creates a CloudFront function that is associated with the
+ * store and answers the value of `key` in the store as its status
+ * description. Returns the function's name and ETag.
+ */
+export async function readingFunction(storeArn: string, key = "a") {
+  const Name = name("kvs-fn");
+  const code = [
+    "import cf from 'cloudfront';",
+    "const kvs = cf.kvs();",
+    "async function handler(event) {",
+    `  return { statusCode: 200, statusDescription: await kvs.get(${JSON.stringify(key)}) };`,
+    "}",
+  ].join("\n");
+  const answer = await cloudfront.createFunction({
+    Name,
+    FunctionCode: new TextEncoder().encode(code),
+    FunctionConfig: {
+      Comment: "",
+      Runtime: "cloudfront-js-2.0",
+      KeyValueStoreAssociations: {
+        Quantity: 1,
+        Items: [{ KeyValueStoreARN: storeArn }],
+      },
+    },
+  });
+  return { Name, ETag: answer.ETag };
+}
+
+/** Runs the function's DEVELOPMENT stage on a viewer request. */
+export async function runFunction(Name: string, IfMatch: string) {
+  const { TestResult } = await cloudfront.testFunction({
+    Name,
+    IfMatch,
+    Stage: "DEVELOPMENT",
+    EventObject: event,
+  });
+  return TestResult;
+}
+
+// The blueprint's error entries that the tests check.
+export const malformed = {
+  kind: "invalid input",
+  code: "MalformedXML",
+  status: 400,
+} as const;
+export const invalidArgument = {
+  kind: "invalid input",
+  code: "InvalidArgument",
+  status: 400,
+} as const;
+export const entityNotFound = {
+  kind: "not found",
+  code: "EntityNotFound",
+  status: 404,
+  message: "The specified KeyValueStore does not exist.",
+} as const;
+
+export { failure, withoutMetadata } from "../helpers.ts";

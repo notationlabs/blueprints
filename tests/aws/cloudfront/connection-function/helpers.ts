@@ -1,0 +1,83 @@
+import { afterAll } from "vitest";
+import { type CreateConnectionFunctionInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { name, sdk } from "../helpers.ts";
+import { cloudfront, retryThrottled } from "../function/helpers.ts";
+
+export { cloudfront };
+
+/** The bytes of `text`, as the calls take code and connection objects. */
+export const bytes = (text: string) => new TextEncoder().encode(text);
+
+/** The text of the bytes that GetConnectionFunction answers. */
+export const text = (data: Uint8Array | undefined) =>
+  new TextDecoder().decode(data);
+
+/** Code that allows every connection. */
+export const ALLOW =
+  "function connectionHandler(connection) { connection.allow(); }";
+/** Code that logs the client's IP address and denies the connection. */
+export const DENY =
+  "function connectionHandler(connection) { console.log('ip ' + connection.clientIp); connection.deny(); }";
+
+/** A connection object that TestConnectionFunction runs the function with. */
+export const CONNECTION = bytes(
+  JSON.stringify({ connectionId: "test", clientIp: "203.0.113.42" }),
+);
+
+/** The only runtime that connection functions accept. */
+export const config = (Comment = "bp-test") => ({
+  Comment,
+  Runtime: "cloudfront-js-2.0" as const,
+});
+
+/**
+ * Deletes a connection function that a test created. Ignores one that doesn't
+ * exist.
+ */
+export async function destroyConnectionFunction(Id: string): Promise<void> {
+  try {
+    await retryThrottled(async () => {
+      const { ETag } = await sdk.describeConnectionFunction({ Identifier: Id });
+      await sdk.deleteConnectionFunction({ Id, IfMatch: ETag });
+    });
+  } catch (error) {
+    if ((error as { name?: string }).name === "EntityNotFound") return;
+    throw error;
+  }
+}
+
+/**
+ * Registers an afterAll that deletes every connection function that the
+ * returned function creates. The function creates one with a new name, the
+ * code ALLOW and `config()`, overridden by `input`, and returns
+ * CreateConnectionFunction's answer. `create.track(id)` registers a function
+ * that a test created itself.
+ */
+export function connectionFunctions() {
+  const ids = new Set<string>();
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    for (const id of ids) {
+      await destroyConnectionFunction(id).catch((error) => errors.push(error));
+    }
+    if (errors.length) throw new AggregateError(errors);
+  });
+  const create = async (input: Partial<CreateConnectionFunctionInput> = {}) => {
+    const answer = await cloudfront.createConnectionFunction({
+      Name: name("cfn"),
+      ConnectionFunctionConfig: config(),
+      ConnectionFunctionCode: bytes(ALLOW),
+      ...input,
+    });
+    ids.add(answer.ConnectionFunctionSummary!.Id);
+    return answer;
+  };
+  create.track = (id: string) => ids.add(id);
+  create.destroy = async (id: string) => {
+    await destroyConnectionFunction(id);
+    ids.delete(id);
+  };
+  return create;
+}
+
+export { failure, withoutMetadata } from "../helpers.ts";
