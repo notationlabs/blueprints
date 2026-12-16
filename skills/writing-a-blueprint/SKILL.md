@@ -7,7 +7,15 @@ For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <vers
 
 For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote explicit OpenAPI prefixes when the service name is ambiguous or spans several routes. Check the selected paths with `pok discover`. Run `pok preflight cloudflare/<service>` with an account token or add `--user-token`. Only the reported reads have been tested.
 
-Draft the scope with `pok discover <provider>/<service> [operation]`. Use Rex to consult other models on omissions and uncertain boundaries. Agree which resources own each operation and why any are excluded. Give independently managed resources with their own keys separate blueprints.
+Draft the scope with `pok discover <provider>/<service> [operation]`. Give independently managed resources with their own keys separate blueprints. Send the council your proposed operation owners, exclusions and open questions. Ask what you missed and which assumptions affect several tests.
+
+Open each council member or reviewer interactively beside the lead in Rex. Use the lead's session and pane IDs. Choose the command for the requested model.
+
+```sh
+rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- claude --model "$model" "$prompt"
+rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- agy --model "$model" -i "$prompt"
+rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- codex -m "$model" -c "model_reasoning_effort=$effort" "$prompt"
+```
 
 Compare the provider’s documentation, model and published code across calls. Check third-party implementations for gaps. Test consumer-visible behaviour where possible, including claims from the provider. Reuse existing evidence.
 
@@ -24,3 +32,5 @@ Run `pok generate`, `pok format`, `pok check` and `pok coverage <provider>/<serv
 Get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
 
 On completing a service, append end-to-end results to `COST_CONTROL.md` across all participating models, including review and fixes. Use comparable API prices. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
+
+Split elapsed time and estimated USD by milestone. Scope ends when the lead settles the initial scope. Build and test ends when the first independent implementation review starts. Include all subsequent work through final verification in the last phase. Count concurrent time once and include each model's spend.

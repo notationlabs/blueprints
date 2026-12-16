@@ -14,6 +14,7 @@
 
 ## Phase results
 
-| Date       | Service        |        Scope | Build and test | Review through final verification |
-| ---------- | -------------- | -----------: | -------------: | --------------------------------: |
-| 2026-12-16 | AWS S3 Vectors | $4.6 · 7 min | $17.0 · 40 min |                   $31.2 · 156 min |
+| Date       | Service              |        Scope | Build and test | Review through final verification |
+| ---------- | -------------------- | -----------: | -------------: | --------------------------------: |
+| 2026-12-16 | Cloudflare Vectorize | $5.3 · 6 min | $12.2 · 42 min |                   $21.5 · 123 min |
+| 2026-12-16 | AWS S3 Vectors       | $4.6 · 7 min | $17.0 · 40 min |                   $31.2 · 156 min |
