@@ -145,6 +145,13 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "40026",
+      status: 400,
+      message:
+        "Failed to parse the request body as JSON: propertyName: {reason} at line 1 column {column}",
+    },
+    {
+      kind: "invalid input",
       code: "40024",
       status: 400,
       message: "invalid metadata index name; cannot start with a $",
@@ -181,6 +188,13 @@ const errors = {
       code: "40026",
       status: 400,
       message:
+        "Failed to parse the request body as JSON: indexType: {reason} at line 1 column {column}",
+    },
+    {
+      kind: "invalid input",
+      code: "40026",
+      status: 400,
+      message:
         "Failed to deserialize the JSON body into the target type: indexType: unknown variant `integer`, expected one of `String`, `string`, `Number`, `num`, `number`, `Bool`, `Boolean`, `bool`, `boolean` at line 1 column {column}",
     },
     {
@@ -207,8 +221,7 @@ const errors = {
       kind: "invalid input",
       code: "40026",
       status: 400,
-      message:
-        "Failed to deserialize the JSON body into the target type: {reason}",
+      message: "Failed to {reason}",
     },
     {
       kind: "not found",
@@ -247,6 +260,13 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "40026",
+      status: 400,
+      message:
+        "Failed to parse the request body as JSON: propertyName: {reason} at line 1 column {column}",
+    },
+    {
+      kind: "invalid input",
       code: "40002",
       status: 400,
       message:
@@ -262,8 +282,7 @@ const errors = {
       kind: "invalid input",
       code: "40026",
       status: 400,
-      message:
-        "Failed to deserialize the JSON body into the target type: {reason}",
+      message: "Failed to {reason}",
     },
     {
       kind: "not found",
