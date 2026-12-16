@@ -1,7 +1,6 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
 import type { CreateKeyGroupInput } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { name, sdk } from "../helpers.ts";
+import { deleteIfPresent, name, sdk } from "../helpers.ts";
 import { cloudfront } from "../public-key/helpers.ts";
 
 export {
@@ -16,21 +15,10 @@ type KeyGroupConfig = CreateKeyGroupInput["KeyGroupConfig"];
 
 /** Deletes a key group that a test created. Ignores one that doesn't exist. */
 export async function destroyKeyGroup(Id: string): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const { ETag } = await sdk.getKeyGroup({ Id });
-      await sdk.deleteKeyGroup({ Id, IfMatch: ETag });
-      return;
-    } catch (error) {
-      const code = (error as { name?: string }).name;
-      if (code === "NoSuchResource") return;
-      if (attempt < 10 && code === "Throttling") {
-        await sleep(2000);
-        continue;
-      }
-      throw error;
-    }
-  }
+  await deleteIfPresent(async () => {
+    const { ETag } = await sdk.getKeyGroup({ Id });
+    await sdk.deleteKeyGroup({ Id, IfMatch: ETag });
+  });
 }
 
 /**

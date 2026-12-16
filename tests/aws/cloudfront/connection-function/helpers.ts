@@ -1,9 +1,5 @@
 import { afterAll } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-  type CreateConnectionFunctionInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { type CreateConnectionFunctionInput } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { name, sdk } from "../helpers.ts";
 import { cloudfront, retryThrottled } from "../function/helpers.ts";
 
@@ -84,24 +80,4 @@ export function connectionFunctions() {
   return create;
 }
 
-// Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, and fails when the call
-// succeeds.
-export async function failure(promise: Promise<unknown>): Promise<AwsError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
-
-// The client returns the SDK's response as it is. Its output types leave out
-// the SDK's `$metadata`.
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
-}
+export { failure, withoutMetadata } from "../helpers.ts";

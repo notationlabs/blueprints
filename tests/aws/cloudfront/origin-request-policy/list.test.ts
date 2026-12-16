@@ -53,29 +53,35 @@ test("ListOriginRequestPolicies with Type custom lists the account's policy with
 
 test("ListOriginRequestPolicies pages with MaxItems and Marker, gives NextMarker only when there are more, answers MaxItems 0 with no policies and a MaxItems above 100 with MaxItems 100", async () => {
   const { OriginRequestPolicyList: all } =
-    await cloudfront.listOriginRequestPolicies({ MaxItems: 1000 });
+    await cloudfront.listOriginRequestPolicies({
+      Type: "managed",
+      MaxItems: 1000,
+    });
   expect(all!.MaxItems).toBe(100);
   expect(all!.NextMarker).toBeUndefined();
   const ids = all!.Items!.map((i) => i.OriginRequestPolicy!.Id);
   expect(all!.Quantity).toBe(ids.length);
   expect(ids.length).toBeGreaterThan(2);
 
-  const first = await cloudfront.listOriginRequestPolicies({ MaxItems: 2 });
-  expect(first.OriginRequestPolicyList!.Quantity).toBe(2);
-  const firstIds = first.OriginRequestPolicyList!.Items!.map(
-    (i) => i.OriginRequestPolicy!.Id,
+  const first = (
+    await cloudfront.listOriginRequestPolicies({ Type: "managed", MaxItems: 2 })
+  ).OriginRequestPolicyList!;
+  expect(first.Quantity).toBe(2);
+  expect(first.Items!.map((i) => i.OriginRequestPolicy!.Id)).toEqual(
+    ids.slice(0, 2),
   );
-  expect(firstIds).toEqual(ids.slice(0, 2));
-  expect(first.OriginRequestPolicyList!.NextMarker).toBe(firstIds[1]);
-
-  const rest = await cloudfront.listOriginRequestPolicies({
-    Marker: first.OriginRequestPolicyList!.NextMarker,
-    MaxItems: 100,
-  });
-  expect(
-    rest.OriginRequestPolicyList!.Items!.map((i) => i.OriginRequestPolicy!.Id),
-  ).toEqual(ids.slice(2));
-  expect(rest.OriginRequestPolicyList!.NextMarker).toBeUndefined();
+  expect(first.NextMarker).toBe(ids[1]);
+  const rest = (
+    await cloudfront.listOriginRequestPolicies({
+      Type: "managed",
+      Marker: first.NextMarker,
+      MaxItems: 100,
+    })
+  ).OriginRequestPolicyList!;
+  expect(rest.Items!.map((i) => i.OriginRequestPolicy!.Id)).toEqual(
+    ids.slice(2),
+  );
+  expect(rest.NextMarker).toBeUndefined();
 
   const none = await cloudfront.listOriginRequestPolicies({ MaxItems: 0 });
   expect(none.OriginRequestPolicyList).toEqual({ MaxItems: 0, Quantity: 0 });

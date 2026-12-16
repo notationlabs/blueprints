@@ -467,56 +467,64 @@ test("the tagging calls' errors for a Resource that isn't the ARN of one of the 
   expect(both.message).toBe("Tag key cannot start with 'aws:'.");
 });
 
-test("TagResource and UntagResource don't change a deployed distribution's ETag, Status or LastModifiedTime", async () => {
-  const { Id, ARN: Resource } = tagged.Distribution!;
-  const deployed = await waitDeployed(Id);
-  const before = {
-    ETag: deployed.ETag,
-    Status: deployed.Distribution!.Status,
-    LastModifiedTime: deployed.Distribution!.LastModifiedTime,
-  };
-  await cloudfront.tagResource({
-    Resource,
-    Tags: {
-      Items: [
-        { Key: "env", Value: "changed" },
-        { Key: "new", Value: "1" },
-      ],
-    },
-  });
-  await cloudfront.untagResource({ Resource, TagKeys: { Items: ["new"] } });
-  const after = await cloudfront.getDistribution({ Id });
-  const config = await cloudfront.getDistributionConfig({ Id });
-  expect({
-    ETag: after.ETag,
-    Status: after.Distribution!.Status,
-    LastModifiedTime: after.Distribution!.LastModifiedTime,
-  }).toEqual(before);
-  expect(config.ETag).toBe(before.ETag);
-});
-
-test("the tagging calls answer NoSuchResource for the ARN of a deleted distribution", async () => {
-  await destroyDistribution(untagged.Id);
-  const Resource = untagged.ARN;
-  const errors = [
-    await failure(cloudfront.listTagsForResource({ Resource })),
-    await failure(
-      cloudfront.tagResource({
-        Resource,
-        Tags: { Items: [{ Key: "x", Value: "y" }] },
-      }),
-    ),
-    await failure(
-      cloudfront.untagResource({ Resource, TagKeys: { Items: ["x"] } }),
-    ),
-  ];
-  for (const error of errors) {
-    expectError(error, AwsNotFoundError, {
-      code: "NoSuchResource",
-      status: 404,
+test(
+  "TagResource and UntagResource don't change a deployed distribution's ETag, Status or LastModifiedTime",
+  { timeout: 1_800_000 },
+  async () => {
+    const { Id, ARN: Resource } = tagged.Distribution!;
+    const deployed = await waitDeployed(Id);
+    const before = {
+      ETag: deployed.ETag,
+      Status: deployed.Distribution!.Status,
+      LastModifiedTime: deployed.Distribution!.LastModifiedTime,
+    };
+    await cloudfront.tagResource({
+      Resource,
+      Tags: {
+        Items: [
+          { Key: "env", Value: "changed" },
+          { Key: "new", Value: "1" },
+        ],
+      },
     });
-    expect(error.message).toBe(
-      "The specified resource doesn't exist. Update your request and try again.",
-    );
-  }
-});
+    await cloudfront.untagResource({ Resource, TagKeys: { Items: ["new"] } });
+    const after = await cloudfront.getDistribution({ Id });
+    const config = await cloudfront.getDistributionConfig({ Id });
+    expect({
+      ETag: after.ETag,
+      Status: after.Distribution!.Status,
+      LastModifiedTime: after.Distribution!.LastModifiedTime,
+    }).toEqual(before);
+    expect(config.ETag).toBe(before.ETag);
+  },
+);
+
+test(
+  "the tagging calls answer NoSuchResource for the ARN of a deleted distribution",
+  { timeout: 1_800_000 },
+  async () => {
+    await destroyDistribution(untagged.Id);
+    const Resource = untagged.ARN;
+    const errors = [
+      await failure(cloudfront.listTagsForResource({ Resource })),
+      await failure(
+        cloudfront.tagResource({
+          Resource,
+          Tags: { Items: [{ Key: "x", Value: "y" }] },
+        }),
+      ),
+      await failure(
+        cloudfront.untagResource({ Resource, TagKeys: { Items: ["x"] } }),
+      ),
+    ];
+    for (const error of errors) {
+      expectError(error, AwsNotFoundError, {
+        code: "NoSuchResource",
+        status: 404,
+      });
+      expect(error.message).toBe(
+        "The specified resource doesn't exist. Update your request and try again.",
+      );
+    }
+  },
+);

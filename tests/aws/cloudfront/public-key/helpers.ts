@@ -1,15 +1,10 @@
 import { generateKeyPairSync } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
-  type CreatePublicKeyInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { type CreatePublicKeyInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { cloudfront, deleteIfPresent, name, sdk } from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+export { cloudfront };
+export { failure, withoutMetadata } from "../helpers.ts";
 
 /** A new RSA 2048-bit public key in PEM, as SubjectPublicKeyInfo. */
 export function rsaKey(bits = 2048, type: "spki" | "pkcs1" = "spki"): string {
@@ -27,28 +22,9 @@ export function ecKey(curve = "prime256v1"): string {
   }) as string;
 }
 
-// Retries a clean-up call while CloudFront throttles the account, which the
-// other tests of the account share.
-async function retrying(call: () => Promise<unknown>): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await call();
-      return;
-    } catch (error) {
-      const code = (error as { name?: string }).name;
-      if (code === "NoSuchPublicKey") return;
-      if (attempt < 10 && code === "Throttling") {
-        await sleep(2000);
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
 /** Deletes a public key that a test created. Ignores one that doesn't exist. */
 export async function destroyPublicKey(Id: string): Promise<void> {
-  await retrying(async () => {
+  await deleteIfPresent(async () => {
     const { ETag } = await sdk.getPublicKey({ Id });
     await sdk.deletePublicKey({ Id, IfMatch: ETag });
   });
@@ -94,28 +70,6 @@ export function publicKeys() {
     ids.delete(id);
   };
   return create;
-}
-
-// Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, and fails when the call
-// succeeds.
-export async function failure(promise: Promise<unknown>): Promise<AwsError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
-
-// The client returns the SDK's response as it is. Its output types leave out
-// the SDK's `$metadata`.
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
 }
 
 // The blueprint's error entries that the tests check.

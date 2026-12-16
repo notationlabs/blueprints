@@ -1,11 +1,4 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, region } from "../helpers.ts";
 import {
   cloudfront as vpcOrigins,
   createNetwork,
@@ -15,8 +8,6 @@ import {
   type Network,
   untilDeployed,
 } from "../vpc-origin/helpers.ts";
-
-export const cloudfront = new CloudFront({ region, credentials });
 
 /** Names the origin's own account so a test never grants another account access. */
 export function policy(
@@ -59,46 +50,16 @@ export function vpcOrigin(options: { deployed: boolean }) {
     }
   }, 3_600_000);
   afterAll(async () => {
-    if (origin) await destroyVpcOrigin(origin.Id);
-    if (network) await deleteNetwork(network);
+    try {
+      if (origin) await destroyVpcOrigin(origin.Id);
+    } finally {
+      if (network) await deleteNetwork(network);
+    }
   }, 3_600_000);
   return () => {
     if (!origin) throw new Error("the VPC origin wasn't created");
     return origin;
   };
-}
-
-/**
- * Makes the call that `call` starts, again while CloudFront answers
- * Throttling. The lanes that test CloudFront at the same time share the
- * account's rate limits.
- */
-export async function unthrottled<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code =
-        (error as { code?: string }).code ?? (error as { name?: string }).name;
-      if (code !== "Throttling" || attempt >= 20) throw error;
-      await sleep(2000 + Math.random() * 3000);
-    }
-  }
-}
-
-// Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, and fails when the call
-// succeeds. Calls again while CloudFront answers Throttling.
-export async function failure(call: () => Promise<unknown>): Promise<AwsError> {
-  try {
-    await unthrottled(call);
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
 }
 
 /** The blueprint's entry of a value that the calls refuse. */
@@ -108,3 +69,9 @@ export const invalidArgument = (message: string) => ({
   status: 400,
   message,
 });
+
+export {
+  cloudfront,
+  failure,
+  retryThrottled as unthrottled,
+} from "../helpers.ts";

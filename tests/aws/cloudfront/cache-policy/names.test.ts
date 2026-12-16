@@ -7,7 +7,6 @@ import { expectError } from "../../../helpers.ts";
 import {
   type CachePolicyConfig,
   cloudfront,
-  config,
   destroy,
   failure,
   NOTHING,
@@ -52,9 +51,7 @@ async function refusals(parameters: Parameters) {
   const { CachePolicy, ETag } = target;
   const sent = { ParametersInCacheKeyAndForwardedToOrigin: parameters };
   const errors = [
-    await failure(
-      cloudfront.createCachePolicy({ CachePolicyConfig: config(sent) }),
-    ),
+    await failure(create(sent)),
     await failure(
       cloudfront.updateCachePolicy({
         Id: CachePolicy!.Id,

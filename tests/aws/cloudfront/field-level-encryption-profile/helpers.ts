@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect } from "vitest";
 import {
   AwsInvalidInputError,
@@ -6,7 +5,7 @@ import {
   type CreateFieldLevelEncryptionProfileInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { name, sdk } from "../helpers.ts";
+import { destroyAll, deleteIfPresent, name, sdk } from "../helpers.ts";
 import {
   cloudfront,
   destroyPublicKey,
@@ -14,34 +13,15 @@ import {
   keyConfig,
 } from "../public-key/helpers.ts";
 
-export { cloudfront, failure };
+export { cloudfront, failure, deleteIfPresent as retrying };
 
 export type ProfileConfig =
   CreateFieldLevelEncryptionProfileInput["FieldLevelEncryptionProfileConfig"];
 type Entity = NonNullable<ProfileConfig["EncryptionEntities"]["Items"]>[number];
 
-// Retries a clean-up call while CloudFront throttles the account, which the
-// other tests of the account share. Ignores a resource that doesn't exist.
-export async function retrying(call: () => Promise<unknown>): Promise<void> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await call();
-      return;
-    } catch (error) {
-      const code = (error as { name?: string }).name ?? "";
-      if (code.startsWith("NoSuch")) return;
-      if (attempt < 10 && code === "Throttling") {
-        await sleep(2000);
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
 /** Deletes a profile that a test created. Ignores one that doesn't exist. */
 export async function destroyProfile(Id: string): Promise<void> {
-  await retrying(async () => {
+  await deleteIfPresent(async () => {
     const { ETag } = await sdk.getFieldLevelEncryptionProfile({ Id });
     await sdk.deleteFieldLevelEncryptionProfile({ Id, IfMatch: ETag });
   });
@@ -119,7 +99,7 @@ export function withPatterns(PublicKeyId: string, patterns: string[]) {
 export function profiles(key: () => string) {
   const ids = new Set<string>();
   afterAll(async () => {
-    for (const id of ids) await destroyProfile(id);
+    await destroyAll(ids, destroyProfile);
   });
   const create = async (config: Partial<ProfileConfig> = {}) => {
     const answer = await cloudfront.createFieldLevelEncryptionProfile({

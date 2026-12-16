@@ -40,7 +40,7 @@ async function failures(sent: CachePolicyConfig) {
     CachePolicyConfig: sent as UpdateCachePolicyInput["CachePolicyConfig"],
   };
   return [
-    await failure(cloudfront.createCachePolicy({ CachePolicyConfig: sent })),
+    await failure(create(sent, { exact: true })),
     await failure(cloudfront.updateCachePolicy(update)),
   ];
 }

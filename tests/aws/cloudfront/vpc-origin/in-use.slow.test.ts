@@ -6,6 +6,7 @@ import {
   type GetVpcOriginOutput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
+import { destroyDistribution } from "../distribution/helpers.ts";
 import { name, sdk } from "../helpers.ts";
 import {
   cloudfront,
@@ -66,25 +67,21 @@ beforeAll(async () => {
     }),
   );
   distributionId = distribution.Distribution!.Id!;
-}, 1_800_000);
+}, 60 * 60_000);
 
+// Each step runs even when an earlier one fails, so that the instance, which
+// AWS bills for, is terminated.
 afterAll(async () => {
-  if (distributionId) {
-    const Id = distributionId;
-    for (;;) {
-      const read = await unthrottled(() => sdk.getDistribution({ Id }));
-      if (read.Distribution!.Status === "Deployed") {
-        await unthrottled(() =>
-          sdk.deleteDistribution({ Id, IfMatch: read.ETag }),
-        );
-        break;
-      }
-      await new Promise((r) => setTimeout(r, 15_000));
+  try {
+    if (distributionId) await destroyDistribution(distributionId);
+  } finally {
+    try {
+      if (vpcOriginId) await destroyVpcOrigin(vpcOriginId);
+    } finally {
+      if (network) await deleteNetwork(network);
     }
   }
-  if (vpcOriginId) await destroyVpcOrigin(vpcOriginId);
-  if (network) await deleteNetwork(network);
-}, 3_600_000);
+}, 100 * 60_000);
 
 test(
   "while a distribution's origin names the VPC origin, UpdateVpcOrigin is CannotUpdateEntityWhileInUse 409 and DeleteVpcOrigin CannotDeleteEntityWhileInUse 409, also while the distribution is disabled",

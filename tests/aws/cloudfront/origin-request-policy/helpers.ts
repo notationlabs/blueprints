@@ -1,16 +1,8 @@
 import { afterAll } from "vitest";
-import {
-  CloudFront,
-  type CreateOriginRequestPolicyInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { type CreateOriginRequestPolicyInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { retryingCloudfront as cloudfront, name, sdk } from "../helpers.ts";
 
-// The lanes share the account's CloudFront rate, and the tests' bursts of
-// refused requests can pass it. The client's options can't set the SDK's
-// retries, which the SDK reads from the environment.
-process.env.AWS_MAX_ATTEMPTS ??= "10";
-
-export const cloudfront = new CloudFront({ region, credentials });
+export { cloudfront };
 
 /** A policy's config, as CreateOriginRequestPolicy takes it. */
 export type OriginRequestPolicyConfig =
@@ -108,4 +100,4 @@ export function createRefused(
     });
 }
 
-export { failure, withoutMetadata } from "../distribution/helpers.ts";
+export { failure, withoutMetadata } from "../helpers.ts";

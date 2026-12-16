@@ -1,42 +1,15 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, expect } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
-  type CreateAnycastIpListInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, region, sdk } from "../helpers.ts";
+import { type CreateAnycastIpListInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { cloudfront, failure, sdk } from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+export { cloudfront, failure };
 
 /** An ID in the form of an Anycast IP list's that no list has. */
 export const missingId = "aip_AAAAAAAAAAAAAAAAAAAAAA";
 
 /** An ETag in the form of CloudFront's. */
 export const someETag = "E3UN6WX5RRO2AG";
-
-// Makes a call that must fail and returns the error that AWS answered with.
-// Throws any other error, and fails when the call succeeds. The lanes that
-// test CloudFront share its rate limits, so the call is made again while AWS
-// answers Throttling.
-export async function failure(call: () => Promise<unknown>): Promise<AwsError> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await call();
-    } catch (error) {
-      if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-        if (error.code === "Throttling" && attempt < 10) {
-          await sleep(5000 * (attempt + 1));
-          continue;
-        }
-        return error;
-      }
-      throw error;
-    }
-    throw new Error("expected the call to fail, but it succeeded");
-  }
-}
 
 async function listAll() {
   const items = [];

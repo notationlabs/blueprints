@@ -1,14 +1,15 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
+import { type CreateOriginAccessControlInput } from "../../../../blueprints/aws/cloudfront/index.ts";
 import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
-  type CreateOriginAccessControlInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+  cloudfront,
+  failure,
+  retryThrottled as retrying,
+  name,
+  sdk,
+} from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+export { cloudfront, failure, retrying };
+export { withoutMetadata } from "../helpers.ts";
 
 /** The configuration that CreateOriginAccessControl takes. */
 export type OacConfig =
@@ -16,46 +17,6 @@ export type OacConfig =
 
 /** An Id in the form of an origin access control's that none has. */
 export const missingId = "E1111111111111";
-
-const isThrottled = (error: unknown) =>
-  (error as { code?: string; name?: string }).code === "Throttling" ||
-  (error as { name?: string }).name === "Throttling";
-
-/**
- * Makes a call again while CloudFront answers that the account's rate is
- * exceeded, which the other tests that share the account can cause. Any other
- * error is thrown.
- */
-export async function retrying<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      if (attempt < 8 && isThrottled(error)) {
-        await sleep(1000 * 2 ** Math.min(attempt, 4));
-        continue;
-      }
-      throw error;
-    }
-  }
-}
-
-/**
- * Awaits a call that must fail, making it again while it is throttled, and
- * returns the error that AWS answered with. Throws any other error, and fails
- * when the call succeeds.
- */
-export async function failure(call: () => Promise<unknown>): Promise<AwsError> {
-  try {
-    await retrying(call);
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
 
 /** A configuration with a new name, sigv4, always and an S3 origin. */
 export function config(overrides: Partial<OacConfig> = {}): OacConfig {
@@ -117,12 +78,6 @@ export async function update(Id: string, OriginAccessControlConfig: OacConfig) {
     IfMatch: ETag,
     OriginAccessControlConfig,
   });
-}
-
-/** The answer without the SDK's `$metadata`. */
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
 }
 
 /** The blueprint's entries, as the tests check them. */

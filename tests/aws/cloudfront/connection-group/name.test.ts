@@ -5,13 +5,7 @@ import {
   AwsInvalidInputError,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import {
-  cloudfront,
-  connectionGroups,
-  failure,
-  name,
-  retrying,
-} from "./helpers.ts";
+import { connectionGroups, failure, name, retrying } from "./helpers.ts";
 
 const group = connectionGroups();
 
@@ -51,11 +45,7 @@ test("CreateConnectionGroup refuses a Name of fewer than 3 or more than 128 char
     `.${base}`,
     `${base}.`,
   ]) {
-    const error = await failure(
-      retrying(() =>
-        cloudfront.createConnectionGroup({ Name, Enabled: false }),
-      ),
-    );
+    const error = await failure(group("bad", { Name, Enabled: false }));
     expectError(error, AwsInvalidInputError, invalidName);
     await sleep(1_000);
   }
@@ -65,7 +55,7 @@ test("CreateConnectionGroup refuses a Name that another group of the account has
   const created = await group("dup", { Enabled: false });
   const Name = created.ConnectionGroup!.Name;
   expectError(
-    await failure(cloudfront.createConnectionGroup({ Name, Enabled: false })),
+    await failure(group("dup", { Name, Enabled: false })),
     AwsAlreadyExistsError,
     {
       kind: "already exists",
@@ -85,7 +75,8 @@ test("CreateConnectionGroup refuses a Name that another group of the account has
 
 test("CreateConnectionGroup without Name is sent by the SDK and refused with InvalidArgument", async () => {
   const error = await failure(
-    cloudfront.createConnectionGroup({ Enabled: false } as never),
+    // `Name: undefined` replaces the name that `group` gives.
+    group("noname", { Name: undefined, Enabled: false }),
   );
   expectError(error, AwsInvalidInputError, {
     kind: "invalid input",

@@ -1,47 +1,17 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
+import { type CreateResponseHeadersPolicyInput } from "../../../../blueprints/aws/cloudfront/index.ts";
 import {
-  AwsUnavailableError,
-  CloudFront,
-  type CreateResponseHeadersPolicyInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+  destroyAll,
+  retryingCloudfront as cloudfront,
+  retryingThrottled,
+  name,
+  sdk,
+} from "../helpers.ts";
 
-export { failure, withoutMetadata } from "../distribution/helpers.ts";
+export { cloudfront, retryingThrottled };
 
-/**
- * Returns `client` with each method retried while CloudFront answers
- * `Throttling`, which it does when the lanes that share the account call it
- * too often. A throttled call has no effect, so retrying it doesn't change
- * what the test shows.
- */
-export function retryingThrottled<T extends object>(client: T): T {
-  return new Proxy(client, {
-    get(target, key, receiver) {
-      const value = Reflect.get(target, key, receiver);
-      if (typeof value !== "function") return value;
-      return async (...args: unknown[]) => {
-        for (let attempt = 0; ; attempt++) {
-          try {
-            return await value.apply(target, args);
-          } catch (error) {
-            // The generated client throws AwsUnavailableError, and the SDK
-            // an error named Throttling.
-            const throttled =
-              error instanceof AwsUnavailableError ||
-              (error as { name?: string }).name === "Throttling";
-            if (!throttled || attempt >= 8) throw error;
-            await sleep(1000 * 2 ** Math.min(attempt, 4));
-          }
-        }
-      };
-    },
-  });
-}
+export { failure, withoutMetadata } from "../helpers.ts";
 
-export const cloudfront = retryingThrottled(
-  new CloudFront({ region, credentials }),
-);
 const raw = retryingThrottled(sdk);
 
 /** A policy's config, as CreateResponseHeadersPolicy takes it. */
@@ -100,10 +70,7 @@ export function cors(
 export function policies() {
   const ids: string[] = [];
   afterAll(async () => {
-    const errors: unknown[] = [];
-    for (const Id of ids)
-      await destroy(Id).catch((error) => errors.push(error));
-    if (errors.length) throw new AggregateError(errors);
+    await destroyAll(ids, destroy);
   });
   const create = async (
     overrides: Partial<Config> = {},

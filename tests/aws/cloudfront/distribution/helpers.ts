@@ -1,14 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
-  type CreateDistributionInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { type CreateDistributionInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { cloudfront, retryThrottled, name, sdk } from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+export {
+  cloudfront,
+  retryThrottled,
+  failure,
+  withoutMetadata,
+} from "../helpers.ts";
 
 /** The distribution's configuration, as CreateDistribution takes it. */
 export type DistributionConfig = CreateDistributionInput["DistributionConfig"];
@@ -98,6 +98,9 @@ export async function waitDeployed(Id: string, timeoutMs = 1_500_000) {
  * deployed, and deletes it. Ignores one that doesn't exist.
  */
 export async function destroyDistribution(Id: string): Promise<void> {
+  // A rejected delete must not start another full deployment wait. Leave
+  // time for the caller to clean up the distribution's dependencies.
+  const deadline = Date.now() + 25 * 60_000;
   try {
     const { DistributionConfig, ETag } = await retryThrottled(() =>
       sdk.getDistributionConfig({ Id }),
@@ -112,7 +115,7 @@ export async function destroyDistribution(Id: string): Promise<void> {
       );
     }
     for (let attempt = 0; ; attempt++) {
-      const { ETag: current } = await waitDeployed(Id);
+      const { ETag: current } = await waitDeployed(Id, deadline - Date.now());
       try {
         await sdk.deleteDistribution({ Id, IfMatch: current });
         return;
@@ -122,6 +125,7 @@ export async function destroyDistribution(Id: string): Promise<void> {
         // staging distribution's policy, is retried a few times.
         if (
           attempt < 10 &&
+          Date.now() < deadline &&
           (code === "DistributionNotDisabled" ||
             code === "PreconditionFailed" ||
             code === "ResourceInUse" ||
@@ -136,48 +140,5 @@ export async function destroyDistribution(Id: string): Promise<void> {
   } catch (error) {
     if ((error as { name?: string }).name === "NoSuchDistribution") return;
     throw error;
-  }
-}
-
-// Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, and fails when the call
-// succeeds.
-export async function failure(promise: Promise<unknown>): Promise<AwsError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
-
-// The client returns the SDK's response as it is. Its output types leave out
-// the SDK's `$metadata`.
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
-}
-
-/**
- * Makes the call again while CloudFront answers Throttling, for up to about
- * five minutes. The sessions that test CloudFront share the account's rate
- * limits, so a call can be throttled after the SDK's own retries.
- */
-export async function retryThrottled<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code =
-        (error as { code?: string }).code ?? (error as { name?: string }).name;
-      if (attempt < 30 && code === "Throttling") {
-        await sleep(5_000 + Math.random() * 10_000);
-        continue;
-      }
-      throw error;
-    }
   }
 }

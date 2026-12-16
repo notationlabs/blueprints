@@ -338,18 +338,22 @@ test("CreateDistribution with the same CallerReference and a different config an
   expect(await withComment(config.Comment!)).toEqual([Id]);
 });
 
-test("the new distribution becomes Deployed in minutes, with the same ETag and LastModifiedTime", async () => {
-  const start = Date.now();
-  const answer = await waitDeployed(Id);
-  const ms = Date.now() - start;
-  console.log(`Deployed ${ms / 1000}s after the first poll`);
-  expect(ms).toBeLessThan(600_000);
-  expect(answer.ETag).toBe(ETag);
-  expect(answer.Distribution!.LastModifiedTime).toEqual(
-    created.Distribution!.LastModifiedTime,
-  );
-  expect(answer.Distribution!.Status).toBe("Deployed");
-});
+test(
+  "the new distribution becomes Deployed in minutes, with the same ETag and LastModifiedTime",
+  { timeout: 1_800_000 },
+  async () => {
+    const start = Date.now();
+    const answer = await waitDeployed(Id);
+    const ms = Date.now() - start;
+    console.log(`Deployed ${ms / 1000}s after the first poll`);
+    expect(ms).toBeLessThan(600_000);
+    expect(answer.ETag).toBe(ETag);
+    expect(answer.Distribution!.LastModifiedTime).toEqual(
+      created.Distribution!.LastModifiedTime,
+    );
+    expect(answer.Distribution!.Status).toBe("Deployed");
+  },
+);
 
 test("DeleteDistribution without IfMatch answers InvalidIfMatchVersion 400", async () => {
   const error = await failure(
@@ -365,37 +369,41 @@ test("DeleteDistribution without IfMatch answers InvalidIfMatchVersion 400", asy
   );
 });
 
-test("DeleteDistribution with an ETag from before an UpdateDistribution answers PreconditionFailed 412", async () => {
-  const read = await retryThrottled(() =>
-    cloudfront.getDistributionConfig({ Id }),
-  );
-  const updated = await retryThrottled(() =>
-    cloudfront.updateDistribution({
-      Id,
-      IfMatch: read.ETag!,
-      DistributionConfig: {
-        ...read.DistributionConfig!,
-        Comment: `${config.Comment}-updated`,
-      },
-    }),
-  );
-  expect(updated.ETag).not.toBe(ETag);
-  ETag = updated.ETag!;
-  await waitDeployed(Id);
-  const error = await failure(
-    retryThrottled(() =>
-      cloudfront.deleteDistribution({ Id, IfMatch: read.ETag! }),
-    ),
-  );
-  expectError(error, AwsPreconditionError, {
-    kind: "refused",
-    code: "PreconditionFailed",
-    status: 412,
-  });
-  expect(error.message).toBe(
-    "The request failed because it didn't meet the preconditions in one or more request-header fields.",
-  );
-});
+test(
+  "DeleteDistribution with an ETag from before an UpdateDistribution answers PreconditionFailed 412",
+  { timeout: 1_800_000 },
+  async () => {
+    const read = await retryThrottled(() =>
+      cloudfront.getDistributionConfig({ Id }),
+    );
+    const updated = await retryThrottled(() =>
+      cloudfront.updateDistribution({
+        Id,
+        IfMatch: read.ETag!,
+        DistributionConfig: {
+          ...read.DistributionConfig!,
+          Comment: `${config.Comment}-updated`,
+        },
+      }),
+    );
+    expect(updated.ETag).not.toBe(ETag);
+    ETag = updated.ETag!;
+    await waitDeployed(Id);
+    const error = await failure(
+      retryThrottled(() =>
+        cloudfront.deleteDistribution({ Id, IfMatch: read.ETag! }),
+      ),
+    );
+    expectError(error, AwsPreconditionError, {
+      kind: "refused",
+      code: "PreconditionFailed",
+      status: 412,
+    });
+    expect(error.message).toBe(
+      "The request failed because it didn't meet the preconditions in one or more request-header fields.",
+    );
+  },
+);
 
 test("DeleteDistribution of a disabled, Deployed distribution with its ETag answers 204 with no body, and every read answers NoSuchDistribution 404 at once", async () => {
   const deleted = await retryThrottled(() =>

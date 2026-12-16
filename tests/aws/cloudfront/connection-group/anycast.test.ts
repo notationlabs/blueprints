@@ -5,13 +5,7 @@ import {
   AwsNotFoundError,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import {
-  cloudfront,
-  connectionGroups,
-  failure,
-  name,
-  retrying,
-} from "./helpers.ts";
+import { cloudfront, connectionGroups, failure, retrying } from "./helpers.ts";
 
 const group = connectionGroups();
 
@@ -37,13 +31,10 @@ const fallbackRefused = {
 test("CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId that no list has with EntityNotFound, and CreateConnectionGroup one that isn't a list ID with InvalidArgument", async () => {
   expectError(
     await failure(
-      retrying(() =>
-        cloudfront.createConnectionGroup({
-          Name: name("anycast"),
-          Enabled: false,
-          AnycastIpListId: missingList,
-        }),
-      ),
+      group("anycast", {
+        Enabled: false,
+        AnycastIpListId: missingList,
+      }),
     ),
     AwsNotFoundError,
     listNotFound,
@@ -51,13 +42,10 @@ test("CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId 
   await sleep(1_000);
   expectError(
     await failure(
-      retrying(() =>
-        cloudfront.createConnectionGroup({
-          Name: name("anycast"),
-          Enabled: false,
-          AnycastIpListId: "nope",
-        }),
-      ),
+      group("anycast", {
+        Enabled: false,
+        AnycastIpListId: "nope",
+      }),
     ),
     AwsInvalidInputError,
     {
@@ -86,13 +74,10 @@ test("CreateConnectionGroup and UpdateConnectionGroup refuse an AnycastIpListId 
 test("CreateConnectionGroup and UpdateConnectionGroup refuse a ViewerFallback with a DistributionId for a group without an AnycastIpListId with InvalidArgument, and take an empty ViewerFallback, which reads leave out", async () => {
   expectError(
     await failure(
-      retrying(() =>
-        cloudfront.createConnectionGroup({
-          Name: name("fallback"),
-          Enabled: false,
-          ViewerFallback: { DistributionId: "E3E7ZRLCI070JS" },
-        }),
-      ),
+      group("fallback", {
+        Enabled: false,
+        ViewerFallback: { DistributionId: "E3E7ZRLCI070JS" },
+      }),
     ),
     AwsInvalidInputError,
     fallbackRefused,

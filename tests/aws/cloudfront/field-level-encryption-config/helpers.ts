@@ -6,7 +6,7 @@ import {
   type UpdateFieldLevelEncryptionConfigInput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { name, sdk } from "../helpers.ts";
+import { destroyAll, name, sdk } from "../helpers.ts";
 import {
   cloudfront,
   destroyProfile,
@@ -52,7 +52,7 @@ export function profiles(count = 1): () => string[] {
     }
   });
   afterAll(async () => {
-    for (const id of ids) await destroyProfile(id);
+    await destroyAll(ids, destroyProfile);
   });
   return () => ids;
 }
@@ -143,7 +143,7 @@ export function configOf(
 export function configs(profile: () => string[]) {
   const ids = new Set<string>();
   afterEach(async () => {
-    for (const id of ids) await destroyConfig(id);
+    await destroyAll(ids, destroyConfig);
     ids.clear();
   });
   const create = async (config: Partial<Config> = {}) => {

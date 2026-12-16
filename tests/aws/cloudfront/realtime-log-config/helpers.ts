@@ -1,15 +1,18 @@
-import { setTimeout as sleep } from "node:timers/promises";
 import { STS } from "@aws-sdk/client-sts";
 import { afterAll } from "vitest";
+import { type CreateRealtimeLogConfigInput } from "../../../../blueprints/aws/cloudfront/index.ts";
 import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
-  type CreateRealtimeLogConfigInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+  destroyAll,
+  cloudfront,
+  retryThrottled as unthrottled,
+  credentials,
+  name,
+  region,
+  sdk,
+} from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+export { cloudfront, unthrottled };
+export { failure, withoutMetadata } from "../helpers.ts";
 
 let account: Promise<string> | undefined;
 /** The ID of the account of the admin credentials. */
@@ -148,8 +151,8 @@ export async function destroyConfig(Name: string): Promise<void> {
 export function configs() {
   const names: string[] = [];
   afterAll(async () => {
-    for (const Name of names) await destroyConfig(Name);
-  });
+    await destroyAll(names, destroyConfig);
+  }, 1_800_000);
   const create = async (input: Partial<CreateRealtimeLogConfigInput> = {}) => {
     const Name = input.Name ?? configName();
     names.push(Name);
@@ -163,46 +166,6 @@ export function configs() {
   };
   create.track = (Name: string) => names.push(Name);
   return create;
-}
-
-/**
- * Makes the call that `call` starts, again while CloudFront answers
- * Throttling. The lanes that test CloudFront at the same time share the
- * account's rate limits.
- */
-export async function unthrottled<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code =
-        (error as { code?: string }).code ?? (error as { name?: string }).name;
-      if (code !== "Throttling" || attempt >= 20) throw error;
-      await sleep(2000 + Math.random() * 3000);
-    }
-  }
-}
-
-// Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, and fails when the call
-// succeeds.
-export async function failure(promise: Promise<unknown>): Promise<AwsError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
-
-// The client returns the SDK's response as it is. Its output types leave out
-// the SDK's `$metadata`.
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
 }
 
 /** The blueprint's entry of a value that the calls refuse. */

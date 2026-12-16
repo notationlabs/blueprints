@@ -2,15 +2,20 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { EC2 } from "@aws-sdk/client-ec2";
 import { STS } from "@aws-sdk/client-sts";
 import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
   type CreateVpcOriginInput,
   type GetVpcOriginOutput,
 } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region } from "../helpers.ts";
+import {
+  cloudfront,
+  retryThrottled as unthrottled,
+  credentials,
+  name,
+  region,
+} from "../helpers.ts";
 
-export const cloudfront = new CloudFront({ region, credentials });
+export { cloudfront, unthrottled };
+export { failure, withoutMetadata } from "../helpers.ts";
+
 export const networkRegion = process.env.AWS_REGION!;
 export const ec2 = new EC2({ region: networkRegion, credentials });
 
@@ -25,44 +30,6 @@ export const missingId = "vo_AAAAAAAAAAAAAAAAAAAAAA";
 
 /** The tag that marks what these tests create in EC2, to find leftovers. */
 export const TAG = { Key: "bp-test", Value: "cloudfront-vpc-origin" };
-
-// Awaits a call that must fail and returns the error that AWS answered with.
-// Throws any other error, and fails when the call succeeds.
-export async function failure(promise: Promise<unknown>): Promise<AwsError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
-
-/**
- * Makes the call that `call` starts, again while CloudFront answers
- * Throttling. The lanes that test CloudFront at the same time share the
- * account's rate limits.
- */
-export async function unthrottled<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code !== "Throttling" || attempt >= 20) throw error;
-      await sleep(2000 + Math.random() * 3000);
-    }
-  }
-}
-
-// The client returns the SDK's response as it is. Its output types leave out
-// the SDK's `$metadata`.
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
-}
 
 /** A VPC with an internet gateway and a subnet, and EC2 instances in it. */
 export interface Network {
@@ -156,20 +123,33 @@ export async function createNetwork(
     network.instanceArns = network.instanceIds.map(
       (id) => `arn:aws:ec2:${networkRegion}:${account}:instance/${id}`,
     );
-    for (;;) {
-      const read = await ec2.describeInstances({
-        InstanceIds: network.instanceIds,
-      });
-      const states = read.Reservations!.flatMap((r) =>
-        r.Instances!.map((i) => i.State!.Name),
-      );
-      if (states.every((s) => s === "running")) break;
-      await sleep(5000);
-    }
+    await untilInstances(network.instanceIds, "running");
     return network;
   } catch (error) {
     await deleteNetwork(network);
     throw error;
+  }
+}
+
+/**
+ * Reads the instances until each is in `state`. Throws after ten minutes, so
+ * that a caller's cleanup runs instead of waiting for ever.
+ */
+async function untilInstances(
+  InstanceIds: string[],
+  state: "running" | "terminated",
+): Promise<void> {
+  const deadline = Date.now() + 10 * 60_000;
+  for (;;) {
+    const read = await ec2.describeInstances({ InstanceIds });
+    const states = read.Reservations!.flatMap((r) =>
+      r.Instances!.map((i) => i.State!.Name),
+    );
+    if (states.every((s) => s === state)) return;
+    if (Date.now() > deadline) {
+      throw new Error(`instances aren't ${state}: ${states.join(", ")}`);
+    }
+    await sleep(5000);
   }
 }
 
@@ -181,16 +161,7 @@ export async function createNetwork(
 export async function deleteNetwork(network: Network): Promise<void> {
   if (network.instanceIds.length) {
     await ec2.terminateInstances({ InstanceIds: network.instanceIds });
-    for (;;) {
-      const read = await ec2.describeInstances({
-        InstanceIds: network.instanceIds,
-      });
-      const states = read.Reservations!.flatMap((r) =>
-        r.Instances!.map((i) => i.State!.Name),
-      );
-      if (states.every((s) => s === "terminated")) break;
-      await sleep(5000);
-    }
+    await untilInstances(network.instanceIds, "terminated");
   }
   // CloudFront's network interfaces can stay in the VPC for a while after
   // its VPC origins are deleted, and keep its security group in use.
@@ -241,10 +212,12 @@ export function endpoint(
 
 /**
  * Reads the VPC origin until its Status is no longer Deploying, and returns
- * the read and how long it took, in seconds.
+ * the read and how long it took, in seconds. Throws once `deadline`, a time in
+ * milliseconds, passes.
  */
 export async function untilDeployed(
   Id: string,
+  deadline = Date.now() + 30 * 60_000,
 ): Promise<{ read: GetVpcOriginOutput; seconds: number }> {
   const start = Date.now();
   for (;;) {
@@ -252,6 +225,7 @@ export async function untilDeployed(
     if (read.VpcOrigin!.Status !== "Deploying") {
       return { read, seconds: Math.round((Date.now() - start) / 1000) };
     }
+    if (Date.now() > deadline) throw new Error(`${Id} is still Deploying`);
     await sleep(15_000);
   }
 }
@@ -264,7 +238,7 @@ export async function destroyVpcOrigin(Id: string): Promise<void> {
   const deadline = Date.now() + 30 * 60_000;
   for (;;) {
     try {
-      const { read } = await untilDeployed(Id);
+      const { read } = await untilDeployed(Id, deadline);
       await unthrottled(() =>
         cloudfront.deleteVpcOrigin({ Id, IfMatch: read.ETag! }),
       );

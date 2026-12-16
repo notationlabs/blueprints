@@ -4,7 +4,6 @@ import { expectError } from "../../../helpers.ts";
 import {
   type CachePolicyConfig,
   cloudfront,
-  config,
   destroy,
   failure,
   NOTHING,
@@ -18,9 +17,7 @@ const create = policies();
 async function refusals(overrides: Partial<CachePolicyConfig>) {
   const { CachePolicy, ETag } = await create();
   const errors = [
-    await failure(
-      cloudfront.createCachePolicy({ CachePolicyConfig: config(overrides) }),
-    ),
+    await failure(create(overrides)),
     await failure(
       cloudfront.updateCachePolicy({
         Id: CachePolicy!.Id,

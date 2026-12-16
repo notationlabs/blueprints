@@ -1,16 +1,16 @@
-import "./retries.ts";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
 import type { CreateConnectionGroupInput } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { cloudfront } from "../distribution/helpers.ts";
-import { name, sdk } from "../helpers.ts";
-
-export {
+import {
+  destroyAll,
+  retryThrottled as retrying,
   cloudfront,
-  failure,
-  withoutMetadata,
-} from "../distribution/helpers.ts";
-export { name, sdk } from "../helpers.ts";
+  name,
+  sdk,
+} from "../helpers.ts";
+
+export { retrying, cloudfront, name, sdk };
+export { failure, withoutMetadata } from "../helpers.ts";
 
 // The error's code: an AwsError's `code`, or the SDK's error name.
 const code = (error: unknown) => {
@@ -67,7 +67,7 @@ export async function destroyConnectionGroup(Id: string): Promise<void> {
 export function connectionGroups() {
   const ids: string[] = [];
   afterAll(async () => {
-    for (const id of ids) await destroyConnectionGroup(id);
+    await destroyAll(ids, destroyConnectionGroup);
   }, 1_800_000);
   const create = async (
     label: string,
@@ -81,22 +81,4 @@ export function connectionGroups() {
   };
   create.track = (id: string) => ids.push(id);
   return create;
-}
-
-/**
- * Makes a call, again while CloudFront answers Throttling, which the account's
- * other tests can cause. The SDK's own retries give up after three attempts.
- */
-export async function retrying<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      if (attempt < 10 && code(error) === "Throttling") {
-        await sleep(3_000 * (attempt + 1));
-        continue;
-      }
-      throw error;
-    }
-  }
 }

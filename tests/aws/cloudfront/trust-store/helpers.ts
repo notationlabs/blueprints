@@ -4,11 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { S3 } from "@aws-sdk/client-s3";
 import { afterAll, beforeAll } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-  type CreateTrustStoreInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
+import { type CreateTrustStoreInput } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { credentials, name, sdk } from "../helpers.ts";
 import { cloudfront, retryThrottled } from "../function/helpers.ts";
 
@@ -166,28 +162,6 @@ export function trustStores() {
   return create;
 }
 
-// Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, and fails when the call
-// succeeds.
-export async function failure(promise: Promise<unknown>): Promise<AwsError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
-
-// The client returns the SDK's response as it is. Its output types leave out
-// the SDK's `$metadata`.
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
-}
-
 /** An ID in the form of a trust store's that no trust store has. */
 export const missingId = "ts_3NQW00000000000000000000000";
 
@@ -216,3 +190,5 @@ export const invalidName = {
   status: 400,
   message: "Name format is invalid",
 } as const;
+
+export { failure, withoutMetadata } from "../helpers.ts";

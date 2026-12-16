@@ -1,34 +1,35 @@
+import { ServiceQuotas } from "@aws-sdk/client-service-quotas";
 import { expect, test } from "vitest";
 import { AwsQuotaExceededError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
-import {
-  cloudfront,
-  failure,
-  profileConfig,
-  profiles,
-  publicKey,
-} from "./helpers.ts";
+import { credentials, region } from "../helpers.ts";
+import { cloudfront, failure, profiles, publicKey } from "./helpers.ts";
 
 const key = publicKey();
 const profile = profiles(key);
 
-// Slow, as it fails when another test makes a profile at the same time.
-test("an account can have 10 profiles: the 11th CreateFieldLevelEncryptionProfile is refused with TooManyFieldLevelEncryptionProfiles", async () => {
-  const { FieldLevelEncryptionProfileList } =
-    await cloudfront.listFieldLevelEncryptionProfiles({});
-  const existing = FieldLevelEncryptionProfileList.Quantity;
-  expect(FieldLevelEncryptionProfileList.NextMarker).toBeUndefined();
-  for (let count = existing; count < 10; count++) await profile();
-  const error = await failure(
-    cloudfront.createFieldLevelEncryptionProfile({
-      FieldLevelEncryptionProfileConfig: profileConfig(key()),
-    }),
-  );
-  expectError(error, AwsQuotaExceededError, {
-    kind: "quota",
-    code: "TooManyFieldLevelEncryptionProfiles",
-    status: 400,
-    message:
-      "Processing your request will cause you to exceed the maximum number of field level encryption profiles allowed.",
-  });
-});
+// Fills the account's quota, so it needs the account's profiles to its own use.
+test(
+  "an account can have 10 profiles: the 11th CreateFieldLevelEncryptionProfile is refused with TooManyFieldLevelEncryptionProfiles",
+  { skip: process.env.AWS_CLOUDFRONT_TEST_ACCOUNT_QUOTAS !== "1" },
+  async () => {
+    const { Quota } = await new ServiceQuotas({
+      credentials,
+      region,
+    }).getServiceQuota({ ServiceCode: "cloudfront", QuotaCode: "L-469B97CA" });
+    expect(Quota?.Value).toBe(10);
+    const { FieldLevelEncryptionProfileList } =
+      await cloudfront.listFieldLevelEncryptionProfiles({});
+    expect(FieldLevelEncryptionProfileList.Quantity).toBe(0);
+    for (let i = 0; i < 10; i++) await profile();
+    // `profile` tracks the 11th profile too, so cleanup deletes it if
+    // CloudFront accepts it.
+    expectError(await failure(profile()), AwsQuotaExceededError, {
+      kind: "quota",
+      code: "TooManyFieldLevelEncryptionProfiles",
+      status: 400,
+      message:
+        "Processing your request will cause you to exceed the maximum number of field level encryption profiles allowed.",
+    });
+  },
+);

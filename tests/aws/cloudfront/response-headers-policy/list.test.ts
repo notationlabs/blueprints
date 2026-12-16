@@ -1,3 +1,4 @@
+import { listedIds } from "../helpers.ts";
 import { expect, test } from "vitest";
 import { AwsInvalidInputError } from "../../../../blueprints/aws/cloudfront/index.ts";
 import { expectError } from "../../../helpers.ts";
@@ -65,28 +66,20 @@ test("ListResponseHeadersPolicies without Type lists the managed policies first,
     await cloudfront.listResponseHeadersPolicies({ Type: "managed" })
   ).ResponseHeadersPolicyList.Items!.map((i) => i.ResponseHeadersPolicy.Id);
 
-  const pages: { ids: string[]; NextMarker?: string; Quantity: number }[] = [];
-  let Marker: string | undefined;
-  do {
-    const page = (
-      await cloudfront.listResponseHeadersPolicies({ MaxItems: 3, Marker })
-    ).ResponseHeadersPolicyList;
-    expect(page.MaxItems).toBe(3);
-    const ids = (page.Items ?? []).map((i) => i.ResponseHeadersPolicy.Id);
-    expect(page.Quantity).toBe(ids.length);
-    pages.push({ ids, NextMarker: page.NextMarker, Quantity: page.Quantity });
-    Marker = page.NextMarker;
-  } while (Marker);
-
-  const all = pages.flatMap((p) => p.ids);
+  const all = await listedIds(
+    3,
+    "NoSuchResponseHeadersPolicy",
+    async (Marker, MaxItems) => {
+      const { ResponseHeadersPolicyList: page } =
+        await cloudfront.listResponseHeadersPolicies({ Marker, MaxItems });
+      return {
+        ...page,
+        ids: (page.Items ?? []).map((i) => i.ResponseHeadersPolicy.Id),
+      };
+    },
+  );
   expect(all.slice(0, managed.length)).toEqual(managed);
   for (const id of ours) expect(all).toContain(id);
-  expect(new Set(all).size).toBe(all.length);
-  for (let i = 0; i < pages.length - 1; i++) {
-    expect(pages[i]!.ids.length).toBe(3);
-    expect(pages[i]!.NextMarker).toBe(pages[i]!.ids.at(-1));
-  }
-  expect(pages.at(-1)!.NextMarker).toBeUndefined();
 });
 
 test("ListResponseHeadersPolicies with MaxItems 0 answers Quantity 0 without Items or NextMarker", async () => {

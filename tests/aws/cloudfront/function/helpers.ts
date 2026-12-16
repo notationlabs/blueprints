@@ -1,40 +1,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll } from "vitest";
-import {
-  AwsError,
-  AwsNetworkError,
-  CloudFront,
-  type CreateFunctionInput,
-} from "../../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region, sdk } from "../helpers.ts";
+import { type CreateFunctionInput } from "../../../../blueprints/aws/cloudfront/index.ts";
+import { retryingCloudfront as cloudfront, name, sdk } from "../helpers.ts";
 
-// The sessions that test CloudFront share the account's rate limits, so a call
-// can be throttled after the SDK's own retries. Each method of this client
-// makes its call again while CloudFront answers Throttling.
-export const cloudfront = new Proxy(new CloudFront({ region, credentials }), {
-  get(target, key) {
-    const value = Reflect.get(target, key);
-    if (typeof value !== "function") return value;
-    return (...args: unknown[]) =>
-      retryThrottled(() => value.apply(target, args));
-  },
-});
-
-export async function retryThrottled<T>(call: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await call();
-    } catch (error) {
-      const code =
-        (error as { code?: string }).code ?? (error as { name?: string }).name;
-      if (attempt < 30 && code === "Throttling") {
-        await sleep(5_000 + Math.random() * 10_000);
-        continue;
-      }
-      throw error;
-    }
-  }
-}
+export { cloudfront };
+export { retryThrottled, failure, withoutMetadata } from "../helpers.ts";
 
 /** The bytes of `text`, as a function's code or a test's event object. */
 export const bytes = (text: string) => new TextEncoder().encode(text);
@@ -118,28 +88,6 @@ export function functions() {
   };
   create.track = (Name: string) => names.add(Name);
   return create;
-}
-
-// Awaits a call that must fail and returns the error that AWS answered with,
-// as the call threw it. Throws any other error, and fails when the call
-// succeeds.
-export async function failure(promise: Promise<unknown>): Promise<AwsError> {
-  try {
-    await promise;
-  } catch (error) {
-    if (error instanceof AwsError && !(error instanceof AwsNetworkError)) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("expected the call to fail, but it succeeded");
-}
-
-// The client returns the SDK's response as it is. Its output types leave out
-// the SDK's `$metadata`.
-export function withoutMetadata<T extends object>(response: T): T {
-  const { $metadata, ...rest } = response as T & { $metadata?: unknown };
-  return rest as T;
 }
 
 // The blueprint's error entries that the tests check.

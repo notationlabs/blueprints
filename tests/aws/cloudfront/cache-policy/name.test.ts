@@ -8,7 +8,6 @@ import { name } from "../helpers.ts";
 import {
   type CachePolicyConfig,
   cloudfront,
-  config,
   failure,
   policies,
 } from "./helpers.ts";
@@ -24,9 +23,7 @@ async function refusals(
   target: Awaited<ReturnType<typeof create>>,
   overrides: Partial<CachePolicyConfig>,
 ) {
-  const created = await failure(
-    cloudfront.createCachePolicy({ CachePolicyConfig: config(overrides) }),
-  );
+  const created = await failure(create(overrides));
   const updated = await failure(
     cloudfront.updateCachePolicy({
       Id: target.CachePolicy!.Id,
@@ -137,16 +134,12 @@ test("CreateCachePolicy with the name of an existing policy is refused with Cach
   const existing = await create();
   const sent = existing.CachePolicy!.CachePolicyConfig;
   expectError(
-    await failure(cloudfront.createCachePolicy({ CachePolicyConfig: sent })),
+    await failure(create(sent, { exact: true })),
     AwsAlreadyExistsError,
     taken,
   );
   expectError(
-    await failure(
-      cloudfront.createCachePolicy({
-        CachePolicyConfig: config({ Name: sent.Name, Comment: "other" }),
-      }),
-    ),
+    await failure(create({ Name: sent.Name, Comment: "other" })),
     AwsAlreadyExistsError,
     taken,
   );
