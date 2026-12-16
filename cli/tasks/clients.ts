@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
-import { readBlueprints } from "../lib/files/blueprints.ts";
+import { idFromPath, readBlueprints } from "../lib/files/blueprints.ts";
 import { awsPackageErrors } from "../lib/files/packages.ts";
-import { BANNER, clients } from "../lib/writers/clients.ts";
+import {
+  BANNER,
+  clients,
+  blueprintSource,
+  blueprintModulePath,
+} from "../lib/writers/clients.ts";
 
 const read = (filePath: string) =>
   fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : undefined;
@@ -30,24 +35,43 @@ function failure(failed: Map<string, string>) {
   return new Error(`Can't generate these modules:\n${lines.join("\n")}`);
 }
 
-export const writeClientsTask = defineTask({
-  label: "Generate the clients",
-  run: async (_r, { reporter }) => {
-    const { generated, failed } = await clients();
-    for (const [filePath, source] of generated) {
-      if (read(filePath) !== source) fs.writeFileSync(filePath, source);
-    }
-    reporter.success(`Wrote ${generated.size} modules`);
-    const extra = orphans(generated, failed);
-    for (const filePath of extra) fs.rmSync(filePath);
-    if (extra.length > 0) {
-      reporter.success(
-        `Deleted the generated modules that have no blueprint: ${extra.join(", ")}`,
-      );
-    }
-    if (failed.size > 0) throw failure(failed);
-  },
-});
+export const writeClientsTask = (scope?: string) =>
+  defineTask({
+    label: "Generate the clients",
+    run: async (_r, { reporter }) => {
+      const files = readBlueprints(scope);
+      for (const file of files) {
+        if (file.blueprint.id !== idFromPath(file.filePath))
+          throw new Error("Blueprint ID does not match " + file.filePath);
+      }
+      if (scope?.split("/").length === 3) {
+        const file = files[0]!;
+        const target = blueprintModulePath(file.filePath);
+        const source = await blueprintSource(file);
+        if (read(target) !== source) fs.writeFileSync(target, source);
+        reporter.success(
+          "Generated " +
+            target +
+            " only. Run pok generate for the service client.",
+        );
+        return;
+      }
+      const { generated, failed } = await clients(files);
+      if (scope && failed.size) throw failure(failed);
+      for (const [filePath, source] of generated) {
+        if (read(filePath) !== source) fs.writeFileSync(filePath, source);
+      }
+      reporter.success(`Wrote ${generated.size} modules`);
+      const extra = scope ? [] : orphans(generated, failed);
+      for (const filePath of extra) fs.rmSync(filePath);
+      if (extra.length > 0) {
+        reporter.success(
+          `Deleted the generated modules that have no blueprint: ${extra.join(", ")}`,
+        );
+      }
+      if (failed.size > 0) throw failure(failed);
+    },
+  });
 
 export const checkClientsTask = defineTask({
   label: "Check the clients",

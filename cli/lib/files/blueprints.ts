@@ -46,8 +46,23 @@ export function misplacedBlueprintFiles() {
     .sort();
 }
 
-export function readBlueprints(): BlueprintFile[] {
-  return listBlueprintFiles().map((filePath) => ({
+export function scopedFiles(scope?: string) {
+  const files = listBlueprintFiles();
+  if (scope === undefined) return files;
+  const selected = files.filter(
+    (file) =>
+      idFromPath(file) === scope || idFromPath(file).startsWith(scope + "/"),
+  );
+  if (
+    !selected.length ||
+    !/^[a-z0-9-]+\/[a-z0-9-]+(?:\/[a-z0-9-]+)?$/.test(scope)
+  )
+    throw new Error("Unknown service or blueprint: " + scope);
+  return selected;
+}
+
+export function readBlueprints(scope?: string): BlueprintFile[] {
+  return scopedFiles(scope).map((filePath) => ({
     filePath,
     blueprint: readJson(filePath),
   }));

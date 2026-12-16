@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { defineCommand } from "@pokit/core";
 import {
   checkBlueprintsTask,
@@ -10,9 +11,23 @@ import { typecheckPackageTask, typecheckTask } from "../tasks/typescript.ts";
 
 export const command = defineCommand({
   label: "Check blueprints, schema, clients and formatting",
-  run: async (r) => {
-    await r.run(validateBlueprintsTask);
-    await r.run(checkBlueprintsTask);
+  context: {
+    scope: {
+      from: "flag",
+      schema: z.string().optional(),
+      description:
+        "Limit to one service or resource ID. Omit for the whole repository.",
+    },
+  },
+  run: async (r, { context: { scope } }) => {
+    await r.run(validateBlueprintsTask(scope));
+    await r.run(checkBlueprintsTask(scope));
+    if (scope) {
+      r.reporter.info(
+        "Scoped blueprint checks only. Run pok check for repository-wide validation.",
+      );
+      return;
+    }
     await r.run(checkSchemaPackageTask);
     await r.run(checkClientsTask);
     await r.run(typecheckTask);
