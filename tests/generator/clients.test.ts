@@ -366,7 +366,7 @@ test("a null result_info leaves the cursor and other result fields on the respon
     "type GetThingOutput = { size?: number; nextCursor?: string }",
   );
   expect(source).not.toContain("pagedMethod");
-  expect(source).not.toContain("result_info:");
+  expect(source).not.toContain("result_info");
 });
 
 test("a returned path that maps no field is optional only when it has omittedFromResponseWhen", async () => {
@@ -386,6 +386,7 @@ test("a returned path that maps no field is optional only when it has omittedFro
     ],
   });
   const { generated } = await clients([file(a)]);
+  expect(generated.get(SERVICE)).toContain("`{ result, result_info }`");
   expect(generated.get(SERVICE)).toContain(
     "result_info: { cursor?: string; total_count: number };",
   );
