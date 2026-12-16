@@ -4,12 +4,36 @@ import type {
   CreateVectorBucketInput,
   GetIndexInput,
   GetIndexOutput,
+  PutVectorBucketLoggingInput,
   QueryVectorsInput,
   UpdateMetadataConfigurationInput,
 } from "../../blueprints/aws/s3vectors/index.ts";
 
 const byArn = { indexArn: "arn" };
 const byName = { vectorBucketName: "bucket", indexName: "index" };
+
+test("clearing logging takes an empty status and enabling it requires all destination fields", () => {
+  type Status = PutVectorBucketLoggingInput["vectorBucketLoggingStatus"];
+  const destination = { targetBucket: "logs", targetPrefix: "" };
+  const partitionedPrefix = { partitionDateSource: "EventTime" } as const;
+  expectTypeOf({}).toExtend<Status>();
+  expectTypeOf({ loggingEnabled: destination }).not.toExtend<Status>();
+  expectTypeOf({
+    loggingEnabled: {
+      ...destination,
+      targetObjectKeyFormat: { partitionedPrefix },
+    },
+  }).toExtend<Status>();
+  expectTypeOf({
+    loggingEnabled: {
+      ...destination,
+      targetObjectKeyFormat: { simplePrefix: {} },
+    },
+  }).not.toExtend<Status>();
+  expectTypeOf({
+    vectorBucketName: "books",
+  }).not.toExtend<PutVectorBucketLoggingInput>();
+});
 
 test("index inputs accept an ARN or a name pair, even when a variable supplies the address", () => {
   const combined = { ...byArn, ...byName };

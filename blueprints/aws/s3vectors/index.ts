@@ -289,6 +289,25 @@ const errors = {
       kind: "invalid input",
       code: "ValidationException",
       status: 400,
+      message: "The target bucket must not have Object Lock enabled.",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message: "The source and target bucket must be in the same region.",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "The target bucket default encryption must not use SSE-KMS or DSSE-KMS.",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
       message: "The target bucket for logging does not exist.",
     },
     {

@@ -1,4 +1,3 @@
-import { S3, type BucketLocationConstraint } from "@aws-sdk/client-s3";
 import { expect, test } from "vitest";
 import {
   bucketSelector,
@@ -10,22 +9,9 @@ import {
   required,
   resources,
 } from "../helpers.ts";
+import { destination, logBucket } from "./logging.ts";
 
 const { bucket, register } = resources();
-
-function destination(
-  targetBucket: string,
-  targetPrefix: string,
-  partitionDateSource: "EventTime" | "DeliveryTime",
-) {
-  return {
-    loggingEnabled: {
-      targetBucket,
-      targetPrefix,
-      targetObjectKeyFormat: { partitionedPrefix: { partitionDateSource } },
-    },
-  };
-}
 
 test("Both logging calls need one bucket selector and enabling requires a complete, existing destination", async () => {
   const { vectorBucketName, vectorBucketArn } = await bucket();
@@ -89,29 +75,7 @@ test(
   "A new bucket accepts EventTime and DeliveryTime, replaces the prefix and clears logging with an empty status",
   { tags: ["cost"] },
   async () => {
-    const s3 = new S3({ region });
-    const Bucket = name();
-    await s3.createBucket({
-      Bucket,
-      ...(region === "us-east-1"
-        ? {}
-        : {
-            CreateBucketConfiguration: {
-              LocationConstraint: region as BucketLocationConstraint,
-            },
-          }),
-    });
-    register("s3://" + Bucket, async () => {
-      try {
-        await s3.deleteBucket({ Bucket });
-      } catch (error) {
-        if (!(error instanceof Error && error.name === "NoSuchBucket"))
-          throw error;
-      }
-      await expect(s3.headBucket({ Bucket })).rejects.toMatchObject({
-        $metadata: { httpStatusCode: 404 },
-      });
-    });
+    const { Bucket } = await logBucket(register);
     // Leave delivery disabled on the destination. These reads prove configuration only.
     const { vectorBucketName, vectorBucketArn } = await bucket();
     const read = async () =>
@@ -167,5 +131,87 @@ test(
       client.getVectorBucketLogging({ vectorBucketArn }),
       "vector bucket",
     );
+  },
+);
+
+test(
+  "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
+  { tags: ["cost"] },
+  async () => {
+    const good = await logBucket(register);
+    const { s3, Bucket } = await logBucket(register);
+    const locked = await logBucket(register, { objectLock: true });
+    const other = await logBucket(register, {
+      location: region === "eu-west-1" ? "eu-west-2" : "eu-west-1",
+    });
+    const { vectorBucketArn } = await bucket();
+    const write = (target: string) =>
+      client.putVectorBucketLogging({
+        vectorBucketArn,
+        vectorBucketLoggingStatus: destination(target, "logs/", "EventTime"),
+      });
+    const read = async () =>
+      (await client.getVectorBucketLogging({ vectorBucketArn }))
+        .vectorBucketLoggingStatus;
+    await write(good.Bucket);
+    const original = destination(good.Bucket, "logs/", "EventTime");
+    expect(await read()).toEqual(original);
+    for (const [target, message] of [
+      [locked.Bucket, "The target bucket must not have Object Lock enabled."],
+      [
+        other.Bucket,
+        "The source and target bucket must be in the same region.",
+      ],
+    ] as const) {
+      await invalid(write(target), message);
+      expect(await read()).toEqual(original);
+    }
+    for (const SSEAlgorithm of ["aws:kms", "aws:kms:dsse"] as const) {
+      await s3.putBucketEncryption({
+        Bucket,
+        ServerSideEncryptionConfiguration: {
+          Rules: [{ ApplyServerSideEncryptionByDefault: { SSEAlgorithm } }],
+        },
+      });
+      expect(
+        (await s3.getBucketEncryption({ Bucket }))
+          .ServerSideEncryptionConfiguration?.Rules?.[0]
+          ?.ApplyServerSideEncryptionByDefault?.SSEAlgorithm,
+      ).toBe(SSEAlgorithm);
+      await invalid(
+        write(Bucket),
+        "The target bucket default encryption must not use SSE-KMS or DSSE-KMS.",
+      );
+      expect(await read()).toEqual(original);
+    }
+  },
+);
+
+test(
+  "Logging accepts a Requester Pays destination at configuration time",
+  { tags: ["cost"] },
+  async () => {
+    const { s3, Bucket } = await logBucket(register);
+    await s3.putBucketRequestPayment({
+      Bucket,
+      RequestPaymentConfiguration: { Payer: "Requester" },
+    });
+    expect((await s3.getBucketRequestPayment({ Bucket })).Payer).toBe(
+      "Requester",
+    );
+    const { vectorBucketArn } = await bucket();
+    const vectorBucketLoggingStatus = destination(
+      Bucket,
+      "logs/",
+      "DeliveryTime",
+    );
+    await client.putVectorBucketLogging({
+      vectorBucketArn,
+      vectorBucketLoggingStatus,
+    });
+    expect(
+      (await client.getVectorBucketLogging({ vectorBucketArn }))
+        .vectorBucketLoggingStatus,
+    ).toEqual(vectorBucketLoggingStatus);
   },
 );

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/s3vectors/vector-bucket",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "AWS",
   "service": "S3 Vectors",
   "name": "VectorBucket",
@@ -685,7 +685,7 @@
               ],
               "updatedBy": ["PutVectorBucketLogging"],
               "returnedBy": ["GetVectorBucketLogging"],
-              "constraints": "3 to 63 characters. Use a bucket in the same account and Region with SSE-S3 encryption and Object Lock disabled.",
+              "constraints": "3 to 63 characters. Use a general purpose S3 bucket in the same account with SSE-S3 as its default encryption.",
               "references": {
                 "resource": "aws/s3/bucket",
                 "field": "Name",
@@ -708,11 +708,85 @@
                   }
                 }
               },
-              "notes": []
+              "notes": [
+                {
+                  "behaviour": "The configuration request accepts a Requester Pays bucket. AWS documents that delivery to it fails.",
+                  "status": "verified",
+                  "proof": {
+                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+                    "tests": [
+                      {
+                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+                        "name": "Logging accepts a Requester Pays destination at configuration time",
+                        "verifiedAt": "2026-12-16"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "rejectedInputs": [
+                {
+                  "valueOrPattern": "A bucket with Object Lock enabled",
+                  "calls": ["PutVectorBucketLogging"],
+                  "error": {
+                    "code": "ValidationException",
+                    "kind": "invalid input",
+                    "message": "The target bucket must not have Object Lock enabled."
+                  },
+                  "proof": {
+                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+                    "tests": [
+                      {
+                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+                        "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
+                        "verifiedAt": "2026-12-16"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "A bucket in a different Region",
+                  "calls": ["PutVectorBucketLogging"],
+                  "error": {
+                    "code": "ValidationException",
+                    "kind": "invalid input",
+                    "message": "The source and target bucket must be in the same region."
+                  },
+                  "proof": {
+                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+                    "tests": [
+                      {
+                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+                        "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
+                        "verifiedAt": "2026-12-16"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "valueOrPattern": "A bucket with SSE-KMS or DSSE-KMS as its default encryption",
+                  "calls": ["PutVectorBucketLogging"],
+                  "error": {
+                    "code": "ValidationException",
+                    "kind": "invalid input",
+                    "message": "The target bucket default encryption must not use SSE-KMS or DSSE-KMS."
+                  },
+                  "proof": {
+                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+                    "tests": [
+                      {
+                        "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+                        "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
+                        "verifiedAt": "2026-12-16"
+                      }
+                    ]
+                  }
+                }
+              ]
             },
             {
               "name": "targetPrefix",
-              "description": "Prefix before the account, Region, source bucket and date partitions in the log object key.",
+              "description": "Text prepended to each log object key.",
               "type": "string",
               "role": "input",
               "requiredBy": [
@@ -736,7 +810,22 @@
               ],
               "updatedBy": ["PutVectorBucketLogging"],
               "returnedBy": ["GetVectorBucketLogging"],
-              "notes": [],
+              "notes": [
+                {
+                  "behaviour": "S3 appends {account}/{region}/{vectorBucketName}/YYYY/MM/DD/ directly to this prefix. Include a trailing slash in the prefix if the account ID should start a new path segment.",
+                  "status": "verified",
+                  "proof": {
+                    "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+                    "tests": [
+                      {
+                        "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
+                        "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
+                        "verifiedAt": "2026-12-16"
+                      }
+                    ]
+                  }
+                }
+              ],
               "constraints": "0 to 800 UTF-8 bytes.",
               "rejectedInputs": [
                 {
@@ -839,7 +928,22 @@
                       "updatedBy": ["PutVectorBucketLogging"],
                       "returnedBy": ["GetVectorBucketLogging"],
                       "values": ["EventTime", "DeliveryTime"],
-                      "notes": []
+                      "notes": [
+                        {
+                          "behaviour": "EventTime uses the UTC date of the request and 00-00-00 in the file name. DeliveryTime uses the date and time of delivery.",
+                          "status": "verified",
+                          "proof": {
+                            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+                            "tests": [
+                              {
+                                "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
+                                "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
+                                "verifiedAt": "2026-12-16"
+                              }
+                            ]
+                          }
+                        }
+                      ]
                     }
                   ],
                   "notes": []
@@ -1202,10 +1306,51 @@
       "returns": [],
       "notes": [
         {
-          "behaviour": "For delivery, grant logging.s3.amazonaws.com s3:PutObject on the destination prefix. Requester Pays prevents delivery even if the configuration succeeds. Delivery is best effort and covers all indexes in the bucket.",
+          "behaviour": "For delivery, grant logging.s3.amazonaws.com s3:PutObject on the destination prefix. Use aws:SourceAccount and aws:SourceArn to limit writes to this account and vector bucket.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+            "tests": [
+              {
+                "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
+                "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Delivery is best effort and covers every index in the vector bucket. Configuration changes can take time to affect delivery.",
           "status": "verified",
           "proof": {
             "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html"
+          }
+        },
+        {
+          "behaviour": "After a Region, encryption or Object Lock error, GetVectorBucketLogging still returned the previous destination.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/s3vectors/vector-bucket/logging.test.ts",
+                "name": "Logging rejects locked, cross-Region and KMS destinations without changing the previous destination",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The hybrid QueryVectors records included the bucket and index names and ARNs, the request ID and HTTP status. They showed one text query, a vector and a filter, with a dash for the omitted pagination token. The query text and filter value were absent.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-server-logs.html",
+            "tests": [
+              {
+                "path": "tests/aws/s3vectors/vector-bucket/delivery.slow.test.ts",
+                "name": "S3 delivers query records with the request ID under both event and delivery date prefixes",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
           }
         }
       ],
