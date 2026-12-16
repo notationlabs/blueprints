@@ -340,6 +340,35 @@ test("a method sends no body when the call has no body members", async () => {
   expect(source).not.toContain("body:");
 });
 
+test("a null result_info leaves the cursor and other result fields on the response itself", async () => {
+  const a = fixture("cloudflare/fixture/a", {
+    calls: [
+      getThing({
+        returns: [
+          { path: "result.size", field: "size" },
+          {
+            path: "result.nextCursor",
+            type: "string",
+            omittedFromResponseWhen: "Last page.",
+          },
+          {
+            path: "result_info",
+            type: "object",
+            nullWhen: "The request succeeds.",
+          },
+        ],
+      }),
+    ],
+  });
+  const { generated } = await clients([file(a)]);
+  const source = generated.get(SERVICE)!;
+  expect(source).toContain(
+    "type GetThingOutput = { size?: number; nextCursor?: string }",
+  );
+  expect(source).not.toContain("pagedMethod");
+  expect(source).not.toContain("result_info:");
+});
+
 test("a returned path that maps no field is optional only when it has omittedFromResponseWhen", async () => {
   const a = fixture("cloudflare/fixture/a", {
     calls: [

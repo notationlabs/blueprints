@@ -169,11 +169,10 @@ const hasMethod = (provider: Provider, call: Call) =>
 const methodName = (call: Call) =>
   call.clientFunction ?? uncapitalise(call.name);
 
-// Whether a REST call's answer has `result_info`, the cursor of a list's
-// pages, besides `result`. Its method returns both, as the Cloudflare SDK's
-// paginated responses do, and any other REST method returns `result`.
+// Keep the envelope when result_info carries pagination fields. Vectorize
+// sends a null result_info and puts its list cursor in result itself.
 const isPaged = (call: Call) =>
-  call.returns.some((ret) => /^result_info\b/.test(ret.path));
+  call.returns.some((ret) => ret.path.startsWith("result_info."));
 
 // The class of the AWS SDK's command that makes a call.
 const commandName = (call: Call) => `${call.name}Command`;
