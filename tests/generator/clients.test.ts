@@ -864,7 +864,7 @@ test("AWS documents accept nested JSON in resource fields and unmapped request m
   expect(failed).toEqual(new Map());
   for (const path of [AWS_SERVICE, "blueprints/aws/fixture/a.ts"]) {
     const source = generated.get(path)!;
-    expect(source).toContain("type AwsDocument =");
+    expect(source).toContain("export type AwsDocument =");
     expect(source).toContain("metadata?: Record<string, AwsDocument>");
   }
   const service = await clients(
@@ -878,7 +878,9 @@ test("AWS documents accept nested JSON in resource fields and unmapped request m
     fixtureSdk,
   );
   expect(service.generated.get(AWS_SERVICE)).toContain("filter?: AwsDocument");
-  expect(service.generated.get(AWS_SERVICE)).toContain("type AwsDocument =");
+  expect(service.generated.get(AWS_SERVICE)).toContain(
+    "export type AwsDocument =",
+  );
   expect(service.generated.get("blueprints/aws/fixture/a.ts")).not.toContain(
     "AwsDocument",
   );

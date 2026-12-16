@@ -111,6 +111,26 @@ test("each choice requires all members of its selected input, including nested f
   );
 });
 
+test("a required member stays required whenever its optional search input is present", () => {
+  const search = call("Search", {
+    sends: [
+      { path: "text", type: "object" },
+      { path: "text.key", field: "key" },
+      { path: "vector", type: "list<number>" },
+    ],
+    requiresAtLeastOneOf: ["text", "vector"],
+  });
+  const index = blueprint("aws/fixture/index", {
+    fields: [field("key", { requiredBy: [{ call: "Search" }] })],
+    calls: [search],
+  });
+  const subject = toSubject(file(index));
+  expect(containerAgreesWithMembers(subject, [subject])).toEqual([]);
+  expect(sdkRequestOf(index, search, valueTypes(index))).toBe(
+    "{ text: { key: string; }; vector?: Array<number>; } | { text?: { key: string; }; vector: Array<number>; }",
+  );
+});
+
 test("choices reject incomplete definitions and inputs already governed by another rule", () => {
   const invalid: NonNullable<Call["inputChoices"]>[] = [
     [{ oneOf: [["name"]] }],

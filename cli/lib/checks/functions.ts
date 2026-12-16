@@ -113,8 +113,7 @@ export const unmappedMembersFit: Check = ({ blueprint }) =>
     ),
   );
 
-// A required member needs a required container. A container in inputChoices
-// is required only in the request alternatives that include it.
+// A request alternative can require the container only for that branch.
 export const containerAgreesWithMembers: Check = ({ blueprint }) => {
   const fields = new Map(
     nestedFields(blueprint.fields).map(({ path, field }) => [path, field]),
@@ -125,6 +124,7 @@ export const containerAgreesWithMembers: Check = ({ blueprint }) => {
         (send) =>
           !("field" in send) &&
           !send.required &&
+          !call.requiresAtLeastOneOf?.includes(send.path) &&
           !call.inputChoices?.some((choice) =>
             choice.oneOf.some((group) => group.includes(send.path)),
           ),

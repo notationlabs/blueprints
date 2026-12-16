@@ -104,7 +104,7 @@ function valueTypesSource(values: ValueTypes) {
 // Smithy document inputs accept recursive JSON values. Keep the generated
 // declarations independent of the SDK's transitive @smithy/types dependency.
 const awsDocument =
-  "type AwsDocument = null | boolean | number | string | AwsDocument[] | { [key: string]: AwsDocument };";
+  "export type AwsDocument = null | boolean | number | string | AwsDocument[] | { [key: string]: AwsDocument };";
 
 function hasDocument(blueprint: Blueprint) {
   return (
