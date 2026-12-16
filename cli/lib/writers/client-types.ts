@@ -413,21 +413,49 @@ function render(node: Node, mode: Mode): string {
   return node.nullable ? `${type} | null` : type;
 }
 
-// Require a different input in each branch. The others stay optional, so a
-// caller can supply more than one of the alternatives.
+// Intersect independent choices to avoid repeating the rest of the request
+// for every combination. An optional never also rules out extra properties
+// when the caller passes a variable instead of an object literal.
 function renderRequest(
   root: Node & { kind: "object" },
   call: Call,
   mode: Mode,
 ) {
-  if (!call.requiresAtLeastOneOf) return render(root, mode);
-  return call.requiresAtLeastOneOf
-    .map((name) => {
-      const members = new Map(root.members);
-      members.set(name, { ...members.get(name)!, optional: false });
-      return render({ ...root, members }, mode);
-    })
-    .join(" | ");
+  const remaining = new Map(root.members);
+  const parts = (call.inputChoices ?? []).map(({ oneOf }) => {
+    const names = oneOf.flat();
+    for (const name of names) remaining.delete(name);
+    return oneOf
+      .map((group) => {
+        const members = new Map<string, Node>();
+        for (const name of names) {
+          members.set(
+            name,
+            group.includes(name)
+              ? { ...root.members.get(name)!, optional: false }
+              : { kind: "leaf", type: "never", optional: true },
+          );
+        }
+        return render({ kind: "object", members }, mode);
+      })
+      .join(" | ");
+  });
+  if (call.requiresAtLeastOneOf) {
+    parts.push(
+      call.requiresAtLeastOneOf
+        .map((name) => {
+          const members = new Map(remaining);
+          members.set(name, { ...members.get(name)!, optional: false });
+          return render({ ...root, members }, mode);
+        })
+        .join(" | "),
+    );
+  } else if (remaining.size || !parts.length) {
+    parts.push(render({ ...root, members: remaining }, mode));
+  }
+  return parts.length === 1
+    ? parts[0]!
+    : parts.map((part) => `(${part})`).join(" & ");
 }
 
 function renderType(node: Node, mode: Mode): string {

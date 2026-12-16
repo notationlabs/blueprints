@@ -1194,6 +1194,20 @@ const call = withRules(
         "Top-level request properties that are individually optional but cannot all be omitted. Show the refusal when all are absent and a successful request with each alternative on its own.",
       )
       .optional(),
+    inputChoices: nonEmpty(
+      z.strictObject({
+        oneOf: z
+          .array(someStrings)
+          .min(2)
+          .describe(
+            "Mutually exclusive sets of top-level request properties. Supply every property in exactly one set, such as an index ARN or both the bucket and index names.",
+          ),
+      }),
+    )
+      .describe(
+        "Choices the request must make independently. Each property belongs to at most one set across all choices and requiresAtLeastOneOf. Show that each complete alternative succeeds and that missing, partial and combined alternatives fail.",
+      )
+      .optional(),
     returns: z
       .array(z.union([answerMapping, answerUnmapped]))
       .describe("Properties returned in the call's response."),
@@ -1241,7 +1255,7 @@ const call = withRules(
       .optional(),
     proof: proof
       .describe(
-        "Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
+        "Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `inputChoices`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
       )
       .optional(),
     notes: z.array(note).describe("Other behaviours of the call.").optional(),

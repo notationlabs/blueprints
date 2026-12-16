@@ -113,16 +113,22 @@ export const unmappedMembersFit: Check = ({ blueprint }) =>
     ),
   );
 
-// Verifies that when a mapped field is required for a call and sits inside an
-// unmapped container in `sends`, that container is also marked `required:
-// true`.
+// A required member needs a required container. A container in inputChoices
+// is required only in the request alternatives that include it.
 export const containerAgreesWithMembers: Check = ({ blueprint }) => {
   const fields = new Map(
     nestedFields(blueprint.fields).map(({ path, field }) => [path, field]),
   );
   return blueprint.calls.flatMap((call) =>
     call.sends
-      .filter((send) => !("field" in send) && !send.required)
+      .filter(
+        (send) =>
+          !("field" in send) &&
+          !send.required &&
+          !call.inputChoices?.some((choice) =>
+            choice.oneOf.some((group) => group.includes(send.path)),
+          ),
+      )
       .flatMap((container) =>
         call.sends
           .filter(
