@@ -300,7 +300,26 @@ function objectType(
     return `${key(field.name)}${optional}: ${type};`;
   };
   const variants = requestVariants(fields, prefix, mode);
-  if (!variants) return `{ ${shown.map((f) => member(f)).join(" ")} }`;
+  if (!variants) {
+    const shape = (required: Field[] = []) =>
+      `{ ${shown.map((f) => member(f, required.includes(f))).join(" ")} }`;
+    // An omitted create-only option with no default stays unset. For example,
+    // Vectorize needs dimensions and a metric when the caller omits the preset.
+    if (mode.kind === "request") {
+      const conditional = shown.filter((f) => f.requiredWhen?.unset);
+      if (conditional.length) {
+        const option = shown.find(
+          (f) =>
+            f.createOnly &&
+            f.setOnCreateBy?.includes(mode.call) &&
+            f.readWhenNeverSet?.omitted &&
+            conditional.every((g) => g.requiredWhen!.field === prefix + f.name),
+        );
+        if (option) return `${shape([option])} | ${shape(conditional)}`;
+      }
+    }
+    return shape();
+  }
   const { discriminant } = variants;
   return variants.variants
     .map((variant) => {

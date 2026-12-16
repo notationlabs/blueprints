@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Field } from "../../schema/index.d.ts";
 import { conditionalFieldsAreNotRequired } from "../../cli/lib/checks/fields.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
+import { requestOf, valueTypes } from "../../cli/lib/writers/client-types.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
 
 // Fixture modeled on a Worker version's bindings, whose members each belong to
@@ -76,4 +77,36 @@ test("a top-level field may have required and a condition", () => {
   expect(
     checked({}, { requiredBy: [{ call: CREATE }], acceptedWhen: top }),
   ).toEqual([]);
+});
+
+test("a create-only option without a default can replace a group of required inputs", () => {
+  const create = call(CREATE, { sends: [{ path: "config", field: "config" }] });
+  const input = (option: Partial<Field>) => {
+    const requiredWhen = { field: "config.preset", unset: true as const };
+    const resource = blueprint("cloudflare/fixture/thing", {
+      fields: [
+        field("config", {
+          type: "object",
+          requiredBy: [{ call: CREATE }],
+          fields: [
+            field("preset", { setOnCreateBy: [CREATE], ...option }),
+            field("dimensions", { type: "integer", requiredWhen }),
+            field("metric", { requiredWhen }),
+          ],
+        }),
+      ],
+      calls: [create],
+    });
+    return requestOf(resource, create, valueTypes(resource)).type;
+  };
+  const omitted = { readWhenNeverSet: { omitted: true as const } };
+  expect(input({ createOnly: true, ...omitted })).toBe(
+    "{ config: { preset: string; dimensions?: number; metric?: string; } | { preset?: string; dimensions: number; metric: string; }; }",
+  );
+  const optional =
+    "{ config: { preset?: string; dimensions?: number; metric?: string; }; }";
+  expect(input(omitted)).toBe(optional);
+  expect(
+    input({ createOnly: true, readWhenNeverSet: { value: "default" } }),
+  ).toBe(optional);
 });
