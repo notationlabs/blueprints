@@ -111,9 +111,15 @@ export function roles(): (
 // the given role and the input's other values, retrying while Lambda can't
 // yet assume a new role, and returns CreateFunction's answer.
 export function functions() {
-  const names: string[] = [];
+  const names = new Set<string>();
   afterAll(async () => {
-    for (const FunctionName of names) await destroyFunction(FunctionName);
+    // A failed delete must not strand other functions sharing the VPC.
+    const errors: unknown[] = [];
+    for (const FunctionName of names) {
+      await destroyFunction(FunctionName).catch((error) => errors.push(error));
+    }
+    if (errors.length)
+      throw new AggregateError(errors, "Lambda cleanup failed");
   });
   const create = async (
     label: string,
@@ -121,7 +127,7 @@ export function functions() {
     input: Partial<CreateFunctionInput> = {},
   ) => {
     const FunctionName = input.FunctionName ?? name(label);
-    names.push(FunctionName);
+    names.add(FunctionName);
     return createFunction({
       FunctionName,
       Role,
@@ -133,7 +139,7 @@ export function functions() {
   };
   // Deletes the function after the file's tests, for a function that a test
   // creates itself.
-  create.track = (FunctionName: string) => names.push(FunctionName);
+  create.track = (FunctionName: string) => names.add(FunctionName);
   return create;
 }
 
