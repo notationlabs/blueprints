@@ -100,7 +100,10 @@ export function cors(
 export function policies() {
   const ids: string[] = [];
   afterAll(async () => {
-    for (const Id of ids) await destroy(Id);
+    const errors: unknown[] = [];
+    for (const Id of ids)
+      await destroy(Id).catch((error) => errors.push(error));
+    if (errors.length) throw new AggregateError(errors);
   });
   const create = async (
     overrides: Partial<Config> = {},

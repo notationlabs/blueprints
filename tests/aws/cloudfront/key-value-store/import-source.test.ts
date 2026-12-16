@@ -155,3 +155,31 @@ test("CreateKeyValueStore with an ImportSource without SourceType or SourceARN, 
     expect(error.message).toBe(message);
   }
 });
+
+test(
+  "CreateKeyValueStore accepts a 5242880-byte S3 object and refuses one extra byte of JSON whitespace with InvalidArgument 400",
+  { tags: ["cost"] },
+  async () => {
+    const body = importFile({ a: "1" }).padEnd(5 * 1024 * 1024);
+    const create = async (key: string, content: string) =>
+      store({
+        ImportSource: {
+          SourceType: "S3",
+          SourceARN: await bucket.put(key, content),
+        },
+      });
+    const { KeyValueStore } = await create("limit.json", body);
+    expect(
+      (await waitReady(KeyValueStore.Name)).answer.KeyValueStore.Status,
+    ).toBe("READY");
+    expectError(
+      await failure(create("over.json", body + " ")),
+      AwsInvalidInputError,
+      {
+        ...invalidArgument,
+        message:
+          "The parameter ImportSource exceeds the allowed size for import.",
+      },
+    );
+  },
+);
