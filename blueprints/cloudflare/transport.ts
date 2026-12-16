@@ -62,8 +62,8 @@ export interface CallRequest {
    */
   part?: Record<string, unknown>;
   /**
-   * Request body serialized as JSON. Any `Uint8Array` values inside it are
-   * encoded as base64 strings.
+   * Request body serialized as JSON. For `application/x-ndjson`, each array
+   * entry is a separate line. Nested `Uint8Array` values use base64.
    */
   body?: unknown;
   /**
@@ -449,9 +449,15 @@ function formData(parts: Record<string, unknown>) {
 
 // Builds a fresh request body for each attempt so multipart FormData bodies
 // can be retried after a 429 response.
-function bodyOf(request: CallRequest): BodyInit | undefined {
+function bodyOf(request: CallRequest, headers: Headers): BodyInit | undefined {
   if (request.raw !== undefined) return request.raw;
   if (request.part !== undefined) return formData(request.part);
+  if (
+    Array.isArray(request.body) &&
+    /^application\/x-ndjson(?:\s*;|$)/i.test(headers.get("content-type") ?? "")
+  ) {
+    return request.body.map((entry) => json(entry) + "\n").join("");
+  }
   return request.body === undefined ? undefined : json(request.body);
 }
 
@@ -565,7 +571,11 @@ export async function exchange(
   }
   const head = headers(request, token(name, template, options));
   for (let tries = 1; ; tries++) {
-    const init: RequestInit = { method, headers: head, body: bodyOf(request) };
+    const init: RequestInit = {
+      method,
+      headers: head,
+      body: bodyOf(request, head),
+    };
     const { response, bytes } = await send(name, path, href, init, options);
     if (response.status === 429 && tries < MAX_TRIES) {
       const seconds = retryAfter(response.headers.get("retry-after"));

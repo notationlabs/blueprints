@@ -60,6 +60,27 @@ test("a raw body is sent as it is, with the Content-Type of its header", async (
   });
 });
 
+test("an NDJSON request writes each entry on its own line and leaves JSON arrays intact", async () => {
+  const bodies: BodyInit[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    bodies.push(init.body!);
+    return new Response('{"success":true}');
+  });
+  const body = [
+    { id: "a\nb", values: [1, 2] },
+    { id: "c", values: [3, 4] },
+  ];
+  const header = { "content-type": "application/x-ndjson; charset=utf-8" };
+  await call("POST /", { header, body }, { token: "t" });
+  await call("POST /", { header, body: [] }, { token: "t" });
+  await call("POST /", { body }, { token: "t" });
+  expect(bodies).toEqual([
+    '{"id":"a\\nb","values":[1,2]}\n{"id":"c","values":[3,4]}\n',
+    "",
+    JSON.stringify(body),
+  ]);
+});
+
 test("a caller's header replaces the default header whose name differs only in case", async () => {
   const fetch = vi.fn(async () => new Response('{"success":true}'));
   vi.stubGlobal("fetch", fetch);
