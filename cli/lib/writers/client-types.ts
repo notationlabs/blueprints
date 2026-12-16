@@ -300,7 +300,26 @@ function objectType(
     return `${key(field.name)}${optional}: ${type};`;
   };
   const variants = requestVariants(fields, prefix, mode);
-  if (!variants) return `{ ${shown.map((f) => member(f)).join(" ")} }`;
+  if (!variants) {
+    const shape = (required: Field[] = []) =>
+      `{ ${shown.map((f) => member(f, required.includes(f))).join(" ")} }`;
+    // An omitted create-only option with no default stays unset. For example,
+    // Vectorize needs dimensions and a metric when the caller omits the preset.
+    if (mode.kind === "request") {
+      const conditional = shown.filter((f) => f.requiredWhen?.unset);
+      if (conditional.length) {
+        const option = shown.find(
+          (f) =>
+            f.createOnly &&
+            f.setOnCreateBy?.includes(mode.call) &&
+            f.readWhenNeverSet?.omitted &&
+            conditional.every((g) => g.requiredWhen!.field === prefix + f.name),
+        );
+        if (option) return `${shape([option])} | ${shape(conditional)}`;
+      }
+    }
+    return shape();
+  }
   const { discriminant } = variants;
   return variants.variants
     .map((variant) => {
@@ -399,6 +418,23 @@ type Step = "list" | "map";
 function render(node: Node, mode: Mode): string {
   const type = renderType(node, mode);
   return node.nullable ? `${type} | null` : type;
+}
+
+// Require a different input in each branch. The others stay optional, so a
+// caller can supply more than one of the alternatives.
+function renderRequest(
+  root: Node & { kind: "object" },
+  call: Call,
+  mode: Mode,
+) {
+  if (!call.requiresAtLeastOneOf) return render(root, mode);
+  return call.requiresAtLeastOneOf
+    .map((name) => {
+      const members = new Map(root.members);
+      members.set(name, { ...members.get(name)!, optional: false });
+      return render({ ...root, members }, mode);
+    })
+    .join(" | ");
 }
 
 function renderType(node: Node, mode: Mode): string {
@@ -917,7 +953,7 @@ export function requestOf(
     whole,
     encoded,
     commaSeparated,
-    type: render(root, mode),
+    type: renderRequest(root, call, mode),
   };
 }
 
@@ -955,7 +991,7 @@ export function sdkRequestOf(
     insert(root, path, nodeOf(send, call.sends, type, optional), outer);
   }
   discriminate(root, blueprint, mode);
-  return render(root, mode);
+  return renderRequest(root, call, mode);
 }
 
 /**

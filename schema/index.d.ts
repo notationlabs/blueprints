@@ -759,6 +759,10 @@ export interface Call {
    */
   sends: (Mapping | Unmapped)[];
   /**
+   * Top-level request properties that are individually optional but cannot all be omitted. Show the refusal when all are absent and a successful request with each alternative on its own.
+   */
+  requiresAtLeastOneOf?: string[];
+  /**
    * Properties returned in the call's response.
    */
   returns: (AnswerMapping | AnswerUnmapped)[];
@@ -795,7 +799,7 @@ export interface Call {
    */
   permission?: string;
   /**
-   * Sources and tests that prove this call's `sends`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.
+   * Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.
    */
   proof?: Proof;
   /**

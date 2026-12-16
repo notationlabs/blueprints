@@ -1,0 +1,2440 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/vectorize/vector",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "Vectorize",
+  "name": "Vector",
+  "title": "Vectorize vector",
+  "summary": "A vector in an index, with an optional namespace and metadata for filtering searches.",
+  "identity": {
+    "fields": ["account_id", "index_name", "id"],
+    "notes": [
+      {
+        "behaviour": "The same ID in a different namespace addresses the same vector. Upsert can move it to another namespace.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/vectorize/index",
+      "name": "Index"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account that owns the index.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1insert/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1upsert/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1get_by_ids/post"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1list/get"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1query/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1delete_by_ids/post"
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "notes": [],
+      "neverReturned": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "index_name",
+      "description": "The parent index.",
+      "type": "string",
+      "role": "input",
+      "references": {
+        "resource": "cloudflare/vectorize/index",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/vectorize/vector/parent.test.ts",
+                  "name": "vector operations report an unknown index and eventually reject a deleted index with different codes from list",
+                  "verifiedAt": "2026-12-16"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "40040",
+            "kind": "not found"
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "List reports the parent as gone. The POST calls also report deletion once it propagates. After the name was reused, a lookup by ID returned none of the old data.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/parent.test.ts",
+                "name": "vector operations report an unknown index and eventually reject a deleted index with different codes from list",
+                "verifiedAt": "2026-12-16"
+              },
+              {
+                "path": "tests/cloudflare/vectorize/index/reuse.test.ts",
+                "name": "reusing a populated index name yields the new configuration without the old vectors, metadata indexes or progress",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      },
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1insert/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1upsert/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1get_by_ids/post"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1list/get"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1query/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1delete_by_ids/post"
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "notes": [],
+      "neverReturned": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "id",
+      "description": "The vector identifier within its parent index.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+          "error": {
+            "code": "40023",
+            "kind": "invalid input",
+            "message": "failed to parse insert vectors request in ndjson format: line Some({line}) was not expected format"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+                "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+          "error": {
+            "code": "40023",
+            "kind": "invalid input",
+            "message": "failed to parse upsert vectors request in ndjson format: line Some({line}) was not expected format"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+                "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ],
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+        "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list"
+      ],
+      "notes": [],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "An empty string",
+          "error": {
+            "code": "40014",
+            "kind": "invalid input",
+            "message": "vector id is required when adding a vector; vector index={index} is lacking an id"
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                  "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+                  "verifiedAt": "2026-12-16"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "An ID of 65 UTF-8 bytes",
+          "error": {
+            "code": "40008",
+            "kind": "invalid input",
+            "message": "id too long; max is 64 bytes, got {bytes} bytes"
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                  "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+                  "verifiedAt": "2026-12-16"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "values",
+      "description": "The ordered components of the embedding.",
+      "type": "list<number>",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "updatedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+          "error": {
+            "code": "40023",
+            "kind": "invalid input",
+            "message": "failed to parse insert vectors request in ndjson format: line Some({line}) was not expected format"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+                "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+          "error": {
+            "code": "40023",
+            "kind": "invalid input",
+            "message": "failed to parse upsert vectors request in ndjson format: line Some({line}) was not expected format"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+                "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Cloudflare stores vector components at float32 precision.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/best-practices/insert-vectors/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/metadata-index/filtering.test.ts",
+                "name": "a new numeric metadata index includes a previously stored vector only after another upsert",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "A different number of components from the parent index dimensions",
+          "error": {
+            "code": "40012",
+            "kind": "invalid input",
+            "message": "invalid vector for id=\"{id}\", expected {expected} dimensions, and got {actual} dimensions;"
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                  "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+                  "verifiedAt": "2026-12-16"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "namespace",
+      "description": "A partition that callers can select in a query.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "updatedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids"
+      ],
+      "clearedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "clearRequest": {
+        "omit": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "readWhenNeverSet": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+              "verifiedAt": "2026-12-16"
+            },
+            {
+              "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+              "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "notes": [],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "A namespace of 65 UTF-8 bytes",
+          "error": {
+            "code": "40013",
+            "kind": "invalid input",
+            "message": "namespace too long for vector id=\"{id}\"; max is 64 bytes, got {bytes} bytes"
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                  "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+                  "verifiedAt": "2026-12-16"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "metadata",
+      "description": "Additional properties associated with the vector.",
+      "type": "map<string, json>",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "updatedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids"
+      ],
+      "clearedBy": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "clearRequest": {
+        "omit": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "readWhenNeverSet": {
+        "value": "null",
+        "proof": {
+          "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-get-vectors-by-id-response",
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+              "verifiedAt": "2026-12-16"
+            },
+            {
+              "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+              "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "notes": [],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "A key that is empty, starts with $, contains a dot or double quote, or exceeds 512 bytes",
+          "error": {
+            "code": "40018",
+            "kind": "invalid input",
+            "message": "invalid metadata for vector id=\"{id}\"; object keys cannot be empty, start with $, contain . or \", and must be under the max length of 512 bytes"
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                  "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+                  "verifiedAt": "2026-12-16"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "Metadata larger than 10,240 bytes in compact JSON",
+          "error": {
+            "code": "40016",
+            "kind": "invalid input",
+            "message": "oversized metadata for vector id=\"{id}\"; the compact JSON representation of the metadata must not exceed 10240 bytes, got {bytes} bytes"
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                  "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+                  "verifiedAt": "2026-12-16"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "onOmittedEntries": {
+        "entries": "removed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+      "clientFunction": "insertVectors",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "Content-Type",
+          "type": "string",
+          "in": "header",
+          "const": "application/x-ndjson"
+        },
+        {
+          "path": "unparsable-behavior",
+          "type": "enum",
+          "in": "query",
+          "values": ["error", "discard"]
+        },
+        {
+          "path": "$[].id",
+          "field": "id"
+        },
+        {
+          "path": "$[].values",
+          "field": "values"
+        },
+        {
+          "path": "$[].namespace",
+          "field": "namespace"
+        },
+        {
+          "path": "$[].metadata",
+          "field": "metadata"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.mutationId",
+          "type": "string",
+          "text": "The ID of the queued mutation.",
+          "nullWhen": "The batch is empty or all lines are discarded."
+        },
+        {
+          "path": "result_info",
+          "type": "object",
+          "nullWhen": "The request succeeds."
+        }
+      ],
+      "permission": "Vectorize Write or Auto Rag Write Run Engine on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1insert/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+            "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+            "name": "info, metadata and vector calls return null result_info on success",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Insert queues a mutation for an existing ID and keeps the original vector, including its namespace and metadata.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/best-practices/insert-vectors/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+      "clientFunction": "upsertVectors",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "Content-Type",
+          "type": "string",
+          "in": "header",
+          "const": "application/x-ndjson"
+        },
+        {
+          "path": "unparsable-behavior",
+          "type": "enum",
+          "in": "query",
+          "values": ["error", "discard"]
+        },
+        {
+          "path": "$[].id",
+          "field": "id"
+        },
+        {
+          "path": "$[].values",
+          "field": "values"
+        },
+        {
+          "path": "$[].namespace",
+          "field": "namespace"
+        },
+        {
+          "path": "$[].metadata",
+          "field": "metadata"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.mutationId",
+          "type": "string",
+          "text": "The ID of the queued mutation.",
+          "nullWhen": "The batch is empty or all lines are discarded."
+        },
+        {
+          "path": "result_info",
+          "type": "object",
+          "nullWhen": "The request succeeds."
+        }
+      ],
+      "permission": "Vectorize Write or Auto Rag Write Run Engine on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1upsert/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+            "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+            "name": "info, metadata and vector calls return null result_info on success",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "onOmittedFields": "removed",
+      "notes": [
+        {
+          "behaviour": "Upsert creates missing IDs and replaces existing vectors in the same batch.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/reference/client-api/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+                "verifiedAt": "2026-12-16"
+              },
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+      "clientFunction": "getVectorsByIds",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "ids",
+          "type": "list<string>",
+          "required": true
+        },
+        {
+          "path": "ids[]",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].values",
+          "field": "values"
+        },
+        {
+          "path": "result[].namespace",
+          "field": "namespace",
+          "nullWhen": "The vector has no namespace."
+        },
+        {
+          "path": "result[].metadata",
+          "field": "metadata",
+          "nullWhen": "The vector has no metadata."
+        },
+        {
+          "path": "result_info",
+          "type": "object",
+          "nullWhen": "The request succeeds."
+        }
+      ],
+      "permission": "Vectorize Read, Vectorize Write or Auto Rag Write Run Engine on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1get_by_ids/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "get and delete require ids, allow empty lists and accept a missing vector ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+            "name": "info, metadata and vector calls return null result_info on success",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "notFound": {
+        "emptyListAt": "result",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "get and delete require ids, allow empty lists and accept a missing vector ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A batch lookup skips missing IDs and returns one row per distinct ID found.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list",
+      "clientFunction": "listVectors",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "count",
+          "type": "integer",
+          "in": "query",
+          "text": "Maximum IDs per page. The API model specifies a default of 100. Zero returns the total with no IDs and no cursor."
+        },
+        {
+          "path": "cursor",
+          "type": "string",
+          "in": "query"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.count",
+          "type": "integer",
+          "text": "IDs on this page."
+        },
+        {
+          "path": "result.totalCount",
+          "type": "integer",
+          "text": "IDs in the snapshot."
+        },
+        {
+          "path": "result.isTruncated",
+          "type": "boolean",
+          "text": "Whether another page is available."
+        },
+        {
+          "path": "result.nextCursor",
+          "type": "string",
+          "omittedFromResponseWhen": "This is the last page."
+        },
+        {
+          "path": "result.cursorExpirationTimestamp",
+          "type": "timestamp",
+          "omittedFromResponseWhen": "This is the last page."
+        },
+        {
+          "path": "result.vectors[].id",
+          "field": "id"
+        },
+        {
+          "path": "result_info",
+          "type": "object",
+          "nullWhen": "The request succeeds."
+        }
+      ],
+      "permission": "Vectorize Read, Vectorize Write or Auto Rag Write Run Engine on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1list/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+            "name": "info, metadata and vector calls return null result_info on success",
+            "verifiedAt": "2026-12-16"
+          }
+        ],
+        "contradicts": "https://developers.cloudflare.com/vectorize/best-practices/list-vectors/"
+      },
+      "pageParameter": "cursor",
+      "notes": [
+        {
+          "behaviour": "Use nextCursor before cursorExpirationTimestamp to continue the same snapshot, even with a different count. A fresh list reflects processed deletions. The last page omits both cursor fields. The list guide describes a null nextCursor.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/best-practices/list-vectors/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query",
+      "clientFunction": "queryVectors",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "vector",
+          "type": "list<number>",
+          "text": "A query embedding with the dimensions of the index."
+        },
+        {
+          "path": "vectorId",
+          "type": "string",
+          "text": "Use a stored vector as the query embedding."
+        },
+        {
+          "path": "namespace",
+          "type": "string",
+          "text": "Search within this namespace. By default the query searches across namespaces."
+        },
+        {
+          "path": "filter",
+          "type": "map<string, json>"
+        },
+        {
+          "path": "topK",
+          "type": "integer"
+        },
+        {
+          "path": "returnValues",
+          "type": "boolean"
+        },
+        {
+          "path": "returnMetadata",
+          "type": "enum",
+          "values": ["none", "indexed", "all"]
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.count",
+          "type": "integer"
+        },
+        {
+          "path": "result.matches[].id",
+          "type": "string"
+        },
+        {
+          "path": "result.matches[].values",
+          "type": "list<number>",
+          "omittedFromResponseWhen": "The request omits returnValues or sets it to false."
+        },
+        {
+          "path": "result.matches[].namespace",
+          "type": "string",
+          "omittedFromResponseWhen": "The vector has no namespace."
+        },
+        {
+          "path": "result.matches[].metadata",
+          "type": "map<string, json>",
+          "omittedFromResponseWhen": "The request asks for no metadata or the vector has no matching metadata."
+        },
+        {
+          "path": "result.matches[].score",
+          "type": "number"
+        },
+        {
+          "path": "result_info",
+          "type": "object",
+          "nullWhen": "The request succeeds."
+        }
+      ],
+      "permission": "Vectorize Read, Vectorize Write or Auto Rag Write Run Engine on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1query/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/search.test.ts",
+            "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "insert preserves existing vectors with changed or omitted fields while upsert replaces values, metadata and namespace",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+            "name": "info, metadata and vector calls return null result_info on success",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "requiresAtLeastOneOf": ["vector", "vectorId"],
+      "notes": [
+        {
+          "behaviour": "By default the query returns up to five matches with their IDs, scores and any namespace. Set returnValues to true to include the vector components.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/best-practices/query-vectors/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/search.test.ts",
+                "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Set returnMetadata to indexed for the indexed properties or all for the complete metadata. A namespace restricts the candidates before the metadata filter runs.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/search.test.ts",
+                "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Use $eq and $ne for equality, $in and $nin for membership, and $gt, $gte, $lt or $lte for ranges. A range can combine a lower and an upper bound.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/"
+          }
+        },
+        {
+          "behaviour": "Cloudflare accepts vectorId in place of the embedding. A missing ID returns zero matches. When both are present, the query uses vector even for a missing vectorId.",
+          "status": "verified",
+          "proof": {
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/vectorize_index-query-v2-request",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/search.test.ts",
+                "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
+                "verifiedAt": "2026-12-16"
+              },
+              {
+                "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                "name": "query validates the search input, filter and topK limits for each projection",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A filter on an unindexed property returned no matches. For indexed string metadata, the response included only the complete UTF-8 characters within the first 64 bytes.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/search.test.ts",
+                "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An empty filter is accepted. With topK set to zero, the query returned the default five matches.",
+          "status": "verified",
+          "proof": {
+            "contradicts": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/search.test.ts",
+                "name": "query uses vectorId or values, restricts the namespace and projects indexed or full metadata",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids",
+      "clientFunction": "deleteVectorsByIds",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "index_name",
+          "field": "index_name",
+          "in": "path"
+        },
+        {
+          "path": "ids",
+          "type": "list<string>",
+          "required": true
+        },
+        {
+          "path": "ids[]",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.mutationId",
+          "type": "string",
+          "text": "The ID of the queued mutation.",
+          "nullWhen": "The ids list is empty."
+        },
+        {
+          "path": "result_info",
+          "type": "object",
+          "nullWhen": "The request succeeds."
+        }
+      ],
+      "permission": "Vectorize Write or Auto Rag Write Run Engine on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1vectorize~1v2~1indexes~1%7Bindex_name%7D~1delete_by_ids/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "get and delete require ids, allow empty lists and accept a missing vector ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+            "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/index/responses.test.ts",
+            "name": "info, metadata and vector calls return null result_info on success",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "notFound": {
+        "succeeds": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "get and delete require ids, allow empty lists and accept a missing vector ID",
+              "verifiedAt": "2026-12-16"
+            },
+            {
+              "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+              "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The batch can include duplicate and missing IDs alongside IDs to remove.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Vector writes and deletions take effect asynchronously. Check the parent index's processedUpToMutation for progress and poll the affected IDs until the data reflects the change.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/vectorize/best-practices/insert-vectors/#improve-write-throughput",
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "upsert creates new IDs and omitting namespace and metadata clears both on an existing ID",
+                "verifiedAt": "2026-12-16"
+              },
+              {
+                "path": "tests/cloudflare/vectorize/vector/mutations.test.ts",
+                "name": "a list cursor keeps the original IDs across a batch delete and a fresh list reflects the deletion",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "kind": "not found",
+      "code": "3000",
+      "message": "vectorize.index.not_found - Index name \"{index_name}\"",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/parent.test.ts",
+            "name": "vector operations report an unknown index and eventually reject a deleted index with different codes from list",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "3005",
+      "message": "vectorize.index.deleted - Index name \"{index_name}\"",
+      "status": 410,
+      "calls": [
+        "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/parent.test.ts",
+            "name": "vector operations report an unknown index and eventually reject a deleted index with different codes from list",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "40040",
+      "message": "The index was not found",
+      "status": 404,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/parent.test.ts",
+            "name": "vector operations report an unknown index and eventually reject a deleted index with different codes from list",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "40027",
+      "message": "index deleted",
+      "status": 410,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/parent.test.ts",
+            "name": "vector operations report an unknown index and eventually reject a deleted index with different codes from list",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40001",
+      "message": "invalid metadata filters: the compact JSON representation of the filter must not exceed 2048 bytes",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40006",
+      "message": "invalid query vector, expected {expected} dimensions, and got {actual} dimensions",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40007",
+      "message": "too many ids in payload; max id count is {max}, got {count}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+            "name": "get accepts 20 distinct IDs, delete accepts 100 and both reject an oversized ID",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+              "name": "get accepts 20 distinct IDs, delete accepts 100 and both reject an oversized ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40008",
+      "message": "id too long; max is 64 bytes, got {bytes} bytes",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+            "name": "get accepts 20 distinct IDs, delete accepts 100 and both reject an oversized ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+              "verifiedAt": "2026-12-16"
+            },
+            {
+              "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+              "name": "get accepts 20 distinct IDs, delete accepts 100 and both reject an oversized ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40011",
+      "message": "max top K is 100, got {topK}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40012",
+      "message": "invalid vector for id=\"{id}\", expected {expected} dimensions, and got {actual} dimensions;",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40013",
+      "message": "namespace too long for vector id=\"{id}\"; max is 64 bytes, got {bytes} bytes",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40014",
+      "message": "vector id is required when adding a vector; vector index={index} is lacking an id",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40016",
+      "message": "oversized metadata for vector id=\"{id}\"; the compact JSON representation of the metadata must not exceed 10240 bytes, got {bytes} bytes",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40018",
+      "message": "invalid metadata for vector id=\"{id}\"; object keys cannot be empty, start with $, contain . or \", and must be under the max length of 512 bytes",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40020",
+      "message": "too many vectors in request; max is 5000, got {count}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+            "name": "insert and upsert accept 5000 NDJSON rows and reject 5001 even for a repeated ID",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40023",
+      "message": "failed to parse {operation} vectors request in ndjson format: line Some({line}) was not expected format",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+            "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+              "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "By default and with unparsable-behavior=error, one malformed line rejects the batch. The line number starts at zero. With discard, Cloudflare skips malformed lines and queues the remaining vectors.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/batches.test.ts",
+                "name": "insert and upsert refuse malformed rows by default, discard skips them, and empty batches have a null mutation ID",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "invalid input",
+      "code": "40025",
+      "message": "with returnValues=true or returnMetadata=all, max top K is 50, but got {topK}; for a top K up to 100, retry with returnValues=false and returnMetadata=indexed",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40026",
+      "message": "Failed to {reason}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/get_by_ids",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/delete_by_ids",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "get and delete require ids, allow empty lists and accept a missing vector ID",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Cloudflare rejects a lookup or deletion without ids. In a query it rejects a boolean returnMetadata or a negative or fractional topK.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                "name": "get and delete require ids, allow empty lists and accept a missing vector ID",
+                "verifiedAt": "2026-12-16"
+              },
+              {
+                "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                "name": "query validates the search input, filter and topK limits for each projection",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "invalid input",
+      "code": "40028",
+      "message": "Neither vector nor vectorId was specified",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40030",
+      "message": "Empty metadata filter supplied",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Cloudflare returned this error for a filter with a single unrecognized operator.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                "name": "query validates the search input, filter and topK limits for each projection",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "invalid input",
+      "code": "40048",
+      "message": "Invalid Query Parameter",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/insert",
+        "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/upsert"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The value skip for unparsable-behavior triggers this error.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40050",
+      "message": "List vectors cursor is invalid",
+      "status": 400,
+      "calls": [
+        "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "40051",
+      "message": "List vectors count parameter is too large; max is 1000",
+      "status": 400,
+      "calls": [
+        "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "message": "Failed to deserialize query string: {reason}",
+      "status": 400,
+      "withoutCode": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+              "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+              "verifiedAt": "2026-12-16"
+            }
+          ]
+        }
+      },
+      "calls": [
+        "GET /accounts/{account_id}/vectorize/v2/indexes/{index_name}/list"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "List returns a plain-text error for a negative, fractional, nonnumeric or overflowing count.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+                "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+                "verifiedAt": "2026-12-16"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Vector ID",
+      "max": "64 bytes",
+      "error": {
+        "code": "40008",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/metadata-index/filtering.test.ts",
+            "name": "a new numeric metadata index includes a previously stored vector only after another upsert",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Namespace name",
+      "max": "64 bytes",
+      "error": {
+        "code": "40013",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          },
+          {
+            "path": "tests/cloudflare/vectorize/metadata-index/filtering.test.ts",
+            "name": "a new numeric metadata index includes a previously stored vector only after another upsert",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Metadata per vector",
+      "max": "10 KiB of compact JSON",
+      "error": {
+        "code": "40016",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Upload size",
+      "max": "100 MB",
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/platform/limits/"
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "NDJSON rows per HTTP insert or upsert",
+      "max": "5,000",
+      "error": {
+        "code": "40020",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+            "name": "insert and upsert accept 5000 NDJSON rows and reject 5001 even for a repeated ID",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Vector IDs per page",
+      "max": "1,000",
+      "error": {
+        "code": "40051",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/platform/limits/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "an empty list has no cursor and list rejects invalid cursors and counts above 1000",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Query topK without values, with returnMetadata set to none or indexed",
+      "max": "100",
+      "error": {
+        "code": "40011",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/reference/client-api/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ],
+        "contradicts": "https://developers.cloudflare.com/vectorize/platform/limits/"
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Query topK with returnValues set to true or returnMetadata set to all",
+      "max": "50",
+      "error": {
+        "code": "40025",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/vectorize/reference/client-api/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Metadata filter",
+      "max": "2,048 bytes of compact JSON",
+      "error": {
+        "code": "40001",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "contradicts": "https://developers.cloudflare.com/vectorize/reference/metadata-filtering/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "query validates the search input, filter and topK limits for each projection",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Distinct vector IDs per lookup",
+      "max": "20",
+      "error": {
+        "code": "40007",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+            "name": "get accepts 20 distinct IDs, delete accepts 100 and both reject an oversized ID",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Distinct vector IDs per deletion",
+      "max": "100",
+      "error": {
+        "code": "40007",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/limits.test.ts",
+            "name": "get accepts 20 distinct IDs, delete accepts 100 and both reject an oversized ID",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Metadata key",
+      "max": "512 bytes",
+      "error": {
+        "code": "40018",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/vectorize/vector/validation.test.ts",
+            "name": "insert and upsert validate each vector's ID, dimensions, namespace and metadata",
+            "verifiedAt": "2026-12-16"
+          }
+        ]
+      }
+    }
+  ],
+  "nonLifecycleCalls": [
+    {
+      "call": "POST /accounts/{account_id}/vectorize/v2/indexes/{index_name}/query",
+      "description": "Find nearest neighbors of an embedding or a stored vector. Each match includes a score and can include selected vector data."
+    }
+  ]
+}

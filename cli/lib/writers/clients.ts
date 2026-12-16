@@ -169,11 +169,10 @@ const hasMethod = (provider: Provider, call: Call) =>
 const methodName = (call: Call) =>
   call.clientFunction ?? uncapitalise(call.name);
 
-// Whether a REST call's answer has `result_info`, the cursor of a list's
-// pages, besides `result`. Its method returns both, as the Cloudflare SDK's
-// paginated responses do, and any other REST method returns `result`.
+// Keep the envelope when result_info carries pagination fields. Vectorize
+// sends a null result_info and puts its list cursor in result itself.
 const isPaged = (call: Call) =>
-  call.returns.some((ret) => /^result_info\b/.test(ret.path));
+  call.returns.some((ret) => ret.path.startsWith("result_info."));
 
 // The class of the AWS SDK's command that makes a call.
 const commandName = (call: Call) => `${call.name}Command`;
@@ -382,16 +381,19 @@ function classSource(
   title: string,
   members: string[],
   sdk: AwsSdk | undefined,
-  bytes = false,
+  kinds: ReadonlySet<ReturnType<typeof methodKind>>,
 ) {
   if (!sdk) {
-    const answers = bytes
-      ? `\n * the cursor of a list's pages, or \`{ body, ...headers }\` when the\n * answer is bytes, such as a stored value. A failed call throws its own`
-      : `\n * the cursor of a list's pages. A failed call throws its own`;
+    const pages = kinds.has("pagedMethod")
+      ? `, or \`{ result, result_info }\` when the answer has\n * the cursor of a list's pages`
+      : "";
+    const bytes = kinds.has("answerMethod")
+      ? `, or \`{ body, ...headers }\` when the\n * answer is bytes, such as a stored value`
+      : "";
     return `/**
  * A client of ${title}. Each method makes one call, as \`call\` from the
  * package's \`transport\` module does, and returns the \`result\` of
- * Cloudflare's answer, or \`{ result, result_info }\` when the answer has${answers}
+ * Cloudflare's answer${pages}${bytes}. A failed call throws its own
  * \`CloudflareError\`, of the class of the kind of the call's blueprint
  * error that it matched, such as \`CloudflareNotFoundError\`, or a
  * \`CloudflareNetworkError\` when no answer arrived. The error has the
@@ -497,7 +499,7 @@ async function serviceSource(
       title,
       written.map((w) => w.member),
       sdk,
-      kinds.has("answerMethod"),
+      kinds,
     ),
   ].filter((s) => s !== "");
   return formatAs(target, sections.join("\n\n"));

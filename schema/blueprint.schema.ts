@@ -1188,6 +1188,12 @@ const call = withRules(
     sends: z
       .array(z.union([mapping, unmapped]))
       .describe("Properties sent in the call's request."),
+    requiresAtLeastOneOf: strings
+      .min(2)
+      .describe(
+        "Top-level request properties that are individually optional but cannot all be omitted. Show the refusal when all are absent and a successful request with each alternative on its own.",
+      )
+      .optional(),
     returns: z
       .array(z.union([answerMapping, answerUnmapped]))
       .describe("Properties returned in the call's response."),
@@ -1235,7 +1241,7 @@ const call = withRules(
       .optional(),
     proof: proof
       .describe(
-        "Sources and tests that prove this call's `sends`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
+        "Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
       )
       .optional(),
     notes: z.array(note).describe("Other behaviours of the call.").optional(),
