@@ -31,6 +31,6 @@ Run `pok generate`, `pok format`, `pok check` and `pok coverage <provider>/<serv
 
 Get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
 
-On completing a service, append end-to-end results to `COST_CONTROL.md` across all participating models, including review and fixes. Use comparable API prices. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
+On completing a service, append table rows only to `COST_CONTROL.md`. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
 
 Split elapsed time and estimated USD by milestone. Scope ends when the lead settles the initial scope. Build and test ends when the first independent implementation review starts. Include all subsequent work through final verification in the last phase. Count concurrent time once and include each model's spend.
