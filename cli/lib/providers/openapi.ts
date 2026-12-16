@@ -22,7 +22,7 @@ const METHODS = [
   "trace",
 ];
 
-type Document = { paths: Record<string, Record<string, unknown>> };
+export type Document = { paths: Record<string, Record<string, unknown>> };
 
 /** Each operation is named by its method and path, such as `GET /accounts/{account_id}/r2/buckets`. */
 export async function operations({
@@ -30,6 +30,10 @@ export async function operations({
   paths: prefixes,
 }: z.infer<typeof Model>): Promise<string[]> {
   const { paths } = await fetchJsonCached<Document>(url);
+  return operationsFrom(paths, prefixes);
+}
+
+export function operationsFrom(paths: Document["paths"], prefixes: string[]) {
   return Object.entries(paths)
     .filter(([route]) => prefixes.some((prefix) => route.startsWith(prefix)))
     .flatMap(([route, item]) =>

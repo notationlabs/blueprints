@@ -4,6 +4,8 @@ import { parseDocument } from "yaml";
 import { z } from "zod";
 import { formatAs } from "../../utils/prettier.ts";
 import { readJson } from "../../utils/json.ts";
+import { cloudflareId } from "../providers/cloudflare.ts";
+import type { ApiModel } from "../providers/index.ts";
 import { servicePath } from "../files/services.ts";
 
 export const awsServiceId = z.string().regex(/^aws\/[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -14,9 +16,6 @@ export async function scaffold(id: string, url: string, version?: string) {
   awsServiceId.parse(id);
   modelUrl.parse(url);
   const dir = path.join("blueprints", id);
-  const tests = path.join("tests", id);
-  for (const target of [dir, tests, servicePath(id)])
-    if (fs.existsSync(target)) throw new Error(target + " already exists");
   const name = id.slice(4);
   const sdk = "@aws-sdk/client-" + name;
   const workspace = "pnpm-workspace.yaml";
@@ -47,27 +46,58 @@ export async function scaffold(id: string, url: string, version?: string) {
       "@notation/blueprints-core": "workspace:^",
     },
   };
-  const helper = path.join(tests, "helpers.ts");
+
   const outputs = new Map([
-    [
-      servicePath(id),
-      await formatAs(
-        servicePath(id),
-        json({ model: { smithy: url }, excluded: [] }),
-      ),
-    ],
     [path.join(dir, "package.json"), json(pkg)],
     [
       path.join(dir, "tsconfig.json"),
       fs.readFileSync(template + "/tsconfig.json", "utf8"),
     ],
-    [
-      helper,
-      await formatAs(helper, 'export { fixtures } from "../fixtures.ts";\n'),
-    ],
   ]);
+  await writeService(
+    id,
+    { smithy: url },
+    'export { fixtures } from "../fixtures.ts";',
+    outputs,
+    new Map([
+      [workspace, catalog.toString({ lineWidth: 0 })],
+      [manifest, json(root)],
+    ]),
+  );
+}
+
+export async function scaffoldCloudflare(
+  id: string,
+  model: { openapi: string; paths: string[] },
+) {
+  cloudflareId.parse(id);
+  await writeService(
+    id,
+    model,
+    'export { accountId, failure, settle } from "../helpers.ts";',
+  );
+}
+
+async function writeService(
+  id: string,
+  model: ApiModel,
+  helpers: string,
+  outputs = new Map<string, string>(),
+  updates = new Map<string, string>(),
+) {
+  const dir = path.join("blueprints", id);
+  const tests = path.join("tests", id);
+  for (const target of [dir, tests, servicePath(id)])
+    if (fs.existsSync(target)) throw new Error(target + " already exists");
+  if (fs.existsSync(dir + ".ts")) throw new Error(dir + ".ts already exists");
+  const helper = path.join(tests, "helpers.ts");
+  outputs.set(
+    servicePath(id),
+    await formatAs(servicePath(id), JSON.stringify({ model, excluded: [] })),
+  );
+  outputs.set(helper, await formatAs(helper, helpers));
   const prior = new Map(
-    [workspace, manifest].map((file) => [file, fs.readFileSync(file, "utf8")]),
+    [...updates.keys()].map((file) => [file, fs.readFileSync(file, "utf8")]),
   );
   const created: string[] = [];
   try {
@@ -76,8 +106,7 @@ export async function scaffold(id: string, url: string, version?: string) {
       fs.writeFileSync(file, body, { flag: "wx" });
       created.push(file);
     }
-    fs.writeFileSync(workspace, catalog.toString({ lineWidth: 0 }));
-    fs.writeFileSync(manifest, json(root));
+    for (const [file, body] of updates) fs.writeFileSync(file, body);
   } catch (error) {
     for (const file of created) fs.unlinkSync(file);
     for (const [file, body] of prior) fs.writeFileSync(file, body);

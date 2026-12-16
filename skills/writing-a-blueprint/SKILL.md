@@ -5,6 +5,8 @@ description: Author a service or update an individual resource blueprint.
 
 For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <version>]`, then `pnpm install` and `pok preflight aws/<service> --region <region>`. Confirm any required write access separately.
 
+For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote explicit OpenAPI prefixes when the service name is ambiguous or spans several routes. Check the selected paths with `pok discover`. Run `pok preflight cloudflare/<service>` with an account token or add `--user-token`. Only the reported reads have been tested.
+
 Draft the scope with `pok discover <provider>/<service> [operation]`. Use Rex to consult other models on omissions and uncertain boundaries. Agree which resources own each operation and why any are excluded. Give independently managed resources with their own keys separate blueprints.
 
 Compare the provider’s documentation, model and published code across calls. Check third-party implementations for gaps. Test consumer-visible behaviour where possible, including claims from the provider. Reuse existing evidence.

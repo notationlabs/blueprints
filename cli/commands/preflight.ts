@@ -1,3 +1,5 @@
+import { cloudflareAccess } from "../lib/reports/cloudflare.ts";
+import { cloudflareId } from "../lib/providers/cloudflare.ts";
 import { quotaInventory } from "../lib/reports/quotas.ts";
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
@@ -9,12 +11,17 @@ import { readService } from "../lib/files/services.ts";
 import { listOperations } from "../lib/providers/index.ts";
 
 export const command = defineCommand({
-  label: "Read AWS model, SDK, identity and applied quotas",
+  label: "Check AWS quotas or Cloudflare token and read access",
   context: {
     args: {
       from: "args",
       schema: z.array(z.string()).default([]),
-      description: "AWS service ID",
+      description: "AWS or Cloudflare service ID",
+    },
+    "user-token": {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description: "Verify a Cloudflare user token instead of an account token",
     },
     region: {
       from: "flag",
@@ -29,12 +36,33 @@ export const command = defineCommand({
     },
   },
   run: async (r, { context }) => {
-    if (context.args.length !== 1) throw new Error("Expected aws/<service>");
-    const id = awsServiceId.parse(context.args[0]);
+    if (context.args.length !== 1)
+      throw new Error("Expected aws/<service> or cloudflare/<service>");
+    const id = z.union([awsServiceId, cloudflareId]).parse(context.args[0]);
     const service = readService(id);
     if (!service) throw new Error("Missing service definition for " + id);
-    const sdk = awsSdk("blueprints/" + id);
     const operations = await listOperations(service.model);
+    if (id.startsWith("cloudflare/")) {
+      if (context.region || context.quotas)
+        throw new Error("--region and --quotas are only for AWS");
+      const user = !!context["user-token"];
+      const results = await cloudflareAccess(operations, user);
+      r.reporter.info(
+        `${id}: active ${user ? "user" : "account"} token. ${operations.length} operations. Write permissions untested.`,
+      );
+      for (const { operation, status } of results)
+        r.reporter[status === "accessible" ? "info" : "warn"](
+          operation + ": " + status,
+        );
+      if (!results.length)
+        r.reporter.warn(
+          "No supported read probe for this service. Service access untested.",
+        );
+      return;
+    }
+    if (context["user-token"])
+      throw new Error("--user-token is only for Cloudflare");
+    const sdk = awsSdk("blueprints/" + id);
     r.reporter.info(`${id}: ${sdk.client}, ${operations.length} operations`);
     const region =
       context.region ??
