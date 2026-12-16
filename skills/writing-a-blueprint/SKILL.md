@@ -3,7 +3,7 @@ name: writing-a-blueprint
 description: Author a service or update an individual resource blueprint.
 ---
 
-For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <version>]`, then `pnpm install` and `pok preflight aws/<service> --region <region>`. Confirm any required write access separately.
+For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <version>]`, then `pnpm install` and `pok preflight aws/<service> --region <region>`. Preflight checks identity and quotas.
 
 For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote explicit OpenAPI prefixes when the service name is ambiguous or spans several routes. Check the selected paths with `pok discover`. Run `pok preflight cloudflare/<service>` with an account token or add `--user-token`. Only the reported reads have been tested.
 

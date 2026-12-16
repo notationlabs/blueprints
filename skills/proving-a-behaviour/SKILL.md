@@ -13,4 +13,6 @@ Test uncertain behaviour early when the outcome affects other tests. Batch indep
 
 Report what the assertions prove and cite the file. Use a fresh name for final verification and reuse it across batches. `pok test <files> --run <name> --record` saves passing citations locally and refreshes existing ones. Add `--evidence` to print them. Once a long batch starts, work on independent tasks and use `pok wait <name>` when you need the result.
 
-Tag billable tests `cost`, keep their setup inside the gate, and run with `--cost` only when requested. Warn before incurring charges. Isolate quota exhaustion behind explicit opt-in and check the applied quota first.
+Blueprint authoring includes running end-to-end tests in the configured test account, including fixture writes and billable tests. Warn before incurring charges, minimise costs and respect the user's budget. Proceed without separate approval.
+
+Tag billable tests `cost`, keep their setup inside the gate and run them with `--cost`. Isolate quota exhaustion behind explicit opt-in and check the applied quota first.
