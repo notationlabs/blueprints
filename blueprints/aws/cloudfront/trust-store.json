@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/trust-store",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "TrustStore",
@@ -234,11 +234,18 @@
       ],
       "notes": [
         {
-          "behaviour": "UpdateTrustStore has no Name, so a new name needs a new trust store. Terraform's provider replaces the trust store when its name changes.",
+          "behaviour": "UpdateTrustStore has no Name parameter. CloudFormation requires replacement when the name changes. Updates to the certificate bundle and OCSP setting preserve the name.",
           "appliesTo": "createOnly",
-          "status": "assumed",
+          "status": "verified",
           "proof": {
-            "source": "https://github.com/hashicorp/terraform-provider-aws/blob/main/internal/service/cloudfront/trust_store.go"
+            "source": "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-truststore.html",
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/trust-store/update.test.ts",
+                "name": "UpdateTrustStore with only UseClientCertificateOCSPEndpoint changes it and keeps the certificates, and with only CaCertificatesBundleSource replaces the certificates and keeps UseClientCertificateOCSPEndpoint; each answer and GetTrustStore show the change at once, active, with the same Id, Arn and Name, a later LastModifiedTime and a new ETag",
+                "verifiedAt": "2026-12-13"
+              }
+            ]
           }
         },
         {
@@ -1782,10 +1789,10 @@
           }
         },
         {
-          "behaviour": "CreateTrustStore probably returns it too when the account has its quota of trust stores, 20 by default.",
+          "behaviour": "CreateTrustStore may also return EntityLimitExceeded when the account reaches its trust store quota.",
           "status": "unverified",
-          "testBlockedBy": "would-exhaust-shared-rate-limit",
-          "testBlockReason": "Reaching the account's quota of trust stores would block the other tests that share the account."
+          "testBlockedBy": "account-lacks-feature",
+          "testBlockReason": "Service Quotas reported a limit of 20 trust stores. CloudFront required account verification before it would create the first store."
         }
       ]
     },
