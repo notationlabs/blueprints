@@ -146,7 +146,9 @@ const note = withRules(
       assumed:
         "The cited test or source doesn't conclusively show the behaviour.",
       unverified: "No test or source supports the behaviour.",
-    }).describe("How well the behaviour is proved."),
+    }).describe(
+      "How well the behaviour is proved. Use `verified` for direct evidence, `assumed` for partial support and `unverified` when the behaviour has no supporting evidence.",
+    ),
     proof: proof.optional(),
     testBlockedBy: z
       .union([
@@ -260,7 +262,7 @@ const errorFields = {
     )
     .optional(),
   everyCall: everyCall(
-    "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call.",
+    "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient.",
   ),
   missingFromApiModel: z
     .literal(true)
@@ -398,7 +400,7 @@ const rejectedInput = withRules(
       )
       .optional(),
     everySetter: everyCall(
-      "Every call that sets the field rejects these values. The proof shows it for each of them.",
+      "Every call that sets the field rejects these values. Send the values through each call in `setOnCreateBy` and `updatedBy` to prove this.",
     ),
     error: errorRef.describe("Error returned by the provider."),
     proof: proof.optional(),
@@ -452,7 +454,11 @@ const field = withRules(
         )
         .optional();
     },
-    values: someStrings.describe("Allowed values for the field.").optional(),
+    values: someStrings
+      .describe(
+        "Allowed values for the field. Keep documented values even when the test account lacks access to them.",
+      )
+      .optional(),
     readOnlyValues: z
       .strictObject({
         values: someStrings.describe(
@@ -461,13 +467,13 @@ const field = withRules(
         proof: proof.optional(),
       })
       .describe(
-        "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. Note: the client's request types leave them out, and its response and resource types keep them.",
+        "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. Show both a read returning the value and a rejected request that sends it. Record the refusal in `rejectedInputs`. Note: the client's request types leave them out, and its response and resource types keep them.",
       )
       .optional(),
     preservesVariantsOnRead: z
       .strictObject({ proof: proof.optional() })
       .describe(
-        "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.",
+        "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Send and read back every variant before making this claim. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.",
       )
       .optional(),
     constraints: z
@@ -533,7 +539,7 @@ const field = withRules(
       }),
     )
       .describe(
-        "Calls that reject requests missing this field, whether to write the field or identify the resource. Note: it isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.",
+        "Calls that reject requests missing this field, whether to write the field or identify the resource. An SDK type alone cannot show that the provider rejects omission. Note: it isn't recorded that a call outside the list needs the field, so the client lets a caller leave it out.",
       )
       .optional(),
     requiredWhen: requiredCondition
@@ -572,7 +578,7 @@ const field = withRules(
     createOnly: z
       .literal(true)
       .describe(
-        "No call can change this input field once the resource is created. Changing the value needs the resource to be replaced.",
+        "No call can change this input field once the resource is created. Changing the value needs the resource to be replaced. A missing update operation alone does not prove this.",
       )
       .optional(),
     ignoredOnUpdateBy: z
@@ -637,7 +643,7 @@ const field = withRules(
           )
           .optional(),
         proof: proof.describe(
-          "Sources and tests that show that the value doesn't change. Don't record `immutable` on an assumption.",
+          "Sources and tests that show that the value doesn't change. Change the resource through every update call and compare the field before and after each change. For an identity field, finding the resource by the same key also counts. Rule out changes to any underlying value elsewhere. Omit this claim for resources without updates or values assigned after creation.",
         ),
       })
       .describe(
@@ -705,7 +711,7 @@ const field = withRules(
     cannotClear: z
       .strictObject({ proof: proof.optional() })
       .describe(
-        "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. A field with `clearedBy` has no `cannotClear`.",
+        "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. Test every removal method the API suggests, including omission, null or an empty string where applicable. Record side effects in a note. A field with `clearedBy` has no `cannotClear`.",
       )
       .optional(),
     returnedBy: callRefs
@@ -722,7 +728,7 @@ const field = withRules(
           )
           .optional(),
         proof: proof.describe(
-          "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource.",
+          "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource. Set a distinct value and check that each response omits both the field name and its value.",
         ),
       })
       .describe(
@@ -783,7 +789,7 @@ const field = withRules(
   {
     id: "field",
     description:
-      "A property stored on the resource, set or read through the resource's API calls.",
+      "A property stored on the resource, set or read through the resource's API calls. When an enum selects an object variant, use `acceptedWhen` and `requiredWhen` on members whose acceptance or requirement depends on it.",
   },
   [
     {
@@ -904,7 +910,7 @@ const step = z
         proof,
       })
       .describe(
-        "Calls in the same operation that must complete before this step. Skipped conditional steps don't block this step. Omit when no required ordering is recorded.",
+        "Calls in the same operation that must complete before this step. Cite a test or source showing that this step fails or behaves differently when run first. Skipped conditional steps don't block this step. Omit when no required ordering is recorded.",
       )
       .optional(),
     poll: z
@@ -929,7 +935,7 @@ const step = z
         proof: proof.optional(),
       })
       .describe(
-        "Read call to poll after this step until a field reaches a target value or is absent.",
+        "Read call to poll after this step until a field reaches a target value or is absent. Record measured delays in a note. The caller chooses the timeout.",
       )
       .optional(),
   })
@@ -1043,7 +1049,7 @@ const pathText = z
 const commaSeparated = z
   .literal(true)
   .describe(
-    "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Only used in `sends`.",
+    "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Test with multiple entries and check that the provider used entries beyond the first. Only used in `sends`.",
   );
 
 const mapping = z
@@ -1066,7 +1072,7 @@ const mapping = z
 const nullWhen = z
   .string()
   .describe(
-    "When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. Note: the client's type of the property allows `null`.",
+    "When the response has this property with the value `null`, such as a category that some entries don't have, or a token's name when the name sent was only whitespace. Record this only on calls proved to return null. Note: the client's type of the property allows `null`.",
   )
   .optional();
 
@@ -1106,7 +1112,7 @@ const unmapped = z
     path: z
       .string()
       .describe(
-        "Path to the property in the request or response, using the same syntax as a mapping path. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.",
+        "Path to the property in the request or response, using the same syntax as a mapping path. Use the API model or provider reference to identify the members. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.",
       ),
     type: z.string().describe("The type of the value."),
     text: pathText.optional(),
