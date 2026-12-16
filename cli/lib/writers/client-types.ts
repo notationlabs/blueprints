@@ -38,25 +38,17 @@ type Mode = (
   | { kind: "resource" }
   | { kind: "request"; call: string; members: Set<string> }
   | { kind: "response"; call: string }
-) & { timestamp: TimestampType };
-
-// AWS SDKs use `Date` for timestamps. Cloudflare clients pass JSON strings
-// through unchanged so sub-millisecond precision (for example,
-// `2024-05-01T12:00:00.123456Z`) is not truncated to milliseconds by `Date`.
-type TimestampType = "Date" | "string";
-
-const timestampOf = (blueprint: Blueprint): TimestampType =>
-  blueprint.id.startsWith("aws/") ? "Date" : "string";
+) & { aws: boolean };
 
 const modeOf = (
   blueprint: Blueprint,
   kind: "request" | "response",
   call: Call,
 ): Mode => {
-  const timestamp = timestampOf(blueprint);
-  if (kind === "response") return { kind, call: call.name, timestamp };
+  const aws = blueprint.id.startsWith("aws/");
+  if (kind === "response") return { kind, call: call.name, aws };
   const members = new Set(fieldMembers(call).map((send) => send.field));
-  return { kind, call: call.name, members, timestamp };
+  return { kind, call: call.name, members, aws };
 };
 
 // Returns `sends` mappings for nested fields that are already covered by a
@@ -189,7 +181,7 @@ function takes(field: Field, value: unknown, mode: Mode): boolean {
     const isString =
       type === "string" ||
       type === "enum" ||
-      (type === "timestamp" && mode.timestamp === "string");
+      (type === "timestamp" && !mode.aws);
     return isString && listed(value);
   }
   if (typeof value === "number") {
@@ -365,12 +357,13 @@ function typeOf(
     return objectType(field.fields, `${path}${entries}.`, mode, values);
   }
   if (type === "string" || type === "enum") return "string";
-  if (type === "timestamp") return mode.timestamp;
+  // Cloudflare passes through the timestamp string with its original precision.
+  if (type === "timestamp") return mode.aws ? "Date" : "string";
   if (type === "boolean") return "boolean";
   if (NUMBERS.has(type)) return "number";
   // Both AWS SDK blobs and REST binary payloads map to Uint8Array.
   if (type === "binary") return "Uint8Array";
-  if (type === "json") return "unknown";
+  if (type === "json") return mode.aws ? "AwsDocument" : "unknown";
   throw new Error(`no TypeScript type for the blueprint type ${type}`);
 }
 
@@ -383,7 +376,7 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
       field.type,
       field.name,
       field,
-      { kind: "resource", timestamp: timestampOf(blueprint) },
+      { kind: "resource", aws: blueprint.id.startsWith("aws/") },
       values,
     );
     return `${key(field.name)}${optional}: ${type};`;
