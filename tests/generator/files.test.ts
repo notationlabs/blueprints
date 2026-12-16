@@ -65,3 +65,32 @@ test("a blueprint can have the name of a package's file when its directory isn't
   ]);
   expect(misplacedBlueprintFiles()).toEqual(["blueprints/aws/package.json"]);
 });
+
+test("scoped generation ignores malformed JSON in unrelated resources and rejects typos", async () => {
+  const { readBlueprints } = await import("../../cli/lib/files/blueprints.ts");
+  inTree([
+    "blueprints/aws/a/one.json",
+    "blueprints/aws/a/two.json",
+    "blueprints/aws/b/three.json",
+  ]);
+  fs.writeFileSync("blueprints/aws/a/two.json", "{");
+  expect(readBlueprints("aws/a/one")).toHaveLength(1);
+  expect(readBlueprints("aws/b")).toHaveLength(1);
+  expect(() => readBlueprints("aws/a/typo")).toThrow(
+    "Unknown service or blueprint",
+  );
+  expect(() => readBlueprints("aws/a")).toThrow();
+});
+
+test("resource checks isolate an incomplete sibling and report it", async () => {
+  const { checkBlueprints } = await import("../../cli/lib/checks/index.ts");
+  const source = "blueprints/aws/sqs/queue.json";
+  const text = fs.readFileSync(source, "utf8");
+  const draft = "blueprints/aws/sqs/draft.json";
+  inTree([source, draft]);
+  fs.writeFileSync(source, text);
+  fs.writeFileSync(draft, "{");
+  expect(checkBlueprints("aws/sqs/queue")[0]?.warnings).toContain(
+    "Skipped incomplete sibling " + draft + " in scoped checks",
+  );
+});

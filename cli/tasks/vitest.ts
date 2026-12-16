@@ -15,6 +15,7 @@ export const vitestTask = defineTask({
     "vitest",
     "run",
     "--reporter=default",
+    "--includeTaskLocation",
     "--reporter=json",
     `--outputFile.json=${params.reportPath}`,
     ...params.files,

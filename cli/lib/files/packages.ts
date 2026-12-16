@@ -35,10 +35,18 @@ export const isProviderPackageDir = (dir: string) =>
  * and of the AWS packages, one for each service, such as `blueprints/aws/cloudwatch-logs`.
  */
 export function providerPackageDirs() {
-  return fs
-    .globSync(PROVIDER_PACKAGE_DIRS.map((dir) => `${dir}/package.json`))
-    .map((file) => path.dirname(file))
-    .sort();
+  return (
+    fs
+      .globSync(PROVIDER_PACKAGE_DIRS.map((dir) => `${dir}/package.json`))
+      .map((file) => path.dirname(file))
+      // An AWS scaffold has no build or release until its first client exists.
+      .filter(
+        (dir) =>
+          dir === "blueprints/cloudflare" ||
+          fs.existsSync(path.join(dir, "index.ts")),
+      )
+      .sort()
+  );
 }
 
 /**

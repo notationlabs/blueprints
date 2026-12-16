@@ -100,7 +100,7 @@ function valueTypesSource(values: ValueTypes) {
     .join("\n\n");
 }
 
-function blueprintSource({ filePath, blueprint }: BlueprintFile) {
+export function blueprintSource({ filePath, blueprint }: BlueprintFile) {
   const target = blueprintModulePath(filePath);
   const values = valueTypes(blueprint);
   const sections = [

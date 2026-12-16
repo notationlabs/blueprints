@@ -1,5 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parse } from "@babel/parser";
+import * as t from "@babel/types";
+import { today } from "../../utils/date.ts";
 import { readJson } from "../../utils/json.ts";
 
 const TESTS_DIR = "tests";
@@ -15,39 +18,104 @@ export function listTestFiles(blueprintId: string): string[] {
     .map((entry) => path.join(dir, entry));
 }
 
-// The names given to `test` or `it` in a test file. The name of a
-// `test.each(table)(name, …)` follows the table.
-export function testNames(testPath: string) {
+type Title = { name: string; line: number; end: number; table: boolean };
+const titles = new Map<string, { source: string; tests: Title[] }>();
+
+function declarations(testPath: string) {
   const source = fs.readFileSync(testPath, "utf8");
-  const call =
-    /(?:\b(?:test|it)(?:\.\w+)*|\]\))\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
-  return new Set(
-    [...source.matchAll(call)].map((m) => m[2]!.replace(/\\(.)/g, "$1")),
-  );
+  const cached = titles.get(testPath);
+  if (cached?.source === source) return cached.tests;
+  const tests: Title[] = [];
+  const file = parse(source, { sourceType: "module", plugins: ["typescript"] });
+  t.traverseFast(file, (node) => {
+    if (!t.isCallExpression(node)) return;
+    let callee = node.callee;
+    const title = node.arguments[0];
+    const name = t.isStringLiteral(title)
+      ? title.value
+      : t.isTemplateLiteral(title) && !title.expressions.length
+        ? title.quasis[0]?.value.cooked
+        : undefined;
+    if (!name) return;
+    let table = false;
+    while (t.isMemberExpression(callee) || t.isCallExpression(callee)) {
+      if (t.isCallExpression(callee)) {
+        if (
+          !t.isMemberExpression(callee.callee) ||
+          !t.isIdentifier(callee.callee.property)
+        )
+          return;
+        const method = callee.callee.property.name;
+        if (method === "each" || method === "for") table = true;
+        else if (method !== "skipIf" && method !== "runIf") return;
+        callee = callee.callee.object;
+      } else {
+        if (
+          !t.isIdentifier(callee.property) ||
+          !["only", "skip", "concurrent", "sequential", "fails"].includes(
+            callee.property.name,
+          )
+        )
+          return;
+        callee = callee.object;
+      }
+    }
+    if (t.isIdentifier(callee) && ["test", "it"].includes(callee.name)) {
+      tests.push({
+        name,
+        line: node.loc!.start.line,
+        end: title!.loc!.start.line,
+        table,
+      });
+    }
+  });
+  titles.set(testPath, { source, tests });
+  return tests;
 }
 
-/**
- * The test files whose tests all passed, from vitest's JSON report, relative
- * to the repo. A file with a skipped test, such as one tagged `cost` in a run
- * without `--cost`, is left out, as its citations were not all proved.
- */
-export function passedFiles(reportPath: string): Set<string> {
+export function testNames(testPath: string) {
+  return new Set(declarations(testPath).map((test) => test.name));
+}
+
+type Assertion = { status: string; title: string; location?: { line: number } };
+
+/** A table title is verified only when every row passed. A failed hook invalidates the file. */
+export function passedTests(reportPath: string) {
   const report: {
     testResults: {
       name: string;
       status: string;
-      assertionResults: { status: string }[];
+      assertionResults: Assertion[];
     }[];
   } = readJson(reportPath);
-  return new Set(
-    report.testResults
-      .filter(
-        (result) =>
-          result.status === "passed" &&
-          result.assertionResults.every((test) => test.status === "passed"),
-      )
-      .map((result) =>
-        path.relative(process.cwd(), result.name).split(path.sep).join("/"),
-      ),
-  );
+  const passed = new Map<string, Set<string>>();
+  for (const file of report.testResults) {
+    if (file.status !== "passed") continue;
+    const relative = path
+      .relative(process.cwd(), file.name)
+      .split(path.sep)
+      .join("/");
+    const tests = declarations(relative);
+    const names = new Set<string>();
+    for (const test of tests) {
+      if (tests.filter((other) => other.name === test.name).length !== 1)
+        continue;
+      const matches = file.assertionResults.filter((row) => {
+        if (!test.table) return row.title === test.name;
+        const line = row.location?.line;
+        return line !== undefined && line >= test.line && line <= test.end;
+      });
+      if (matches.length && matches.every((row) => row.status === "passed"))
+        names.add(test.name);
+    }
+    if (names.size) passed.set(relative, names);
+  }
+  return passed;
+}
+
+export function evidence(passed: Map<string, Set<string>>) {
+  const verifiedAt = today();
+  return Array.from(passed, ([path, names]) =>
+    Array.from(names, (name) => ({ path, name, verifiedAt })),
+  ).flat();
 }
