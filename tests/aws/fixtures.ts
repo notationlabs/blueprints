@@ -10,7 +10,11 @@ export function fixtureStack(directory: string) {
     remove: () => Promise<unknown>;
     record: string;
   }[] = [];
-  function register(id: string, remove: () => Promise<unknown>) {
+  function register(
+    id: string,
+    remove: () => Promise<unknown>,
+    region = process.env.AWS_REGION,
+  ) {
     const record = path.join(directory, randomUUID() + ".json");
     stack.push({ id, remove, record });
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -18,7 +22,7 @@ export function fixtureStack(directory: string) {
       record,
       JSON.stringify({
         id,
-        region: process.env.AWS_REGION,
+        region,
         createdAt: new Date(),
       }),
       { flag: "wx", mode: 0o600 },
