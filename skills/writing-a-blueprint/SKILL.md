@@ -36,3 +36,5 @@ Get an independent [review](../reviewing-a-blueprint/SKILL.md) before publicatio
 On completing a service, append table rows only to `COST_CONTROL.md`. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
 
 Split elapsed time and estimated USD by milestone. Scope ends when the lead settles the initial scope. Build and test ends when the first independent implementation review starts. Include all subsequent work through final verification in the last phase. Count concurrent time once and include each model's spend.
+
+For service size, count nonblank lines in the finished blueprint JSON files and separately in all TypeScript files under `tests/<provider>/<service>/`, including helpers. Exclude generated clients and package configuration.
