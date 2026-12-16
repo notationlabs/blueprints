@@ -38,31 +38,33 @@ function declarations(testPath: string) {
         : undefined;
     if (!name) return;
     let table = false;
-    if (
-      t.isCallExpression(callee) &&
-      t.isMemberExpression(callee.callee) &&
-      t.isIdentifier(callee.callee.property)
-    ) {
-      const method = callee.callee.property.name;
-      table = method === "each" || method === "for";
-      if (!table && method !== "skipIf" && method !== "runIf") return;
-      callee = callee.callee.object;
-    }
-    while (t.isMemberExpression(callee)) {
-      if (
-        !t.isIdentifier(callee.property) ||
-        !["only", "skip", "concurrent", "sequential", "fails"].includes(
-          callee.property.name,
+    while (t.isMemberExpression(callee) || t.isCallExpression(callee)) {
+      if (t.isCallExpression(callee)) {
+        if (
+          !t.isMemberExpression(callee.callee) ||
+          !t.isIdentifier(callee.callee.property)
         )
-      )
-        return;
-      callee = callee.object;
+          return;
+        const method = callee.callee.property.name;
+        if (method === "each" || method === "for") table = true;
+        else if (method !== "skipIf" && method !== "runIf") return;
+        callee = callee.callee.object;
+      } else {
+        if (
+          !t.isIdentifier(callee.property) ||
+          !["only", "skip", "concurrent", "sequential", "fails"].includes(
+            callee.property.name,
+          )
+        )
+          return;
+        callee = callee.object;
+      }
     }
     if (t.isIdentifier(callee) && ["test", "it"].includes(callee.name)) {
       tests.push({
         name,
         line: node.loc!.start.line,
-        end: node.callee.loc!.end.line,
+        end: title!.loc!.start.line,
         table,
       });
     }

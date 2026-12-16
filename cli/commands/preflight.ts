@@ -46,7 +46,14 @@ export const command = defineCommand({
       `AWS account ${Account}, region ${region}. Write permissions untested.`,
     );
     const quotas = new ServiceQuotas({ region });
-    const entries = await quotaInventory(quotas, context.quotas ?? id.slice(4));
+    const entries = await quotaInventory(
+      quotas,
+      context.quotas ?? id.slice(4),
+    ).catch((error: unknown) => {
+      if (!(error instanceof Error) || error.name !== "NoSuchResourceException")
+        throw error;
+      return [];
+    });
     for (const { quota: q, source } of entries) {
       const value = q.ErrorReason ? "unknown" : (q.Value ?? "unknown");
       const unit = q.Unit && q.Unit !== "None" ? " " + q.Unit : "";
@@ -55,6 +62,8 @@ export const command = defineCommand({
       );
     }
     if (!entries.length)
-      r.reporter.warn("No quotas returned. Check the service code and region.");
+      r.reporter.warn(
+        "No quotas returned. Check --quotas <service-code> and --region. Try us-east-1 for global services.",
+      );
   },
 });

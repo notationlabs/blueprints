@@ -3,7 +3,7 @@ name: writing-a-blueprint
 description: Author a service or update an individual resource blueprint.
 ---
 
-For a new AWS service, use `pok scaffold aws/<service> <smithy-url> --sdk <version>`, then `pnpm install` and `pok preflight aws/<service> --region <region>`. Confirm any required write access separately.
+For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <version>]`, then `pnpm install` and `pok preflight aws/<service> --region <region>`. Confirm any required write access separately.
 
 Draft the scope with `pok discover <provider>/<service> [operation]`. Use Rex to consult other models on omissions and uncertain boundaries. Agree which resources own each operation and why any are excluded. Give independently managed resources with their own keys separate blueprints.
 

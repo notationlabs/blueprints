@@ -16,8 +16,13 @@ const LIFECYCLE = [
   "list",
 ] as const;
 
-type Ref = { target: string };
-type Shape = {
+type Ref = { target: string; traits?: Record<string, unknown> };
+export type Shape = {
+  input?: Ref;
+  output?: Ref;
+  errors?: Ref[];
+  members?: Record<string, Ref>;
+  identifiers?: Record<string, Ref>;
   type: string;
   operations?: Ref[];
   collectionOperations?: Ref[];
@@ -33,22 +38,36 @@ export async function operations({
   const { shapes } = await fetchJsonCached<{ shapes: Record<string, Shape> }>(
     url,
   );
-  const services = Object.values(shapes).filter((s) => s.type === "service");
-  if (services.length !== 1) {
+  return [...bindings(shapes, url).keys()];
+}
+
+export function bindings(shapes: Record<string, Shape>, url = "model") {
+  const services = Object.keys(shapes).filter(
+    (id) => shapes[id]!.type === "service",
+  );
+  if (services.length !== 1)
     throw new Error(`${url} has ${services.length} service shapes, not 1`);
+  const bound = new Map<string, { target: string; resources: Set<string> }>();
+  const ids = reachable(services[0]!, (id) => {
+    const shape = shapes[id];
+    if (!shape) throw new Error(`${url} has no shape ${id}`);
+    return (shape.resources ?? []).map((ref) => ref.target);
+  });
+  for (const id of ids) {
+    const shape = shapes[id]!;
+    const refs = [
+      ...(shape.operations ?? []),
+      ...(shape.collectionOperations ?? []),
+      ...LIFECYCLE.flatMap((name) => shape[name] ?? []),
+    ];
+    for (const { target } of refs) {
+      const name = target.split("#").at(-1)!;
+      const entry = bound.get(name) ?? { target, resources: new Set<string>() };
+      if (entry.target !== target)
+        throw new Error("Ambiguous operation name: " + name);
+      if (shape.type === "resource") entry.resources.add(id);
+      bound.set(name, entry);
+    }
   }
-
-  const resourcesOf = (shape: Shape) =>
-    (shape.resources ?? []).map(({ target }) => {
-      const resource = shapes[target];
-      if (!resource) throw new Error(`${url} has no shape ${target}`);
-      return resource;
-    });
-  const bound = reachable(services[0]!, resourcesOf).flatMap((shape) => [
-    ...(shape.operations ?? []),
-    ...(shape.collectionOperations ?? []),
-    ...LIFECYCLE.flatMap((name) => shape[name] ?? []),
-  ]);
-
-  return [...new Set(bound.map(({ target }) => target.split("#")[1]!))];
+  return bound;
 }

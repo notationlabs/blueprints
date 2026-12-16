@@ -1,11 +1,10 @@
 import type { Blueprint } from "../../../schema/index.d.ts";
 import { walkObjects } from "../../utils/json.ts";
 import { listCitations } from "../queries/citations.ts";
-import { listTestFiles } from "../files/tests.ts";
+import { uncitedTests } from "../checks/proofs.ts";
 
 export function evidenceSummary(bp: Blueprint) {
   const citations = listCitations(bp);
-  const cited = new Set(citations.map(({ test }) => test.path));
   const tests = new Set(
     citations.map(({ test }) => JSON.stringify([test.path, test.name])),
   );
@@ -17,6 +16,6 @@ export function evidenceSummary(bp: Blueprint) {
     if (obj.status === "unverified") unverified++;
     if (obj.proof?.source && !obj.proof.tests?.length) sourceOnly++;
   });
-  const uncited = listTestFiles(bp.id).filter((file) => !cited.has(file));
+  const uncited = uncitedTests(bp);
   return { tests: tests.size, sourceOnly, assumed, unverified, uncited };
 }

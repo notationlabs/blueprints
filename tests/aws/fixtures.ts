@@ -47,7 +47,10 @@ export function fixtureStack(directory: string) {
 
 export function fixtures() {
   const { register, cleanup } = fixtureStack(
-    "node_modules/.cache/blueprints/fixtures",
+    path.resolve(
+      import.meta.dirname,
+      "../../node_modules/.cache/blueprints/fixtures",
+    ),
   );
   afterAll(cleanup);
   return register;

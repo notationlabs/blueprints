@@ -17,8 +17,8 @@ test("only passing tests and complete tables yield evidence", () => {
         '// test("ignored", fn)',
         'test("ok",fn)',
         'test("billed",fn)',
-        'test.each(rows)("case %i", fn)',
-        'it.each<[string]>([["x"]])("other %s",fn)',
+        'test.skipIf(false).each(rows)("case %i", fn)',
+        'it.runIf(true).concurrent.each<[string]>([["x"]])("other %s",fn)',
       ].join("\n"),
     );
     expect([...testNames(name)]).toEqual([
@@ -60,8 +60,7 @@ test("only passing tests and complete tables yield evidence", () => {
 });
 
 test("a concurrent run cannot enter and a failing run releases its lock", async () => {
-  const { withTestLock, testService } =
-    await import("../../cli/lib/files/test-run.ts");
+  const { withTestLock } = await import("../../cli/lib/files/test-run.ts");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lock-"));
   try {
     await expect(
@@ -73,15 +72,6 @@ test("a concurrent run cannot enter and a failing run releases its lock", async 
       }, dir),
     ).rejects.toThrow("fixture failed");
     expect(await withTestLock(async () => 2, dir)).toBe(2);
-    expect(
-      testService(["tests/aws/cloudfront/function/"], ["aws/cloudfront"]),
-    ).toBe("aws/cloudfront");
-    expect(
-      testService(
-        ["tests/aws/cloudfront/function/", "tests/aws/s3"],
-        ["aws/cloudfront"],
-      ),
-    ).toBeUndefined();
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

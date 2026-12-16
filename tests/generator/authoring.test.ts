@@ -6,7 +6,10 @@ import { parse } from "yaml";
 import { scaffold } from "../../cli/lib/writers/service.ts";
 import { quotaInventory } from "../../cli/lib/reports/quotas.ts";
 import { smithyInventory } from "../../cli/lib/reports/discovery.ts";
-import { readPackage } from "../../cli/lib/files/packages.ts";
+import {
+  providerPackageDirs,
+  readPackage,
+} from "../../cli/lib/files/packages.ts";
 import { readService } from "../../cli/lib/files/services.ts";
 
 test("scaffold adds a workspace package once and preserves the existing catalog", async () => {
@@ -29,6 +32,9 @@ test("scaffold adds a workspace package once and preserves the existing catalog"
     await expect(scaffold("aws/example", url)).rejects.toThrow(/--sdk/);
     expect(fs.existsSync("blueprints/aws/example")).toBe(false);
     await scaffold("aws/example", url, "^3.0.0");
+    expect(providerPackageDirs()).not.toContain("blueprints/aws/example");
+    fs.writeFileSync("blueprints/aws/example/index.ts", "export {}");
+    expect(providerPackageDirs()).toContain("blueprints/aws/example");
     const sdk = "@aws-sdk/client-example";
     expect(readPackage("blueprints/aws/example")).toMatchObject({
       name: "@notation/blueprints-aws-example",
@@ -53,7 +59,15 @@ test("scaffold adds a workspace package once and preserves the existing catalog"
 
 test("discovery groups bound resources and distinguishes input identifiers", () => {
   const shapes = {
+    "s#Service": {
+      type: "service",
+      resources: [{ target: "s#Item" }],
+      operations: [{ target: "s#Other" }],
+    },
+    "other#GetItem": { type: "operation" },
+    "s#Unused": { type: "resource", read: { target: "s#GetItem" } },
     "s#Item": {
+      operations: [{ target: "s#GetItem" }],
       type: "resource",
       read: { target: "s#GetItem" },
       identifiers: { Id: { target: "s#String" } },

@@ -1,20 +1,7 @@
 import { fetchJsonCached } from "../../utils/http.ts";
 import { listOperations, type ApiModel } from "../providers/index.ts";
 
-type Ref = { target: string; traits?: Record<string, unknown> };
-type Shape = {
-  type: string;
-  input?: Ref;
-  output?: Ref;
-  errors?: Ref[];
-  members?: Record<string, Ref>;
-  identifiers?: Record<string, Ref>;
-  operations?: Ref[];
-  collectionOperations?: Ref[];
-} & Partial<
-  Record<"create" | "read" | "put" | "update" | "delete" | "list", Ref>
->;
-
+import { bindings, type Shape } from "../providers/smithy.ts";
 const short = (id: string) => id.split("#").at(-1)!;
 
 export function smithyInventory(
@@ -22,29 +9,8 @@ export function smithyInventory(
   operations: string[],
   selected?: string,
 ) {
-  const owners = new Map<string, string[]>();
-  const byName = new Map<string, Shape>();
-  for (const [id, shape] of Object.entries(shapes)) {
-    if (shape.type === "operation") byName.set(short(id), shape);
-    if (shape.type !== "resource") continue;
-    const label =
-      short(id) + "(" + Object.keys(shape.identifiers ?? {}).join(", ") + ")";
-    for (const ref of [
-      ...(shape.operations ?? []),
-      ...(shape.collectionOperations ?? []),
-      shape.create,
-      shape.put,
-      shape.read,
-      shape.update,
-      shape.delete,
-      shape.list,
-    ]) {
-      if (!ref) continue;
-      const name = short(ref.target);
-      owners.set(name, [...(owners.get(name) ?? []), label]);
-    }
-  }
-  function members(ref?: Ref) {
+  const bound = bindings(shapes);
+  function members(ref?: { target: string }) {
     if (!ref) return {};
     return Object.fromEntries(
       Object.entries(shapes[ref.target]?.members ?? {}).map(([name, value]) => [
@@ -55,7 +21,16 @@ export function smithyInventory(
   }
   const groups = new Map<string, string[]>();
   for (const operation of operations) {
-    const shape = byName.get(operation);
+    const entry = bound.get(operation);
+    const shape = entry && shapes[entry.target];
+    const owners = Array.from(
+      entry?.resources ?? [],
+      (id) =>
+        short(id) +
+        "(" +
+        Object.keys(shapes[id]!.identifiers ?? {}).join(", ") +
+        ")",
+    );
     if (!shape) throw new Error("Missing operation shape for " + operation);
     const input = members(shape.input);
     const parameters = shape.input
@@ -71,7 +46,7 @@ export function smithyInventory(
     if (operation === selected)
       return {
         operation,
-        resources: owners.get(operation) ?? [],
+        resources: owners,
         input,
         required: marked("required"),
         output: members(shape.output),
@@ -94,7 +69,7 @@ export function smithyInventory(
         ? required
         : candidates;
     const label =
-      owners.get(operation)?.join(", ") ??
+      owners.join(", ") ||
       (ids.length ? "Input: " + ids.join(", ") : "Other operations");
     groups.set(label, [...(groups.get(label) ?? []), operation]);
   }

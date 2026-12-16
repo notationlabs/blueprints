@@ -33,6 +33,9 @@ export async function scaffold(id: string, url: string, version?: string) {
     .parse(current ?? version ?? "");
   catalog.setIn(["catalog", sdk], range);
   root.devDependencies[sdk] = "catalog:";
+  root.devDependencies = Object.fromEntries(
+    Object.entries(root.devDependencies).sort(([a], [b]) => a.localeCompare(b)),
+  );
   const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
   const template = "blueprints/aws/cloudfront";
   const pkg = {

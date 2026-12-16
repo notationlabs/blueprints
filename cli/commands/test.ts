@@ -1,4 +1,4 @@
-import { testService, withTestLock } from "../lib/files/test-run.ts";
+import { withTestLock } from "../lib/files/test-run.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -42,14 +42,13 @@ export const command = defineCommand({
   run: async (r, { context }) => {
     if (context.slow) process.env.SLOW_TESTS = "1";
     if (context.cost) process.env.COST_TESTS = "1";
-    const service = testService(context.files);
     const run = async () => {
       const report = path.join(
         fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-")),
         "report.json",
       );
       // The tests use the clients, which must match the blueprints.
-      await r.run(writeClientsTask(service));
+      await r.run(writeClientsTask());
       let failure: unknown;
       try {
         await r.run(vitestTask, { files: context.files, reportPath: report });
@@ -64,7 +63,7 @@ export const command = defineCommand({
       if (context.evidence)
         console.log(JSON.stringify(evidence(passed), null, 2));
       if (context.record) {
-        const { today, updated } = await recordVerifiedAt(passed, service);
+        const { today, updated } = await recordVerifiedAt(passed);
         for (const { filePath, count } of updated) {
           r.reporter.info(
             `Updated verifiedAt to ${today} in ${filePath} (${count} citation${count === 1 ? "" : "s"})`,

@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { Note } from "../../../schema/index.d.ts";
+import type { Blueprint, Note } from "../../../schema/index.d.ts";
 import { listTestFiles, testNames } from "../files/tests.ts";
 import { isCalendarDate } from "../../utils/date.ts";
 import { getPath, walkObjects } from "../../utils/json.ts";
@@ -39,13 +39,15 @@ export const citationsExist: Check = ({ blueprint }) =>
   });
 
 // Each test in the blueprint's test folder is cited by the blueprint.
-export const testsAreCited: Check = ({ filePath, blueprint }) => {
+export const testsAreCited: Check = ({ filePath, blueprint }) =>
+  uncitedTests(blueprint, idFromPath(filePath));
+export function uncitedTests(blueprint: Blueprint, id = blueprint.id) {
   const cited = new Set(
     listCitations(blueprint).map(({ test }) => `${test.path}::${test.name}`),
   );
-  return listTestFiles(idFromPath(filePath)).flatMap((testPath) =>
+  return listTestFiles(id).flatMap((testPath) =>
     [...testNames(testPath)]
       .filter((name) => !cited.has(`${testPath}::${name}`))
       .map((name) => `uncited test in ${testPath}: ${name}`),
   );
-};
+}
