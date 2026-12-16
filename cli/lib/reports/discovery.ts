@@ -1,3 +1,4 @@
+import { matchesRoute } from "../providers/openapi.ts";
 import { fetchJsonCached } from "../../utils/http.ts";
 import { listOperations, type ApiModel } from "../providers/index.ts";
 
@@ -89,7 +90,7 @@ export async function discover(model: ApiModel, selected?: string) {
   if (!selected)
     return Object.groupBy(names, (op) =>
       model.paths.find((prefix) =>
-        op.slice(op.indexOf(" ") + 1).startsWith(prefix),
+        matchesRoute(op.slice(op.indexOf(" ") + 1), prefix),
       )!,
     );
   const [method, route] = selected.split(" ");

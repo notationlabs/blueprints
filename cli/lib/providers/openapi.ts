@@ -4,10 +4,7 @@ import { fetchJsonCached } from "../../utils/http.ts";
 export const Model = z.strictObject({
   /** The URL of an OpenAPI document. */
   openapi: z.url(),
-  /**
-   * The document describes more services than this one. The service's
-   * operations are the ones whose paths begin with one of these.
-   */
+  /** Each path includes its descendants. A trailing slash excludes the parent route. */
   paths: z.array(z.string()).min(1),
 });
 
@@ -33,9 +30,16 @@ export async function operations({
   return operationsFrom(paths, prefixes);
 }
 
+export function matchesRoute(route: string, prefix: string) {
+  return (
+    route === prefix ||
+    route.startsWith(prefix.endsWith("/") ? prefix : prefix + "/")
+  );
+}
+
 export function operationsFrom(paths: Document["paths"], prefixes: string[]) {
   return Object.entries(paths)
-    .filter(([route]) => prefixes.some((prefix) => route.startsWith(prefix)))
+    .filter(([route]) => prefixes.some((prefix) => matchesRoute(route, prefix)))
     .flatMap(([route, item]) =>
       METHODS.filter((method) => method in item).map(
         (method) => `${method.toUpperCase()} ${route}`,

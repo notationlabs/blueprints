@@ -58,11 +58,46 @@ test("ambiguous, missing and overlapping routes require a specific scope", () =>
     /Overlapping/,
   );
   expect(() => cloudflareScope(id, paths, [account + "/ex"])).toThrow(
-    /other path segments/,
+    /Unknown/,
   );
   expect(cloudflareScope(id, paths, [account + "/example"]).operations).toEqual(
     ["GET " + account + "/example"],
   );
+});
+
+test("inferred paths exclude similarly named services", () => {
+  const ai = account + "/ai";
+  const scope = cloudflareScope(
+    "cloudflare/ai",
+    {
+      [ai + "/run"]: { post: {} },
+      [ai + "-gateway/logs"]: { get: {} },
+    },
+    [],
+  );
+  expect(scope.model.paths).toEqual([ai + "/"]);
+  expect(scope.operations).toEqual(["POST " + ai + "/run"]);
+});
+
+test("exact roots and their descendants are distinct from longer sibling names", () => {
+  const root = "/zones/{zone_id}/subscription";
+  const routes = {
+    [root]: { get: {} },
+    [root + "/plan"]: { put: {} },
+    [root + "s"]: { post: {} },
+  };
+  for (const prefixes of [[], [root]]) {
+    expect(
+      cloudflareScope("cloudflare/subscription", routes, prefixes).operations,
+    ).toEqual(["GET " + root, "PUT " + root + "/plan"]);
+  }
+  expect(
+    cloudflareScope("cloudflare/example", routes, [root + "/"]).operations,
+  ).toEqual(["PUT " + root + "/plan"]);
+  expect(
+    cloudflareScope("cloudflare/example", routes, [root, root + "s"])
+      .operations,
+  ).toHaveLength(3);
 });
 
 const env = { CLOUDFLARE_API_TOKEN: "test", CLOUDFLARE_ACCOUNT_ID: "example" };
@@ -126,4 +161,36 @@ test("missing, inactive and rejected credentials stop before service reads", asy
     /^Cloudflare token verification failed\. Check token type and credentials\.$/,
   );
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+test("verification and list requests both use the supplied token", async () => {
+  const tokens: string[] = [];
+  vi.stubEnv("CLOUDFLARE_API_TOKEN", "other");
+  vi.stubGlobal("fetch", async (_url: unknown, init: RequestInit) => {
+    tokens.push(new Headers(init.headers).get("authorization") ?? "");
+    return Response.json(active);
+  });
+  try {
+    await cloudflareAccess(["GET " + database], false, env);
+    expect(tokens).toEqual(["Bearer test", "Bearer test"]);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
+test("empty Cloudflare responses never establish access", async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(active)
+    .mockResolvedValueOnce(undefined);
+  const operations = ["GET " + database];
+  await expect(
+    cloudflareAccess(operations, false, env, request),
+  ).rejects.toThrow("Cloudflare token is not active");
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(await cloudflareAccess(operations, false, env, request)).toEqual([
+    { operation: operations[0], status: "unconfirmed" },
+  ]);
 });

@@ -28,7 +28,10 @@ export async function cloudflareAccess(
   request: (
     operation: string,
     params: CallRequest,
-  ) => Promise<Pick<Envelope, "success" | "result">> = call,
+  ) => Promise<Pick<Envelope, "success" | "result"> | undefined> = (
+    operation,
+    params,
+  ) => call(operation, params, { token: env.CLOUDFLARE_API_TOKEN }),
 ) {
   const account_id = env.CLOUDFLARE_ACCOUNT_ID;
   const zone_id = env.CLOUDFLARE_TEST_ZONE_ID;
@@ -50,7 +53,7 @@ export async function cloudflareAccess(
     );
   });
   if (
-    !auth.success ||
+    !auth?.success ||
     (auth.result as { status?: string } | null)?.status !== "active"
   )
     throw new Error("Cloudflare token is not active");
@@ -72,7 +75,7 @@ export async function cloudflareAccess(
       });
       results.push({
         operation,
-        status: response.success ? "accessible" : "unconfirmed",
+        status: response?.success ? "accessible" : "unconfirmed",
       });
     } catch (error) {
       const code = error instanceof CloudflareError ? error.status : undefined;

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { listServiceIds, readService } from "../files/services.ts";
 import { fetchJsonCached } from "../../utils/http.ts";
-import { operationsFrom, type Document } from "./openapi.ts";
+import { matchesRoute, operationsFrom, type Document } from "./openapi.ts";
 
 export const cloudflareId = z
   .string()
@@ -25,36 +25,22 @@ export function cloudflareScope(
       candidates.add(match[0]);
   }
   if (!prefixes.length) {
-    if (candidates.size !== 1)
+    const [root] = candidates;
+    if (!root || candidates.size !== 1)
       throw new Error(
         "Specify OpenAPI path prefixes after " +
           id +
           ". Matches: " +
           ([...candidates].join(", ") || "none"),
       );
-    prefixes = [...candidates];
+    prefixes = [Object.hasOwn(paths, root) ? root : root + "/"];
   }
   const model = { openapi, paths: prefixes };
-  for (const prefix of prefixes) {
+  for (const [index, prefix] of prefixes.entries()) {
     if (!prefix.startsWith("/") || !operationsFrom(paths, [prefix]).length)
       throw new Error("Unknown OpenAPI prefix: " + prefix);
-    if (
-      prefixes.some((other) => other !== prefix && prefix.startsWith(other)) ||
-      prefixes.indexOf(prefix) !== prefixes.lastIndexOf(prefix)
-    )
+    if (prefixes.some((other, i) => i !== index && matchesRoute(prefix, other)))
       throw new Error("Overlapping prefixes: " + prefix);
-    if (
-      !prefix.endsWith("/") &&
-      routes.some(
-        (r) =>
-          r.startsWith(prefix) && r !== prefix && !r.startsWith(prefix + "/"),
-      )
-    )
-      throw new Error(
-        "Prefix also matches other path segments: " +
-          prefix +
-          ". Specify narrower prefixes.",
-      );
   }
   const operations = operationsFrom(paths, prefixes);
   for (const other of listServiceIds().filter((s) =>
@@ -63,7 +49,9 @@ export function cloudflareScope(
     const existing = readService(other)!.model;
     if (!("openapi" in existing)) continue;
     const conflict = operations.find((op) =>
-      existing.paths.some((p) => op.split(" ")[1]!.startsWith(p)),
+      existing.paths.some((p) =>
+        matchesRoute(op.slice(op.indexOf(" ") + 1), p),
+      ),
     );
     if (conflict) throw new Error(conflict + " already belongs to " + other);
   }
