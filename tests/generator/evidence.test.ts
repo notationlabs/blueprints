@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { evidence, passedTests, testNames } from "../../cli/lib/files/tests.ts";
+import { evidence, testResults, testNames } from "../../cli/lib/files/tests.ts";
 
 const cases = [1, 2];
 test.each(cases)("named table row %i", (n) => expect(n).toBeGreaterThan(0));
@@ -48,12 +48,12 @@ test("only passing tests and complete tables yield evidence", () => {
         }),
       );
     write("passed");
-    expect(evidence(passedTests(report)).map((x) => x.name)).toEqual([
+    expect(evidence(testResults(report).passed).map((x) => x.name)).toEqual([
       "ok",
       "other %s",
     ]);
     write("failed");
-    expect(evidence(passedTests(report))).toEqual([]);
+    expect(evidence(testResults(report).passed)).toEqual([]);
   } finally {
     fs.rmSync(dir, { force: true, recursive: true });
   }

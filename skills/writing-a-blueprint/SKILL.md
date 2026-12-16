@@ -27,7 +27,9 @@ Start at 1.0.0. Bump major for breaking changes to identity, fields or semantics
 
 Use `--scope <service-or-blueprint-id>` with `pok generate` or `pok check` during development. Resource generation writes just the resource module.
 
-Run `pok generate`, `pok format`, `pok check` and `pok coverage <provider>/<service> --evidence`. Assign each operation to its owning blueprint. Reference shared calls by `blueprintId` and `call`. Leave operations for unfinished resources visible and justify permanent exclusions in `services/<provider>/<service>.json`.
+Run `pok generate`, `pok format`, `pok check` and `pok coverage <provider>/<service> --evidence --run <name>` to reconcile citations against the final verification run. For Cloudflare, add `--openapi` to check model references and permission groups.
+
+Assign each operation to its owning blueprint. Reference shared calls by `blueprintId` and `call`. Leave operations for unfinished resources visible and justify permanent exclusions in `services/<provider>/<service>.json`.
 
 Get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
 

@@ -1,4 +1,9 @@
-import { evidenceSummary } from "../lib/reports/evidence.ts";
+import { readRun, runName } from "../lib/files/runs.ts";
+import { readService } from "../lib/files/services.ts";
+import { fetchJsonCached } from "../utils/http.ts";
+import type { Document } from "../lib/providers/openapi.ts";
+import { openApiProblems } from "../lib/reports/openapi.ts";
+import { evidenceSummary, reconcile } from "../lib/reports/evidence.ts";
 import { readBlueprints } from "../lib/files/blueprints.ts";
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
@@ -34,6 +39,17 @@ function level(service: Coverage) {
 export const command = defineCommand({
   label: "Report provider operations that no blueprint has",
   context: {
+    run: {
+      from: "flag",
+      schema: runName.optional(),
+      description: "Check citations against the named test run",
+    },
+    openapi: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description:
+        "Check model references and API token groups for OpenAPI services",
+    },
     evidence: {
       from: "flag",
       schema: z.boolean().optional(),
@@ -52,16 +68,53 @@ export const command = defineCommand({
     for (const id of context.services)
       if (!reports.some((r) => r.id === id))
         throw new Error("Unknown service: " + id);
+    const issues: string[] = [];
+    const selected = [];
     for (const service of reports) {
       r.reporter[level(service)](render(service));
-      if (context.evidence && service.blueprints.length) {
-        for (const { blueprint } of readBlueprints(service.id)) {
+      if (!context.evidence && !context.run && !context.openapi) continue;
+      const blueprints = service.blueprints.length
+        ? readBlueprints(service.id).map((f) => f.blueprint)
+        : [];
+      selected.push(...blueprints);
+      if (context.evidence) {
+        for (const blueprint of blueprints) {
           const summary = evidenceSummary(blueprint);
           const level =
             summary.tests === 0 || summary.uncited.length ? "warn" : "info";
           r.reporter[level](blueprint.id + ": " + JSON.stringify(summary));
         }
       }
+      if (context.openapi) {
+        const model = readService(service.id)?.model;
+        if (model && "openapi" in model) {
+          const doc = await fetchJsonCached<Document>(model.openapi);
+          issues.push(...openApiProblems(blueprints, model.openapi, doc));
+        } else if (context.services.length)
+          issues.push(service.id + " has no OpenAPI model");
+      }
+      if (context.openapi || context.run) issues.push(...service.problems);
     }
+    if (context.run) {
+      const result = readRun(context.run);
+      if (result.status !== "passed")
+        issues.push(
+          "Test run " + context.run + " is " + result.status,
+          ...result.failed,
+        );
+      const { matched, missing, uncited } = reconcile(
+        selected,
+        result.passed,
+        reports.map((r) => r.id),
+      );
+      r.reporter.info(
+        `${matched} distinct citations matched, ${missing.length} missing, ${uncited.length} uncited`,
+      );
+      issues.push(
+        ...missing.map((k) => "No matching pass: " + k),
+        ...uncited.map((k) => "Uncited pass: " + k),
+      );
+    }
+    if (issues.length) throw new Error(issues.join("\n"));
   },
 });
