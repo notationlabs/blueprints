@@ -2,8 +2,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { IAM } from "@aws-sdk/client-iam";
 import { STS } from "@aws-sdk/client-sts";
 import { afterAll } from "vitest";
-import { CloudFront } from "../../../blueprints/aws/cloudfront/index.ts";
-import { credentials, name, region } from "./helpers.ts";
+import {
+  AwsError,
+  CloudFront,
+  type Credentials,
+} from "../../../blueprints/aws/cloudfront/index.ts";
+import { credentials, name, region, retryThrottled } from "./helpers.ts";
 
 const iam = new IAM({ region, credentials });
 const sts = new STS({ region, credentials });
@@ -21,11 +25,28 @@ afterAll(async () => {
 
 /** Creates a client that assumes a temporary test role with only the listed permissions. */
 export function clientAllowing(actions: string[] = []) {
-  let session: ReturnType<typeof assume> | undefined;
+  let session: Promise<Credentials> | undefined;
   return new CloudFront({
     region,
-    credentials: () => (session ??= assume(actions)),
+    credentials: () => (session ??= assume(actions).then(waitForCloudFront)),
   });
+}
+
+// CloudFront can reject a fresh STS token before it checks permissions.
+// AccessDenied on a read confirms that CloudFront recognises the role.
+async function waitForCloudFront(credentials: Credentials) {
+  const client = new CloudFront({ region, credentials });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await retryThrottled(() => client.listDistributions({ MaxItems: 1 }));
+      return credentials;
+    } catch (error) {
+      if (!(error instanceof AwsError) || error.status !== 403) throw error;
+      if (error.code === "AccessDenied") return credentials;
+      if (error.code !== "InvalidClientTokenId" || attempt >= 10) throw error;
+      await sleep(1000);
+    }
+  }
 }
 
 async function assume(actions: string[]) {
