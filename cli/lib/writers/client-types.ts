@@ -420,6 +420,23 @@ function render(node: Node, mode: Mode): string {
   return node.nullable ? `${type} | null` : type;
 }
 
+// Require a different input in each branch. The others stay optional, so a
+// caller can supply more than one of the alternatives.
+function renderRequest(
+  root: Node & { kind: "object" },
+  call: Call,
+  mode: Mode,
+) {
+  if (!call.requiresAtLeastOneOf) return render(root, mode);
+  return call.requiresAtLeastOneOf
+    .map((name) => {
+      const members = new Map(root.members);
+      members.set(name, { ...members.get(name)!, optional: false });
+      return render({ ...root, members }, mode);
+    })
+    .join(" | ");
+}
+
 function renderType(node: Node, mode: Mode): string {
   if (node.kind === "leaf") return node.type;
   if (node.kind === "list") return `Array<${render(node.entry, mode)}>`;
@@ -936,7 +953,7 @@ export function requestOf(
     whole,
     encoded,
     commaSeparated,
-    type: render(root, mode),
+    type: renderRequest(root, call, mode),
   };
 }
 
@@ -974,7 +991,7 @@ export function sdkRequestOf(
     insert(root, path, nodeOf(send, call.sends, type, optional), outer);
   }
   discriminate(root, blueprint, mode);
-  return render(root, mode);
+  return renderRequest(root, call, mode);
 }
 
 /**

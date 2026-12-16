@@ -235,6 +235,36 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
   const typeOf = (name: Mapping | Unmapped) =>
     "field" in name ? fields.get(name.field)?.type : name.type;
 
+  const alternatives = call.requiresAtLeastOneOf;
+  if (alternatives) {
+    const optional = (send: Mapping | Unmapped) => {
+      if (send.in === "path" || isConst(send)) return false;
+      if (!("field" in send)) return !send.required;
+      const field = fields.get(send.field);
+      return field && !field.requiredBy?.some((r) => r.call === call.name);
+    };
+    if (
+      alternatives.length < 2 ||
+      new Set(alternatives).size !== alternatives.length
+    ) {
+      problems.push(
+        "requiresAtLeastOneOf needs at least two names, each listed once.",
+      );
+    }
+    for (const path of alternatives) {
+      const sends = call.sends.filter((s) => s.path === path);
+      if (
+        !/^[^.$[\]{}]+$/.test(path) ||
+        !sends.length ||
+        !sends.every(optional)
+      ) {
+        problems.push(
+          `requiresAtLeastOneOf names ${path}, which must be an optional top-level input in sends.`,
+        );
+      }
+    }
+  }
+
   // Request body, multipart parts, and query encoding
   const whole = call.sends.filter((s) => isWholeBody(s.path));
   const body = call.sends.filter(
