@@ -18,6 +18,7 @@ import {
 import { nestedFields } from "../queries/fields.ts";
 import { isInside, objectDepth } from "../queries/paths.ts";
 import {
+  defaultVariant,
   discriminantOf,
   isRequiredBy,
   type Variant,
@@ -231,12 +232,9 @@ function sendIsOptional(
 }
 
 /**
- * The variants of a request's object whose `fields` have a discriminant, as
- * `discriminantOf` gives it, with the discriminant. Undefined when the object
- * has no discriminant or the call doesn't require it, which leaves the object
- * one type: a variant needs its discriminant to tell it from the others. A
- * response's object has the variants only when its discriminant has
- * `preservesVariantsOnRead`, with each of the discriminant's values.
+ * Returns the variants a request can select by an explicit discriminant or
+ * by its default on creation. Reads use variants only with evidence that the
+ * service preserves them.
  */
 function requestVariants(fields: Field[], prefix: string, mode: Mode) {
   if (mode.kind === "resource") return undefined;
@@ -245,8 +243,10 @@ function requestVariants(fields: Field[], prefix: string, mode: Mode) {
   if (mode.kind === "response" && !discriminant.preservesVariantsOnRead) {
     return undefined;
   }
+  let defaultValue: string | undefined;
   if (mode.kind === "request" && !isRequiredBy(discriminant, mode.call)) {
-    return undefined;
+    defaultValue = defaultVariant(discriminant, mode.call);
+    if (defaultValue === undefined) return undefined;
   }
   const values =
     mode.kind === "request"
@@ -254,13 +254,27 @@ function requestVariants(fields: Field[], prefix: string, mode: Mode) {
       : (discriminant.values ?? []);
   return {
     discriminant,
+    defaultValue,
     variants: variantsOf(fields, prefix, discriminant, values),
   };
 }
 
-// The type of a variant's discriminant, such as `"ai" | "assets"`.
-const literalsOf = (variant: Variant) =>
-  variant.values.map((v) => JSON.stringify(v)).join(" | ");
+function discriminantMember(
+  name: string,
+  variant: Variant,
+  defaultValue?: string,
+) {
+  const optional =
+    defaultValue !== undefined && variant.values.includes(defaultValue);
+  const type = variant.values.map((v) => JSON.stringify(v)).join(" | ");
+  return `${key(name)}${optional ? "?" : ""}: ${type};`;
+}
+
+// With an optional discriminant, an object containing only a member of
+// another variant could otherwise match the default variant.
+function excludedMember(name: string, defaultValue?: string) {
+  return defaultValue === undefined ? [] : [`${key(name)}?: never;`];
+}
 
 // Renders an object type from blueprint fields. Responses include only fields
 // whose `returnedBy` includes the call. Requests omit `output` fields unless
@@ -312,14 +326,15 @@ function objectType(
     }
     return shape();
   }
-  const { discriminant } = variants;
+  const { discriminant, defaultValue } = variants;
   return variants.variants
     .map((variant) => {
       const members = shown.flatMap((field) => {
         if (field === discriminant) {
-          return [`${key(field.name)}: ${literalsOf(variant)};`];
+          return [discriminantMember(field.name, variant, defaultValue)];
         }
-        if (!variant.accepted.has(field.name)) return [];
+        if (!variant.accepted.has(field.name))
+          return excludedMember(field.name, defaultValue);
         return [member(field, variant.required.has(field.name))];
       });
       return `{ ${members.join(" ")} }`;
@@ -467,7 +482,7 @@ function renderType(node: Node, mode: Mode): string {
   if (!node.variants) {
     return `{ ${[...node.members].map((m) => member(m)).join(" ")} }`;
   }
-  const { discriminant, variants } = node.variants;
+  const { discriminant, variants, defaultValue } = node.variants;
   // `discriminate` gives an object variants only when each of its members is
   // a leaf that maps one of the object's fields.
   const fieldName = (child: Node) =>
@@ -477,9 +492,10 @@ function renderType(node: Node, mode: Mode): string {
       const members = [...node.members].flatMap(([name, child]) => {
         const field = fieldName(child);
         if (field === discriminant.name) {
-          return [`${key(name)}: ${literalsOf(variant)};`];
+          return [discriminantMember(name, variant, defaultValue)];
         }
-        if (!variant.accepted.has(field)) return [];
+        if (!variant.accepted.has(field))
+          return excludedMember(name, defaultValue);
         return [member([name, child], variant.required.has(field))];
       });
       return `{ ${members.join(" ")} }`;

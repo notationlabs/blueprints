@@ -7,6 +7,11 @@ import {
   requiredWhenIsAccepted,
 } from "../../cli/lib/checks/conditions.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
+import {
+  sdkRequestOf,
+  responseOf,
+  valueTypes,
+} from "../../cli/lib/writers/client-types.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
 import { blueprint, call, field, file } from "./fixtures.ts";
 
@@ -203,6 +208,55 @@ test("a call that sends an object without requiring its discriminant is warned a
 test("a call that leaves out a discriminant with a default isn't warned about", () => {
   const defaulted = bindings({ readWhenNeverSet: { value: "ai" } });
   expect(checked([defaulted], discriminantsAreRequired)).toEqual([]);
+});
+
+test("omitting a create-only discriminant selects just its default variant and reads include the discriminant", () => {
+  const setting = field("encryption", {
+    type: "object",
+    fields: [
+      field("kind", {
+        type: "enum",
+        values: ["managed", "customer"],
+        createOnly: true,
+        setOnCreateBy: ["Create"],
+        returnedBy: ["Get"],
+        readWhenNeverSet: { value: "managed" },
+        preservesVariantsOnRead: {},
+      }),
+      field("key", {
+        acceptedWhen: { field: "encryption.kind", is: ["customer"] },
+        requiredWhen: { field: "encryption.kind", is: ["customer"] },
+        returnedBy: ["Get"],
+      }),
+    ],
+  });
+  const mapping = { path: "encryption", field: "encryption" };
+  const create = call("Create", { sends: [mapping] });
+  const get = call("Get", { returns: [mapping] });
+  const resource = blueprint("aws/fixture/index", {
+    fields: [field("id"), setting],
+    calls: [create, get],
+  });
+  const subject = toSubject(file(resource));
+  expect(preservesVariantsOnReadHasVariants(subject, [subject])).toEqual([]);
+  const types = valueTypes(resource);
+  expect(sdkRequestOf(resource, create, types)).toBe(
+    '{ encryption?: { kind?: "managed"; key?: never; } | { kind: "customer"; key: string; }; }',
+  );
+  expect(responseOf(resource, get, types)).toBe(
+    '{ encryption: { kind: "managed"; } | { kind: "customer"; key: string; }; }',
+  );
+  const separate = call("Create", {
+    sends: [
+      { path: "encryption.kind", field: "encryption.kind" },
+      { path: "encryption.key", field: "encryption.key" },
+    ],
+  });
+  expect(sdkRequestOf(resource, separate, types)).toBe(
+    sdkRequestOf(resource, create, types),
+  );
+  const update = call("Update", { sends: [mapping] });
+  expect(sdkRequestOf(resource, update, types)).not.toContain("never");
 });
 
 test("a response whose discriminant has preservesVariantsOnRead has the variants, with each of its values, and the resource keeps one type", async () => {
