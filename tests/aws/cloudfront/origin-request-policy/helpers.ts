@@ -1,6 +1,12 @@
 import { afterAll } from "vitest";
 import { type CreateOriginRequestPolicyInput } from "../../../../blueprints/aws/cloudfront/index.ts";
-import { retryingCloudfront as cloudfront, name, sdk } from "../helpers.ts";
+import {
+  destroyAll,
+  retryingCloudfront as cloudfront,
+  deleteIfPresent,
+  name,
+  sdk,
+} from "../helpers.ts";
 
 export { cloudfront };
 
@@ -53,7 +59,7 @@ export function config(
 export function policies() {
   const ids: string[] = [];
   afterAll(async () => {
-    for (const Id of ids) await destroy(Id);
+    await destroyAll(ids, destroy);
   });
   const create = async (
     overrides: Partial<OriginRequestPolicyConfig> = {},
@@ -73,13 +79,10 @@ export function policies() {
 
 /** Deletes a policy by its Id. Ignores one that doesn't exist. */
 export async function destroy(Id: string) {
-  try {
+  await deleteIfPresent(async () => {
     const { ETag } = await sdk.getOriginRequestPolicy({ Id });
     await sdk.deleteOriginRequestPolicy({ Id, IfMatch: ETag });
-  } catch (error) {
-    const code = (error as { name?: string }).name;
-    if (code !== "NoSuchOriginRequestPolicy") throw error;
-  }
+  });
 }
 
 /**
