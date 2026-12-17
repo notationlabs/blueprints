@@ -90,40 +90,65 @@ test("while a fork runs, reading it answers 409 and the list leaves it out", asy
     ...at,
     url: "https://github.com/pallets/flask",
   });
+  type Timed<T> = { start: number; end: number; value: T };
+  const timed = async <T>(request: () => Promise<T>): Promise<Timed<T>> => {
+    const start = performance.now();
+    const value = await request();
+    return { start, end: performance.now(), value };
+  };
+  // A fork takes about two seconds whatever the size of its source. Reads and
+  // lists start every 150 ms without waiting for each other. A list ran
+  // during the fork if it started after a read answered 409, and ended at
+  // least 500 ms before the fork call answered. Some forks end before that
+  // happens.
   let observed = false;
-  // A fork of this repository takes about two seconds, so the three reads
-  // below often do not all happen while it runs.
-  for (let i = 0; i < 15 && !observed; i++) {
+  for (let i = 0; i < 5 && !observed; i++) {
     const fork = { ...at, name: `fork-${i}` };
     let ended = false;
+    let answered = Infinity;
     const forking = settle(
       artifacts.forkRepository({ ...fork, source_name: at.name }),
-    ).finally(() => (ended = true));
-    const list = async () =>
-      (
-        await artifacts.listRepositories({ ...at, search: fork.name })
-      ).result.map((r) => r.name);
-    const running = async () => {
-      const read = await settle(artifacts.getRepository(fork));
-      if (read.ok || read.error.status === 404) return false;
-      expectError(read.error, CloudflareUnavailableError, {
-        code: "10303",
-        status: 409,
-        message: `Repository "${fork.name}" is currently being forked and is not yet available.`,
-      });
-      return true;
-    };
-    while (!ended && !observed) {
-      if (!(await running())) continue;
-      const names = await list();
-      // The fork ran during the list only if it still runs afterwards.
-      if (await running()) {
-        expect(names).toEqual([]);
-        observed = true;
-      }
+    ).finally(() => {
+      ended = true;
+      answered = performance.now();
+    });
+    const reads: Promise<Timed<boolean>>[] = [];
+    const lists: Promise<Timed<string[]>>[] = [];
+    while (!ended) {
+      reads.push(
+        timed(async () => {
+          const read = await settle(artifacts.getRepository(fork));
+          if (read.ok || read.error.status === 404) return false;
+          expectError(read.error, CloudflareUnavailableError, {
+            code: "10303",
+            status: 409,
+            message: `Repository "${fork.name}" is currently being forked and is not yet available.`,
+          });
+          return true;
+        }),
+      );
+      lists.push(
+        timed(async () =>
+          (
+            await artifacts.listRepositories({ ...at, search: fork.name })
+          ).result.map((r) => r.name),
+        ),
+      );
+      await sleep(150);
     }
     expect((await forking).ok).toBe(true);
-    expect(await list()).toEqual([fork.name]);
+    const running = (await Promise.all(reads)).filter((r) => r.value);
+    const during = (await Promise.all(lists)).filter(
+      (list) =>
+        running.some((r) => r.end <= list.start) && list.end + 500 <= answered,
+    );
+    for (const list of during) expect(list.value).toEqual([]);
+    observed = during.length > 0;
+    expect(
+      (
+        await artifacts.listRepositories({ ...at, search: fork.name })
+      ).result.map((r) => r.name),
+    ).toEqual([fork.name]);
   }
   expect(observed).toBe(true);
 });
