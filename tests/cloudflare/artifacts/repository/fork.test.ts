@@ -125,3 +125,14 @@ test("a fork keeps its content and source after the source repository is deleted
   });
   expect(new TextDecoder().decode(file.body)).toBe("b");
 });
+
+test("ten forks of a small repository that start together all succeed", async () => {
+  const { fork, refs } = await source();
+  const names = Array.from({ length: 10 }, (_, i) => `fork-${i}`);
+  await Promise.all(
+    names.map((name) => artifacts.forkRepository({ ...fork, name })),
+  );
+  for (const name of names) {
+    expect(await refsOf({ ...fork, name })).toEqual(refs);
+  }
+});

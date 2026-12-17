@@ -83,3 +83,36 @@ test("a delete during an import is accepted, and the import then fails", async (
   ]);
   await missing(artifacts.getRepository(at), "Repository not found");
 });
+
+test("while a fork runs, reading it answers 409 and the list leaves it out", async () => {
+  const at = { ...reserveNamespace(), name: "repo" };
+  await artifacts.importRepository({
+    ...at,
+    url: "https://github.com/pallets/flask",
+  });
+  let observed = false;
+  // A fork of this repository takes about two seconds.
+  for (let i = 0; i < 5 && !observed; i++) {
+    const fork = { ...at, name: `fork-${i}` };
+    let ended = false;
+    const forking = settle(
+      artifacts.forkRepository({ ...fork, source_name: at.name }),
+    ).finally(() => (ended = true));
+    while (!ended && !observed) {
+      const [read, list] = await Promise.all([
+        settle(artifacts.getRepository(fork)),
+        artifacts.listRepositories({ ...at, search: fork.name }),
+      ]);
+      if (read.ok || read.error.status === 404) continue;
+      expectError(read.error, CloudflareUnavailableError, {
+        code: "10303",
+        status: 409,
+        message: `Repository "${fork.name}" is currently being forked and is not yet available.`,
+      });
+      observed = list.result.length === 0;
+    }
+    expect((await forking).ok).toBe(true);
+    expect((await artifacts.getRepository(fork)).name).toBe(fork.name);
+  }
+  expect(observed).toBe(true);
+});

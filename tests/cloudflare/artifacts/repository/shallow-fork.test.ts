@@ -156,3 +156,65 @@ test("a shallow fork refuses invalid input, objects that are not commits and mis
   }
   expect((await artifacts.listRefs(target)).result.refs).toEqual([]);
 });
+
+test("a shallow fork copies a commit with a submodule", async () => {
+  const { at, git, first, target, input } = await source();
+  await artifacts.createRepository(target);
+  await git.git(
+    "update-index",
+    "--add",
+    "--cacheinfo",
+    `160000,${first},submodule`,
+  );
+  await git.git("commit", "-q", "-m", "submodule");
+  const { token, remote } = {
+    token: (await artifacts.createToken({ ...at, repo: at.name })).plaintext,
+    remote: (await artifacts.getRepository(at)).remote,
+  };
+  expect((await git.remote(token, "push", remote, "main")).ok).toBe(true);
+  const commit = await git.git("rev-parse", "HEAD");
+  await artifacts.shallowForkRepository({ ...input, commit });
+  const { result } = await artifacts.listTree(target);
+  expect(result.entries).toContainEqual(
+    expect.objectContaining({
+      name: "submodule",
+      type: "gitlink",
+      hash: first,
+    }),
+  );
+});
+
+test("shallow forks to the same target at the same time can answer 503 with Retry-After, and succeed when repeated", async () => {
+  const { target, input } = await source();
+  const { account_id, namespace, name, ...body } = input;
+  let busy: Response | undefined;
+  // Whether the writes overlap depends on timing, so repeat them.
+  for (let round = 0; round < 10 && !busy; round++) {
+    const to = { ...target, name: `target-${round}` };
+    await artifacts.createRepository(to);
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        fetch(
+          `https://api.cloudflare.com/client/v4/accounts/${account_id}/artifacts/namespaces/${namespace}/repos/${to.name}/shallow-fork`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          },
+        ),
+      ),
+    );
+    busy = responses.find((r) => r.status === 503);
+    const done = await artifacts.shallowForkRepository({ ...input, ...to });
+    expect((await artifacts.listRefs(to)).result.head.hash).toBe(done.head);
+  }
+  expect(Number(busy?.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect(await busy?.json()).toMatchObject({
+    errors: [
+      { code: 10401, message: "Git receive-pack is busy; retry later." },
+    ],
+  });
+});

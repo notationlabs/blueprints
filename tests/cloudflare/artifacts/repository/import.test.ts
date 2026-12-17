@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { CloudflareAlreadyExistsError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  CloudflareAlreadyExistsError,
+  CloudflareInvalidInputError,
+  CloudflareUnavailableError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import { workTree } from "../git.ts";
 import {
   artifacts,
@@ -96,9 +100,46 @@ test("an import refuses a depth below 1", async () => {
   );
 });
 
-test("an import of a missing branch or an inaccessible repository fails, and its name is free again after cleanup", async () => {
+/**
+ * Makes an import that fails with an error that `check` accepts, and shows
+ * that no repository exists while its name stays taken, and that the name is
+ * free later. The cleanup can end before the name is used again, so this
+ * repeats the import with other names until the name is seen taken.
+ */
+async function failedImport(
+  options: { url: string; branch?: string },
+  check: (error: Awaited<ReturnType<typeof failure>>) => void,
+) {
+  const { account_id, namespace } = target();
+  for (let i = 0; i < 8; i++) {
+    const at = { account_id, namespace, name: `repo-${i}` };
+    check(await failure(artifacts.importRepository({ ...at, ...options })));
+    const [read, created] = await Promise.all([
+      settle(artifacts.getRepository(at)),
+      settle(artifacts.createRepository(at)),
+    ]);
+    if (created.ok) continue;
+    expectError(created.error, CloudflareAlreadyExistsError, {
+      code: "10201",
+      status: 409,
+      message: `repo already exists: ${at.name}`,
+    });
+    expect(!read.ok && [read.error.status, read.error.message]).toEqual([
+      404,
+      "Repository not found",
+    ]);
+    await until(
+      () => settle(artifacts.createRepository(at)),
+      (r) => r.ok,
+    );
+    return;
+  }
+  throw new Error("the name was free after every failed import");
+}
+
+test("an import of a missing branch or an inaccessible repository fails, and its name can stay taken until cleanup ends", async () => {
   for (const [options, code, status, message] of [
-    [{ branch: "none" }, "10105", 404, 'Branch not found: "none".'],
+    [{ url, branch: "none" }, "10105", 404, 'Branch not found: "none".'],
     [
       { url: "https://github.com/octocat/bp-art-missing" },
       "10106",
@@ -106,17 +147,12 @@ test("an import of a missing branch or an inaccessible repository fails, and its
       'Repository "{url}" requires authentication (HTTP {status}). Only public repositories can be imported.',
     ],
   ] as const) {
-    const at = { ...target(), ...options };
-    await invalid(artifacts.importRepository(at), message, code, status);
-    await missing(artifacts.getRepository(at), "Repository not found");
-    expectError(
-      await failure(artifacts.createRepository(at)),
-      CloudflareAlreadyExistsError,
-      { code: "10201", status: 409, message: "repo already exists: repo" },
-    );
-    await until(
-      () => settle(artifacts.createRepository(at)),
-      (r) => r.ok,
+    await failedImport(options, (error) =>
+      expectError(error, CloudflareInvalidInputError, {
+        code,
+        status,
+        message,
+      }),
     );
   }
 });
@@ -130,4 +166,29 @@ test("an import refuses an existing name", async () => {
     { code: "10201", status: 409, message: "repo already exists: repo" },
   );
   expect(await artifacts.getRepository(at)).toEqual(before);
+});
+
+test.each([
+  ["https://git.example.invalid/x/y", 502],
+  // GitHub does not answer on this port.
+  ["https://github.com:81/octocat/Hello-World", 504],
+])(
+  "an import from a host that cannot be reached, %s, answers %d, and its name can stay taken",
+  async (unreachable, status) => {
+    await failedImport({ url: unreachable }, (error) => {
+      expect(error).toBeInstanceOf(CloudflareUnavailableError);
+      expect([error.status, error.code]).toEqual([status, "10401"]);
+    });
+  },
+);
+
+test("an import of a URL that has no repository answers not found", async () => {
+  const at = {
+    ...target(),
+    url: "https://raw.githubusercontent.com/octocat/none",
+  };
+  await missing(
+    artifacts.importRepository(at),
+    'Repository "{url}" was not found. Verify the URL is correct and the repository is public.',
+  );
 });

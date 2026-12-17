@@ -24,8 +24,8 @@ const errors = {
       callMayHaveApplied: false,
     },
     { kind: "retry", status: 429 },
-    { kind: "retry", code: "10305" },
-    { kind: "retry", code: "10306" },
+    { kind: "retry", code: "10305", status: 409 },
+    { kind: "retry", code: "10306", status: 409 },
     {
       kind: "permission",
       code: "10000",
@@ -41,8 +41,8 @@ const errors = {
   ],
   listNamespaces: [
     { kind: "invalid input", code: "10100", status: 400, message: "{reason}" },
-    { kind: "retry", code: "10305" },
-    { kind: "retry", code: "10306" },
+    { kind: "retry", code: "10305", status: 409 },
+    { kind: "retry", code: "10306", status: 409 },
     {
       kind: "permission",
       code: "10000",
@@ -64,8 +64,9 @@ const errors = {
       status: 404,
       message: "Namespace not found",
     },
-    { kind: "retry", code: "10305" },
-    { kind: "retry", code: "10306" },
+    { kind: "refused", withoutCode: true, status: 403 },
+    { kind: "retry", code: "10305", status: 409 },
+    { kind: "retry", code: "10306", status: 409 },
     {
       kind: "permission",
       code: "10000",
@@ -94,8 +95,9 @@ const errors = {
       message: "Namespace is not empty",
       callMayHaveApplied: false,
     },
-    { kind: "retry", code: "10305" },
-    { kind: "retry", code: "10306" },
+    { kind: "refused", withoutCode: true, status: 403 },
+    { kind: "retry", code: "10305", status: 409 },
+    { kind: "retry", code: "10306", status: 409 },
     {
       kind: "permission",
       code: "10000",
@@ -124,6 +126,7 @@ const errors = {
       message: "repo already exists: {name}",
       callMayHaveApplied: false,
     },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "retry", status: 429 },
     {
       kind: "retry",
@@ -132,7 +135,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -154,6 +157,7 @@ const errors = {
   ],
   listRepositories: [
     { kind: "invalid input", code: "10100", status: 400, message: "{reason}" },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "retry",
       code: "10302",
@@ -161,7 +165,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -197,7 +201,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -233,7 +237,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -285,7 +289,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -334,6 +338,13 @@ const errors = {
         'Repository "{url}" requires authentication (HTTP {status}). Only public repositories can be imported.',
     },
     {
+      kind: "not found",
+      code: "10200",
+      status: 404,
+      message:
+        'Repository "{url}" was not found. Verify the URL is correct and the repository is public.',
+    },
+    {
       kind: "already exists",
       code: "10201",
       status: 409,
@@ -345,8 +356,6 @@ const errors = {
     { kind: "quota", status: 413 },
     { kind: "retry", status: 429 },
     { kind: "retry", status: 503 },
-    { kind: "unknown", status: 502 },
-    { kind: "unknown", status: 504 },
     {
       kind: "retry",
       code: "10302",
@@ -354,7 +363,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -400,7 +409,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -437,7 +446,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -473,7 +482,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -509,7 +518,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -546,7 +555,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -583,7 +592,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -620,7 +629,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -657,7 +666,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -694,7 +703,7 @@ const errors = {
       message:
         'Repository "{name}" is currently being imported and is not yet available.',
     },
-    { kind: "retry", code: "10303" },
+    { kind: "retry", code: "10303", status: 409 },
     { kind: "retry", code: "10304" },
     { kind: "retry", code: "10305" },
     { kind: "retry", code: "10306" },
@@ -716,6 +725,7 @@ const errors = {
   ],
   createToken: [
     { kind: "invalid input", code: "10100", status: 400, message: "{reason}" },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "invalid input",
       code: "10103",
@@ -789,6 +799,7 @@ const errors = {
       status: 400,
       message: "Invalid id: must be a token id.",
     },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "not found",
       code: "10200",

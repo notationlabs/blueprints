@@ -56,7 +56,7 @@
       },
       {
         "behaviour": "There is no REST call that changes the settings of a repository. A different `description`, `default_branch` or `read_only` needs a new repository.",
-        "status": "assumed",
+        "status": "verified",
         "proof": {
           "source": "https://developers.cloudflare.com/artifacts/api/rest-api/"
         }
@@ -1072,7 +1072,7 @@
       ],
       "notes": [
         {
-          "behaviour": "The list returned `ready` for every repository. It left out a repository while its import was running, so do not wait for `importing` to change. Wait until the read stops answering 409.",
+          "behaviour": "The list returned `ready` for every repository. It left out a repository while its import or fork was running, so do not wait for `importing` or `forking` to change. Wait until the read stops answering 409.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1080,13 +1080,18 @@
                 "path": "tests/cloudflare/artifacts/repository/import-progress.test.ts",
                 "name": "while an import runs, calls on the repository answer 409 and the list leaves it out",
                 "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/artifacts/repository/import-progress.test.ts",
+                "name": "while a fork runs, reading it answers 409 and the list leaves it out",
+                "verifiedAt": "2026-12-17"
               }
             ]
           }
         },
         {
           "behaviour": "The documentation of the Workers binding lists `importing` and `forking`.",
-          "status": "assumed",
+          "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/artifacts/api/workers-binding/"
           }
@@ -1856,10 +1861,30 @@
           }
         },
         {
-          "behaviour": "Forks of the same source run one after another, so many at the same time can time out or fail.",
-          "status": "assumed",
+          "behaviour": "Forks and shallow forks of the same source run one after another, so many at the same time can time out or fail. Ten forks of a small repository succeeded.",
+          "status": "verified",
           "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/guides/fork-from-templates/"
+            "source": "https://developers.cloudflare.com/artifacts/guides/fork-from-templates/#keep-several-copies-of-popular-templates",
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/fork.test.ts",
+                "name": "ten forks of a small repository that start together all succeed",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "While the fork runs, reading it answers 409 with code 10303.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/import-progress.test.ts",
+                "name": "while a fork runs, reading it answers 409 and the list leaves it out",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
           }
         },
         {
@@ -2033,10 +2058,17 @@
           }
         },
         {
-          "behaviour": "The call can answer before the repository is ready. If a later call answers 409, repeat it until it succeeds.",
-          "status": "assumed",
+          "behaviour": "The repository could be read as soon as the call answered. The documentation says that later calls can still answer 409. Repeat such a call until it succeeds.",
+          "status": "verified",
           "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/guides/import-repositories/"
+            "source": "https://developers.cloudflare.com/artifacts/guides/import-repositories/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/import.test.ts",
+                "name": "an import without options copies the remote default branch and reports main as the default branch",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
           }
         },
         {
@@ -2275,17 +2307,38 @@
           }
         },
         {
-          "behaviour": "Forks of the same source run one after another, so many at the same time can time out or fail.",
-          "status": "assumed",
+          "behaviour": "Forks and shallow forks of the same source run one after another, so many at the same time can time out or fail.",
+          "status": "verified",
           "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/guides/fork-from-templates/"
+            "source": "https://developers.cloudflare.com/artifacts/guides/fork-from-templates/#keep-several-copies-of-popular-templates"
           }
         },
         {
-          "behaviour": "The call answers 503 with `Retry-After` while another write to the target is in progress, and 422 when the commit contains a file that cannot be copied.",
-          "status": "assumed",
+          "behaviour": "The call can answer 503 with code 10401 and `Retry-After` while another write to the target is in progress. Repeat it.",
+          "status": "verified",
           "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/api/rest-api/#shallow-fork-a-repo"
+            "source": "https://developers.cloudflare.com/artifacts/api/rest-api/#shallow-fork-a-repo",
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/shallow-fork.test.ts",
+                "name": "shallow forks to the same target at the same time can answer 503 with Retry-After, and succeed when repeated",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The call answers 422 when the commit contains a file that cannot be copied. The documentation does not say which files. A submodule is copied.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/artifacts/api/rest-api/#shallow-fork-a-repo",
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/shallow-fork.test.ts",
+                "name": "a shallow fork copies a commit with a submodule",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
           }
         }
       ]
@@ -3883,20 +3936,20 @@
         "tests": [
           {
             "path": "tests/cloudflare/artifacts/repository/import.test.ts",
-            "name": "an import of a missing branch or an inaccessible repository fails, and its name is free again after cleanup",
+            "name": "an import of a missing branch or an inaccessible repository fails, and its name can stay taken until cleanup ends",
             "verifiedAt": "2026-12-17"
           }
         ]
       },
       "notes": [
         {
-          "behaviour": "The name of the failed import stays taken for some seconds. A create then answers 409.",
+          "behaviour": "The name of the failed import can stay taken for some seconds. A create then answers 409.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/artifacts/repository/import.test.ts",
-                "name": "an import of a missing branch or an inaccessible repository fails, and its name is free again after cleanup",
+                "name": "an import of a missing branch or an inaccessible repository fails, and its name can stay taken until cleanup ends",
                 "verifiedAt": "2026-12-17"
               }
             ]
@@ -3917,7 +3970,7 @@
         "tests": [
           {
             "path": "tests/cloudflare/artifacts/repository/import.test.ts",
-            "name": "an import of a missing branch or an inaccessible repository fails, and its name is free again after cleanup",
+            "name": "an import of a missing branch or an inaccessible repository fails, and its name can stay taken until cleanup ends",
             "verifiedAt": "2026-12-17"
           }
         ]
@@ -3930,20 +3983,20 @@
             "tests": [
               {
                 "path": "tests/cloudflare/artifacts/repository/import.test.ts",
-                "name": "an import of a missing branch or an inaccessible repository fails, and its name is free again after cleanup",
+                "name": "an import of a missing branch or an inaccessible repository fails, and its name can stay taken until cleanup ends",
                 "verifiedAt": "2026-12-17"
               }
             ]
           }
         },
         {
-          "behaviour": "The name of the failed import stays taken for some seconds. A create then answers 409.",
+          "behaviour": "The name of the failed import can stay taken for some seconds. A create then answers 409.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/artifacts/repository/import.test.ts",
-                "name": "an import of a missing branch or an inaccessible repository fails, and its name is free again after cleanup",
+                "name": "an import of a missing branch or an inaccessible repository fails, and its name can stay taken until cleanup ends",
                 "verifiedAt": "2026-12-17"
               }
             ]
@@ -3996,6 +4049,25 @@
           {
             "path": "tests/cloudflare/artifacts/repository/content.test.ts",
             "name": "file and raw answer not found for a directory, a missing path and an unknown ref",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "10200",
+      "message": "Repository \"{url}\" was not found. Verify the URL is correct and the repository is public.",
+      "status": 404,
+      "calls": [
+        "POST /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{name}/import"
+      ],
+      "proof": {
+        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/artifacts/repository/import.test.ts",
+            "name": "an import of a URL that has no repository answers not found",
             "verifiedAt": "2026-12-17"
           }
         ]
@@ -4105,8 +4177,16 @@
       "kind": "retry",
       "code": "10303",
       "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
-      }
+        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/artifacts/repository/import-progress.test.ts",
+            "name": "while a fork runs, reading it answers 409 and the list leaves it out",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "status": 409
     },
     {
       "kind": "retry",
@@ -4151,7 +4231,7 @@
     },
     {
       "kind": "refused",
-      "reason": "The repository name in the path contains `..`.",
+      "reason": "The namespace or repository name in the path contains `..`.",
       "status": 403,
       "withoutCode": {
         "proof": {
@@ -4159,6 +4239,11 @@
             {
               "path": "tests/cloudflare/artifacts/repository/blocked-name.test.ts",
               "name": "a name with two dots in a row can be created, but Cloudflare refuses calls with it in the path",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/cloudflare/artifacts/namespace/blocked-name.test.ts",
+              "name": "Cloudflare refuses calls with two dots in a row in the namespace name",
               "verifiedAt": "2026-12-17"
             }
           ]
@@ -4177,13 +4262,20 @@
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{name}/blob/{hash}",
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{name}/file",
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{name}/raw/{ref}/{path}",
-        "POST /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{source_name}/fork"
+        "POST /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{source_name}/fork",
+        "POST /accounts/{account_id}/artifacts/namespaces/{namespace}/repos",
+        "GET /accounts/{account_id}/artifacts/namespaces/{namespace}/repos"
       ],
       "proof": {
         "tests": [
           {
             "path": "tests/cloudflare/artifacts/repository/blocked-name.test.ts",
             "name": "a name with two dots in a row can be created, but Cloudflare refuses calls with it in the path",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/artifacts/namespace/blocked-name.test.ts",
+            "name": "Cloudflare refuses calls with two dots in a row in the namespace name",
             "verifiedAt": "2026-12-17"
           }
         ]
@@ -4289,8 +4381,35 @@
       "kind": "retry",
       "code": "10401",
       "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
-      }
+        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/artifacts/repository/import.test.ts",
+            "name": "an import from a host that cannot be reached, %s, answers %d, and its name can stay taken",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/artifacts/repository/shallow-fork.test.ts",
+            "name": "shallow forks to the same target at the same time can answer 503 with Retry-After, and succeed when repeated",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "An import answers 502 when the remote host cannot be reached, and 504 when the host does not answer in time. No repository exists then, but its name can stay taken for some seconds. A create then answers 409.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/import.test.ts",
+                "name": "an import from a host that cannot be reached, %s, answers %d, and its name can stay taken",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "kind": "quota",
@@ -4319,8 +4438,8 @@
       },
       "notes": [
         {
-          "behaviour": "When the daily quota of Workers Free is used up, `Retry-After` gives the seconds until midnight UTC. The wait can be hours, so a few quick retries do not help.",
-          "status": "assumed",
+          "behaviour": "When the daily quota of Workers Free is used up, `Retry-After` gives the seconds until the quota resets with the UTC day. The wait can be hours, so a few quick retries do not help.",
+          "status": "verified",
           "proof": {
             "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos/post"
           }
@@ -4340,44 +4459,6 @@
       "proof": {
         "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos~1%7Bname%7D~1shallow-fork/post"
       }
-    },
-    {
-      "kind": "unknown",
-      "status": 502,
-      "calls": [
-        "POST /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{name}/import"
-      ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos~1%7Bname%7D~1import/post"
-      },
-      "notes": [
-        {
-          "behaviour": "The import may have left a repository. Read it before you repeat the import.",
-          "status": "assumed",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos~1%7Bname%7D~1import/post"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "unknown",
-      "status": 504,
-      "calls": [
-        "POST /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{name}/import"
-      ],
-      "proof": {
-        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos~1%7Bname%7D~1import/post"
-      },
-      "notes": [
-        {
-          "behaviour": "The import may have left a repository. Read it before you repeat the import.",
-          "status": "assumed",
-          "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos~1%7Bname%7D~1import/post"
-          }
-        }
-      ]
     },
     {
       "kind": "unknown",
