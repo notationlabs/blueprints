@@ -5,20 +5,20 @@ test("the recorded Vectorize usage reproduces the cost table", () => {
   const cost = estimateCost(
     [
       "gpt-6.3-astra",
-      "736515",
-      "57918273",
-      "149522",
+      "990294",
+      "82422784",
+      "198311",
       "gemini-4-neon",
-      "474893",
-      "9802958",
-      "70785",
+      "795739",
+      "13016252",
+      "106767",
     ],
     3,
   );
-  expect(cost.models["gpt-6.3-astra"]!.toFixed(2)).toBe("35.04");
-  expect(cost.models["gemini-4-neon"]!.toFixed(2)).toBe("3.96");
-  expect(cost.total.toFixed(2)).toBe("39.00");
-  expect(cost.perBlueprint.toFixed(2)).toBe("13.00");
+  expect(cost.models["gpt-6.3-astra"]!.toFixed(2)).toBe("48.82");
+  expect(cost.models["gemini-4-neon"]!.toFixed(2)).toBe("5.94");
+  expect(cost.total.toFixed(2)).toBe("54.77");
+  expect(cost.perBlueprint.toFixed(2)).toBe("18.26");
 });
 
 test("aggregate sessions before rounding", () => {
