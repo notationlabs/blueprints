@@ -128,6 +128,8 @@ export const pagedMethod = methodOf((answer) => ({
  */
 export interface Answer {
   headers: Record<string, "string" | "number" | "boolean">;
+  /** Some calls return an octet stream for a file and a JSON result for other values. */
+  jsonResult?: true;
 }
 
 /**
@@ -149,10 +151,12 @@ export const answerMethod = <Input, Output, Errors extends ErrorEntry>(
   clientMethod<Input, Output, Errors, CallOptions>(
     `cloudflare ${name}`,
     async (input, options) => {
-      const { headers, bytes } = await exchange(name, request(input), {
+      const response = await exchange(name, request(input), {
         ...transportOptions(client, options, errors),
-        answer: "bytes",
+        answer: answer.jsonResult ? "json-or-bytes" : "bytes",
       });
+      if ("result" in response) return response.result as Output;
+      const { headers, bytes } = response;
       const output: Record<string, unknown> = { body: bytes };
       for (const [header, type] of Object.entries(answer.headers)) {
         const value = headers.get(header);

@@ -353,7 +353,7 @@ function methodSource(provider: Provider, method: Method) {
       commaSeparated,
     );
     const tail = answer
-      ? `, { headers: ${JSON.stringify(answer.headers)} }`
+      ? `, { headers: ${JSON.stringify(answer.headers)}${answer.jsonResult ? ", jsonResult: true" : ""} }`
       : "";
     return {
       types: [`${inputDoc}\nexport type ${type}Input = ${input};`, output],

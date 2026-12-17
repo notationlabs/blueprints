@@ -184,7 +184,8 @@ function fits(value: string | number | boolean, name: Unmapped) {
  * - `$` (whole body) must appear alone or followed by `[`. Requests using `$`
  *   cannot also declare body properties, multipart parts, or another parameter
  *   named `body`. In responses, `$` must be `binary` and may appear only
- *   alongside response headers.
+ *   alongside response headers. A conditional binary response can also
+ *   describe the JSON result returned for other requests.
  * - Response headers must be scalar types and are only supported alongside a
  *   binary `$` response.
  * - Multipart requests (`in: "part"`) cannot also declare JSON body entries.
@@ -342,6 +343,12 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
   }
   if (answer && typeOf(answer) === "binary") {
     for (const ret of call.returns) {
+      if (
+        "omittedFromResponseWhen" in answer &&
+        answer.omittedFromResponseWhen &&
+        /^result(?:$|\.|\[)/.test(ret.path)
+      )
+        continue;
       if (ret !== answer && ret.in === undefined) {
         problems.push(
           `returns ${ret.path} in the body beside $, the whole answer as bytes, which has no envelope.`,

@@ -490,6 +490,37 @@ test("a method whose answer is bytes returns them with the headers that it reads
   });
 });
 
+test("a step can return JSON or stream bytes that resemble an error envelope", async () => {
+  const getStep = answerMethod(
+    new CloudflareClient({ token: "t" }),
+    "GET /step",
+    [{ kind: "not found", code: "10410" }],
+    () => ({}),
+    { headers: {}, jsonResult: true },
+  );
+  const error = {
+    success: false,
+    errors: [{ code: 10410, message: "missing" }],
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(error));
+  const answers = [
+    Response.json({ success: true, result: { output: { nested: 1 } } }),
+    new Response(bytes, {
+      headers: { "content-type": "application/octet-stream; charset=binary" },
+    }),
+    Response.json(error),
+    new Response(bytes, {
+      status: 404,
+      headers: { "content-type": "application/octet-stream" },
+    }),
+  ];
+  vi.stubGlobal("fetch", async () => answers.shift());
+  expect(await getStep({})).toEqual({ output: { nested: 1 } });
+  expect(await getStep({})).toEqual({ body: bytes });
+  await expect(getStep({})).rejects.toBeInstanceOf(CloudflareNotFoundError);
+  await expect(getStep({})).rejects.toBeInstanceOf(CloudflareNotFoundError);
+});
+
 test("a json member is sent as its JSON text in a part, so KV's putValue sends a string's metadata with its quotes", async () => {
   const sent: FormData[] = [];
   vi.stubGlobal("fetch", async (_href: string, init: RequestInit) => {
