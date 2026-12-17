@@ -8,9 +8,14 @@ export interface ErrorEntry {
   /**
    * The provider's code. Absent when the blueprint shows no code: with a
    * `message`, the error has no code; with only a `status`, its code isn't
-   * known.
+   * known unless the entry has `withoutCode`.
    */
   readonly code?: string;
+  /**
+   * Set on an entry with only a `status` when the provider's answer is known to
+   * have no code, such as an HTML page from a proxy.
+   */
+  readonly withoutCode?: true;
   readonly status?: number;
   /** A template of the provider's message, such as `Bucket {name} is not empty`. */
   readonly message?: string;
@@ -57,7 +62,9 @@ const literalLength = (template: string) =>
  * An entry with a status and neither a code nor a message describes any error
  * with its status, whatever the error's code, when no entry with a code or a
  * message describes the error. The blueprint doesn't know the code of such an
- * error, so the entry doesn't say that it has none.
+ * error, so the entry doesn't say that it has none. When the entry has
+ * `withoutCode`, the error is known to have none, and the entry describes only
+ * an error without a code.
  *
  * An entry never describes an error without a status, such as a network
  * failure, unless the entry has the error's code: the provider didn't answer
@@ -102,7 +109,8 @@ export function findErrorEntry<const E extends readonly ErrorEntry[]>(
         entry.code === undefined &&
         entry.message === undefined &&
         entry.status !== undefined &&
-        entry.status === actual.status,
+        entry.status === actual.status &&
+        (!entry.withoutCode || actual.code === undefined),
     )
   );
 }

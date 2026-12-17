@@ -189,7 +189,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "retry",
       code: "10302",
@@ -225,7 +225,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "retry",
       code: "10302",
@@ -275,7 +275,7 @@ const errors = {
       callMayHaveApplied: false,
     },
     { kind: "unknown", code: "10300" },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "retry", status: 429 },
     { kind: "retry", status: 503 },
     {
@@ -341,7 +341,7 @@ const errors = {
       callMayHaveApplied: false,
     },
     { kind: "unknown", code: "10301" },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "quota", status: 413 },
     { kind: "retry", status: 429 },
     { kind: "retry", status: 503 },
@@ -390,7 +390,7 @@ const errors = {
       message: "A shallow fork target must be an empty repository.",
       callMayHaveApplied: false,
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "quota", status: 413 },
     { kind: "retry", status: 503 },
     {
@@ -428,7 +428,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "retry", status: 503 },
     {
       kind: "retry",
@@ -465,7 +465,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "retry",
       code: "10302",
@@ -501,7 +501,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "retry",
       code: "10302",
@@ -537,7 +537,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "retry", status: 503 },
     {
       kind: "retry",
@@ -575,7 +575,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "retry",
       code: "10302",
@@ -611,7 +611,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "quota", status: 413 },
     {
       kind: "retry",
@@ -648,7 +648,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "quota", status: 413 },
     {
       kind: "retry",
@@ -685,7 +685,7 @@ const errors = {
       status: 404,
       message: "{resource} not found",
     },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     { kind: "quota", status: 413 },
     {
       kind: "retry",
@@ -753,7 +753,7 @@ const errors = {
   ],
   listTokens: [
     { kind: "invalid input", code: "10100", status: 400, message: "{reason}" },
-    { kind: "refused", status: 403 },
+    { kind: "refused", withoutCode: true, status: 403 },
     {
       kind: "not found",
       code: "10200",
