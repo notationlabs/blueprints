@@ -195,11 +195,12 @@ export function callEntries(
   );
   const specific = refs.flatMap((placed) => {
     const { ref } = placed;
-    const error = blueprint.errors.find((e) => sameError(ref, e));
-    if (!error || ref.message === undefined) return [];
-    if (ref.message === error.message) return [];
-    if (!placedOn(placed, blueprint, call)) return [];
-    if (!appliesTo(error.calls, call)) return [];
+    if (ref.message === undefined || !placedOn(placed, blueprint, call))
+      return [];
+    const error = blueprint.errors.find(
+      (e) => sameError(ref, e) && appliesTo(e.calls, call),
+    );
+    if (!error || ref.message === error.message) return [];
     return [entryOf(error, ref.message)];
   });
   const named = blueprint.errors

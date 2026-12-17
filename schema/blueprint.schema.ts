@@ -326,7 +326,7 @@ const error = withRules(
   {
     id: "error",
     description:
-      "An error the provider can return. One entry per code and kind.",
+      "An error the provider can return. Entries with the same code and kind must have different message templates and explicitly name disjoint sets of calls.",
   },
   errorRules,
 );

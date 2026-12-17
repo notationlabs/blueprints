@@ -384,6 +384,57 @@ test("two entries with the same code and kind are reported once", () => {
   ).toEqual(['error 2 has more than one entry of the kind "retry"']);
 });
 
+test("different calls can return the same code and kind with different messages", () => {
+  const b = fixture([
+    {
+      rejectedInputs: [
+        {
+          valueOrPattern: "x",
+          calls: [UPDATE],
+          error: {
+            code: "1",
+            kind: "invalid input",
+            message: "Invalid change: x",
+          },
+        },
+      ],
+    },
+  ]);
+  b.errors = [
+    { ...invalid, calls: [CREATE] },
+    {
+      ...invalid,
+      calls: [UPDATE],
+      status: 422,
+      message: "Invalid change: {reason}",
+    },
+  ];
+  const subject = toSubject(file(b));
+  expect(uniqueErrors(subject, [subject])).toEqual([]);
+  expect(messages(b, CREATE)).toEqual([invalid.message]);
+  expect(messages(b, GET)).toEqual([]);
+  expect(callErrors(b, b.calls[1]!)).toEqual([
+    { ...invalid, status: 422, message: "Invalid change: x" },
+    { ...invalid, status: 422, message: "Invalid change: {reason}" },
+  ]);
+});
+
+test("repeated error codes of one kind need distinct messages and disjoint calls", () => {
+  for (const second of [
+    { ...invalid, message: "Bad change" },
+    { ...invalid, calls: [UPDATE, CREATE], message: "Bad change" },
+    { ...invalid, calls: [UPDATE], message: undefined },
+    { ...invalid, calls: [UPDATE] },
+  ] satisfies Blueprint["errors"]) {
+    const b = fixture([]);
+    b.errors = [{ ...invalid, calls: [CREATE] }, second];
+    const subject = toSubject(file(b));
+    expect(uniqueErrors(subject, [subject])).toEqual([
+      'error 1 has more than one entry of the kind "invalid input"',
+    ]);
+  }
+});
+
 test("a requiredWhen error applies to the calls that set the field, or to those that set the field it is inside", () => {
   const ref = (message: string) =>
     ({ code: "1", kind: "invalid input", message }) as const;
