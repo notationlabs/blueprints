@@ -1,10 +1,13 @@
 import { expect, test } from "vitest";
+import { mapStateArn } from "../../../../blueprints/aws/sfn/index.ts";
 import {
+  account,
   client,
   fail,
   invalid,
   missing,
   pass,
+  region,
   resources,
   route,
 } from "../helpers.ts";
@@ -76,7 +79,13 @@ test(
       name: "blue",
       routingConfiguration: [route(created.stateMachineVersionArn!)],
     });
-    const stateMachineArn = created.stateMachineArn + "/Orders";
+    const stateMachineArn = mapStateArn({
+      account: await account(),
+      region,
+      name: created.stateMachineArn.split(":").at(-1)!,
+      label: "Orders",
+    });
+    expect(stateMachineArn).toBe(created.stateMachineArn + "/Orders");
     const id = { stateMachineArn };
     for (const includedData of [undefined, "METADATA_ONLY"] as const) {
       const read = await client.describeStateMachine({ ...id, includedData });

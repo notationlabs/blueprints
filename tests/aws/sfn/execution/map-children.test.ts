@@ -1,0 +1,167 @@
+import { expect, test } from "vitest";
+import { client, definition, execution, invalid, until } from "../helpers.ts";
+import { distributed, maps } from "../maps.ts";
+
+const launch = maps();
+
+test(
+  "Express Map children are readable by ARN but cannot be stopped, redriven or queried for history",
+  { tags: ["cost"] },
+  async () => {
+    const child = { Type: "Pass", End: true };
+    const {
+      stateMachineArn,
+      executionArn: parent,
+      mapRunArn,
+      roleArn,
+    } = await launch(definition(distributed(child, {}, "EXPRESS")), "[1,2]");
+    await execution(parent, "SUCCEEDED");
+    const list = () =>
+      client.listExecutions({ mapRunArn, statusFilter: "SUCCEEDED" });
+    const { executions } = await until(list, (p) => p.executions.length === 2);
+    const summary = executions[0];
+    const { executionArn } = summary;
+    const target = stateMachineArn + "/Orders";
+    expect(summary).toMatchObject({
+      mapRunArn,
+      stateMachineArn: target,
+      itemCount: 1,
+      redriveCount: 0,
+    });
+    expect(executionArn).toBe(
+      target.replace(":stateMachine:", ":express:") + ":" + summary.name,
+    );
+    const id = { executionArn };
+    const done = await client.describeExecution(id);
+    expect(done).toMatchObject({
+      executionArn,
+      name: summary.name,
+      mapRunArn,
+      stateMachineArn: target,
+      status: "SUCCEEDED",
+      input: expect.any(String),
+      output: expect.any(String),
+    });
+    expect(done.output).toEqual(done.input);
+    const snapshot = await client.describeStateMachineForExecution(id);
+    expect(snapshot).toMatchObject({
+      mapRunArn,
+      stateMachineArn: target,
+      label: "Orders",
+      roleArn,
+    });
+    expect(JSON.parse(snapshot.definition)).toEqual({
+      StartAt: "Run",
+      States: { Run: child },
+    });
+    for (const call of [
+      () => client.stopExecution(id),
+      () => client.redriveExecution(id),
+      () => client.getExecutionHistory(id),
+      () => client.listMapRuns(id),
+    ]) {
+      await invalid(
+        call(),
+        "InvalidArn",
+        "Invalid Arn: 'Resource type not valid in this context: express'",
+      );
+    }
+  },
+);
+
+test(
+  "Standard children expose batch size and redrive only through their parent",
+  { tags: ["cost"] },
+  async () => {
+    const child = { Type: "Wait", Seconds: 35, End: true };
+    const {
+      stateMachineArn,
+      executionArn: parent,
+      mapRunArn,
+      read,
+    } = await launch(
+      definition(distributed(child, { ItemBatcher: { MaxItemsPerBatch: 2 } })),
+    );
+    const list = () =>
+      client.listExecutions({
+        mapRunArn,
+        redriveFilter: "NOT_REDRIVEN",
+        statusFilter: "RUNNING",
+      });
+    const { executions } = await until(list, (p) => p.executions.length === 2);
+    const batches = [];
+    for (const summary of executions) {
+      const { executionArn } = summary;
+      expect(summary).toMatchObject({
+        stateMachineArn: stateMachineArn + "/Orders",
+        mapRunArn,
+        itemCount: 2,
+        redriveCount: 0,
+      });
+      const done = await client.describeExecution({ executionArn });
+      expect(done).toMatchObject({
+        mapRunArn,
+        status: "RUNNING",
+        name: summary.name,
+      });
+      expect(done).not.toHaveProperty("redriveCount");
+      batches.push(JSON.parse(done.input!).Items);
+      expect(
+        await client.describeStateMachineForExecution({ executionArn }),
+      ).toMatchObject({
+        mapRunArn,
+        label: "Orders",
+        stateMachineArn: stateMachineArn + "/Orders",
+      });
+    }
+    expect(batches).toEqual(
+      expect.arrayContaining([
+        [1, 2],
+        [3, 4],
+      ]),
+    );
+    expect(
+      (await client.listExecutions({ mapRunArn, redriveFilter: "REDRIVEN" }))
+        .executions,
+    ).toEqual([]);
+    expect(
+      (
+        await client.listExecutions({
+          mapRunArn,
+          statusFilter: "PENDING_REDRIVE",
+        })
+      ).executions,
+    ).toEqual([]);
+    await client.stopExecution({ executionArn: parent });
+    await until(read, (x) => x.status === "ABORTED");
+    const { executionArn } = executions[0];
+    const closed = await execution(executionArn, "ABORTED");
+    expect(closed.redriveStatus).toBe("REDRIVABLE_BY_MAP_RUN");
+    await invalid(
+      client.redriveExecution({ executionArn }),
+      "ValidationException",
+    );
+    await client.redriveExecution({ executionArn: parent });
+    const redriven = await until(
+      () =>
+        client.listExecutions({
+          mapRunArn,
+          redriveFilter: "REDRIVEN",
+          statusFilter: "RUNNING",
+        }),
+      (x) => x.executions.length === 2,
+    );
+    expect(redriven.executions.map((e) => e.executionArn).sort()).toEqual(
+      executions.map((e) => e.executionArn).sort(),
+    );
+    for (const result of redriven.executions)
+      expect(result).toMatchObject({
+        mapRunArn,
+        redriveCount: 1,
+        redriveDate: expect.any(Date),
+        itemCount: 2,
+      });
+    await client.stopExecution({ executionArn: parent });
+    await until(read, (x) => x.status === "ABORTED");
+  },
+);
