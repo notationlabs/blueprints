@@ -1,1 +1,303 @@
-export { fixtures } from "../fixtures.ts";
+import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import { IAM, NoSuchEntityException } from "@aws-sdk/client-iam";
+import { STS } from "@aws-sdk/client-sts";
+import { expect } from "vitest";
+import {
+  AwsError,
+  AwsNetworkError,
+  AwsInvalidInputError,
+  AwsNotFoundError,
+  StepFunctions,
+  type CreateActivityInput,
+  type CreateStateMachineInput,
+  type CreateStateMachineAliasInput,
+  type PublishStateMachineVersionInput,
+  type StartExecutionInput,
+  type UpdateStateMachineInput,
+} from "../../../blueprints/aws/sfn/index.ts";
+import { fixtures } from "../fixtures.ts";
+import { expectError } from "../../helpers.ts";
+
+export const region = process.env.AWS_REGION!;
+export const client = new StepFunctions({ region, requestTimeout: 75_000 });
+export const iam = new IAM({ region });
+export const name = () => "bp-sfn-" + randomUUID();
+
+export async function account() {
+  return (await new STS({ region }).getCallerIdentity({})).Account!;
+}
+
+export function definition(state: object) {
+  return JSON.stringify({ StartAt: "Work", States: { Work: state } });
+}
+
+export const pass = definition({ Type: "Pass", End: true });
+export const wait = definition({ Type: "Wait", Seconds: 60, End: true });
+export const fail = definition({
+  Type: "Fail",
+  Error: "TestError",
+  Cause: "Test failure",
+});
+
+export async function failure(call: Promise<unknown>) {
+  try {
+    await call;
+  } catch (error) {
+    if (error instanceof AwsError && !(error instanceof AwsNetworkError))
+      return error;
+    throw error;
+  }
+  throw new Error("AWS accepted the request");
+}
+
+export async function invalid(
+  call: Promise<unknown>,
+  code: string,
+  message?: string,
+) {
+  const error = await failure(call);
+  expectError(error, AwsInvalidInputError, { code, status: 400, message });
+  return error;
+}
+
+export async function required(call: Promise<unknown>, path: string) {
+  await invalid(
+    call,
+    "ValidationException",
+    "1 validation error detected: Value null at '" +
+      path +
+      "' failed to satisfy constraint: Member must not be null",
+  );
+}
+
+export async function badToken(call: Promise<unknown>) {
+  await invalid(call, "InvalidToken", "Invalid Token: 'Invalid token'");
+}
+
+export function route(stateMachineVersionArn: string, weight = 100) {
+  return { stateMachineVersionArn, weight };
+}
+
+export async function missing(call: Promise<unknown>, code: string) {
+  expectError(await failure(call), AwsNotFoundError, { code, status: 400 });
+}
+
+export async function until<T>(
+  read: () => Promise<T>,
+  done: (result: T) => boolean,
+  timeout = 45_000,
+  interval = 800,
+) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const result = await read();
+    if (done(result)) return result;
+    if (Date.now() >= end)
+      throw new Error(
+        "Last read before timeout: " +
+          JSON.stringify(result, (key, value) =>
+            key === "taskToken" ? "[redacted]" : value,
+          ),
+      );
+    await sleep(interval);
+  }
+}
+
+async function absent(read: () => Promise<unknown>, code: string) {
+  await until(
+    async () => {
+      try {
+        await read();
+        return false;
+      } catch (error) {
+        if (error instanceof AwsError && error.code === code) return true;
+        throw error;
+      }
+    },
+    Boolean,
+    180_000,
+    1_500,
+  );
+}
+
+export const machineGone = (stateMachineArn: string) =>
+  absent(
+    () => client.describeStateMachine({ stateMachineArn }),
+    "StateMachineDoesNotExist",
+  );
+export const activityGone = (activityArn: string) =>
+  absent(
+    () => client.describeActivity({ activityArn }),
+    "ActivityDoesNotExist",
+  );
+export const aliasGone = (stateMachineAliasArn: string) =>
+  absent(
+    () => client.describeStateMachineAlias({ stateMachineAliasArn }),
+    "ResourceNotFound",
+  );
+
+export async function execution(executionArn: string, status: string) {
+  const result = await until(
+    () => client.describeExecution({ executionArn }),
+    (v) => v.status === status,
+    90_000,
+  );
+  expect(result.status).toBe(status);
+  return result;
+}
+
+export const tags = async (resourceArn: string) =>
+  (await client.listTagsForResource({ resourceArn })).tags;
+
+export async function roleGone(RoleName: string) {
+  await until(async () => {
+    try {
+      await iam.getRole({ RoleName });
+      return false;
+    } catch (error) {
+      if (error instanceof NoSuchEntityException) return true;
+      throw error;
+    }
+  }, Boolean);
+}
+
+export function resources() {
+  const register = fixtures();
+  const tracked = new Set<string>();
+  function own(id: string, remove: () => Promise<unknown>) {
+    if (!tracked.has(id)) {
+      register(id, remove);
+      tracked.add(id);
+    }
+  }
+  async function role(statements: object[] = []) {
+    const RoleName = name();
+    const owner = await account();
+    const { Role } = await iam.createRole({
+      RoleName,
+      AssumeRolePolicyDocument: JSON.stringify({
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Effect: "Allow",
+            Principal: { Service: "states.amazonaws.com" },
+            Action: "sts:AssumeRole",
+            Condition: { StringEquals: { "aws:SourceAccount": owner } },
+          },
+        ],
+      }),
+    });
+    own(Role!.Arn!, async () => {
+      try {
+        await iam.deleteRole({ RoleName });
+      } catch (error) {
+        if (!(error instanceof NoSuchEntityException)) throw error;
+      }
+      await roleGone(RoleName);
+    });
+    if (statements.length) {
+      const PolicyName = "execution";
+      await iam.putRolePolicy({
+        RoleName,
+        PolicyName,
+        PolicyDocument: JSON.stringify({
+          Version: "2012-10-17",
+          Statement: statements,
+        }),
+      });
+      own(Role!.Arn! + "/" + PolicyName, () =>
+        iam.deleteRolePolicy({ RoleName, PolicyName }),
+      );
+    }
+    return Role!.Arn!;
+  }
+  async function activity(input: CreateActivityInput = { name: name() }) {
+    const created = await client.createActivity(input);
+    const { activityArn } = created;
+    own(activityArn, async () => {
+      await client.deleteActivity({ activityArn });
+      await activityGone(activityArn);
+    });
+    return created;
+  }
+  function version(stateMachineVersionArn: string | undefined) {
+    if (!stateMachineVersionArn) return;
+    own(stateMachineVersionArn, async () => {
+      await client.deleteStateMachineVersion({ stateMachineVersionArn });
+      await machineGone(stateMachineVersionArn);
+    });
+  }
+  async function create(input: CreateStateMachineInput) {
+    const created = await client.createStateMachine(input);
+    const { stateMachineArn } = created;
+    own(stateMachineArn, async () => {
+      await client.deleteStateMachine({ stateMachineArn });
+      await machineGone(stateMachineArn);
+    });
+    version(created.stateMachineVersionArn);
+    return created;
+  }
+  async function machine(
+    roleArn: string,
+    settings: Partial<CreateStateMachineInput> = {},
+  ) {
+    return create({ name: name(), definition: pass, roleArn, ...settings });
+  }
+  async function update(input: UpdateStateMachineInput) {
+    const response = await client.updateStateMachine(input);
+    version(response.stateMachineVersionArn);
+    return response;
+  }
+  async function publish(input: PublishStateMachineVersionInput) {
+    const result = await client.publishStateMachineVersion(input);
+    version(result.stateMachineVersionArn);
+    return result;
+  }
+  async function alias(input: CreateStateMachineAliasInput) {
+    const created = await client.createStateMachineAlias(input);
+    const { stateMachineAliasArn } = created;
+    own(stateMachineAliasArn, async () => {
+      try {
+        await client.deleteStateMachineAlias({ stateMachineAliasArn });
+      } catch (error) {
+        if (!(error instanceof AwsError && error.code === "ResourceNotFound"))
+          throw error;
+      }
+      await aliasGone(stateMachineAliasArn);
+    });
+    return created;
+  }
+  async function start(input: StartExecutionInput) {
+    const created = await client.startExecution(input);
+    const { executionArn } = created;
+    // Express runs cannot be stopped. The test definitions finish on their own.
+    if (executionArn.includes(":execution:")) {
+      own(executionArn, async () => {
+        try {
+          const read = () => client.describeExecution({ executionArn });
+          if ((await read()).status === "RUNNING")
+            await client.stopExecution({ executionArn });
+          await until(read, (x) => x.status !== "RUNNING");
+        } catch (error) {
+          if (!(
+            error instanceof AwsError && error.code === "ExecutionDoesNotExist"
+          ))
+            throw error;
+        }
+      });
+    }
+    return created;
+  }
+  return {
+    register,
+    role,
+    activity,
+    create,
+    machine,
+    update,
+    publish,
+    alias,
+    start,
+  };
+}
