@@ -9,6 +9,8 @@ For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote
 
 Read all sources.
 
+Verify first-party claims, because they are often wrong. Only trust a third-party claim once you have verified it.
+
 Draft the scope with `pok discover <provider>/<service> [operation]`. Give independently managed resources with their own keys separate blueprints.
 
 As lead, construct a behavioural oracle that captures everything a blueprint consumer needs to predict the observable behaviour of each resource. A consumer is a developer or tool using the blueprint to understand or interact with the resource.
@@ -23,7 +25,7 @@ rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- agy --model "$mode
 rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- codex -m "$model" -c "model_reasoning_effort=$effort" "$prompt"
 ```
 
-Compare the provider’s documentation, model and published code across calls. Test consumer-visible behaviour where possible, including claims from the provider. Reuse existing evidence.
+Compare the provider’s documentation, model and published code across calls. Test consumer-visible behaviour where possible. Reuse existing evidence.
 
 Use one persistent lead for implementation by default. Check prerequisites before provisioning and follow [proving a behaviour](../proving-a-behaviour/SKILL.md) for live evidence.
 
