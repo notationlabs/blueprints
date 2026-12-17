@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { CloudflarePermissionError } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   account,
@@ -10,23 +10,13 @@ import {
   expectError,
   failure,
 } from "../helpers.ts";
-import type { CreateConcurrencyKeyInput } from "../../../../blueprints/cloudflare/workflows.ts";
+import { tryCreateKey } from "./fixtures.ts";
 
 const disabled = {
   status: 403,
   code: "10800",
   message: "workflows.api.error.user.feature_disabled",
 };
-
-async function tryCreate(input: CreateConcurrencyKeyInput) {
-  const key = await workflows.createConcurrencyKey(input);
-  const at = { ...account, key_id: key.id };
-  onTestFinished(async () => {
-    await workflows.deleteConcurrencyKey(at);
-    await missing(workflows.getConcurrencyKey(at), "10700", "concurrency_key");
-  });
-  return key;
-}
 
 test("key reads and deletion distinguish an unknown UUID from disabled writes", async () => {
   const at = { ...account, key_id: randomUUID() };
@@ -53,7 +43,7 @@ test("key reads and deletion distinguish an unknown UUID from disabled writes", 
   for (const grouped of [true, false]) {
     expectError(
       await failure(
-        tryCreate({ ...account, name: uniqueName(), limit: 1, grouped }),
+        tryCreateKey({ ...account, name: uniqueName(), limit: 1, grouped }),
       ),
       CloudflarePermissionError,
       disabled,
@@ -62,15 +52,14 @@ test("key reads and deletion distinguish an unknown UUID from disabled writes", 
 });
 
 test("key validation runs before the feature check for required members and nonpositive limits", async () => {
-  const name = uniqueName();
   for (const body of [
-    { name },
+    { name: uniqueName() },
     { limit: 1 },
     { name: "", limit: 1 },
-    { name, limit: -1 },
-    { name, limit: 0 },
+    { name: uniqueName(), limit: -1 },
+    { name: uniqueName(), limit: 0 },
   ]) {
-    await invalid(tryCreate({ ...account, ...body } as never));
+    await invalid(tryCreateKey({ ...account, ...body } as never));
   }
   const at = { ...account, key_id: randomUUID() };
   await missing(workflows.getConcurrencyKey(at), "10700", "concurrency_key");
