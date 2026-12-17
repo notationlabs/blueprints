@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  call,
   CloudflareAlreadyExistsError,
   CloudflareNotFoundError,
 } from "../../../../blueprints/cloudflare/transport.ts";
@@ -68,6 +69,22 @@ test("an existing index name conflicts with both identical and changed input wit
   expect(listed.filter((entry) => entry.name === request.name)).toEqual([
     result,
   ]);
+});
+
+test("the API refuses PUT and PATCH on an index and the description stays the same", async () => {
+  const { at, result } = await create({ description: "first" });
+  // The API model documents PUT for V1 indexes only.
+  for (const root of ["vectorize/v2/indexes", "vectorize/indexes"]) {
+    for (const method of ["PUT", "PATCH"]) {
+      const request = call(
+        `${method} /accounts/{account_id}/${root}/{index_name}`,
+        { path: at, body: { description: "second" } },
+        { requestTimeout: 20_000 },
+      );
+      expect((await failure(request)).status, `${method} ${root}`).toBe(405);
+    }
+  }
+  expect(await vectorize.getIndex(at)).toEqual(result);
 });
 
 test("get, info and delete distinguish an unknown name from a deleted name and a new index can reuse the name", async () => {

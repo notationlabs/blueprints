@@ -55,8 +55,8 @@ test("without a preset create requires config, dimensions and a valid metric, an
   }
 });
 
-test("32 and 1536 dimensions work, 31 and 1537 are out of range and 33 is unsupported inside the range", async () => {
-  for (const dimensions of [32, 1536]) {
+test("32, 36 and 1536 dimensions work, 31 and 1537 are out of range and 33, 34 and 1532 are unsupported inside the range", async () => {
+  for (const dimensions of [32, 36, 1536]) {
     const { at } = await create({
       config: { dimensions, metric: "euclidean" },
     });
@@ -72,21 +72,26 @@ test("32 and 1536 dimensions work, 31 and 1537 are out of range and 33 is unsupp
       "vectorize.index.invalid_config - Dimensions must be in range: [32, 1536]",
     );
   }
-  await invalid(
-    create({ config: { ...config, dimensions: 33 } }),
-    "3003",
-    "vectorize.index.invalid_config - For an optimal trained index, vector dimensions 33 is not supported",
-  );
+  for (const dimensions of [33, 34, 1532]) {
+    await invalid(
+      create({ config: { ...config, dimensions } }),
+      "3003",
+      `vectorize.index.invalid_config - For an optimal trained index, vector dimensions ${dimensions} is not supported`,
+    );
+  }
 });
 
-test("an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a final hyphen and 65 bytes", async () => {
+test("an index name accepts an interior underscore and 64 bytes but rejects omission, uppercase, a period, a leading digit, a final hyphen, a single character and 65 bytes", async () => {
   const valid = indexName().replace("-", "_").padEnd(64, "a");
   const { at } = await create({ name: valid });
   expect((await vectorize.getIndex(at)).name).toBe(valid);
   for (const name of [
     undefined,
     indexName().toUpperCase(),
+    indexName().replace("-", "."),
+    "1" + indexName(),
     indexName() + "-",
+    "q",
     indexName().padEnd(65, "a"),
   ]) {
     const suffix = name?.length === 65 ? " too long" : "";
