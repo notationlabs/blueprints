@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import { matchError } from "@notation/blueprints-core";
 import {
   AwsPermissionError,
   AwsQuotaExceededError,
@@ -8,7 +9,7 @@ import { client, failure, invalid, tags } from "./helpers.ts";
 
 export const initialTags = [
   { key: "owner", value: "first" },
-  { key: "Owner", value: "keep" },
+  { key: "Owner", value: "aws:keep" },
   { key: "owner", value: "last" },
   { key: "path/sub", value: "" },
 ];
@@ -22,7 +23,7 @@ export async function verifyTagWrites(resourceArn: string) {
   };
   await check([initialTags[2], ...retained]);
   const added = [
-    { key: "owner", value: "changed" },
+    { key: "owner", value: "aws:changed" },
     { key: "new", value: "" },
   ];
   await client.tagResource({ resourceArn, tags: [initialTags[0], ...added] });
@@ -42,19 +43,24 @@ export async function verifyTagWrites(resourceArn: string) {
 export async function verifyTagErrors(
   send: (entries: typeof initialTags) => Promise<unknown>,
 ) {
-  const badKey = "TagKey cannot be null";
-  const reserved =
-    "Caller is an end user and not allowed to mutate system tags";
-  for (const [entry, message] of [
-    [{ value: "v" }, badKey],
-    [{ key: "aws:x", value: "v" }, reserved],
-  ] as const) {
-    expectError(await failure(send([entry as never])), AwsPermissionError, {
+  const missingKey = await invalid(
+    send([{ value: "v" } as never]),
+    "AccessDeniedException",
+    "TagKey cannot be null",
+  );
+  expect(matchError(missingKey)).toMatchObject({
+    kind: "invalid input",
+    message: "TagKey cannot be null",
+  });
+  expectError(
+    await failure(send([{ key: "aws:x", value: "v" }])),
+    AwsPermissionError,
+    {
       code: "AccessDeniedException",
       status: 400,
-      message,
-    });
-  }
+      message: "Caller is an end user and not allowed to mutate system tags",
+    },
+  );
   await invalid(
     send([{ key: "missing" } as never]),
     "InvalidParameterValueException",

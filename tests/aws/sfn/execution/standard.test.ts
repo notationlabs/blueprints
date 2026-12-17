@@ -5,12 +5,14 @@ import {
 } from "../../../../blueprints/aws/sfn/index.ts";
 import { expectError } from "../../../helpers.ts";
 import {
+  aliasGone,
   badToken,
   client,
   execution,
   fail,
   failure,
   invalid,
+  missing,
   name,
   resources,
   route,
@@ -473,6 +475,22 @@ test(
         "ValidationException",
         "RedriveFilter cannot be applied to ListExecutions call with StateMachine ARN",
       );
+    await client.deleteStateMachineAlias({ stateMachineAliasArn });
+    await aliasGone(stateMachineAliasArn);
+    await missing(
+      start({ stateMachineArn: stateMachineAliasArn }),
+      "StateMachineDoesNotExist",
+    );
+    expect(
+      await client.describeExecution({ executionArn: indirect.executionArn }),
+    ).toMatchObject({
+      stateMachineAliasArn,
+      stateMachineVersionArn,
+      status: "SUCCEEDED",
+    });
+    expect((await list(stateMachineAliasArn)).executions).toEqual(
+      executions.slice(0, 1),
+    );
   },
 );
 
