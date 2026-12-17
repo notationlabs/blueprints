@@ -30,6 +30,13 @@ import type {
   ListApplicationsOutput,
 } from "../../blueprints/cloudflare/containers.ts";
 import { Workers } from "../../blueprints/cloudflare/workers.ts";
+import {
+  Workflows,
+  type GetInstanceOutput,
+  type GetInstanceStepOutput,
+  type GetVersionGraphOutput,
+  type ListInstancesOutput,
+} from "../../blueprints/cloudflare/workflows.ts";
 import type { CreateVersionInput } from "../../blueprints/cloudflare/workers.ts";
 import {
   CloudflareAlreadyExistsError,
@@ -519,6 +526,70 @@ test("a step can return JSON or stream bytes that resemble an error envelope", a
   expect(await getStep({})).toEqual({ body: bytes });
   await expect(getStep({})).rejects.toBeInstanceOf(CloudflareNotFoundError);
   await expect(getStep({})).rejects.toBeInstanceOf(CloudflareNotFoundError);
+});
+
+test("Workflows preserves the step selector and distinguishes a missing step from a missing instance", async () => {
+  const client = new Workflows({ token: "t" });
+  const input = {
+    account_id: "a",
+    workflow_name: "w",
+    instance_id: "i",
+    name: "fetch report-2",
+    type: "step",
+    attempt: 3,
+  } as const;
+  for (const [code, reason] of [
+    [10400, "not_found"],
+    [10410, "step_not_found"],
+  ] as const) {
+    const fetch = answer(404, code, "workflows.api.error.instance." + reason);
+    const error = await client.getInstanceStep(input).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CloudflareNotFoundError);
+    expect(matchError(error, client.getInstanceStep)).toMatchObject({
+      code: String(code),
+      kind: "not found",
+    });
+    const url = new URL(fetch.mock.calls[0]![0]);
+    expect(url.pathname).toBe(
+      "/client/v4/accounts/a/workflows/w/instances/i/step",
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      name: input.name,
+      type: input.type,
+      attempt: "3",
+    });
+  }
+  type Step = GetInstanceStepOutput;
+  expectTypeOf<Extract<Step, { body: unknown }>>().toEqualTypeOf<{
+    body: Uint8Array;
+  }>();
+  expectTypeOf<Exclude<Step, { body: unknown }>["error"]>().toEqualTypeOf<{
+    name: string;
+    message: string;
+  } | null>();
+  expectTypeOf<GetInstanceOutput["rollback"]>().toEqualTypeOf<{
+    outcome: "complete" | "failed";
+    error: { name: string; message: string } | null;
+  } | null>();
+});
+
+test("Workflows types allow missing trigger metadata and null graph properties", () => {
+  type Listed = ListInstancesOutput["result"][number];
+  expectTypeOf<{}>().toExtend<Pick<Listed, "trigger" | "trigger_source">>();
+  expectTypeOf<GetInstanceOutput["trigger"]>().toEqualTypeOf<
+    NonNullable<Listed["trigger"]>
+  >();
+  type Graph = NonNullable<GetVersionGraphOutput["graph"]>;
+  type Node = Graph["workflow"]["nodes"][number];
+  type Branch = NonNullable<Node["branches"]>[number];
+  expectTypeOf<Branch["condition"]>().toEqualTypeOf<string | null>();
+  type Options = NonNullable<Node["options"]>;
+  expectTypeOf<Options["allow_failure"]>().toEqualTypeOf<
+    boolean | null | undefined
+  >();
+  expectTypeOf<Node["isolation_key"]>().toEqualTypeOf<
+    string | null | undefined
+  >();
 });
 
 test("a json member is sent as its JSON text in a part, so KV's putValue sends a string's metadata with its quotes", async () => {
