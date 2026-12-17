@@ -92,6 +92,11 @@ test(
     const batches = [];
     for (const summary of executions) {
       const { executionArn } = summary;
+      expect(executionArn).toBe(
+        stateMachineArn.replace(":stateMachine:", ":execution:") +
+          "/Orders:" +
+          summary.name,
+      );
       expect(summary).toMatchObject({
         stateMachineArn: stateMachineArn + "/Orders",
         mapRunArn,
@@ -141,7 +146,39 @@ test(
       client.redriveExecution({ executionArn }),
       "ValidationException",
     );
+    await client.updateMapRun({ mapRunArn, maxConcurrency: 1 });
+    await until(read, (x) => x.maxConcurrency === 1);
     await client.redriveExecution({ executionArn: parent });
+    const queued = await until(
+      read,
+      (x) => x.redriveCount === 1 && x.executionCounts.running === 1,
+      20_000,
+    );
+    expect(queued.status).toBe("RUNNING");
+    expect(queued.executionCounts.pendingRedrive).toBe(1);
+    expect(queued.itemCounts.pendingRedrive).toBe(2);
+    const pending = await until(
+      () =>
+        client.listExecutions({ mapRunArn, statusFilter: "PENDING_REDRIVE" }),
+      (x) => x.executions.length === 1,
+      15_000,
+    );
+    const waiting = pending.executions[0];
+    expect(executions.map((x) => x.executionArn)).toContain(
+      waiting.executionArn,
+    );
+    const detail = await client.describeExecution({
+      executionArn: waiting.executionArn,
+    });
+    for (const child of [waiting, detail]) {
+      expect(child).toMatchObject({
+        mapRunArn,
+        executionArn: waiting.executionArn,
+        status: "PENDING_REDRIVE",
+        redriveCount: 0,
+      });
+    }
+    await client.updateMapRun({ mapRunArn, maxConcurrency: 2 });
     const redriven = await until(
       () =>
         client.listExecutions({
@@ -161,6 +198,9 @@ test(
         redriveDate: expect.any(Date),
         itemCount: 2,
       });
+    const resumed = await until(read, (x) => x.executionCounts.running === 2);
+    expect(resumed.executionCounts.pendingRedrive).toBe(0);
+    expect(resumed.itemCounts.pendingRedrive).toBe(0);
     await client.stopExecution({ executionArn: parent });
     await until(read, (x) => x.status === "ABORTED");
   },

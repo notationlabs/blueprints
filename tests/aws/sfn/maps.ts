@@ -33,11 +33,7 @@ export function maps() {
       },
       {
         Effect: "Allow",
-        Action: [
-          "states:DescribeExecution",
-          "states:StopExecution",
-          "states:RedriveExecution",
-        ],
+        Action: ["states:DescribeExecution", "states:RedriveExecution"],
         Resource:
           stateMachineArn.replace(":stateMachine:", ":execution:") + "/*",
       },

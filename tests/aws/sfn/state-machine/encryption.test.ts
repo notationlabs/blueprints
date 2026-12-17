@@ -8,9 +8,11 @@ import {
 } from "../../../../blueprints/aws/sfn/index.ts";
 import { expectError } from "../../../helpers.ts";
 import { verifyEncryptionErrors } from "../encryption.ts";
+import { distributed } from "../maps.ts";
 import {
   authorized,
   client,
+  definition,
   execution,
   failure,
   name,
@@ -81,7 +83,7 @@ async function temporaryKey() {
 }
 
 test(
-  "A customer key protects definitions and execution data while metadata reads work without decryption",
+  "Metadata reads bypass decryption for machines, versions and executions but require it for labelled Map processors",
   { tags: ["cost"] },
   async () => {
     const key = await temporaryKey();
@@ -147,13 +149,21 @@ test(
     expect
       .soft(current.encryptionConfiguration)
       .toMatchObject({ ...config, kmsDataKeyReusePeriodSeconds: 60 });
+    const child = { Type: "Pass", End: true };
+    const map = definition(distributed(child));
     await update({
       ...id,
-      definition: pass,
+      definition: map,
       encryptionConfiguration: { ...config, kmsDataKeyReusePeriodSeconds: 900 },
     });
-    await update({ ...id, tracingConfiguration: { enabled: true } });
-    expect((await read()).encryptionConfiguration).toMatchObject({
+    const traced = await update({
+      ...id,
+      tracingConfiguration: { enabled: true },
+    });
+    expect(traced.revisionId).toEqual(expect.any(String));
+    const latest = await until(read, (x) => x.revisionId === traced.revisionId);
+    expect(latest.tracingConfiguration).toMatchObject({ enabled: true });
+    expect(latest.encryptionConfiguration).toMatchObject({
       ...config,
       kmsDataKeyReusePeriodSeconds: 900,
     });
@@ -206,7 +216,44 @@ test(
         status: 400,
       });
     }
-    expect((await read()).definition).toBe(pass);
+    expect((await read()).definition).toBe(map);
+    const labelled = { stateMachineArn: stateMachineArn + "/Orders" };
+    const processor = await client.describeStateMachine(labelled);
+    expect(JSON.parse(processor.definition)).toEqual({
+      StartAt: "Run",
+      States: { Run: child },
+    });
+    expect(
+      (await client.describeStateMachine({ ...labelled, ...meta })).definition,
+    ).toBe(processor.definition);
+    expectError(
+      await failure(reader.describeStateMachine({ ...labelled, ...meta })),
+      AwsPermissionError,
+      {
+        code: "AccessDeniedException",
+        status: 400,
+      },
+    );
+    const labelledReader = await caller([
+      {
+        Effect: "Allow",
+        Action: "states:DescribeStateMachine",
+        Resource: [stateMachineArn, labelled.stateMachineArn],
+      },
+    ]);
+    await authorized(() =>
+      labelledReader.describeStateMachine({ ...id, ...meta }),
+    );
+    for (const input of [labelled, { ...labelled, ...meta }]) {
+      expectError(
+        await failure(labelledReader.describeStateMachine(input)),
+        AwsPermissionError,
+        {
+          code: "KmsAccessDeniedException",
+          status: 400,
+        },
+      );
+    }
     expect(
       (await client.describeStateMachineForExecution(run)).definition,
     ).toBe(pass);

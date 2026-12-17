@@ -165,6 +165,7 @@ test(
       stopDate: expect.any(Date),
     });
     expect(result).not.toHaveProperty("output");
+    expect(result).not.toHaveProperty("traceHeader");
     const meta = await client.startSyncExecution({
       stateMachineArn,
       includedData: "METADATA_ONLY",

@@ -1,9 +1,9 @@
 import { captureBody } from "../wire.ts";
 import { SFN } from "@aws-sdk/client-sfn";
 import { expect, test } from "vitest";
-import { execution, region, resources } from "../helpers.ts";
+import { client, execution, region, resources } from "../helpers.ts";
 
-const { machine, role, trackExecution } = resources();
+const { machine, role, trackExecution, start } = resources();
 
 test(
   "The HTTP trace header takes priority over the JSON field on both start APIs",
@@ -50,6 +50,40 @@ test(
       expect(sync.traceHeader).toBe(fromHeader);
     } finally {
       sdk.destroy();
+    }
+  },
+);
+
+test(
+  "Tracing assigns a root trace ID on both start APIs when the caller supplies no trace",
+  { tags: ["cost"] },
+  async () => {
+    const roleArn = await role([
+      {
+        Effect: "Allow",
+        Action: [
+          "xray:PutTraceSegments",
+          "xray:PutTelemetryRecords",
+          "xray:GetSamplingRules",
+          "xray:GetSamplingTargets",
+        ],
+        Resource: "*",
+      },
+    ]);
+    for (const type of ["STANDARD", "EXPRESS"] as const) {
+      const { stateMachineArn } = await machine(roleArn, {
+        type,
+        tracingConfiguration: { enabled: true },
+      });
+      const done =
+        type === "EXPRESS"
+          ? await client.startSyncExecution({ stateMachineArn })
+          : await execution(
+              (await start({ stateMachineArn })).executionArn,
+              "SUCCEEDED",
+            );
+      expect(done.status).toBe("SUCCEEDED");
+      expect(done.traceHeader).toMatch(/^Root=1-[0-9a-f]{8}-[0-9a-f]{24}(;|$)/);
     }
   },
 );

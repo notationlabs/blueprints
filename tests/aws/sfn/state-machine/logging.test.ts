@@ -200,13 +200,18 @@ test(
       level: "FATAL" as const,
       destinations: loggingConfiguration.destinations,
     };
-    await update({ ...id, loggingConfiguration: reduced });
-    expect((await read()).loggingConfiguration).toMatchObject({
+    const changed = await update({ ...id, loggingConfiguration: reduced });
+    const previous = await until(
+      read,
+      (x) => x.revisionId === changed.revisionId,
+    );
+    expect(previous.loggingConfiguration).toMatchObject({
       ...reduced,
       includeExecutionData: false,
     });
-    await update({ ...id, loggingConfiguration: { level: "OFF" } });
-    const disabled = (await read()).loggingConfiguration;
+    const cleared = await update({ ...id, loggingConfiguration: {} });
+    const after = await until(read, (x) => x.revisionId === cleared.revisionId);
+    const disabled = after.loggingConfiguration;
     expect(disabled).toMatchObject({
       level: "OFF",
       includeExecutionData: false,
@@ -243,13 +248,17 @@ test(
       destinations: [destination(arn)],
     });
     await sleep(10_000);
+    const suffixError =
+      "Invalid Logging Configuration: Log Group ARN must be provided with '*' qualifier.";
     await invalid(
       machine(roleArn, { loggingConfiguration: config(resourceArn) }),
       "InvalidLoggingConfiguration",
+      suffixError,
     );
     await invalid(
       update({ ...id, loggingConfiguration: config(resourceArn) }),
       "InvalidLoggingConfiguration",
+      suffixError,
     );
     const loggingConfiguration = config(resourceArn + ":*");
     await update({ ...id, loggingConfiguration });

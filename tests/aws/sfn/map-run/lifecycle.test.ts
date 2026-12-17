@@ -1,10 +1,13 @@
 import { expect, test } from "vitest";
+import { AwsPreconditionError } from "../../../../blueprints/aws/sfn/index.ts";
+import { expectError } from "../../../helpers.ts";
 import {
   account,
   badToken,
   client,
   definition,
   execution,
+  failure,
   invalid,
   missing,
   name,
@@ -177,10 +180,14 @@ test(
       itemCounts: counts,
       executionCounts: counts,
     });
-    const error = await invalid(
+    const error = await failure(
       client.updateMapRun({ mapRunArn, maxConcurrency: 2 }),
-      "ValidationException",
     );
+    expectError(error, AwsPreconditionError, {
+      code: "ValidationException",
+      status: 400,
+      message: "Cannot update completed MapRun " + mapRunArn,
+    });
     expect(error.cause).toMatchObject({
       reason: "CANNOT_UPDATE_COMPLETED_MAP_RUN",
     });
