@@ -1,4 +1,4 @@
-import type { Blueprint } from "../../../schema/index.d.ts";
+import type { Blueprint, Test } from "../../../schema/index.d.ts";
 import { walkObjects } from "../../utils/json.ts";
 import { listCitations } from "../queries/citations.ts";
 import { uncitedTests } from "../checks/proofs.ts";
@@ -18,4 +18,30 @@ export function evidenceSummary(bp: Blueprint) {
   });
   const uncited = uncitedTests(bp);
   return { tests: tests.size, sourceOnly, assumed, unverified, uncited };
+}
+
+export function reconcile(
+  blueprints: Blueprint[],
+  passed: Test[],
+  services: string[],
+) {
+  const key = (t: Test) => JSON.stringify([t.path, t.name, t.verifiedAt]);
+  const expected = new Set(
+    blueprints.flatMap((bp) => listCitations(bp).map(({ test }) => key(test))),
+  );
+  const actual = new Set(
+    passed
+      .filter(
+        (t) =>
+          services.some((service) =>
+            t.path.startsWith("tests/" + service + "/"),
+          ) || expected.has(key(t)),
+      )
+      .map(key),
+  );
+  return {
+    matched: expected.intersection(actual).size,
+    missing: [...expected.difference(actual)],
+    uncited: [...actual.difference(expected)],
+  };
 }

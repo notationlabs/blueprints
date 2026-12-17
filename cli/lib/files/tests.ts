@@ -80,7 +80,7 @@ export function testNames(testPath: string) {
 type Assertion = { status: string; title: string; location?: { line: number } };
 
 /** A table title is verified only when every row passed. A failed hook invalidates the file. */
-export function passedTests(reportPath: string) {
+export function testResults(reportPath: string) {
   const report: {
     testResults: {
       name: string;
@@ -88,13 +88,15 @@ export function passedTests(reportPath: string) {
       assertionResults: Assertion[];
     }[];
   } = readJson(reportPath);
+  const files = new Map<string, string>();
   const passed = new Map<string, Set<string>>();
   for (const file of report.testResults) {
-    if (file.status !== "passed") continue;
     const relative = path
       .relative(process.cwd(), file.name)
       .split(path.sep)
       .join("/");
+    files.set(relative, file.status);
+    if (file.status !== "passed") continue;
     const tests = declarations(relative);
     const names = new Set<string>();
     for (const test of tests) {
@@ -110,7 +112,7 @@ export function passedTests(reportPath: string) {
     }
     if (names.size) passed.set(relative, names);
   }
-  return passed;
+  return { passed, files };
 }
 
 export function evidence(passed: Map<string, Set<string>>) {
