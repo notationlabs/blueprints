@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { IAM, NoSuchEntityException } from "@aws-sdk/client-iam";
 import { STS } from "@aws-sdk/client-sts";
-import { expect } from "vitest";
+import { afterEach, expect } from "vitest";
 import {
   AwsError,
   AwsNetworkError,
@@ -123,7 +123,11 @@ async function absent(read: () => Promise<unknown>, code: string) {
 
 export const machineGone = (stateMachineArn: string) =>
   absent(
-    () => client.describeStateMachine({ stateMachineArn }),
+    () =>
+      client.describeStateMachine({
+        stateMachineArn,
+        includedData: "METADATA_ONLY",
+      }),
     "StateMachineDoesNotExist",
   );
 export const activityGone = (activityArn: string) =>
@@ -163,7 +167,21 @@ export async function roleGone(RoleName: string) {
 }
 
 export function resources() {
-  const register = fixtures();
+  const record = fixtures();
+  // Machine deletion can take a minute. Release each test's own fixtures in
+  // reverse order, then let the file's fixture stack await and report each result.
+  const releases: Array<(previous: Promise<unknown>) => Promise<unknown>> = [];
+  afterEach(() => {
+    let previous: Promise<unknown> = Promise.resolve();
+    for (const release of releases.splice(0).reverse()) {
+      previous = Promise.allSettled([release(previous)]);
+    }
+  });
+  function register(id: string, remove: () => Promise<unknown>) {
+    let result: Promise<unknown> | undefined;
+    releases.push((previous) => (result = previous.then(() => remove())));
+    record(id, () => result ?? remove());
+  }
   const tracked = new Set<string>();
   function own(id: string, remove: () => Promise<unknown>) {
     if (!tracked.has(id)) {
