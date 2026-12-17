@@ -136,3 +136,22 @@ test("ten forks of a small repository that start together all succeed", async ()
     expect(await refsOf({ ...fork, name })).toEqual(refs);
   }
 });
+
+test("ten forks of one source at the same time take less time than five forks in turn", async () => {
+  const { at } = await newRepository();
+  const from = { ...at, name: "source" };
+  await artifacts.importRepository({
+    ...from,
+    url: "https://github.com/pallets/flask",
+  });
+  const fork = async (name: string) => {
+    const started = Date.now();
+    await artifacts.forkRepository({ ...at, source_name: from.name, name });
+    return Date.now() - started;
+  };
+  const alone = await fork("alone");
+  const together = await Promise.all(
+    Array.from({ length: 10 }, (_, i) => fork(`together-${i}`)),
+  );
+  expect(Math.max(...together)).toBeLessThan(5 * alone);
+});

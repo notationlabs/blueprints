@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { expect, test } from "vitest";
 import {
   call,
@@ -217,4 +218,31 @@ test("shallow forks to the same target at the same time can answer 503 with Retr
       { code: 10401, message: "Git receive-pack is busy; retry later." },
     ],
   });
+});
+
+test("a shallow fork refuses a file that Cloudflare compresses to more than 32 MiB, although a push accepted it", async () => {
+  const { at, created } = await newRepository();
+  const target = { ...at, name: "target" };
+  await artifacts.createRepository(target);
+  const git = await workTree();
+  // Random bytes do not compress. Without compression the file just fits,
+  // and the higher level that Cloudflare uses adds more overhead.
+  await git.git("config", "core.compression", "0");
+  await git.git("config", "pack.compression", "0");
+  const commit = await git.commit("large", {
+    "large.bin": randomBytes(33_554_432 - 5000),
+  });
+  const push = await git.remote(created.token, "push", created.remote, "main");
+  expect(push.ok).toBe(true);
+  await invalid(
+    artifacts.shallowForkRepository({
+      ...target,
+      source: { namespace: at.namespace, name: at.name },
+      commit,
+    }),
+    "Object {hash} would be stored as {size} compressed bytes, over the 33554432-byte read limit.",
+    "10100",
+    422,
+  );
+  expect((await artifacts.listRefs(target)).result.refs).toEqual([]);
 });

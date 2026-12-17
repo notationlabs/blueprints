@@ -54,7 +54,10 @@ export async function workTree(branch = "main") {
   const remote = (token: string, ...args: string[]) =>
     authorized(`Bearer ${token}`, ...args);
 
-  async function commit(message: string, files: Record<string, string> = {}) {
+  async function commit(
+    message: string,
+    files: Record<string, string | Buffer> = {},
+  ) {
     for (const [path, text] of Object.entries(files)) {
       await mkdir(dirname(join(cwd, path)), { recursive: true });
       await writeFile(join(cwd, path), text);
@@ -64,6 +67,17 @@ export async function workTree(branch = "main") {
     return git("rev-parse", "HEAD");
   }
 
+  // The pack file with every object of the repository.
+  const pack = () =>
+    new Promise<Buffer>((resolve, reject) => {
+      execFile(
+        "git",
+        ["pack-objects", "--all", "--stdout", "-q"],
+        { cwd, encoding: "buffer", maxBuffer: 1 << 28 },
+        (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      ).stdin?.end();
+    });
+
   await git("init", "-q", "-b", branch);
   return {
     git,
@@ -71,6 +85,7 @@ export async function workTree(branch = "main") {
     authorized,
     remote,
     commit,
+    pack,
     link: (target: string, path: string) => symlink(target, join(cwd, path)),
   };
 }

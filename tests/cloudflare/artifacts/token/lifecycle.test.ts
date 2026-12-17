@@ -228,3 +228,13 @@ test.each([
     }
   },
 );
+
+test("twenty tokens can each be revoked as soon as they are created", async () => {
+  const { at } = await newRepository();
+  await Promise.all(
+    Array.from({ length: 20 }, async () => {
+      const { id } = await artifacts.createToken({ ...at, repo: at.name });
+      expect(await artifacts.deleteToken({ ...at, id })).toEqual({ id });
+    }),
+  );
+});

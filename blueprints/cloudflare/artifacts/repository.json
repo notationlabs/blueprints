@@ -1861,7 +1861,7 @@
           }
         },
         {
-          "behaviour": "Forks and shallow forks of the same source run one after another, so many at the same time can time out or fail. Ten forks of a small repository succeeded.",
+          "behaviour": "The documentation says that forks of the same source run one after another, so many at the same time can time out or fail. Ten forks at the same time all succeeded, and took less time than five forks in turn.",
           "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/artifacts/guides/fork-from-templates/#keep-several-copies-of-popular-templates",
@@ -1869,6 +1869,11 @@
               {
                 "path": "tests/cloudflare/artifacts/repository/fork.test.ts",
                 "name": "ten forks of a small repository that start together all succeed",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/artifacts/repository/fork.test.ts",
+                "name": "ten forks of one source at the same time take less time than five forks in turn",
                 "verifiedAt": "2026-12-17"
               }
             ]
@@ -2058,14 +2063,14 @@
           }
         },
         {
-          "behaviour": "The repository could be read as soon as the call answered. The documentation says that later calls can still answer 409. Repeat such a call until it succeeds.",
+          "behaviour": "The call answers only when the repository can be read, also after 20 seconds. The documentation says that an import can still be in progress after the answer.",
           "status": "verified",
           "proof": {
-            "source": "https://developers.cloudflare.com/artifacts/guides/import-repositories/",
+            "contradicts": "https://developers.cloudflare.com/artifacts/guides/import-repositories/",
             "tests": [
               {
-                "path": "tests/cloudflare/artifacts/repository/import.test.ts",
-                "name": "an import without options copies the remote default branch and reports main as the default branch",
+                "path": "tests/cloudflare/artifacts/repository/import-remote.test.ts",
+                "name": "an import answers only when its repository can be read, and one that is not complete in a minute fails and leaves no repository",
                 "verifiedAt": "2026-12-17"
               }
             ]
@@ -2307,7 +2312,7 @@
           }
         },
         {
-          "behaviour": "Forks and shallow forks of the same source run one after another, so many at the same time can time out or fail.",
+          "behaviour": "The documentation says that shallow forks and forks of the same source run one after another, so many at the same time can time out or fail.",
           "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/artifacts/guides/fork-from-templates/#keep-several-copies-of-popular-templates"
@@ -2328,11 +2333,16 @@
           }
         },
         {
-          "behaviour": "The call answers 422 when the commit contains a file that cannot be copied. The documentation does not say which files. A submodule is copied.",
+          "behaviour": "The call answers 422 when a file takes more than 32 MiB after Cloudflare compresses it. A push can accept such a file when the client compressed it in another way. A submodule is copied.",
           "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/artifacts/api/rest-api/#shallow-fork-a-repo",
             "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/shallow-fork.test.ts",
+                "name": "a shallow fork refuses a file that Cloudflare compresses to more than 32 MiB, although a push accepted it",
+                "verifiedAt": "2026-12-17"
+              },
               {
                 "path": "tests/cloudflare/artifacts/repository/shallow-fork.test.ts",
                 "name": "a shallow fork copies a commit with a submodule",
@@ -3854,6 +3864,11 @@
             "path": "tests/cloudflare/artifacts/repository/content.test.ts",
             "name": "a tree can be read by its hash or a commit hash, and a blob or tag hash is refused",
             "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/artifacts/repository/shallow-fork.test.ts",
+            "name": "a shallow fork refuses a file that Cloudflare compresses to more than 32 MiB, although a push accepted it",
+            "verifiedAt": "2026-12-17"
           }
         ]
       }
@@ -4407,6 +4422,11 @@
             "path": "tests/cloudflare/artifacts/repository/shallow-fork.test.ts",
             "name": "shallow forks to the same target at the same time can answer 503 with Retry-After, and succeed when repeated",
             "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/artifacts/repository/import-remote.test.ts",
+            "name": "an import answers only when its repository can be read, and one that is not complete in a minute fails and leaves no repository",
+            "verifiedAt": "2026-12-17"
           }
         ]
       },
@@ -4425,10 +4445,16 @@
           }
         },
         {
-          "behaviour": "An import that times out while it copies may leave a repository. Read the repository before you repeat an import that answered 502 or 504.",
-          "status": "assumed",
+          "behaviour": "An import that is not complete after about a minute also answers 504, and leaves no repository. Import less history with `depth`.",
+          "status": "verified",
           "proof": {
-            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos~1%7Bname%7D~1import/post"
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/import-remote.test.ts",
+                "name": "an import answers only when its repository can be read, and one that is not complete in a minute fails and leaves no repository",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
           }
         }
       ]
@@ -4437,8 +4463,30 @@
       "kind": "quota",
       "code": "10402",
       "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
-      }
+        "source": "https://developers.cloudflare.com/artifacts/api/errors/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/artifacts/repository/import-remote.test.ts",
+            "name": "an import refuses a repository with a file over 32 MiB and leaves no repository",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "An import answers this error with status 413 when the repository has a file over 32 MiB.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/import-remote.test.ts",
+                "name": "an import refuses a repository with a file over 32 MiB and leaves no repository",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "kind": "retry",
@@ -4493,9 +4541,29 @@
             "path": "tests/cloudflare/artifacts/repository/import-progress.test.ts",
             "name": "a delete during an import is accepted, and the import then fails",
             "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/artifacts/repository/import-remote.test.ts",
+            "name": "an import answers only when its repository can be read, and one that is not complete in a minute fails and leaves no repository",
+            "verifiedAt": "2026-12-17"
           }
         ]
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "An import answers this error when the remote closes the connection during the copy. No repository is left.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/repository/import-remote.test.ts",
+                "name": "an import answers only when its repository can be read, and one that is not complete in a minute fails and leaves no repository",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "limits": [
