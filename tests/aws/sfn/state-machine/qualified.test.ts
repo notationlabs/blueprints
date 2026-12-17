@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { expect, test } from "vitest";
 import { mapStateArn } from "../../../../blueprints/aws/sfn/index.ts";
 import {
@@ -34,21 +35,21 @@ test("Describe accepts a version but not an alias and machine writes never edit 
     );
     await client.deleteStateMachine({ stateMachineArn });
   }
-  expect(
-    await client.describeStateMachine({ stateMachineArn: version }),
-  ).toMatchObject({
-    definition: pass,
-    stateMachineArn: version,
-    status: "ACTIVE",
-  });
-  expect(
-    await client.describeStateMachineAlias({ stateMachineAliasArn }),
-  ).toMatchObject({ routingConfiguration });
-  expect(
-    await client.describeStateMachine({
-      stateMachineArn: created.stateMachineArn,
-    }),
-  ).toMatchObject({ definition: pass, status: "ACTIVE" });
+  for (const delay of [0, 3000, 7000]) {
+    await sleep(delay);
+    for (const stateMachineArn of [version, created.stateMachineArn]) {
+      expect(
+        await client.describeStateMachine({ stateMachineArn }),
+      ).toMatchObject({
+        definition: pass,
+        stateMachineArn,
+        status: "ACTIVE",
+      });
+    }
+    expect(
+      await client.describeStateMachineAlias({ stateMachineAliasArn }),
+    ).toMatchObject({ routingConfiguration });
+  }
 });
 
 test(

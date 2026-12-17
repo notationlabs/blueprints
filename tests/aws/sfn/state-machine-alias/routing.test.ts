@@ -15,6 +15,7 @@ import {
   invalid,
   missing,
   name,
+  pass,
   region,
   required,
   resources,
@@ -217,6 +218,13 @@ test("List pages are newest first and a version filter finds every alias that ro
 
 test("Both routing setters validate the number, kind, parent and weight of their targets", async () => {
   const { stateMachineArn, one, two } = await pair();
+  const third = await update({
+    stateMachineArn,
+    definition: pass,
+    publish: true,
+  });
+  const three = third.stateMachineVersionArn!;
+  expect(new Set([one, two, three]).size).toBe(3);
   const other = (await machine(await role(), { publish: true }))
     .stateMachineVersionArn!;
   const input = { name: "live", routingConfiguration: [route(one)] };
@@ -232,7 +240,7 @@ test("Both routing setters validate the number, kind, parent and weight of their
   ]) {
     for (const routes of [
       [],
-      [route(one), route(two, 0), route(one, 0)],
+      [route(one, 30), route(two, 30), route(three, 40)],
       [route(one, -1)],
       [route(one, 101)],
     ]) {

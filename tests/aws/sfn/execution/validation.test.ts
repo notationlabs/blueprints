@@ -67,43 +67,39 @@ test(
   },
 );
 
-test(
-  "Missing executions, malformed identifiers and empty list selectors report distinct errors",
-  { tags: ["cost"] },
-  async () => {
-    const prefix = "arn:aws:states:" + region + ":" + (await account()) + ":";
-    const n = name();
-    const executionArn = prefix + "execution:" + n + ":missing";
-    for (const call of [
-      (executionArn: string) => client.describeExecution({ executionArn }),
-      (executionArn: string) =>
-        client.describeStateMachineForExecution({ executionArn }),
-      (executionArn: string) => client.stopExecution({ executionArn }),
-      (executionArn: string) => client.getExecutionHistory({ executionArn }),
-      (executionArn: string) => client.redriveExecution({ executionArn }),
-    ]) {
-      await missing(call(executionArn), "ExecutionDoesNotExist");
-      await required(call(undefined as never), "executionArn");
-      await invalid(call("invalid"), "InvalidArn");
-    }
-    const stateMachineArn = prefix + "stateMachine:" + n;
-    await missing(
-      client.listExecutions({ stateMachineArn }),
-      "StateMachineDoesNotExist",
-    );
+test("Missing executions, malformed identifiers and empty list selectors report distinct errors", async () => {
+  const prefix = "arn:aws:states:" + region + ":" + (await account()) + ":";
+  const n = name();
+  const executionArn = prefix + "execution:" + n + ":missing";
+  for (const call of [
+    (executionArn: string) => client.describeExecution({ executionArn }),
+    (executionArn: string) =>
+      client.describeStateMachineForExecution({ executionArn }),
+    (executionArn: string) => client.stopExecution({ executionArn }),
+    (executionArn: string) => client.getExecutionHistory({ executionArn }),
+    (executionArn: string) => client.redriveExecution({ executionArn }),
+  ]) {
+    await missing(call(executionArn), "ExecutionDoesNotExist");
+    await required(call(undefined as never), "executionArn");
+    await invalid(call("invalid"), "InvalidArn");
+  }
+  const stateMachineArn = prefix + "stateMachine:" + n;
+  await missing(
+    client.listExecutions({ stateMachineArn }),
+    "StateMachineDoesNotExist",
+  );
+  await invalid(
+    client.listExecutions({ stateMachineArn: "invalid" }),
+    "InvalidArn",
+  );
+  const mapRunArn =
+    prefix + "mapRun:" + n + "/Orders:de84c96b-84fa-4cb2-9640-910eeb84a351";
+  await missing(client.listExecutions({ mapRunArn }), "ResourceNotFound");
+  for (const input of [{}, { stateMachineArn, mapRunArn }]) {
     await invalid(
-      client.listExecutions({ stateMachineArn: "invalid" }),
-      "InvalidArn",
+      client.listExecutions(input as never),
+      "ValidationException",
+      "Must provide a StateMachine ARN or MapRun ARN",
     );
-    const mapRunArn =
-      prefix + "mapRun:" + n + "/Orders:de84c96b-84fa-4cb2-9640-910eeb84a351";
-    await missing(client.listExecutions({ mapRunArn }), "ResourceNotFound");
-    for (const input of [{}, { stateMachineArn, mapRunArn }]) {
-      await invalid(
-        client.listExecutions(input as never),
-        "ValidationException",
-        "Must provide a StateMachine ARN or MapRun ARN",
-      );
-    }
-  },
-);
+  }
+});
