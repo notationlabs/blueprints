@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { KMS } from "@aws-sdk/client-kms";
 import { type CreateActivityInput } from "../../../blueprints/aws/sfn/index.ts";
-import { account, invalid, region, required } from "./helpers.ts";
+import {
+  account,
+  invalid,
+  name,
+  region,
+  required,
+  type resources,
+  until,
+} from "./helpers.ts";
 
 export async function verifyEncryptionErrors(
   send: (
@@ -40,4 +49,45 @@ export async function verifyEncryptionErrors(
       "ValidationException",
     );
   }
+}
+
+export async function temporaryKey(
+  register: ReturnType<typeof resources>["register"],
+) {
+  const kms = new KMS({ region });
+  const { KeyMetadata } = await kms.createKey({
+    Description: "Step Functions fixture " + name(),
+  });
+  const KeyId = KeyMetadata!.Arn!;
+  register(KeyId, async () => {
+    await kms.scheduleKeyDeletion({ KeyId, PendingWindowInDays: 7 });
+    await until(
+      () => kms.describeKey({ KeyId }),
+      (r) => r.KeyMetadata?.KeyState === "PendingDeletion",
+    );
+  });
+  return {
+    keyArn: KeyId,
+    keyId: KeyMetadata!.KeyId!,
+    async createAlias() {
+      const AliasName = "alias/" + name();
+      await kms.createAlias({ AliasName, TargetKeyId: KeyId });
+      register(AliasName, () => kms.deleteAlias({ AliasName }));
+      return AliasName;
+    },
+    async disable() {
+      await kms.disableKey({ KeyId });
+      await until(
+        () => kms.describeKey({ KeyId }),
+        (result) => result.KeyMetadata?.KeyState === "Disabled",
+      );
+    },
+    async enable() {
+      await kms.enableKey({ KeyId });
+      await until(
+        () => kms.describeKey({ KeyId }),
+        (result) => result.KeyMetadata?.KeyState === "Enabled",
+      );
+    },
+  };
 }

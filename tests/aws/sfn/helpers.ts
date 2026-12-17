@@ -156,24 +156,20 @@ export const activitySummaries = (...arns: string[]) =>
 
 // Step Functions can take time to recognize a new session and its inline policy.
 export async function authorized<T>(read: () => Promise<T>): Promise<T> {
-  const result = await until(
-    async () => {
-      try {
-        return await read();
-      } catch (error) {
-        if (
-          (error instanceof AwsPermissionError &&
-            error.code === "AccessDeniedException") ||
-          (error instanceof AwsError &&
-            error.code === "UnrecognizedClientException")
-        )
-          return undefined;
-        throw error;
-      }
-    },
-    (value) => value !== undefined,
-  );
-  return result!;
+  const end = Date.now() + 120_000;
+  for (;;) {
+    try {
+      return await read();
+    } catch (error) {
+      const pending =
+        (error instanceof AwsPermissionError &&
+          error.code === "AccessDeniedException") ||
+        (error instanceof AwsError &&
+          error.code === "UnrecognizedClientException");
+      if (!pending || Date.now() >= end) throw error;
+      await sleep(1_500);
+    }
+  }
 }
 
 async function absent(read: () => Promise<unknown>, code: string) {

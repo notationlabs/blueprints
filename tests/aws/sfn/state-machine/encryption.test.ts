@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { KMS } from "@aws-sdk/client-kms";
 import { expect, test } from "vitest";
 import {
   AwsAlreadyExistsError,
@@ -7,7 +6,7 @@ import {
   AwsPreconditionError,
 } from "../../../../blueprints/aws/sfn/index.ts";
 import { expectError } from "../../../helpers.ts";
-import { verifyEncryptionErrors } from "../encryption.ts";
+import { temporaryKey, verifyEncryptionErrors } from "../encryption.ts";
 import { distributed } from "../maps.ts";
 import {
   authorized,
@@ -17,7 +16,6 @@ import {
   failure,
   name,
   pass,
-  region,
   resources,
   until,
 } from "../helpers.ts";
@@ -45,48 +43,12 @@ test(
   },
 );
 
-async function temporaryKey() {
-  const kms = new KMS({ region });
-  const { KeyMetadata } = await kms.createKey({
-    Description: "Step Functions fixture " + name(),
-  });
-  const KeyId = KeyMetadata!.Arn!;
-  register(KeyId, async () => {
-    await kms.scheduleKeyDeletion({ KeyId, PendingWindowInDays: 7 });
-    await until(
-      () => kms.describeKey({ KeyId }),
-      (r) => r.KeyMetadata?.KeyState === "PendingDeletion",
-    );
-  });
-  const AliasName = "alias/" + name();
-  await kms.createAlias({ AliasName, TargetKeyId: KeyId });
-  register(AliasName, () => kms.deleteAlias({ AliasName }));
-  return {
-    keyArn: KeyId,
-    keyId: KeyMetadata!.KeyId!,
-    alias: AliasName,
-    async disable() {
-      await kms.disableKey({ KeyId });
-      await until(
-        () => kms.describeKey({ KeyId }),
-        (result) => result.KeyMetadata?.KeyState === "Disabled",
-      );
-    },
-    async enable() {
-      await kms.enableKey({ KeyId });
-      await until(
-        () => kms.describeKey({ KeyId }),
-        (result) => result.KeyMetadata?.KeyState === "Enabled",
-      );
-    },
-  };
-}
-
 test(
   "Metadata reads bypass decryption for machines, versions and executions but require it for labelled Map processors",
   { tags: ["cost"] },
   async () => {
-    const key = await temporaryKey();
+    const key = await temporaryKey(register);
+    const alias = await key.createAlias();
     const roleArn = await role([
       {
         Effect: "Allow",
@@ -121,7 +83,7 @@ test(
     );
     const registration = {
       name: name(),
-      encryptionConfiguration: { type, kmsKeyId: key.alias },
+      encryptionConfiguration: { type, kmsKeyId: alias },
     } as const;
     const { activityArn } = await activity(registration);
     const registered = await client.describeActivity({ activityArn });
@@ -241,12 +203,15 @@ test(
         Resource: [stateMachineArn, labelled.stateMachineArn],
       },
     ]);
-    await authorized(() =>
+    const base = await authorized(() =>
       labelledReader.describeStateMachine({ ...id, ...meta }),
     );
+    expect(base.definition).toBe("{}");
     for (const input of [labelled, { ...labelled, ...meta }]) {
       expectError(
-        await failure(labelledReader.describeStateMachine(input)),
+        await failure(
+          authorized(() => labelledReader.describeStateMachine(input)),
+        ),
         AwsPermissionError,
         {
           code: "KmsAccessDeniedException",
@@ -299,7 +264,14 @@ test(
         () =>
           fresh.describeStateMachine(version).then(
             () => undefined,
-            (error: unknown) => error,
+            (error: unknown) => {
+              if (
+                error instanceof AwsPermissionError &&
+                error.code === "KmsAccessDeniedException"
+              )
+                return undefined;
+              return error;
+            },
           ),
         Boolean,
         120_000,
