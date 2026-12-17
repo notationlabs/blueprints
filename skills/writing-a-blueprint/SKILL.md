@@ -7,7 +7,11 @@ For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <vers
 
 For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote explicit OpenAPI prefixes when the service name is ambiguous or spans several routes. Check the selected paths with `pok discover`. Run `pok preflight cloudflare/<service>` with an account token or add `--user-token`. Only the reported reads have been tested.
 
-Draft the scope with `pok discover <provider>/<service> [operation]`. Give independently managed resources with their own keys separate blueprints. Send the council your proposed operation owners, exclusions and open questions. Ask what you missed and which assumptions affect several tests.
+Draft the scope with `pok discover <provider>/<service> [operation]`. Give independently managed resources with their own keys separate blueprints.
+
+As lead, construct a behavioural oracle that captures everything a blueprint consumer needs to predict the observable behaviour of each resource. A consumer is a developer or tool using the blueprint to understand or interact with the resource.
+
+Ask the council to review the scope and oracle for anything missing, anything that shouldn't be there and anything that's wrong. Keep both current as you discover new information.
 
 Open each council member or reviewer interactively beside the lead in Rex. Use the lead's session and pane IDs. Choose the command for the requested model.
 
@@ -32,6 +36,8 @@ Run `pok generate`, `pok format`, `pok check` and `pok coverage <provider>/<serv
 Assign each operation to its owning blueprint. Reference shared calls by `blueprintId` and `call`. Leave operations for unfinished resources visible and justify permanent exclusions in `services/<provider>/<service>.json`.
 
 Get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
+
+Reconcile the implementation against the final scope and behavioural oracle. Resolve discrepancies and account for remaining gaps.
 
 On completing a service, append table rows only to `COST_CONTROL.md`. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
 

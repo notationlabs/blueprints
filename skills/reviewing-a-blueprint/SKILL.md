@@ -7,6 +7,8 @@ Compare the provider API with the proposed resource boundaries, exclusions and s
 
 Check each claim against the proof criteria in `schema/index.d.ts`. Require a test or first-party source for factual claims and flag unsupported assumptions. Check each stored value, lifecycle call and observed error against the blueprint. Flag duplicate facts, misplaced notes and redundant tests.
 
-Read the cited assertions. Challenge claims about every call or setter, omitted values, variants, ordering and negative results. Verify that live reads distinguish replacement, retention and clearing. Require evidence for create-only and immutable fields. An ignored update needs both a changed and an omitted value. Check account restrictions before treating a value as invalid.
+Read the cited assertions. Could any test pass if the behaviour it claims to prove were false?
+
+Challenge claims about every call or setter, omitted values, variants, ordering and negative results. Verify that live reads distinguish replacement, retention and clearing. Require evidence for create-only and immutable fields. An ignored update needs both a changed and an omitted value. Check account restrictions before treating a value as invalid.
 
 Review cost gates, concurrency and cleanup on failure. Report actionable findings with file references and disclose any gaps in the review.
