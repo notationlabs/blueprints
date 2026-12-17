@@ -363,7 +363,15 @@ function methodSource(provider: Provider, method: Method) {
   const unset = conditionalMembers(owner, call).map(
     (name) => `${key(name)}: undefined,`,
   );
-  const sent = unset.length > 0 ? `{ ${unset.join(" ")} ...input }` : "input";
+  let sent = unset.length > 0 ? `{ ${unset.join(" ")} ...input }` : "input";
+  // Service Quotas accepts PARTIALLY_APPROVED, but the SDK omits it from
+  // RequestStatus. Narrow only this property for the SDK's type check.
+  if (
+    owner.id === "aws/service-quotas/requested-service-quota-change" &&
+    call.sends.some((send) => send.path === "Status")
+  ) {
+    sent += ` as ${type}Input & { Status?: Exclude<${type}Input["Status"], "PARTIALLY_APPROVED"> }`;
+  }
   return {
     types: [
       `${inputDoc}\nexport type ${type}Input = ${sdkRequestOf(owner, call, values)};`,

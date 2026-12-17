@@ -1,3 +1,4 @@
+import { anycastRequest, quota } from "./anycast.ts";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import {
@@ -6,6 +7,7 @@ import {
   ServiceQuotas,
   type ListRequestedServiceQuotaChangeHistoryInput,
 } from "../../../../blueprints/aws/service-quotas/index.ts";
+import { values } from "../../../../blueprints/aws/service-quotas/requested-service-quota-change.ts";
 import { expectError } from "../../../helpers.ts";
 
 const quotas = new ServiceQuotas({ region: "us-east-1" });
@@ -87,7 +89,6 @@ async function expectAcceptedFilters(
   for (const QuotaRequestedAtLevel of ["ACCOUNT", "RESOURCE", "ALL"] as const) {
     const Status = "PARTIALLY_APPROVED";
     const { RequestedQuotas } = await list({
-      // @ts-expect-error AWS accepts this filter but the SDK omits it from RequestStatus.
       Status,
       QuotaRequestedAtLevel,
       MaxResults: 1,
@@ -112,11 +113,17 @@ test("ListRequestedServiceQuotaChangeHistoryByQuota accepts PARTIALLY_APPROVED a
 });
 
 async function expectFilterErrors(list: typeof listHistory) {
-  await expectValidation(
-    list({ Status: "NO" as never }),
-    "status",
-    "satisfy enum value set: [{before}PARTIALLY_APPROVED{after}]",
-  );
+  const error = await failure(list({ Status: "NO" as never }));
+  expectError(error, AwsInvalidInputError, {
+    ...validation,
+    message:
+      "1 validation error detected: Value at 'status' failed to satisfy constraint: Member must satisfy enum value set: [{values}]",
+  });
+  const statuses = (error as Error).message
+    .split("[")[1]
+    ?.split("]")[0]
+    ?.split(", ");
+  expect(statuses?.sort()).toEqual([...values.Status].sort());
   await expectValidation(
     list({ QuotaRequestedAtLevel: "NO" as never }),
     "quotaRequestedAtLevel",
@@ -210,4 +217,36 @@ test("ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects
   });
   expect(unknown.RequestedQuotas).toEqual([]);
   expect(unknown.NextToken).toBeUndefined();
+});
+
+test("Both histories and GetRequestedServiceQuotaChange return the same account request details", async ({
+  skip,
+}) => {
+  const { RequestedQuotas } =
+    await quotas.listRequestedServiceQuotaChangeHistoryByQuota(quota);
+  const request = RequestedQuotas[0];
+  if (!request) return skip("No CloudFront Anycast quota request in history");
+  const { RequestedQuota } = await quotas.getRequestedServiceQuotaChange({
+    RequestId: request.Id,
+  });
+  let NextToken: string | undefined;
+  let listed;
+  do {
+    const history = await quotas.listRequestedServiceQuotaChangeHistory({
+      ServiceCode,
+      QuotaRequestedAtLevel: "ACCOUNT",
+      NextToken,
+    });
+    listed = history.RequestedQuotas.find((item) => item.Id === request.Id);
+    NextToken = history.NextToken;
+  } while (!listed && NextToken);
+  for (const item of [request, RequestedQuota, listed]) {
+    expect(item).toMatchObject(anycastRequest);
+    expect(item?.Id).toBe(request.Id);
+    expect(item?.QuotaContext).toBeUndefined();
+    if (item?.Status === "CASE_OPENED") {
+      expect(item.CaseId).toEqual(expect.any(String));
+      expect(item.LastUpdated).toEqual(expect.any(Date));
+    }
+  }
 });

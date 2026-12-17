@@ -1,11 +1,10 @@
 import { ServiceQuotas as QuotaCatalog } from "@aws-sdk/client-service-quotas";
 import { STS } from "@aws-sdk/client-sts";
 import { expect, test, vi } from "vitest";
+import { anycastRequest, quota } from "./anycast.ts";
 import { ServiceQuotas } from "../../../../blueprints/aws/service-quotas/index.ts";
 
 const account = process.env.AWS_REQUEST_ANYCAST_QUOTA_FOR_ACCOUNT;
-const quota = { ServiceCode: "cloudfront", QuotaCode: "L-6A19EDFD" };
-
 // Submitting can open a support case. AWS has no API to withdraw the request.
 test(
   "RequestServiceQuotaIncrease returns a request ID that GetRequestedServiceQuotaChange and both history calls can find",
@@ -57,12 +56,19 @@ test(
       });
       const RequestId = RequestedQuota.Id;
       console.log("Quota request", RequestId, RequestedQuota.Status);
-      expect(RequestedQuota).toMatchObject({
+      expect(RequestId).toEqual(expect.any(String));
+      const match = {
+        ...anycastRequest,
         ...request,
-        Id: expect.any(String),
-        Status: expect.any(String),
-      });
-      const match = { ...request, Id: RequestId };
+        Id: RequestId,
+      };
+      expect(RequestedQuota).toMatchObject(match);
+      expect(RequestedQuota.RequestType).toBeUndefined();
+      expect(RequestedQuota.QuotaContext).toBeUndefined();
+      if (RequestedQuota.Status === "PENDING") {
+        expect(RequestedQuota.CaseId).toBeUndefined();
+        expect(RequestedQuota.LastUpdated).toBeUndefined();
+      }
       await expect
         .poll(
           async () =>

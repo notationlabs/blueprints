@@ -47,40 +47,104 @@ const errors = {
     { kind: "not found", code: "NoSuchResourceException", status: 400 },
     { kind: "retry", code: "ServiceException" },
     { kind: "retry", code: "TooManyRequestsException" },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
   ],
   getRequestedServiceQuotaChange: [
-    { kind: "invalid input", code: "ValidationException", status: 400 },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'requestId' failed to satisfy constraint: Member must satisfy regular expression pattern: [0-9a-zA-Z][a-zA-Z0-9-]{1,128}",
+    },
+    {
+      kind: "not found",
+      code: "NoSuchResourceException",
+      status: 400,
+      message:
+        "The request failed because the specified requestId to increase the service quota does not exist.",
+    },
     { kind: "permission", code: "AccessDeniedException" },
     { kind: "invalid input", code: "IllegalArgumentException", status: 400 },
     { kind: "not found", code: "NoSuchResourceException", status: 400 },
     { kind: "retry", code: "ServiceException" },
     { kind: "retry", code: "TooManyRequestsException" },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
   ],
   listRequestedServiceQuotaChangeHistory: [
     {
-      kind: "invalid input",
-      code: "InvalidPaginationTokenException",
+      kind: "not found",
+      code: "NoSuchResourceException",
       status: 400,
+      message:
+        "This service is not available in the current Region. Choose a different Region or a different service. ",
     },
-    { kind: "invalid input", code: "ValidationException", status: 400 },
-    { kind: "permission", code: "AccessDeniedException" },
-    { kind: "invalid input", code: "IllegalArgumentException", status: 400 },
-    { kind: "not found", code: "NoSuchResourceException", status: 400 },
-    { kind: "retry", code: "ServiceException" },
-    { kind: "retry", code: "TooManyRequestsException" },
-  ],
-  listRequestedServiceQuotaChangeHistoryByQuota: [
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'status' failed to satisfy constraint: Member must satisfy enum value set: [{values}]",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'quotaRequestedAtLevel' failed to satisfy constraint: Member must satisfy enum value set: [ALL, ACCOUNT, RESOURCE]",
+    },
     {
       kind: "invalid input",
       code: "InvalidPaginationTokenException",
       status: 400,
     },
-    { kind: "invalid input", code: "ValidationException", status: 400 },
     { kind: "permission", code: "AccessDeniedException" },
     { kind: "invalid input", code: "IllegalArgumentException", status: 400 },
     { kind: "not found", code: "NoSuchResourceException", status: 400 },
     { kind: "retry", code: "ServiceException" },
     { kind: "retry", code: "TooManyRequestsException" },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
+  ],
+  listRequestedServiceQuotaChangeHistoryByQuota: [
+    {
+      kind: "not found",
+      code: "NoSuchResourceException",
+      status: 400,
+      message:
+        "This service is not available in the current Region. Choose a different Region or a different service. ",
+    },
+    {
+      kind: "invalid input",
+      code: "IllegalArgumentException",
+      status: 400,
+      message:
+        "QuotaCode failed to satisfy constraint: Member must satisfy regular expression pattern: [a-zA-Z][a-zA-Z0-9-]{1,128}",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'status' failed to satisfy constraint: Member must satisfy enum value set: [{values}]",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected: Value at 'quotaRequestedAtLevel' failed to satisfy constraint: Member must satisfy enum value set: [ALL, ACCOUNT, RESOURCE]",
+    },
+    {
+      kind: "invalid input",
+      code: "InvalidPaginationTokenException",
+      status: 400,
+    },
+    { kind: "permission", code: "AccessDeniedException" },
+    { kind: "invalid input", code: "IllegalArgumentException", status: 400 },
+    { kind: "not found", code: "NoSuchResourceException", status: 400 },
+    { kind: "retry", code: "ServiceException" },
+    { kind: "retry", code: "TooManyRequestsException" },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
   ],
   createSupportCase: [
     { kind: "permission", code: "DependencyAccessDeniedException" },
@@ -91,6 +155,7 @@ const errors = {
     { kind: "not found", code: "NoSuchResourceException", status: 400 },
     { kind: "retry", code: "ServiceException" },
     { kind: "retry", code: "TooManyRequestsException" },
+    { kind: "invalid input", code: "ValidationException", status: 400 },
   ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
@@ -167,14 +232,7 @@ export type GetRequestedServiceQuotaChangeOutput = {
 /** The input of the method `listRequestedServiceQuotaChangeHistory`. */
 export type ListRequestedServiceQuotaChangeHistoryInput = {
   ServiceCode?: string;
-  Status?:
-    | "PENDING"
-    | "CASE_OPENED"
-    | "APPROVED"
-    | "DENIED"
-    | "CASE_CLOSED"
-    | "NOT_APPROVED"
-    | "INVALID_REQUEST";
+  Status?: requestedServiceQuotaChange.RequestedServiceQuotaChangeStatus;
   NextToken?: string;
   MaxResults?: number;
   QuotaRequestedAtLevel?: requestedServiceQuotaChange.RequestedServiceQuotaChangeQuotaRequestedAtLevel;
@@ -213,14 +271,7 @@ export type ListRequestedServiceQuotaChangeHistoryOutput = {
 export type ListRequestedServiceQuotaChangeHistoryByQuotaInput = {
   ServiceCode: string;
   QuotaCode: string;
-  Status?:
-    | "PENDING"
-    | "CASE_OPENED"
-    | "APPROVED"
-    | "DENIED"
-    | "CASE_CLOSED"
-    | "NOT_APPROVED"
-    | "INVALID_REQUEST";
+  Status?: requestedServiceQuotaChange.RequestedServiceQuotaChangeStatus;
   NextToken?: string;
   MaxResults?: number;
   QuotaRequestedAtLevel?: requestedServiceQuotaChange.RequestedServiceQuotaChangeQuotaRequestedAtLevel;
@@ -315,7 +366,15 @@ export class ServiceQuotas extends AwsClient {
     this,
     "ListRequestedServiceQuotaChangeHistory",
     errors.listRequestedServiceQuotaChangeHistory,
-    (input) => new ListRequestedServiceQuotaChangeHistoryCommand(input),
+    (input) =>
+      new ListRequestedServiceQuotaChangeHistoryCommand(
+        input as ListRequestedServiceQuotaChangeHistoryInput & {
+          Status?: Exclude<
+            ListRequestedServiceQuotaChangeHistoryInput["Status"],
+            "PARTIALLY_APPROVED"
+          >;
+        },
+      ),
   );
 
   /** `ListRequestedServiceQuotaChangeHistoryByQuota` */
@@ -327,7 +386,15 @@ export class ServiceQuotas extends AwsClient {
     this,
     "ListRequestedServiceQuotaChangeHistoryByQuota",
     errors.listRequestedServiceQuotaChangeHistoryByQuota,
-    (input) => new ListRequestedServiceQuotaChangeHistoryByQuotaCommand(input),
+    (input) =>
+      new ListRequestedServiceQuotaChangeHistoryByQuotaCommand(
+        input as ListRequestedServiceQuotaChangeHistoryByQuotaInput & {
+          Status?: Exclude<
+            ListRequestedServiceQuotaChangeHistoryByQuotaInput["Status"],
+            "PARTIALLY_APPROVED"
+          >;
+        },
+      ),
   );
 
   /** `CreateSupportCase` */
