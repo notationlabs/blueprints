@@ -7,7 +7,7 @@ For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <vers
 
 For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote explicit OpenAPI prefixes when the service name is ambiguous or spans several routes. Check the selected paths with `pok discover`. Run `pok preflight cloudflare/<service>` with an account token or add `--user-token`. Only the reported reads have been tested.
 
-Read all sources.
+Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
 
 Verify first-party claims, because they are often wrong. Only trust a third-party claim once you have verified it.
 
@@ -25,7 +25,7 @@ rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- agy --model "$mode
 rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- codex -m "$model" -c "model_reasoning_effort=$effort" "$prompt"
 ```
 
-Compare the provider’s documentation, model and published code across calls. Test consumer-visible behaviour where possible. Reuse existing evidence.
+Test consumer-visible behaviour where possible. Reuse existing evidence.
 
 Use one persistent lead for implementation by default. Check prerequisites before provisioning and follow [proving a behaviour](../proving-a-behaviour/SKILL.md) for live evidence.
 
