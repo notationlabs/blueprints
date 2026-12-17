@@ -33,21 +33,36 @@ test("number and boolean indexes have distinct keys and list returns the stored 
     .toEqual([{ propertyName: "active", indexType: "Bool" }]);
 });
 
-test("create accepts capitalized types and the num and bool aliases", async () => {
-  const { at } = await create();
-  for (const indexType of [
-    "String",
-    "Number",
-    "Bool",
-    "Boolean",
-    "num",
-    "bool",
-  ] as const) {
+test("create accepts capitalized types and the num and bool aliases and list returns one spelling per type", async () => {
+  const { at, processed, polling } = await create();
+  const types = [
+    ["String", "String"],
+    ["Number", "Number"],
+    ["num", "Number"],
+    ["Bool", "Bool"],
+    ["Boolean", "Bool"],
+    ["bool", "Bool"],
+  ] as const;
+  let last = "";
+  for (const [indexType] of types) {
     const created = await vectorize.createMetadataIndex({
       ...at,
       propertyName: "test_" + indexType,
       indexType,
     });
-    mutation(created);
+    last = mutation(created);
   }
+  await processed(last);
+  await expect
+    .poll(async () => {
+      const { metadataIndexes } = await vectorize.listMetadataIndexes(at);
+      return Object.fromEntries(
+        metadataIndexes.map((x) => [x.propertyName, x.indexType]),
+      );
+    }, polling())
+    .toEqual(
+      Object.fromEntries(
+        types.map(([sent, stored]) => ["test_" + sent, stored]),
+      ),
+    );
 });

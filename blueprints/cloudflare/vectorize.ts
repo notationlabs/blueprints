@@ -205,6 +205,12 @@ const errors = {
         "invalid metadata index name; length in bytes must be > 0 and <= 512",
     },
     {
+      kind: "quota",
+      code: "40003",
+      status: 400,
+      message: "max number of metadata indexes reached",
+    },
+    {
       kind: "already exists",
       code: "40004",
       status: 400,
@@ -579,6 +585,13 @@ const errors = {
       code: "40030",
       status: 400,
       message: "Empty metadata filter supplied",
+    },
+    {
+      kind: "invalid input",
+      code: "40033",
+      status: 400,
+      message:
+        "Invalid metadata filter: booleans are not allowed with $lt, $lte, $gt, and $gte clauses",
     },
   ],
   deleteVectorsByIds: [
