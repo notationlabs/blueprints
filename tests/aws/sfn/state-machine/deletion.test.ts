@@ -18,6 +18,13 @@ import {
 
 const { role, create, alias, start, update, publish } = resources();
 
+async function refusedDuringDeletion(request: Promise<unknown>) {
+  expectError(await failure(request), AwsUnavailableError, {
+    code: "StateMachineDeleting",
+    status: 400,
+  });
+}
+
 test(
   "Deletion rejects changes and starts, removes versions and aliases, then frees the name",
   { tags: ["cost"] },
@@ -30,7 +37,7 @@ test(
       definition: JSON.stringify({
         StartAt: "Wait",
         States: {
-          Wait: { Type: "Wait", Seconds: 20, Next: "Done" },
+          Wait: { Type: "Wait", Seconds: 60, Next: "Done" },
           Done: { Type: "Succeed" },
         },
       }),
@@ -38,11 +45,12 @@ test(
     const created = await create(input);
     const { stateMachineArn, stateMachineVersionArn } = created;
     const id = { stateMachineArn };
+    const routingConfiguration = [
+      { stateMachineVersionArn: stateMachineVersionArn!, weight: 100 },
+    ];
     const { stateMachineAliasArn } = await alias({
       name: "blue",
-      routingConfiguration: [
-        { stateMachineVersionArn: stateMachineVersionArn!, weight: 100 },
-      ],
+      routingConfiguration,
     });
     const { executionArn } = await start({
       stateMachineArn: stateMachineAliasArn,
@@ -65,18 +73,35 @@ test(
     expect(await update({ ...id, definition: input.definition })).toMatchObject(
       { updateDate: created.creationDate },
     );
-    for (const call of [
-      () => create(input),
-      () => update({ ...id, definition: input.definition + " " }),
-      () => publish(id),
-      () => start(id),
-    ]) {
-      expectError(await failure(call()), AwsUnavailableError, {
-        code: "StateMachineDeleting",
-        status: 400,
+    await refusedDuringDeletion(create(input));
+    await refusedDuringDeletion(
+      update({ ...id, definition: input.definition + " " }),
+    );
+    await refusedDuringDeletion(publish(id));
+    await refusedDuringDeletion(start(id));
+    await refusedDuringDeletion(alias({ name: "green", routingConfiguration }));
+    await refusedDuringDeletion(
+      client.updateStateMachineAlias({
+        stateMachineAliasArn,
+        description: "Updated during deletion",
+      }),
+    );
+    const current = await client.describeStateMachineAlias({
+      stateMachineAliasArn,
+    });
+    expect(current.routingConfiguration).toEqual(routingConfiguration);
+    expect(current).not.toHaveProperty("description");
+    for (const parent of [stateMachineArn, stateMachineVersionArn!]) {
+      const listed = await client.listStateMachineAliases({
+        stateMachineArn: parent,
       });
+      expect(listed.stateMachineAliases).toEqual([
+        expect.objectContaining({ stateMachineAliasArn }),
+      ]);
     }
+    expect((await client.describeStateMachine(id)).status).toBe("DELETING");
     await client.deleteStateMachine(id);
+    await client.stopExecution({ executionArn });
     await machineGone(stateMachineArn);
     await machineGone(stateMachineVersionArn!);
     await aliasGone(stateMachineAliasArn);

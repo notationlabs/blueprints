@@ -11,13 +11,15 @@ import {
   StepFunctions,
   type CreateActivityInput,
   type CreateStateMachineInput,
+  type DescribeActivityOutput,
   type DescribeStateMachineAliasOutput,
+  type DescribeStateMachineOutput,
   type ListExecutionsInput,
   type UpdateMapRunInput,
   type UpdateStateMachineInput,
 } from "../../blueprints/aws/sfn/index.ts";
 
-test("version publication distinguishes concurrency, stale revisions and service quotas", async () => {
+test("version refusals match only the operation that can return them", async () => {
   const send = vi.spyOn(SFNClient.prototype, "send");
   try {
     const client = new StepFunctions({ region: "eu-west-2" });
@@ -26,28 +28,39 @@ test("version publication distinguishes concurrency, stale revisions and service
         stateMachineArn: "machine",
         revisionId: "INITIAL",
       });
-    send.mockRejectedValueOnce(
-      new ConflictException({
-        $metadata: { httpStatusCode: 409 },
-        message: "Concurrent update",
-      }),
-    );
-    await expect(publish()).rejects.toBeInstanceOf(AwsUnavailableError);
-    send.mockRejectedValueOnce(
-      new ConflictException({
-        $metadata: { httpStatusCode: 400 },
-        message:
-          "Failed to publish the State Machine version for revision INITIAL. The current State Machine revision is rev2.",
-      }),
-    );
-    await expect(publish()).rejects.toBeInstanceOf(AwsPreconditionError);
-    send.mockRejectedValueOnce(
-      new ServiceQuotaExceededException({
-        $metadata: { httpStatusCode: 402 },
-        message: "Version quota exceeded",
-      }),
-    );
-    await expect(publish()).rejects.toBeInstanceOf(AwsQuotaExceededError);
+    const remove = () =>
+      client.deleteStateMachineVersion({ stateMachineVersionArn: "version" });
+    const stale =
+      "Failed to publish the State Machine version for revision INITIAL. The current State Machine revision is rev2.";
+    const inUse =
+      "Version to be deleted must not be referenced by an alias. Current list of aliases referencing this version: [live]";
+    function conflict(message: string, httpStatusCode = 400) {
+      send.mockRejectedValueOnce(
+        new ConflictException({ $metadata: { httpStatusCode }, message }),
+      );
+    }
+    for (const [write, own, other] of [
+      [publish, stale, inUse],
+      [remove, inUse, stale],
+    ] as const) {
+      conflict(own);
+      await expect(write()).rejects.toBeInstanceOf(AwsPreconditionError);
+      conflict(other);
+      await expect(write()).rejects.toBeInstanceOf(AwsUnavailableError);
+      for (const status of [400, 409]) {
+        conflict("Concurrent update", status);
+        await expect(write()).rejects.toBeInstanceOf(AwsUnavailableError);
+      }
+    }
+    for (const httpStatusCode of [400, 402]) {
+      send.mockRejectedValueOnce(
+        new ServiceQuotaExceededException({
+          $metadata: { httpStatusCode },
+          message: "Version quota exceeded",
+        }),
+      );
+      await expect(publish()).rejects.toBeInstanceOf(AwsQuotaExceededError);
+    }
   } finally {
     send.mockRestore();
   }
@@ -121,6 +134,12 @@ test("machine and activity encryption require a key only for customer managed en
   expectTypeOf<Encryption>().toEqualTypeOf<
     NonNullable<CreateActivityInput["encryptionConfiguration"]>
   >();
+  expectTypeOf<
+    DescribeActivityOutput["encryptionConfiguration"]
+  >().toEqualTypeOf<Encryption>();
+  expectTypeOf<
+    DescribeStateMachineOutput["encryptionConfiguration"]
+  >().toEqualTypeOf<Encryption>();
   const owned = { type: "AWS_OWNED_KEY" } as const;
   const managed = { type: "CUSTOMER_MANAGED_KMS_KEY" } as const;
   expectTypeOf(owned).toExtend<Encryption>();
