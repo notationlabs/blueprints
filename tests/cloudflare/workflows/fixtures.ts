@@ -10,7 +10,6 @@ import { modules } from "../workers/helpers.ts";
 import {
   account,
   expectError,
-  failure,
   missing,
   settle,
   uniqueName,
@@ -75,20 +74,24 @@ export async function host(code = source()) {
   const script_name = uniqueName();
   const at = { ...account, worker_id: script_name };
   const absent = async () => {
-    expectError(await failure(workers.getWorker(at)), CloudflareNotFoundError, {
+    const read = await settle(workers.getWorker(at));
+    if (read.ok) return false;
+    expectError(read.error, CloudflareNotFoundError, {
       status: 404,
       code: "10007",
       message: "This Worker does not exist on your account.",
     });
+    return true;
   };
-  await absent();
+  expect(await absent()).toBe(true);
   let owned = true;
   onTestFinished(async () => {
     if (!owned) return;
     const result = await settle(workers.deleteWorker(at));
     if (!result.ok && !(result.error instanceof CloudflareNotFoundError))
       throw result.error;
-    await absent();
+    // The Worker can remain readable briefly after DELETE succeeds.
+    await until(absent, (gone) => gone);
   });
   const response = await settle(
     workers.createWorker({ ...account, name: script_name }),

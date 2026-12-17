@@ -344,6 +344,7 @@ const errors = {
       status: 409,
       message: "workflows.api.error.instance.cannot_resume",
     },
+    { kind: "refused", status: 409 },
     {
       kind: "invalid input",
       code: "10002",

@@ -5,7 +5,7 @@ import { until } from "../fixtures.ts";
 import { instance, ready, status, waiting } from "./helpers.ts";
 
 test(
-  "a queued run starts after pausing an instance that is still running with a pending event wait",
+  "a queued run starts after pausing an active event wait and matches date bounds by creation time",
   billable,
   async () => {
     const { at } = await ready({ concurrency: { limit: 1 } });
@@ -38,6 +38,22 @@ test(
     expect(Date.parse(done.start!)).toBeGreaterThanOrEqual(
       Date.parse(pause.timestamp),
     );
+    // A bound inside the queue delay separates creation from execution.
+    const row = await until(
+      async () =>
+        (await workflows.listInstances(at)).result.find(
+          (i) => i.id === second.instance_id,
+        ),
+      (i) => !!i?.started_on,
+    );
+    const created = Date.parse(row!.created_on);
+    const started = Date.parse(row!.started_on!);
+    expect(started - created).toBeGreaterThan(2000);
+    const bound = new Date((created + started) / 2).toISOString();
+    const before = await workflows.listInstances({ ...at, date_end: bound });
+    const after = await workflows.listInstances({ ...at, date_start: bound });
+    expect(before.result.map((i) => i.id)).toContain(second.instance_id);
+    expect(after.result.map((i) => i.id)).not.toContain(second.instance_id);
     expect(await workflows.getInstance(blocked)).toMatchObject({
       status: "paused",
       steps: pending.steps,

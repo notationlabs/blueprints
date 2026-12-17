@@ -573,6 +573,39 @@ test("Workflows preserves the step selector and distinguishes a missing step fro
   } | null>();
 });
 
+test("Workflows matches status conflicts by known code before the documented 409", async () => {
+  const client = new Workflows({ token: "t" });
+  const id = { account_id: "a", workflow_name: "w", instance_id: "i" };
+  for (const [status, code] of [
+    ["resume", 10403],
+    ["terminate", 10401],
+  ] as const) {
+    const message = "workflows.api.error.instance.cannot_" + status;
+    answer(409, code, message);
+    const error = await client
+      .changeInstanceStatus({ ...id, status })
+      .catch((e: unknown) => e);
+    expect(matchError(error, client.changeInstanceStatus)).toEqual({
+      kind: "refused",
+      status: 409,
+      code: String(code),
+      message,
+    });
+  }
+
+  // The restart refusal has no documented provider code.
+  answer(409, 99999, "Unrecognised conflict");
+  const error = await client
+    .changeInstanceStatus({ ...id, status: "restart" })
+    .catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(CloudflarePreconditionError);
+  expect(errorMetadata(error)).toMatchObject({ code: "99999" });
+  expect(matchError(error, client.changeInstanceStatus)).toEqual({
+    kind: "refused",
+    status: 409,
+  });
+});
+
 test("Workflows types allow missing trigger metadata and null graph properties", () => {
   type Listed = ListInstancesOutput["result"][number];
   expectTypeOf<{}>().toExtend<Pick<Listed, "trigger" | "trigger_source">>();

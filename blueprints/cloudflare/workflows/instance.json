@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workflows/instance",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "provider": "Cloudflare",
   "service": "Workflows",
   "name": "Instance",
@@ -775,7 +775,7 @@
             "tests": [
               {
                 "path": "tests/cloudflare/workflows/instance/concurrency.test.ts",
-                "name": "a queued run starts after pausing an instance that is still running with a pending event wait",
+                "name": "a queued run starts after pausing an active event wait and matches date bounds by creation time",
                 "verifiedAt": "2026-12-17"
               }
             ]
@@ -855,7 +855,14 @@
             "GET /accounts/{account_id}/workflows/{workflow_name}/instances"
           ],
           "omittedFromResponseWhen": "The instance did not start from an event declaration.",
-          "notes": []
+          "notes": [
+            {
+              "behaviour": "The type, source and presence of trigger.event on an event-triggered instance follow the API model and remain unverified.",
+              "status": "unverified",
+              "testBlockedBy": "shared-account",
+              "testBlockReason": "No matching repository event was generated for the script declarations. Events sent to an existing instance exercise a different API."
+            }
+          ]
         }
       ],
       "returnedBy": [
@@ -1089,7 +1096,7 @@
       "omittedFromResponseWhen": "The instance did not start on a schedule.",
       "notes": [
         {
-          "behaviour": "The Worker received the same cron expression and epoch milliseconds as the detail response. The recorded time can fall after the minute embedded in the instance ID.",
+          "behaviour": "The Worker received the same cron expression and epoch milliseconds as the detail response. The recorded time was at or after the planned minute in the instance ID and no later than the end of the execution.",
           "status": "verified",
           "proof": {
             "source": "https://developers.cloudflare.com/workflows/build/trigger-workflows/",
@@ -1946,6 +1953,11 @@
             "verifiedAt": "2026-12-17"
           },
           {
+            "path": "tests/cloudflare/workflows/instance/concurrency.test.ts",
+            "name": "a queued run starts after pausing an active event wait and matches date bounds by creation time",
+            "verifiedAt": "2026-12-17"
+          },
+          {
             "path": "tests/cloudflare/workflows/instance/validation.test.ts",
             "name": "instance operations distinguish a missing workflow from a missing instance",
             "verifiedAt": "2026-12-17"
@@ -1992,13 +2004,18 @@
           }
         },
         {
-          "behaviour": "Status filters affect both results and total_count. UTC date bounds selected executions by creation time.",
+          "behaviour": "Status filters affect both results and total_count. UTC date bounds select by creation time. With a bound between creation and start, date_end included the queued execution and date_start excluded it.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/workflows/instance/list.test.ts",
                 "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/instance/concurrency.test.ts",
+                "name": "a queued run starts after pausing an active event wait and matches date bounds by creation time",
                 "verifiedAt": "2026-12-17"
               }
             ]
@@ -2307,7 +2324,7 @@
           "path": "attempt",
           "type": "integer",
           "in": "query",
-          "text": "Attempt number starting at 1."
+          "text": "Attempt number starting at 1. Supplying attempt for a waitForEvent step returns HTTP 400."
         }
       ],
       "returns": [
@@ -2530,7 +2547,7 @@
       },
       "notes": [
         {
-          "behaviour": "Use the short-lived token with the returned WebSocket URL. Cloudflare requires control plane v2 for event subscriptions.",
+          "behaviour": "Use the token with the returned WebSocket URL. Cloudflare documents a five-minute token lifetime and requires control plane v2 for event subscriptions.",
           "status": "verified",
           "proof": {
             "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1subscribe~1token/get",
@@ -3453,6 +3470,25 @@
           }
         ]
       }
+    },
+    {
+      "kind": "refused",
+      "reason": "Cloudflare documents a refusal when the instance is in a state that prevents a restart.",
+      "status": 409,
+      "calls": [
+        "PATCH /accounts/{account_id}/workflows/{workflow_name}/instances/{instance_id}/status"
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D~1instances~1%7Binstance_id%7D~1status/patch"
+      },
+      "notes": [
+        {
+          "behaviour": "The error code and the states that prevent a restart remain unknown.",
+          "status": "unverified",
+          "testBlockedBy": "provider-error-not-reproducible",
+          "testBlockReason": "The API model does not list the blocking states. Restarts succeeded both after completion and during an event wait."
+        }
+      ]
     },
     {
       "code": "10404",
