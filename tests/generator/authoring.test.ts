@@ -123,18 +123,22 @@ test("a failed cleanup leaves only the failed fixture in the inventory", async (
     const { register, cleanup } = fixtureStack(dir);
     const order: string[] = [];
     register("parent", async () => order.push("parent"));
-    register("child", async () => {
-      order.push("child");
-      throw new Error("in use");
-    });
+    register(
+      "child",
+      async () => {
+        order.push("child");
+        throw new Error("in use");
+      },
+      "eu-west-1",
+    );
     expect(fs.readdirSync(dir)).toHaveLength(2);
     await expect(cleanup()).rejects.toThrow("child");
     expect(order).toEqual(["child", "parent"]);
     expect(
       fs
         .readdirSync(dir)
-        .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")).id),
-    ).toEqual(["child"]);
+        .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))),
+    ).toEqual([expect.objectContaining({ id: "child", region: "eu-west-1" })]);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

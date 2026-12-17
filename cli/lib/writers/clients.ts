@@ -8,6 +8,7 @@ import { type AwsSdk, awsSdk } from "../files/packages.ts";
 import { serviceIdOf } from "../files/services.ts";
 import { isRestCall, operationKey } from "../queries/calls.ts";
 import { callErrors } from "../queries/errors.ts";
+import { nestedFields } from "../queries/fields.ts";
 import { placeholderType, templateFunctions } from "../queries/templates.ts";
 import {
   answerOf,
@@ -100,6 +101,20 @@ function valueTypesSource(values: ValueTypes) {
     .join("\n\n");
 }
 
+// Smithy document inputs accept recursive JSON values. Keep the generated
+// declarations independent of the SDK's transitive @smithy/types dependency.
+const awsDocument =
+  "export type AwsDocument = null | boolean | number | string | AwsDocument[] | { [key: string]: AwsDocument };";
+
+function hasDocument(blueprint: Blueprint) {
+  return (
+    blueprint.id.startsWith("aws/") &&
+    nestedFields(blueprint.fields).some(({ field }) =>
+      field.type.includes("json"),
+    )
+  );
+}
+
 export function blueprintSource({ filePath, blueprint }: BlueprintFile) {
   const target = blueprintModulePath(filePath);
   const values = valueTypes(blueprint);
@@ -107,6 +122,7 @@ export function blueprintSource({ filePath, blueprint }: BlueprintFile) {
     `// Generated from ${path.basename(filePath)} by \`pok generate\`. Do not edit.`,
     valuesSource(values),
     valueTypesSource(values),
+    hasDocument(blueprint) ? awsDocument : "",
     `/** The ${blueprint.title}, with the fields of all of its calls. */\nexport type ${blueprint.name} = ${resourceType(blueprint, values)};`,
   ].filter((s) => s !== "");
   return formatAs(target, sections.join("\n\n"));
@@ -481,10 +497,19 @@ async function serviceSource(
       `${key(m.name)}: [${m.errors.map((e) => JSON.stringify(e)).join(", ")}],`,
   );
   const title = `${files[0]!.blueprint.provider} ${files[0]!.blueprint.service}`;
+  const needsDocument =
+    sdk &&
+    (files.some(({ blueprint }) => hasDocument(blueprint)) ||
+      methods.some(({ call }) =>
+        [...call.sends, ...call.returns].some(
+          (member) => "type" in member && member.type.includes("json"),
+        ),
+      ));
   const sections = [
     `// Generated from the blueprints of ${serviceId} by \`pok generate\`. Do not edit.`,
     imports.join("\n"),
     exports,
+    needsDocument ? awsDocument : "",
     [
       "// The errors that the blueprints list for each call. A method looks up",
       "// the error that its call throws in them.",

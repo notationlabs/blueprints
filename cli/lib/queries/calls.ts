@@ -235,23 +235,22 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
   const typeOf = (name: Mapping | Unmapped) =>
     "field" in name ? fields.get(name.field)?.type : name.type;
 
-  const alternatives = call.requiresAtLeastOneOf;
-  if (alternatives) {
-    const optional = (send: Mapping | Unmapped) => {
-      if (send.in === "path" || isConst(send)) return false;
-      if (!("field" in send)) return !send.required;
-      const field = fields.get(send.field);
-      return field && !field.requiredBy?.some((r) => r.call === call.name);
-    };
-    if (
-      alternatives.length < 2 ||
-      new Set(alternatives).size !== alternatives.length
-    ) {
-      problems.push(
-        "requiresAtLeastOneOf needs at least two names, each listed once.",
-      );
-    }
-    for (const path of alternatives) {
+  const optional = (send: Mapping | Unmapped) => {
+    if (send.in === "path" || isConst(send)) return false;
+    if (!("field" in send)) return !send.required;
+    const field = fields.get(send.field);
+    return field && !field.requiredBy?.some((r) => r.call === call.name);
+  };
+  const used = new Set<string>();
+  function checkInputs(rule: string, paths: string[]) {
+    for (const path of paths) {
+      if (used.has(path)) {
+        problems.push(
+          `${rule} repeats ${path}. An input can belong to only one alternative.`,
+        );
+        continue;
+      }
+      used.add(path);
       const sends = call.sends.filter((s) => s.path === path);
       if (
         !/^[^.$[\]{}]+$/.test(path) ||
@@ -259,10 +258,24 @@ export function callProblems(blueprint: Blueprint, call: Call): string[] {
         !sends.every(optional)
       ) {
         problems.push(
-          `requiresAtLeastOneOf names ${path}, which must be an optional top-level input in sends.`,
+          `${rule} names ${path}, which must be an optional top-level input in sends.`,
         );
       }
     }
+  }
+  if (call.requiresAtLeastOneOf) {
+    if (call.requiresAtLeastOneOf.length < 2) {
+      problems.push("requiresAtLeastOneOf needs at least two names.");
+    }
+    checkInputs("requiresAtLeastOneOf", call.requiresAtLeastOneOf);
+  }
+  for (const { oneOf } of call.inputChoices ?? []) {
+    if (oneOf.length < 2 || oneOf.some((group) => group.length === 0)) {
+      problems.push(
+        "Each inputChoices entry needs at least two nonempty alternatives.",
+      );
+    }
+    checkInputs("inputChoices", oneOf.flat());
   }
 
   // Request body, multipart parts, and query encoding

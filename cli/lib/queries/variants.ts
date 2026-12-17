@@ -42,6 +42,20 @@ export function discriminantOf(fields: Field[], prefix: string) {
 export const isRequiredBy = (field: Field, call: string) =>
   asArray(field.requiredBy).some((r) => r.call === call);
 
+// On creation, an omitted discriminant can select a known variant. On an
+// update the same omission could keep a value chosen by an earlier request.
+export function defaultVariant(field: Field, call: string) {
+  const value = field.readWhenNeverSet?.value;
+  if (
+    field.createOnly &&
+    field.setOnCreateBy?.includes(call) &&
+    value !== undefined &&
+    field.values?.includes(value) &&
+    !field.readOnlyValues?.values.includes(value)
+  )
+    return value;
+}
+
 /**
  * A variant of an object: the discriminant's `values` that it is for, and the
  * names of the object's other fields that it accepts and of those that it

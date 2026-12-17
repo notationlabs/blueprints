@@ -18,6 +18,7 @@ import {
 import { nestedFields } from "../queries/fields.ts";
 import { isInside, objectDepth } from "../queries/paths.ts";
 import {
+  defaultVariant,
   discriminantOf,
   isRequiredBy,
   type Variant,
@@ -38,25 +39,17 @@ type Mode = (
   | { kind: "resource" }
   | { kind: "request"; call: string; members: Set<string> }
   | { kind: "response"; call: string }
-) & { timestamp: TimestampType };
-
-// AWS SDKs use `Date` for timestamps. Cloudflare clients pass JSON strings
-// through unchanged so sub-millisecond precision (for example,
-// `2024-05-01T12:00:00.123456Z`) is not truncated to milliseconds by `Date`.
-type TimestampType = "Date" | "string";
-
-const timestampOf = (blueprint: Blueprint): TimestampType =>
-  blueprint.id.startsWith("aws/") ? "Date" : "string";
+) & { aws: boolean };
 
 const modeOf = (
   blueprint: Blueprint,
   kind: "request" | "response",
   call: Call,
 ): Mode => {
-  const timestamp = timestampOf(blueprint);
-  if (kind === "response") return { kind, call: call.name, timestamp };
+  const aws = blueprint.id.startsWith("aws/");
+  if (kind === "response") return { kind, call: call.name, aws };
   const members = new Set(fieldMembers(call).map((send) => send.field));
-  return { kind, call: call.name, members, timestamp };
+  return { kind, call: call.name, members, aws };
 };
 
 // Returns `sends` mappings for nested fields that are already covered by a
@@ -189,7 +182,7 @@ function takes(field: Field, value: unknown, mode: Mode): boolean {
     const isString =
       type === "string" ||
       type === "enum" ||
-      (type === "timestamp" && mode.timestamp === "string");
+      (type === "timestamp" && !mode.aws);
     return isString && listed(value);
   }
   if (typeof value === "number") {
@@ -239,12 +232,9 @@ function sendIsOptional(
 }
 
 /**
- * The variants of a request's object whose `fields` have a discriminant, as
- * `discriminantOf` gives it, with the discriminant. Undefined when the object
- * has no discriminant or the call doesn't require it, which leaves the object
- * one type: a variant needs its discriminant to tell it from the others. A
- * response's object has the variants only when its discriminant has
- * `preservesVariantsOnRead`, with each of the discriminant's values.
+ * Returns the variants a request can select by an explicit discriminant or
+ * by its default on creation. Reads use variants only with evidence that the
+ * service preserves them.
  */
 function requestVariants(fields: Field[], prefix: string, mode: Mode) {
   if (mode.kind === "resource") return undefined;
@@ -253,8 +243,10 @@ function requestVariants(fields: Field[], prefix: string, mode: Mode) {
   if (mode.kind === "response" && !discriminant.preservesVariantsOnRead) {
     return undefined;
   }
+  let defaultValue: string | undefined;
   if (mode.kind === "request" && !isRequiredBy(discriminant, mode.call)) {
-    return undefined;
+    defaultValue = defaultVariant(discriminant, mode.call);
+    if (defaultValue === undefined) return undefined;
   }
   const values =
     mode.kind === "request"
@@ -262,13 +254,27 @@ function requestVariants(fields: Field[], prefix: string, mode: Mode) {
       : (discriminant.values ?? []);
   return {
     discriminant,
+    defaultValue,
     variants: variantsOf(fields, prefix, discriminant, values),
   };
 }
 
-// The type of a variant's discriminant, such as `"ai" | "assets"`.
-const literalsOf = (variant: Variant) =>
-  variant.values.map((v) => JSON.stringify(v)).join(" | ");
+function discriminantMember(
+  name: string,
+  variant: Variant,
+  defaultValue?: string,
+) {
+  const optional =
+    defaultValue !== undefined && variant.values.includes(defaultValue);
+  const type = variant.values.map((v) => JSON.stringify(v)).join(" | ");
+  return `${key(name)}${optional ? "?" : ""}: ${type};`;
+}
+
+// With an optional discriminant, an object containing only a member of
+// another variant could otherwise match the default variant.
+function excludedMember(name: string, defaultValue?: string) {
+  return defaultValue === undefined ? [] : [`${key(name)}?: never;`];
+}
 
 // Renders an object type from blueprint fields. Responses include only fields
 // whose `returnedBy` includes the call. Requests omit `output` fields unless
@@ -320,14 +326,15 @@ function objectType(
     }
     return shape();
   }
-  const { discriminant } = variants;
+  const { discriminant, defaultValue } = variants;
   return variants.variants
     .map((variant) => {
       const members = shown.flatMap((field) => {
         if (field === discriminant) {
-          return [`${key(field.name)}: ${literalsOf(variant)};`];
+          return [discriminantMember(field.name, variant, defaultValue)];
         }
-        if (!variant.accepted.has(field.name)) return [];
+        if (!variant.accepted.has(field.name))
+          return excludedMember(field.name, defaultValue);
         return [member(field, variant.required.has(field.name))];
       });
       return `{ ${members.join(" ")} }`;
@@ -365,12 +372,13 @@ function typeOf(
     return objectType(field.fields, `${path}${entries}.`, mode, values);
   }
   if (type === "string" || type === "enum") return "string";
-  if (type === "timestamp") return mode.timestamp;
+  // Cloudflare passes through the timestamp string with its original precision.
+  if (type === "timestamp") return mode.aws ? "Date" : "string";
   if (type === "boolean") return "boolean";
   if (NUMBERS.has(type)) return "number";
   // Both AWS SDK blobs and REST binary payloads map to Uint8Array.
   if (type === "binary") return "Uint8Array";
-  if (type === "json") return "unknown";
+  if (type === "json") return mode.aws ? "AwsDocument" : "unknown";
   throw new Error(`no TypeScript type for the blueprint type ${type}`);
 }
 
@@ -383,7 +391,7 @@ export function resourceType(blueprint: Blueprint, values: ValueTypes) {
       field.type,
       field.name,
       field,
-      { kind: "resource", timestamp: timestampOf(blueprint) },
+      { kind: "resource", aws: blueprint.id.startsWith("aws/") },
       values,
     );
     return `${key(field.name)}${optional}: ${type};`;
@@ -420,21 +428,49 @@ function render(node: Node, mode: Mode): string {
   return node.nullable ? `${type} | null` : type;
 }
 
-// Require a different input in each branch. The others stay optional, so a
-// caller can supply more than one of the alternatives.
+// Intersect independent choices to avoid repeating the rest of the request
+// for every combination. An optional never also rules out extra properties
+// when the caller passes a variable instead of an object literal.
 function renderRequest(
   root: Node & { kind: "object" },
   call: Call,
   mode: Mode,
 ) {
-  if (!call.requiresAtLeastOneOf) return render(root, mode);
-  return call.requiresAtLeastOneOf
-    .map((name) => {
-      const members = new Map(root.members);
-      members.set(name, { ...members.get(name)!, optional: false });
-      return render({ ...root, members }, mode);
-    })
-    .join(" | ");
+  const remaining = new Map(root.members);
+  const parts = (call.inputChoices ?? []).map(({ oneOf }) => {
+    const names = oneOf.flat();
+    for (const name of names) remaining.delete(name);
+    return oneOf
+      .map((group) => {
+        const members = new Map<string, Node>();
+        for (const name of names) {
+          members.set(
+            name,
+            group.includes(name)
+              ? { ...root.members.get(name)!, optional: false }
+              : { kind: "leaf", type: "never", optional: true },
+          );
+        }
+        return render({ kind: "object", members }, mode);
+      })
+      .join(" | ");
+  });
+  if (call.requiresAtLeastOneOf) {
+    parts.push(
+      call.requiresAtLeastOneOf
+        .map((name) => {
+          const members = new Map(remaining);
+          members.set(name, { ...members.get(name)!, optional: false });
+          return render({ ...root, members }, mode);
+        })
+        .join(" | "),
+    );
+  } else if (remaining.size || !parts.length) {
+    parts.push(render({ ...root, members: remaining }, mode));
+  }
+  return parts.length === 1
+    ? parts[0]!
+    : parts.map((part) => `(${part})`).join(" & ");
 }
 
 function renderType(node: Node, mode: Mode): string {
@@ -446,7 +482,7 @@ function renderType(node: Node, mode: Mode): string {
   if (!node.variants) {
     return `{ ${[...node.members].map((m) => member(m)).join(" ")} }`;
   }
-  const { discriminant, variants } = node.variants;
+  const { discriminant, variants, defaultValue } = node.variants;
   // `discriminate` gives an object variants only when each of its members is
   // a leaf that maps one of the object's fields.
   const fieldName = (child: Node) =>
@@ -456,9 +492,10 @@ function renderType(node: Node, mode: Mode): string {
       const members = [...node.members].flatMap(([name, child]) => {
         const field = fieldName(child);
         if (field === discriminant.name) {
-          return [`${key(name)}: ${literalsOf(variant)};`];
+          return [discriminantMember(name, variant, defaultValue)];
         }
-        if (!variant.accepted.has(field)) return [];
+        if (!variant.accepted.has(field))
+          return excludedMember(name, defaultValue);
         return [member([name, child], variant.required.has(field))];
       });
       return `{ ${members.join(" ")} }`;

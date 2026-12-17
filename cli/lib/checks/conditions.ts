@@ -1,7 +1,12 @@
 import type { Condition } from "../../../schema/index.d.ts";
 import { asArray } from "../../utils/array.ts";
 import { isWithin } from "../queries/fields.ts";
-import { discriminantOf, isRequiredBy, matching } from "../queries/variants.ts";
+import {
+  defaultVariant,
+  discriminantOf,
+  isRequiredBy,
+  matching,
+} from "../queries/variants.ts";
 import type { Check } from "./subject.ts";
 
 // Each condition of a field, with where it is in the field.
@@ -66,12 +71,8 @@ export const requiredWhenIsAccepted: Check = ({ fields }) => {
   });
 };
 
-// The client generator gives a request's object variants on its discriminant
-// only when the call requires the discriminant, and otherwise types the object
-// as one object whose conditional fields are all optional. A warning, because a
-// call can leave the discriminant out. A discriminant with `readWhenNeverSet`
-// is left out of the warning: a call that leaves it out gets that value, so the
-// one type is correct.
+// A recorded default or omission explains why the call accepts a request
+// without its discriminant.
 export const discriminantsAreRequired: Check = ({ blueprint, fields }) =>
   fields.flatMap(({ path, field }) => {
     if (!field.fields) return [];
@@ -93,9 +94,8 @@ export const discriminantsAreRequired: Check = ({ blueprint, fields }) =>
       );
   });
 
-// The client generator gives a response's object variants on a field with
-// `preservesVariantsOnRead` only when the field is the object's discriminant
-// and some call requires it, which are when a request's type has the variants.
+// Read variants need a request whose discriminant is required or has a
+// known default on creation.
 export const preservesVariantsOnReadHasVariants: Check = ({ fields }) =>
   fields.flatMap(({ path, field }) => {
     if (!field.fields) return [];
@@ -110,7 +110,12 @@ export const preservesVariantsOnReadHasVariants: Check = ({ fields }) =>
             `field ${at} has preservesVariantsOnRead, and isn't a discriminant that its object's fields' requiredWhen or acceptedWhen test`,
           ];
         }
-        if (!asArray(member.requiredBy).length) {
+        if (
+          !asArray(member.requiredBy).length &&
+          !member.setOnCreateBy?.some(
+            (call) => defaultVariant(member, call) !== undefined,
+          )
+        ) {
           return [
             `field ${at} has preservesVariantsOnRead, and no call requires it, so no request's type has the variants`,
           ];

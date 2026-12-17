@@ -850,6 +850,42 @@ test("a name inside an unmapped name is refused unless the name's value is an ob
 
 const AWS_SERVICE = "blueprints/aws/fixture/index.ts";
 
+test("AWS documents accept nested JSON in resource fields and unmapped request members", async () => {
+  const subject = awsFixture("aws/fixture/a", {
+    fields: [field("id"), field("metadata", { type: "map<string, json>" })],
+    calls: [
+      call("Query", {
+        sends: [{ path: "filter", type: "json" }],
+        returns: [{ path: "metadata", field: "metadata" }],
+      }),
+    ],
+  });
+  const { generated, failed } = await clients([file(subject)], fixtureSdk);
+  expect(failed).toEqual(new Map());
+  for (const path of [AWS_SERVICE, "blueprints/aws/fixture/a.ts"]) {
+    const source = generated.get(path)!;
+    expect(source).toContain("export type AwsDocument =");
+    expect(source).toContain("metadata?: Record<string, AwsDocument>");
+  }
+  const service = await clients(
+    [
+      file({
+        ...subject,
+        fields: [field("id")],
+        calls: [call("Query", { sends: [{ path: "filter", type: "json" }] })],
+      }),
+    ],
+    fixtureSdk,
+  );
+  expect(service.generated.get(AWS_SERVICE)).toContain("filter?: AwsDocument");
+  expect(service.generated.get(AWS_SERVICE)).toContain(
+    "export type AwsDocument =",
+  );
+  expect(service.generated.get("blueprints/aws/fixture/a.ts")).not.toContain(
+    "AwsDocument",
+  );
+});
+
 // Returns validation errors from `pok check` and client generation for
 // DescribeThings.
 async function describeThings(parts: Partial<Call>, fields?: Field[]) {

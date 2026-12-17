@@ -763,6 +763,23 @@ export interface Call {
    */
   requiresAtLeastOneOf?: string[];
   /**
+   * Choices the request must make independently. Each property belongs to at most one set across all choices and requiresAtLeastOneOf. Show that each complete alternative succeeds and that missing, partial and combined alternatives fail.
+   */
+  inputChoices?: [
+    {
+      /**
+       * Mutually exclusive sets of top-level request properties. Supply every property in exactly one set, such as an index ARN or both the bucket and index names.
+       */
+      oneOf: [string, ...string[]][];
+    },
+    ...{
+      /**
+       * Mutually exclusive sets of top-level request properties. Supply every property in exactly one set, such as an index ARN or both the bucket and index names.
+       */
+      oneOf: [string, ...string[]][];
+    }[],
+  ];
+  /**
    * Properties returned in the call's response.
    */
   returns: (AnswerMapping | AnswerUnmapped)[];
@@ -799,7 +816,7 @@ export interface Call {
    */
   permission?: string;
   /**
-   * Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.
+   * Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `inputChoices`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.
    */
   proof?: Proof;
   /**
