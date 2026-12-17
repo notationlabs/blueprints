@@ -165,3 +165,46 @@ test(
     await until(read, (x) => x.status === "ABORTED");
   },
 );
+
+test(
+  "Redriving a failed Express child through its parent reuses the child ARN",
+  { tags: ["cost"] },
+  async () => {
+    const child = { Type: "Fail", Error: "Rejected" };
+    const { executionArn, mapRunArn, read } = await launch(
+      definition(distributed(child, {}, "EXPRESS")),
+      "[1]",
+    );
+    const children = () =>
+      client.listExecutions({ mapRunArn, statusFilter: "FAILED" });
+    await execution(executionArn, "FAILED");
+    const first = await until(children, (x) => x.executions.length === 1);
+    const id = { executionArn: first.executions[0].executionArn };
+    const before = await client.describeExecution(id);
+    expect(before).toMatchObject({
+      ...id,
+      mapRunArn,
+      status: "FAILED",
+      redriveStatus: "REDRIVABLE_BY_MAP_RUN",
+    });
+
+    await client.redriveExecution({ executionArn });
+    const redriven = await until(
+      read,
+      (x) => x.redriveCount === 1 && x.status === "FAILED",
+    );
+    expect(redriven.executionCounts).toMatchObject({ failed: 1, total: 1 });
+    await execution(executionArn, "FAILED");
+    const history = await client.getExecutionHistory({ executionArn });
+    expect(
+      history.events.find((event) => event.type === "MapRunRedriven")
+        ?.mapRunRedrivenEventDetails,
+    ).toMatchObject({ mapRunArn, redriveCount: 1 });
+    const after = await children();
+    expect(after.executions).toHaveLength(1);
+    expect(after.executions[0]).toMatchObject({ ...id, mapRunArn });
+    const result = await client.describeExecution(id);
+    expect(result).toMatchObject({ ...id, mapRunArn, status: "FAILED" });
+    expect(result).not.toHaveProperty("redriveDate");
+  },
+);
