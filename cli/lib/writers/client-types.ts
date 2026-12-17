@@ -1114,7 +1114,8 @@ const headerType = (type: string) =>
  *
  * The output type has the shape `{ body: Uint8Array; ...headers }`. A header
  * property is optional when its mapped field may be omitted on read, or when an
- * unmapped header specifies `omittedFromResponseWhen`.
+ * unmapped header specifies `omittedFromResponseWhen`. A call that also lists
+ * a JSON result returns a union of the two response types.
  */
 export function answerOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
   if (!call.returns.some((ret) => isBinaryBody(blueprint, ret))) {
@@ -1133,5 +1134,10 @@ export function answerOf(blueprint: Blueprint, call: Call, values: ValueTypes) {
     headers[ret.path] = headerType(type);
     members.push(`${key(ret.path)}${optional ? "?" : ""}: ${type};`);
   }
-  return { type: `{ ${members.join(" ")} }`, headers };
+  const binary = `{ ${members.join(" ")} }`;
+  const json = call.returns.filter((r) => r.path !== "$" && !r.in);
+  const type = json.length
+    ? `${binary} | ${responseOf(blueprint, { ...call, returns: json }, values, ["result"])}`
+    : binary;
+  return { type, headers, jsonResult: json.length > 0 };
 }

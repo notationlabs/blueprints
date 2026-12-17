@@ -1,0 +1,1940 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workflows/workflow",
+  "version": "1.0.1",
+  "provider": "Cloudflare",
+  "service": "Workflows",
+  "name": "Workflow",
+  "title": "Cloudflare Workflow",
+  "summary": "A named Worker entrypoint that runs durable instances with versioned limits, retention and schedules.",
+  "identity": {
+    "fields": ["account_id", "name"],
+    "notes": [],
+    "reuseDelay": {
+      "seconds": 0,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "deleting a workflow leaves the Worker deployed and reusing its name assigns new IDs",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    }
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/workers/worker",
+      "name": "Worker"
+    },
+    {
+      "id": "cloudflare/workflows/version",
+      "name": "Version"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "Cloudflare account ID.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/get"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/workflows",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows/get"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/delete"
+          }
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "notes": [],
+      "neverReturned": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "name",
+      "description": "Workflow name within the account.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/get"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/delete"
+          }
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "constraints": "1 to 64 ASCII letters, digits, underscores or hyphens. The first character cannot be a hyphen.",
+      "notes": [],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "A name longer than 64 characters",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                  "name": "64-character names preserve case and underscores and a longer name fails validation",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        }
+      ]
+    },
+    {
+      "name": "id",
+      "description": "Cloudflare-assigned workflow UUID.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "notes": [],
+      "immutable": {
+        "note": "The same workflow kept this value across repeated PUTs, a class change and a switch to a different Worker.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "script_name",
+      "description": "Worker that exports the entrypoint.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input"
+          }
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "constraints": "1 to 255 characters.",
+      "references": {
+        "resource": "cloudflare/workers/worker",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                  "name": "a missing script produces an internal error but an absent class name can be stored",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10001",
+            "kind": "unknown"
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "GET and list still return the workflow. The script_deleted flag becomes true.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "deleting the Worker leaves a workflow marked script_deleted in detail and search",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "After a Worker rename, an instance finished on the same version. Workflow detail and search picked up the new name without another PUT.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/instance/rename.test.ts",
+                "name": "a Worker rename reaches workflow reads without a new PUT and keeps the execution version",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A workflow cannot use a script in a Workers for Platforms namespace.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "An empty string",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                  "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        }
+      ]
+    },
+    {
+      "name": "class_name",
+      "description": "Name of the WorkflowEntrypoint export.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/workflows/{workflow_name}",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input"
+          }
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "constraints": "1 to 255 characters.",
+      "notes": [
+        {
+          "behaviour": "PUT stores the class name even when the named export is missing from the Worker.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                "name": "a missing script produces an internal error but an absent class name can be stored",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "An empty string",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                  "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        }
+      ]
+    },
+    {
+      "name": "jurisdiction",
+      "description": "Region restriction on instance execution and storage. The settings themselves are stored outside this restriction.",
+      "type": "enum",
+      "role": "input",
+      "values": ["eu", "fedramp", "us"],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "createOnly": true,
+      "notes": [
+        {
+          "behaviour": "On subsequent PUTs, omitting the jurisdiction or repeating the original value preserves it.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workflows/reference/data-location/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "jurisdiction persists when repeated or omitted and cannot be changed or added later",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "jurisdiction persists when repeated or omitted and cannot be changed or added later",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "An unknown jurisdiction such as xx",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                  "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        },
+        {
+          "valueOrPattern": "Adding a jurisdiction to an existing workflow or changing it to another region",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                  "name": "jurisdiction persists when repeated or omitted and cannot be changed or added later",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10209",
+            "kind": "refused",
+            "message": "workflows.api.error.workflow.jurisdiction_immutable"
+          }
+        },
+        {
+          "valueOrPattern": "JSON null",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                  "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        }
+      ]
+    },
+    {
+      "name": "schedules",
+      "description": "Cron triggers that launch instances.",
+      "type": "list<object>",
+      "role": "input",
+      "fields": [
+        {
+          "name": "cron",
+          "description": "UTC cron expression.",
+          "type": "string",
+          "role": "input",
+          "requiredBy": [
+            {
+              "call": "PUT /accounts/{account_id}/workflows/{workflow_name}",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                    "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                    "verifiedAt": "2026-12-17"
+                  }
+                ]
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input"
+              }
+            }
+          ],
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/workflows/{workflow_name}"
+          ],
+          "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+          "returnedBy": [
+            "GET /accounts/{account_id}/workflows/{workflow_name}",
+            "GET /accounts/{account_id}/workflows"
+          ],
+          "constraints": "1 to 256 characters.",
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "An invalid cron expression such as bad",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                      "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            }
+          ]
+        },
+        {
+          "name": "next_instance",
+          "description": "Identifier of the next scheduled instance.",
+          "type": "string",
+          "role": "output",
+          "returnedBy": [
+            "GET /accounts/{account_id}/workflows/{workflow_name}",
+            "GET /accounts/{account_id}/workflows"
+          ],
+          "notes": [
+            {
+              "behaviour": "The ID joins the cron expression and the planned UTC minute in epoch milliseconds with a hyphen. After this instance completed, the same schedule eventually named a later minute.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workflows/instance/schedule.test.ts",
+                    "name": "a cron launch uses the planned minute for its ID and passes schedule metadata to the Worker",
+                    "verifiedAt": "2026-12-17"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "returnedBy": [
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "notes": [
+        {
+          "behaviour": "Omitting schedules from PUT also clears all cron expressions. GET and list omit schedules after clearing.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "onOmittedEntries": {
+        "entries": "removed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "uniqueBy": [
+        {
+          "fields": ["cron"],
+          "error": {
+            "code": "10002",
+            "kind": "invalid input"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "clearedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "clearRequest": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        },
+        "value": "[]"
+      }
+    },
+    {
+      "name": "limits",
+      "type": "object",
+      "role": "input",
+      "fields": [
+        {
+          "name": "steps",
+          "description": "Maximum steps per instance.",
+          "type": "integer",
+          "role": "input",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/workflows/{workflow_name}"
+          ],
+          "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "Zero or 25,001 on the tested paid account",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                      "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            }
+          ]
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "notes": [
+        {
+          "behaviour": "An empty limits object also restores the plan default for steps.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "empty configuration objects reset overrides and individual changes are visible on the new version",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A sleep and one step.do succeeded with a step cap of one. Cloudflare excludes sleeps from this limit.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workflows/reference/limits/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/instance/limits.test.ts",
+                "name": "the execution version sets the step limit and a sleep does not count toward it",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "clearedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "clearRequest": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        },
+        "omit": true
+      },
+      "neverReturned": {
+        "note": "Read the resolved value from the workflow version identified by version_id.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "JSON null",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                  "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        }
+      ]
+    },
+    {
+      "name": "concurrency",
+      "type": "object",
+      "role": "input",
+      "fields": [
+        {
+          "name": "limit",
+          "description": "Maximum number of concurrently running instances of this workflow.",
+          "type": "integer",
+          "role": "input",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/workflows/{workflow_name}"
+          ],
+          "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "Zero or 50,001 on the tested paid account",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                      "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            }
+          ]
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "notes": [
+        {
+          "behaviour": "An empty concurrency object also removes the per-workflow cap. The account limit still applies.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workflows/reference/limits/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "empty configuration objects reset overrides and individual changes are visible on the new version",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Waiting and paused instances do not count toward the concurrency limit. On Workers Paid each cron firing has an hour outside the regular cap. When that hour runs out, the instance joins the normal queue.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+          }
+        }
+      ],
+      "clearedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "clearRequest": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        },
+        "omit": true
+      },
+      "neverReturned": {
+        "note": "Read the resolved value from the workflow version identified by version_id.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "JSON null",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                  "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        }
+      ]
+    },
+    {
+      "name": "default_retention",
+      "type": "object",
+      "role": "input",
+      "fields": [
+        {
+          "name": "success_retention",
+          "description": "Retention after completion or termination. Send milliseconds or a duration such as 5 minutes.",
+          "type": "json",
+          "role": "input",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/workflows/{workflow_name}"
+          ],
+          "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "31 days on the tested paid account",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                      "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "Zero milliseconds or 0 seconds",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                      "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            }
+          ]
+        },
+        {
+          "name": "error_retention",
+          "description": "Retention after failure. Send milliseconds or a duration such as 5 minutes.",
+          "type": "json",
+          "role": "input",
+          "setOnCreateBy": [
+            "PUT /accounts/{account_id}/workflows/{workflow_name}"
+          ],
+          "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+          "notes": [],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "A duration without a number and unit, such as tomorrow",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                      "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            },
+            {
+              "valueOrPattern": "A negative millisecond count such as -1",
+              "everySetter": {
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                      "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                      "verifiedAt": "2026-12-17"
+                    }
+                  ]
+                }
+              },
+              "error": {
+                "code": "10002",
+                "kind": "invalid input",
+                "message": "workflows.api.error.body"
+              }
+            }
+          ]
+        }
+      ],
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "updatedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "notes": [
+        {
+          "behaviour": "Both account durations were 30 days. With an empty retention object the new version reported 30 days for each duration. With a single override the omitted duration also matched 30 days.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "empty configuration objects reset overrides and individual changes are visible on the new version",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/version/history.test.ts",
+                "name": "version reads expose resolved limits and retention and preserve older configurations",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "clearedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "clearRequest": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        },
+        "omit": true
+      },
+      "neverReturned": {
+        "note": "Read the resolved value from the workflow version identified by version_id.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "JSON null",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                  "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                  "verifiedAt": "2026-12-17"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "10002",
+            "kind": "invalid input",
+            "message": "workflows.api.error.body"
+          }
+        }
+      ]
+    },
+    {
+      "name": "version_id",
+      "description": "Workflow version selected by this PUT.",
+      "type": "string",
+      "role": "output",
+      "changedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "returnedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "references": {
+        "resource": "cloudflare/workflows/version",
+        "field": "id"
+      },
+      "notes": [
+        {
+          "behaviour": "An unchanged Worker and identical PUT reuse the version. Changing the class, host, schedules or execution settings produced a new version. Reissue PUT after deploying new Worker code to publish that code as a workflow version.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/version/history.test.ts",
+                "name": "version reads expose resolved limits and retention and preserve older configurations",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/version/history.test.ts",
+                "name": "a Worker deployment and a workflow PUT are separate steps in publishing a version",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A new version can appear in history before new launches use it. Check version_id in the launch receipt when the distinction matters.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
+                "name": "an immediate launch can still use the old workflow version and a deleted ID can remain reserved",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "created_on",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "notes": [],
+      "immutable": {
+        "note": "The same workflow kept this value across repeated PUTs, a class change and a switch to a different Worker.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "modified_on",
+      "type": "timestamp",
+      "role": "output",
+      "changedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "notes": [
+        {
+          "behaviour": "An update receipt contains the previous modification time. GET and list show a later value even after an identical PUT.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "triggered_on",
+      "description": "Most recent recorded launch time.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "notes": [
+        {
+          "behaviour": "After three API launches, this timestamp matched created_on of the newest listed instance. Poll if the summary has not caught up.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/instance/list.test.ts",
+                "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "omittedFromResponseWhen": "The tested PUT receipts omitted the trigger time on both creation and update."
+    },
+    {
+      "name": "instances",
+      "description": "Instance counts by status.",
+      "type": "map<string, integer>",
+      "role": "output",
+      "returnedBy": [
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "notes": [
+        {
+          "behaviour": "The counts can lag behind individual instance reads. The map includes unknown as well as the execution statuses.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/instance/list.test.ts",
+                "name": "instance pages support cursors, direction, page numbers, status and UTC bounds",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "script_deleted",
+      "type": "boolean",
+      "role": "output",
+      "returnedBy": [
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "GET /accounts/{account_id}/workflows"
+      ],
+      "omittedFromResponseWhen": "The Worker is active.",
+      "notes": []
+    },
+    {
+      "name": "is_deleted",
+      "type": "number",
+      "role": "output",
+      "returnedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "omittedFromResponseWhen": "The tested PUT responses did not include this modelled flag.",
+      "notes": []
+    },
+    {
+      "name": "terminator_running",
+      "type": "number",
+      "role": "output",
+      "returnedBy": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "omittedFromResponseWhen": "The tested PUT responses did not include this modelled flag.",
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/workflows/{workflow_name}",
+      "clientFunction": "putWorkflow",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "workflow_name",
+          "field": "name",
+          "in": "path"
+        },
+        {
+          "path": "script_name",
+          "field": "script_name"
+        },
+        {
+          "path": "class_name",
+          "field": "class_name"
+        },
+        {
+          "path": "jurisdiction",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "schedules",
+          "field": "schedules"
+        },
+        {
+          "path": "limits",
+          "field": "limits"
+        },
+        {
+          "path": "concurrency",
+          "field": "concurrency"
+        },
+        {
+          "path": "default_retention",
+          "field": "default_retention"
+        }
+      ],
+      "returns": [
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.script_name",
+          "field": "script_name"
+        },
+        {
+          "path": "result.class_name",
+          "field": "class_name"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.version_id",
+          "field": "version_id"
+        },
+        {
+          "path": "result.is_deleted",
+          "field": "is_deleted"
+        },
+        {
+          "path": "result.terminator_running",
+          "field": "terminator_running"
+        },
+        {
+          "path": "result.jurisdiction",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "result.triggered_on",
+          "field": "triggered_on"
+        }
+      ],
+      "permission": "Workers Editor, Workers Admin, Individual Workers Editor, Individual Workers Admin or Workers Scripts Write on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+            "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "jurisdiction persists when repeated or omitted and cannot be changed or added later",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "a missing script produces an internal error but an absent class name can be stored",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/version/history.test.ts",
+            "name": "a Worker deployment and a workflow PUT are separate steps in publishing a version",
+            "verifiedAt": "2026-12-17"
+          }
+        ],
+        "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put"
+      },
+      "notes": [
+        {
+          "behaviour": "The API model lists triggered_on, is_deleted and terminator_running as required. The creation receipt omitted all three. Read the workflow for the current trigger time.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/instance/limits.test.ts",
+                "name": "the execution version sets the step limit and a sleep does not count toward it",
+                "verifiedAt": "2026-12-17"
+              }
+            ],
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put"
+          }
+        },
+        {
+          "behaviour": "Rejected configuration updates left the existing version list and retention values unchanged.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+                "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "onOmittedFields": "removed"
+    },
+    {
+      "name": "GET /accounts/{account_id}/workflows/{workflow_name}",
+      "clientFunction": "getWorkflow",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "workflow_name",
+          "field": "name",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.script_name",
+          "field": "script_name"
+        },
+        {
+          "path": "result.class_name",
+          "field": "class_name"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.script_deleted",
+          "field": "script_deleted"
+        },
+        {
+          "path": "result.schedules",
+          "field": "schedules"
+        },
+        {
+          "path": "result.instances",
+          "field": "instances"
+        },
+        {
+          "path": "result.triggered_on",
+          "field": "triggered_on",
+          "nullWhen": "No launch has been recorded."
+        },
+        {
+          "path": "result.jurisdiction",
+          "field": "jurisdiction"
+        }
+      ],
+      "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "deleting a workflow leaves the Worker deployed and reusing its name assigns new IDs",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "deleting the Worker leaves a workflow marked script_deleted in detail and search",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "jurisdiction persists when repeated or omitted and cannot be changed or added later",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+            "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "10200",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "deleting a workflow leaves the Worker deployed and reusing its name assigns new IDs",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/workflows",
+      "clientFunction": "listWorkflows",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "page",
+          "type": "integer",
+          "in": "query",
+          "text": "Page number starting at 1."
+        },
+        {
+          "path": "per_page",
+          "type": "integer",
+          "in": "query",
+          "text": "From 1 to 100 entries. Defaults to 10."
+        },
+        {
+          "path": "search",
+          "type": "string",
+          "in": "query",
+          "text": "A name fragment of 1 to 64 letters, digits, underscores or hyphens. The first character cannot be a hyphen."
+        }
+      ],
+      "returns": [
+        {
+          "path": "result[].name",
+          "field": "name"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].script_name",
+          "field": "script_name"
+        },
+        {
+          "path": "result[].class_name",
+          "field": "class_name"
+        },
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result[].script_deleted",
+          "field": "script_deleted"
+        },
+        {
+          "path": "result[].schedules",
+          "field": "schedules"
+        },
+        {
+          "path": "result[].instances",
+          "field": "instances"
+        },
+        {
+          "path": "result[].triggered_on",
+          "field": "triggered_on",
+          "nullWhen": "No launch has been recorded."
+        },
+        {
+          "path": "result[].jurisdiction",
+          "field": "jurisdiction"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_pages",
+          "type": "integer"
+        }
+      ],
+      "pageParameter": "page",
+      "permission": "Workers Metadata Read-Only, Workers Editor, Workers Content Read-Only, Workers Admin, Individual Workers Metadata Read-Only, Individual Workers Editor, Individual Workers Content Read-Only, Individual Workers Admin, Workers Tail Read, Workers Scripts Write or Workers Scripts Read on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "search matches a case-insensitive substring and uses numbered pages",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "64-character names preserve case and underscores and a longer name fails validation",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "deleting the Worker leaves a workflow marked script_deleted in detail and search",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+            "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Search matches a case-insensitive substring. Prefixes of 49 and 64 characters caused an internal error even for an existing workflow. A 48-character prefix worked.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "search matches a case-insensitive substring and uses numbered pages",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+                "name": "64-character names preserve case and underscores and a longer name fails validation",
+                "verifiedAt": "2026-12-17"
+              }
+            ],
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows/get"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/workflows/{workflow_name}",
+      "clientFunction": "deleteWorkflow",
+      "sends": [
+        {
+          "path": "account_id",
+          "field": "account_id",
+          "in": "path"
+        },
+        {
+          "path": "workflow_name",
+          "field": "name",
+          "in": "path"
+        }
+      ],
+      "returns": [
+        {
+          "path": "result.status",
+          "type": "enum",
+          "values": ["ok"]
+        },
+        {
+          "path": "result.success",
+          "type": "boolean",
+          "omittedFromResponseWhen": "The response contains only status."
+        }
+      ],
+      "permission": "Workers Admin, Individual Workers Admin or Workers Scripts Write on the account.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/delete",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "deleting a workflow leaves the Worker deployed and reusing its name assigns new IDs",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "64-character names preserve case and underscores and a longer name fails validation",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "10200",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "deleting a workflow leaves the Worker deployed and reusing its name assigns new IDs",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": ["PUT /accounts/{account_id}/workflows/{workflow_name}"]
+        }
+      ],
+      "notes": [],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+              "name": "PUT reuses an identical version and preserves workflow identity when the class and host change",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/workflows/{workflow_name}"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/workflows"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": ["PUT /accounts/{account_id}/workflows/{workflow_name}"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/workflows/{workflow_name}"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Deleting the workflow leaves the Worker and its version deployed.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/delete",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+                "name": "deleting a workflow leaves the Worker deployed and reusing its name assigns new IDs",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Workflow deletion can precede removal of child state. Immediately after deletion, the old version was still listed and the previous instance was still readable.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workflows/reference/data-location/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workflows/instance/propagation.slow.test.ts",
+                "name": "workflow deletion and name reuse do not immediately release an existing instance ID",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "kind": "not found",
+      "code": "10200",
+      "status": 404,
+      "message": "workflows.api.error.workflow.not_found",
+      "calls": [
+        "GET /accounts/{account_id}/workflows/{workflow_name}",
+        "DELETE /accounts/{account_id}/workflows/{workflow_name}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "deleting a workflow leaves the Worker deployed and reusing its name assigns new IDs",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "10002",
+      "status": 400,
+      "message": "workflows.api.error.body",
+      "everyCall": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+              "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+              "name": "64-character names preserve case and underscores and a longer name fails validation",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow reads expose schedules but version reads expose the configured limits and durations",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+              "name": "workflow retention rejects nonpositive durations and rejects null configuration without changing the version",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "refused",
+      "code": "10209",
+      "status": 409,
+      "message": "workflows.api.error.workflow.jurisdiction_immutable",
+      "calls": ["PUT /accounts/{account_id}/workflows/{workflow_name}"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/lifecycle.test.ts",
+            "name": "jurisdiction persists when repeated or omitted and cannot be changed or added later",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "unknown",
+      "code": "10001",
+      "status": 500,
+      "message": "workflows.api.error.internal_server",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "64-character names preserve case and underscores and a longer name fails validation",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "a missing script produces an internal error but an absent class name can be stored",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "refused",
+      "reason": "Cloudflare documents a workflow with no deployed versions as unreadable.",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/workflows/{workflow_name}"],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/get"
+      },
+      "notes": [
+        {
+          "behaviour": "The code for this condition was not verified.",
+          "status": "unverified",
+          "testBlockedBy": "no-empty-workflow",
+          "testBlockReason": "Every successful PUT produced a workflow version."
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Steps per instance",
+      "max": "1,024 on Workers Free. On Workers Paid the default is 10,000 and the maximum is 25,000.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workflows/reference/limits/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/workflows/workflow/configuration.test.ts",
+            "name": "empty configuration objects reset overrides and individual changes are visible on the new version",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Concurrent running instances",
+      "max": "The account limit is 100 on Workers Free and 50,000 on Workers Paid. A workflow may set a lower limit.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workflows/reference/limits/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workflows/workflow/validation.test.ts",
+            "name": "workflow creation validates required fields, limits, retention, jurisdiction and cron syntax",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Cron expressions in the PUT schema",
+      "max": "200",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1workflows~1%7Bworkflow_name%7D/put"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Cron expressions across the account",
+      "max": "100",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Daily workflow executions",
+      "max": "Workers Free shares a daily limit of 100,000 with Workers requests. Workers Paid has no daily execution limit.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workflows/reference/limits/"
+      }
+    }
+  ]
+}

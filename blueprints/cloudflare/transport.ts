@@ -530,6 +530,8 @@ export interface Exchange {
   status: number;
   headers: Headers;
   bytes: Uint8Array;
+  /** The parsed result for a JSON response in `"json-or-bytes"` mode. */
+  result?: unknown;
 }
 
 export interface ExchangeOptions extends CallOptions {
@@ -537,10 +539,11 @@ export interface ExchangeOptions extends CallOptions {
    * How to interpret a 2xx response body. Defaults to `"json"`, which parses
    * Cloudflare's JSON envelope and throws if `success` is `false`. Set to
    * `"bytes"` to return raw bytes without parsing JSON (so a stored value
-   * containing `{"success":false}` is not treated as an error). Non-2xx
-   * responses are always parsed as JSON errors.
+   * containing `{"success":false}` is not treated as an error).
+   * `"json-or-bytes"` reads an octet stream as bytes and extracts the result
+   * from a JSON envelope otherwise. Non-2xx responses are parsed as errors.
    */
-  answer?: "json" | "bytes";
+  answer?: "json" | "bytes" | "json-or-bytes";
 }
 
 const decoder = new TextDecoder();
@@ -556,9 +559,9 @@ function parse(bytes: Uint8Array): unknown {
 
 /**
  * Sends a request to Cloudflare's API like {@link call} and returns the HTTP
- * status, headers, and raw body bytes. Error handling matches {@link call},
- * except that when `options.answer` is `"bytes"`, any 2xx response succeeds
- * without checking for a JSON error envelope.
+ * status, headers, and raw body bytes. A successful binary response can
+ * contain any bytes, including the text of a JSON error envelope. See
+ * {@link ExchangeOptions.answer} for how the caller selects the format.
  */
 export async function exchange(
   name: string,
@@ -586,13 +589,26 @@ export async function exchange(
     }
     const { status } = response;
     const answer = { status, headers: response.headers, bytes };
-    if (response.ok && options.answer === "bytes") return answer;
+    const mixed = options.answer === "json-or-bytes";
+    if (
+      response.ok &&
+      (options.answer === "bytes" ||
+        (mixed &&
+          /^application\/octet-stream(?:\s*;|$)/i.test(
+            response.headers.get("content-type") ?? "",
+          )))
+    )
+      return answer;
     const body = parse(bytes);
     const refused =
       typeof body === "object" &&
       body !== null &&
       (body as { success?: unknown }).success === false;
-    if (response.ok && !refused) return answer;
+    if (response.ok && !refused) {
+      return mixed
+        ? { ...answer, result: (body as Envelope | null)?.result }
+        : answer;
+    }
     const { code, message } = answerOf(status, body);
     const matched = findErrorEntry(options.errors ?? [], {
       code,

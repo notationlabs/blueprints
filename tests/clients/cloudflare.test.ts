@@ -30,6 +30,13 @@ import type {
   ListApplicationsOutput,
 } from "../../blueprints/cloudflare/containers.ts";
 import { Workers } from "../../blueprints/cloudflare/workers.ts";
+import {
+  Workflows,
+  type GetInstanceOutput,
+  type GetInstanceStepOutput,
+  type GetVersionGraphOutput,
+  type ListInstancesOutput,
+} from "../../blueprints/cloudflare/workflows.ts";
 import type { CreateVersionInput } from "../../blueprints/cloudflare/workers.ts";
 import {
   CloudflareAlreadyExistsError,
@@ -488,6 +495,134 @@ test("a method whose answer is bytes returns them with the headers that it reads
     code: "10009",
     status: 404,
   });
+});
+
+test("a step can return JSON or stream bytes that resemble an error envelope", async () => {
+  const getStep = answerMethod(
+    new CloudflareClient({ token: "t" }),
+    "GET /step",
+    [{ kind: "not found", code: "10410" }],
+    () => ({}),
+    { headers: {}, jsonResult: true },
+  );
+  const error = {
+    success: false,
+    errors: [{ code: 10410, message: "missing" }],
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(error));
+  const answers = [
+    Response.json({ success: true, result: { output: { nested: 1 } } }),
+    new Response(bytes, {
+      headers: { "content-type": "application/octet-stream; charset=binary" },
+    }),
+    Response.json(error),
+    new Response(bytes, {
+      status: 404,
+      headers: { "content-type": "application/octet-stream" },
+    }),
+  ];
+  vi.stubGlobal("fetch", async () => answers.shift());
+  expect(await getStep({})).toEqual({ output: { nested: 1 } });
+  expect(await getStep({})).toEqual({ body: bytes });
+  await expect(getStep({})).rejects.toBeInstanceOf(CloudflareNotFoundError);
+  await expect(getStep({})).rejects.toBeInstanceOf(CloudflareNotFoundError);
+});
+
+test("Workflows preserves the step selector and distinguishes a missing step from a missing instance", async () => {
+  const client = new Workflows({ token: "t" });
+  const input = {
+    account_id: "a",
+    workflow_name: "w",
+    instance_id: "i",
+    name: "fetch report-2",
+    type: "step",
+    attempt: 3,
+  } as const;
+  for (const [code, reason] of [
+    [10400, "not_found"],
+    [10410, "step_not_found"],
+  ] as const) {
+    const fetch = answer(404, code, "workflows.api.error.instance." + reason);
+    const error = await client.getInstanceStep(input).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CloudflareNotFoundError);
+    expect(matchError(error, client.getInstanceStep)).toMatchObject({
+      code: String(code),
+      kind: "not found",
+    });
+    const url = new URL(fetch.mock.calls[0]![0]);
+    expect(url.pathname).toBe(
+      "/client/v4/accounts/a/workflows/w/instances/i/step",
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      name: input.name,
+      type: input.type,
+      attempt: "3",
+    });
+  }
+  type Step = GetInstanceStepOutput;
+  expectTypeOf<Extract<Step, { body: unknown }>>().toEqualTypeOf<{
+    body: Uint8Array;
+  }>();
+  expectTypeOf<Exclude<Step, { body: unknown }>["error"]>().toEqualTypeOf<{
+    name: string;
+    message: string;
+  } | null>();
+  expectTypeOf<GetInstanceOutput["rollback"]>().toEqualTypeOf<{
+    outcome: "complete" | "failed";
+    error: { name: string; message: string } | null;
+  } | null>();
+});
+
+test("Workflows matches status conflicts by known code before the documented 409", async () => {
+  const client = new Workflows({ token: "t" });
+  const id = { account_id: "a", workflow_name: "w", instance_id: "i" };
+  for (const [status, code] of [
+    ["resume", 10403],
+    ["terminate", 10401],
+  ] as const) {
+    const message = "workflows.api.error.instance.cannot_" + status;
+    answer(409, code, message);
+    const error = await client
+      .changeInstanceStatus({ ...id, status })
+      .catch((e: unknown) => e);
+    expect(matchError(error, client.changeInstanceStatus)).toEqual({
+      kind: "refused",
+      status: 409,
+      code: String(code),
+      message,
+    });
+  }
+
+  // The restart refusal has no documented provider code.
+  answer(409, 99999, "Unrecognised conflict");
+  const error = await client
+    .changeInstanceStatus({ ...id, status: "restart" })
+    .catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(CloudflarePreconditionError);
+  expect(errorMetadata(error)).toMatchObject({ code: "99999" });
+  expect(matchError(error, client.changeInstanceStatus)).toEqual({
+    kind: "refused",
+    status: 409,
+  });
+});
+
+test("Workflows types allow missing trigger metadata and null graph properties", () => {
+  type Listed = ListInstancesOutput["result"][number];
+  expectTypeOf<{}>().toExtend<Pick<Listed, "trigger" | "trigger_source">>();
+  expectTypeOf<GetInstanceOutput["trigger"]>().toEqualTypeOf<
+    NonNullable<Listed["trigger"]>
+  >();
+  type Graph = NonNullable<GetVersionGraphOutput["graph"]>;
+  type Node = Graph["workflow"]["nodes"][number];
+  type Branch = NonNullable<Node["branches"]>[number];
+  expectTypeOf<Branch["condition"]>().toEqualTypeOf<string | null>();
+  type Options = NonNullable<Node["options"]>;
+  expectTypeOf<Options["allow_failure"]>().toEqualTypeOf<
+    boolean | null | undefined
+  >();
+  expectTypeOf<Node["isolation_key"]>().toEqualTypeOf<
+    string | null | undefined
+  >();
 });
 
 test("a json member is sent as its JSON text in a part, so KV's putValue sends a string's metadata with its quotes", async () => {

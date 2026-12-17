@@ -144,6 +144,26 @@ test("a binary $ in a response is the answer as bytes, beside the headers that i
   );
 });
 
+test("a conditional binary body can alternate with a typed JSON result", async () => {
+  const bytes = {
+    path: "$",
+    type: "binary",
+    omittedFromResponseWhen: "The step returned JSON.",
+  };
+  const client = await source([
+    get([bytes, { path: "result.status", type: "string" }]),
+  ]);
+  expect(client).toContain(
+    "type GetValueOutput = { body: Uint8Array } | { status: string }",
+  );
+  expect(client).toContain("{ headers: {}, jsonResult: true }");
+  const { checked, failed } = await problems([
+    get([bytes, { path: "other", type: "string" }]),
+  ]);
+  expect(checked).toHaveLength(1);
+  expect(failed).toContain("returns other in the body beside $");
+});
+
 test("a binary $ in a response is refused beside body names, a header without it or of a non-scalar, and a $ that isn't binary", async () => {
   const name = `GET ${VALUE}`;
   const beside = await problems([

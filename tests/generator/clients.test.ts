@@ -1023,7 +1023,27 @@ test("a response's unmapped object may hold names that map fields when its omitt
   }
 });
 
-test("a response's unmapped object without omittedFromResponseWhen is refused with a name that maps a field", async () => {
+test("a response can set an object with mapped members to null", async () => {
+  const envelope = {
+    path: "image",
+    type: "object",
+    nullWhen: "The thing has no image.",
+  };
+  const member = { path: "image.size", field: "size" };
+  const fields = [
+    field("id"),
+    field("size", { type: "integer", role: "output" }),
+  ];
+  for (const returns of [
+    [envelope, member],
+    [member, envelope],
+  ]) {
+    const { output } = await describeThingsTypes({ returns }, fields);
+    expect(output).toBe("{ image: { size: number } | null }");
+  }
+});
+
+test("a response refuses a redundant unmapped object around a mapped member", async () => {
   const { checked, failed } = await describeThings({
     returns: [
       { path: "image", type: "object" },
@@ -1031,7 +1051,7 @@ test("a response's unmapped object without omittedFromResponseWhen is refused wi
     ],
   });
   expect(checked).toEqual([
-    "call DescribeThings returns image.size, which maps a field, inside image, an unmapped object without omittedFromResponseWhen. An unmapped object holds names that map fields only when the answer can leave it out, which its omittedFromResponseWhen says.",
+    "call DescribeThings returns image.size, which maps a field, inside image, an unmapped object without omittedFromResponseWhen or nullWhen. Omit the object declaration when the answer always includes the object.",
   ]);
   expect(failed).toBe(checked[0]!.replace(/^call /, ""));
 });

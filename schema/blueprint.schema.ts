@@ -1122,7 +1122,7 @@ const unmapped = z
     omittedFromResponseWhen: z
       .string()
       .describe(
-        "When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`. Note: an unmapped `object` with `omittedFromResponseWhen` can contain names that map fields. For example, Lambda's reads leave out `Configuration.ImageConfigResponse` for a Zip function, and it contains `ImageConfig`, which maps a field.",
+        "When the response omits this property, such as a pagination cursor on the last page. Only used in `returns`. An unmapped `object` with `omittedFromResponseWhen` or `nullWhen` can contain names that map fields. For example, Lambda's reads leave out `Configuration.ImageConfigResponse` for a Zip function, and it contains `ImageConfig`, which maps a field.",
       )
       .optional(),
     required: z
@@ -1164,7 +1164,8 @@ const answerUnmapped = unmapped
   })
   .meta({
     id: "answerUnmapped",
-    description: "A property in a call's response that doesn't map to a field.",
+    description:
+      "A property in a call's response that doesn't map to a field. For a Cloudflare endpoint that returns either an octet stream or a JSON envelope, describe the stream as a binary `$` with `omittedFromResponseWhen` and the JSON response under `result`.",
   });
 
 const call = withRules(
