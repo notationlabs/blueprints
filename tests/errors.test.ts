@@ -181,6 +181,12 @@ test("an entry with a status and withoutCode matches only an error without a cod
     findErrorEntry(entries, cloudflare(403, 10000, "Forbidden")),
   ).toBeUndefined();
   expect(findErrorEntry(entries, text(404, "<html>"))).toBeUndefined();
+
+  const both: ErrorEntry[] = [{ kind: "permission", status: 403 }, ...entries];
+  expect(findErrorEntry(both, text(403, "<html>"))?.kind).toBe("refused");
+  expect(findErrorEntry(both, cloudflare(403, 10000, "Forbidden"))?.kind).toBe(
+    "permission",
+  );
 });
 
 test("a coded 403 on an Artifacts repository isn't taken for a blocked name", () => {

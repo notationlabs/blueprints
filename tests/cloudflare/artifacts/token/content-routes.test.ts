@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { workTree } from "../git.ts";
-import { artifacts, newRepository } from "../helpers.ts";
+import { artifacts, newRepository, sleep } from "../helpers.ts";
 
-test("the browser content routes answered not found for valid tokens, and refuse other tokens and writes", async () => {
+test("the browser content routes answered not found for valid tokens during a minute, and refuse other tokens and writes", async () => {
   const { at, created } = await newRepository();
   const other = await newRepository();
   const git = await workTree();
-  await git.commit("first", { "a.txt": "a" });
+  const commit = await git.commit("first", { "a.txt": "a" });
   const push = await git.remote(created.token, "push", created.remote, "main");
   expect(push.ok).toBe(true);
   const read = await artifacts.createToken({
@@ -26,10 +26,25 @@ test("the browser content routes answered not found for valid tokens, and refuse
     };
     return [response.status, errors[0]?.code];
   };
-  for (const token of [read.plaintext, created.token]) {
-    for (const path of ["/refs", "/raw/main/a.txt"]) {
-      expect(await answer(token, path)).toEqual([404, 10200]);
+  const routes = [
+    "/refs",
+    "/log",
+    "/tree",
+    `/commit/${commit}`,
+    `/tree/${commit}`,
+    `/blob/${await git.git("rev-parse", "HEAD:a.txt")}`,
+    "/file?ref=main&path=a.txt",
+    "/raw/main/a.txt",
+  ];
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt > 0) await sleep(15_000);
+    for (const token of [read.plaintext, created.token]) {
+      for (const route of routes) {
+        expect(await answer(token, route), route).toEqual([404, 10200]);
+      }
     }
+  }
+  for (const token of [read.plaintext, created.token]) {
     expect(await answer(token, "/refs", "POST")).toEqual([405, 10100]);
   }
   expect(await answer(other.created.token, "/refs")).toEqual([403, 10002]);

@@ -98,21 +98,31 @@ test("while a fork runs, reading it answers 409 and the list leaves it out", asy
     const forking = settle(
       artifacts.forkRepository({ ...fork, source_name: at.name }),
     ).finally(() => (ended = true));
-    while (!ended && !observed) {
-      const [read, list] = await Promise.all([
-        settle(artifacts.getRepository(fork)),
-        artifacts.listRepositories({ ...at, search: fork.name }),
-      ]);
-      if (read.ok || read.error.status === 404) continue;
+    const list = async () =>
+      (
+        await artifacts.listRepositories({ ...at, search: fork.name })
+      ).result.map((r) => r.name);
+    const running = async () => {
+      const read = await settle(artifacts.getRepository(fork));
+      if (read.ok || read.error.status === 404) return false;
       expectError(read.error, CloudflareUnavailableError, {
         code: "10303",
         status: 409,
         message: `Repository "${fork.name}" is currently being forked and is not yet available.`,
       });
-      observed = list.result.length === 0;
+      return true;
+    };
+    while (!ended && !observed) {
+      if (!(await running())) continue;
+      const names = await list();
+      // The fork ran during the list only if it still runs afterwards.
+      if (await running()) {
+        expect(names).toEqual([]);
+        observed = true;
+      }
     }
     expect((await forking).ok).toBe(true);
-    expect((await artifacts.getRepository(fork)).name).toBe(fork.name);
+    expect(await list()).toEqual([fork.name]);
   }
   expect(observed).toBe(true);
 });

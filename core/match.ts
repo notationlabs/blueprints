@@ -64,7 +64,7 @@ const literalLength = (template: string) =>
  * message describes the error. The blueprint doesn't know the code of such an
  * error, so the entry doesn't say that it has none. When the entry has
  * `withoutCode`, the error is known to have none, and the entry describes only
- * an error without a code.
+ * an error without a code, for which it wins over an entry that does not say.
  *
  * An entry never describes an error without a status, such as a network
  * failure, unless the entry has the error's code: the provider didn't answer
@@ -101,16 +101,19 @@ export function findErrorEntry<const E extends readonly ErrorEntry[]>(
         templatePattern(entry.message).test(actual.message),
     )
     .sort((a, b) => literalLength(b.message!) - literalLength(a.message!));
+  // These match by status alone.
+  const byStatus = entries.filter(
+    (entry) =>
+      entry.code === undefined &&
+      entry.message === undefined &&
+      entry.status !== undefined &&
+      entry.status === actual.status &&
+      (!entry.withoutCode || actual.code === undefined),
+  );
   return (
     byMessage[0] ??
     candidates.find((entry) => entry.message === undefined) ??
-    entries.find(
-      (entry) =>
-        entry.code === undefined &&
-        entry.message === undefined &&
-        entry.status !== undefined &&
-        entry.status === actual.status &&
-        (!entry.withoutCode || actual.code === undefined),
-    )
+    byStatus.find((entry) => entry.withoutCode) ??
+    byStatus[0]
   );
 }

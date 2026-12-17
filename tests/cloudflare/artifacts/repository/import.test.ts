@@ -182,13 +182,15 @@ test.each([
   },
 );
 
-test("an import of a URL that has no repository answers not found", async () => {
-  const at = {
-    ...target(),
-    url: "https://raw.githubusercontent.com/octocat/none",
-  };
-  await missing(
-    artifacts.importRepository(at),
-    'Repository "{url}" was not found. Verify the URL is correct and the repository is public.',
+test("an import of a URL that has no repository is refused, and its name can stay taken", async () => {
+  await failedImport(
+    { url: "https://raw.githubusercontent.com/octocat/none" },
+    (error) =>
+      expectError(error, CloudflareInvalidInputError, {
+        code: "10200",
+        status: 404,
+        message:
+          'Repository "{url}" was not found. Verify the URL is correct and the repository is public.',
+      }),
   );
 });

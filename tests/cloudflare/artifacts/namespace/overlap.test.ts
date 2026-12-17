@@ -3,9 +3,13 @@ import { artifacts, reserveNamespace, settle } from "../helpers.ts";
 
 test("overlapping creates and deletes of a namespace can answer 409 until the earlier one ends", async () => {
   const at = reserveNamespace();
-  const seen = new Map<string, number | undefined>();
+  const seen = new Map<string, string>();
   const record = (result: Awaited<ReturnType<typeof settle>>) => {
-    if (!result.ok) seen.set(result.error.message, result.error.status);
+    if (!result.ok)
+      seen.set(
+        result.error.message,
+        `${result.error.status} ${result.error.code}`,
+      );
   };
   const ACTIVATION = "Namespace activation is already in progress";
   const DELETION = "Namespace deletion is already in progress";
@@ -23,7 +27,10 @@ test("overlapping creates and deletes of a namespace can answer 409 until the ea
       results.forEach(record);
     }
   }
-  expect([seen.get(ACTIVATION), seen.get(DELETION)]).toEqual([409, 409]);
+  expect([seen.get(ACTIVATION), seen.get(DELETION)]).toEqual([
+    "409 10306",
+    "409 10305",
+  ]);
   // Once no other call runs, the same calls succeed.
   await settle(artifacts.deleteNamespace(at));
   expect((await artifacts.createNamespace(at)).namespace).toBe(at.namespace);

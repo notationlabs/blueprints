@@ -338,7 +338,7 @@ const errors = {
         'Repository "{url}" requires authentication (HTTP {status}). Only public repositories can be imported.',
     },
     {
-      kind: "not found",
+      kind: "invalid input",
       code: "10200",
       status: 404,
       message:
