@@ -7,6 +7,8 @@ For a new AWS service, use `pok scaffold aws/<service> <smithy-url> [--sdk <vers
 
 For Cloudflare, use `pok scaffold cloudflare/<service> [path-prefix ...]`. Quote explicit OpenAPI prefixes when the service name is ambiguous or spans several routes. Check the selected paths with `pok discover`. Run `pok preflight cloudflare/<service>` with an account token or add `--user-token`. Only the reported reads have been tested.
 
+Read all sources.
+
 Draft the scope with `pok discover <provider>/<service> [operation]`. Give independently managed resources with their own keys separate blueprints.
 
 As lead, construct a behavioural oracle that captures everything a blueprint consumer needs to predict the observable behaviour of each resource. A consumer is a developer or tool using the blueprint to understand or interact with the resource.
@@ -21,11 +23,11 @@ rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- agy --model "$mode
 rex split -s "$session" -b "$lead" -c "$PWD" --focus=false -- codex -m "$model" -c "model_reasoning_effort=$effort" "$prompt"
 ```
 
-Compare the provider’s documentation, model and published code across calls. Check third-party implementations for gaps. Test consumer-visible behaviour where possible, including claims from the provider. Reuse existing evidence.
+Compare the provider’s documentation, model and published code across calls. Test consumer-visible behaviour where possible, including claims from the provider. Reuse existing evidence.
 
 Use one persistent lead for implementation by default. Check prerequisites before provisioning and follow [proving a behaviour](../proving-a-behaviour/SKILL.md) for live evidence.
 
-Write `blueprints/<provider>/<service>/<resource>.json` against `schema/index.d.ts`. Record each fact once in its schema property. Reserve notes for facts without a property and disclose assumptions and gaps. A missing property means unknown. Confirm third-party claims against first-party sources or live tests.
+Write `blueprints/<provider>/<service>/<resource>.json` against `schema/index.d.ts`. Record each fact once in its schema property. Reserve notes for facts without a property and disclose assumptions and gaps. A missing property means unknown.
 
 Start at 1.0.0. Bump major for breaking changes to identity, fields or semantics, minor for new facts and patch for clarifications. Formatting alone needs no bump.
 
