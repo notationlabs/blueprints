@@ -86,13 +86,17 @@ async function group() {
   const logGroupName = "/aws/vendedlogs/states/" + name();
   const resourceArn = prefix + "log-group:" + logGroupName;
   await logs.createLogGroup({ logGroupName });
-  register(resourceArn, async () => {
+  let removed = false;
+  async function removeGroup() {
+    if (removed) return;
     await logs.deleteLogGroup({ logGroupName });
     await until(
       () => logs.describeLogGroups({ logGroupNamePrefix: logGroupName }),
       (page) => !page.logGroups?.some((g) => g.logGroupName === logGroupName),
     );
-  });
+    removed = true;
+  }
+  register(resourceArn, removeGroup);
   await logs.putResourcePolicy({
     resourceArn,
     policyDocument: JSON.stringify({
@@ -112,7 +116,8 @@ async function group() {
       ],
     }),
   });
-  register(resourceArn + "/policy", async () => {
+  async function removePolicy() {
+    if (removed) return;
     const policies = await logs.describeResourcePolicies({
       resourceArn,
       policyScope: "RESOURCE",
@@ -123,8 +128,36 @@ async function group() {
         resourceArn,
         expectedRevisionId: found.revisionId,
       });
-  });
-  return { logs, logGroupName, resourceArn };
+  }
+  register(resourceArn + "/policy", removePolicy);
+  async function remove() {
+    await removePolicy();
+    await removeGroup();
+  }
+  return { logs, logGroupName, resourceArn, remove };
+}
+
+function loggingRole(resourceArn: string) {
+  return role([
+    {
+      Effect: "Allow",
+      Action: [
+        "logs:CreateLogDelivery",
+        "logs:GetLogDelivery",
+        "logs:UpdateLogDelivery",
+        "logs:DeleteLogDelivery",
+        "logs:ListLogDeliveries",
+        "logs:DescribeResourcePolicies",
+        "logs:DescribeLogGroups",
+      ],
+      Resource: "*",
+    },
+    {
+      Effect: "Allow",
+      Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+      Resource: resourceArn + ":*",
+    },
+  ]);
 }
 
 test(
@@ -132,26 +165,7 @@ test(
   { tags: ["cost"] },
   async () => {
     const { logs, logGroupName, resourceArn } = await group();
-    const allowed = await role([
-      {
-        Effect: "Allow",
-        Action: [
-          "logs:CreateLogDelivery",
-          "logs:GetLogDelivery",
-          "logs:UpdateLogDelivery",
-          "logs:DeleteLogDelivery",
-          "logs:ListLogDeliveries",
-          "logs:DescribeResourcePolicies",
-          "logs:DescribeLogGroups",
-        ],
-        Resource: "*",
-      },
-      {
-        Effect: "Allow",
-        Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
-        Resource: resourceArn + ":*",
-      },
-    ]);
+    const allowed = await loggingRole(resourceArn);
     const denied = await role();
     const loggingConfiguration = {
       level: "ALL" as const,
@@ -213,5 +227,42 @@ test(
       roleArn: allowed,
       loggingConfiguration: { level: "OFF" },
     });
+  },
+);
+
+test(
+  "Enabled logging requires the ARN suffix and retains the destination after group deletion",
+  { tags: ["cost"] },
+  async () => {
+    const { resourceArn, remove } = await group();
+    const roleArn = await loggingRole(resourceArn);
+    const { stateMachineArn } = await machine(roleArn);
+    const id = { stateMachineArn };
+    const config = (arn: string) => ({
+      level: "ALL" as const,
+      destinations: [destination(arn)],
+    });
+    await sleep(10_000);
+    await invalid(
+      machine(roleArn, { loggingConfiguration: config(resourceArn) }),
+      "InvalidLoggingConfiguration",
+    );
+    await invalid(
+      update({ ...id, loggingConfiguration: config(resourceArn) }),
+      "InvalidLoggingConfiguration",
+    );
+    const loggingConfiguration = config(resourceArn + ":*");
+    await update({ ...id, loggingConfiguration });
+    await remove();
+    const read = () => client.describeStateMachine(id);
+    expect((await read()).loggingConfiguration).toMatchObject(
+      loggingConfiguration,
+    );
+    const { executionArn } = await start(id);
+    await execution(executionArn, "SUCCEEDED");
+    await update({ ...id, loggingConfiguration: { level: "OFF" } });
+    expect((await read()).loggingConfiguration).not.toHaveProperty(
+      "destinations",
+    );
   },
 );
