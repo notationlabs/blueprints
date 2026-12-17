@@ -39,6 +39,18 @@ test("list pages follow the cursor in name order, and the last page has totals i
     count: 1,
     total_count: 3,
   });
+
+  // A full page has a cursor even when no more repositories follow.
+  const full = await artifacts.listRepositories({ ...options, limit: 3 });
+  expect(full.result).toHaveLength(3);
+  expect(full.result_info.cursor).toEqual(expect.any(String));
+  const empty = await artifacts.listRepositories({
+    ...options,
+    limit: 3,
+    cursor: full.result_info.cursor,
+  });
+  expect(empty.result).toEqual([]);
+  expect(empty.result_info.cursor).toBeUndefined();
 });
 
 test("search matches part of a name ignoring case, and treats % as a literal", async () => {

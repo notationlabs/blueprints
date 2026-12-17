@@ -31,8 +31,14 @@ test("a created namespace reads back as unrestricted, and the create, read and l
     updated_at: expect.stringMatching(/^\d{4}-.*Z$/),
   });
   expect(await artifacts.getNamespace(at)).toEqual(created);
-  const { result } = await artifacts.listNamespaces({ ...account, limit: 200 });
-  expect(result.filter((n) => n.namespace === at.namespace)).toEqual([created]);
+  const listed = [];
+  let cursor: string | undefined;
+  do {
+    const page = await artifacts.listNamespaces({ ...account, cursor });
+    listed.push(...page.result);
+    cursor = page.result_info.cursor;
+  } while (cursor);
+  expect(listed.filter((n) => n.namespace === at.namespace)).toEqual([created]);
 });
 
 test.each(["us", "eu", "fedramp"] as const)(

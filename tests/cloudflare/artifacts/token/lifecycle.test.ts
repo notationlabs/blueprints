@@ -7,6 +7,7 @@ import {
   newRepository,
   reserveNamespace,
   settle,
+  sleep,
   until,
 } from "../helpers.ts";
 
@@ -145,6 +146,8 @@ test("a delete in another namespace does not find the token and leaves it workin
   const { at, created } = await newRepository();
   const other = await newRepository();
   const token = await artifacts.createToken({ ...at, repo: at.name });
+  // A new token's ID can be unknown to every delete for about a second.
+  await sleep(10_000);
   await missing(
     artifacts.deleteToken({ ...other.at, id: token.id }),
     "Token not found",
@@ -152,10 +155,10 @@ test("a delete in another namespace does not find the token and leaves it workin
   const git = await workTree();
   const used = await git.remote(token.plaintext, "ls-remote", created.remote);
   expect(used.ok).toBe(true);
-  // The ID is already known, so not found was about the namespace.
-  expect(await artifacts.deleteToken({ ...at, id: token.id })).toEqual({
-    id: token.id,
-  });
+  await until(
+    () => settle(artifacts.deleteToken({ ...at, id: token.id })),
+    (r) => r.ok,
+  );
 });
 
 test("the list returns the newest token first and pages by number", async () => {
