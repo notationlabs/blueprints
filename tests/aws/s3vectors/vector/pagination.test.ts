@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { client, invalid, resources, settings } from "../helpers.ts";
+import { between, client, invalid, resources, settings } from "../helpers.ts";
 
 const { bucket, index } = resources();
 
@@ -38,6 +38,8 @@ test(
     expect(await scan({})).toEqual(expected);
     const left = await scan({ segmentCount: 2, segmentIndex: 0 });
     const right = await scan({ segmentCount: 2, segmentIndex: 1 });
+    expect(left).not.toEqual([]);
+    expect(right).not.toEqual([]);
     expect([...left, ...right].sort()).toEqual(expected);
     expect(await scan({ segmentCount: 2 })).toEqual(left);
     expect(await scan({ segmentIndex: 0 })).toEqual(expected);
@@ -68,9 +70,15 @@ test(
       );
     }
     for (const segmentCount of [0, 17])
-      await invalid(client.listVectors({ indexArn, segmentCount }));
+      await invalid(
+        client.listVectors({ indexArn, segmentCount }),
+        between("segmentCount", 1, 16),
+      );
     for (const maxResults of [0, 1001])
-      await invalid(client.listVectors({ indexArn, maxResults }));
+      await invalid(
+        client.listVectors({ indexArn, maxResults }),
+        between("maxResults", 1, 1000),
+      );
     await invalid(
       client.listVectors({ indexArn, nextToken: "bad" }),
       "Invalid page token",

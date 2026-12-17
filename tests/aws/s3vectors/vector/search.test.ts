@@ -193,6 +193,54 @@ test(
 );
 
 test(
+  "A hybrid result found only by its text has a fused score and a BM25 score but no distance",
+  { tags: ["cost"] },
+  async () => {
+    const { vectorBucketName } = await bucket();
+    const { indexArn } = await index({
+      ...settings,
+      vectorBucketName,
+      metadataConfiguration: {
+        textSearchConfigurations: [{ metadataKey: "title" }],
+      },
+    });
+    // Enough closer vectors to keep the text match out of the vector results.
+    await client.putVectors({
+      indexArn,
+      vectors: Array.from({ length: 500 }, (_, i) => ({
+        key: "near" + i,
+        data: { float32: [1, i / 10000] },
+      })),
+    });
+    const data = { float32: [-1, 0] };
+    await client.putVectors({
+      indexArn,
+      vectors: [{ key: "text", data, metadata: { title: "orchard" } }],
+    });
+    const { vectors } = await client.queryVectors({
+      indexArn,
+      topK: 2,
+      queryVector: { float32: [1, 0] },
+      queryTexts: [{ metadataKey: "title", text: "orchard" }],
+      returnDistance: true,
+      returnScores: true,
+    });
+    expect(vectors).toHaveLength(2);
+    expect(vectors.find((v) => v.key === "text")).toEqual({
+      key: "text",
+      scores: {
+        fused: expect.any(Number),
+        bm25Scores: [{ metadataKey: "title", score: expect.any(Number) }],
+      },
+    });
+    expect(vectors.find((v) => v.key !== "text")).toMatchObject({
+      key: expect.stringMatching(/^near/),
+      distance: expect.any(Number),
+    });
+  },
+);
+
+test(
   "Queries require topK and a search input and reject invalid, repeated or unconfigured text keys",
   { tags: ["cost"] },
   async () => {

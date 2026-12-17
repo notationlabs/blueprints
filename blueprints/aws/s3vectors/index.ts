@@ -85,6 +85,12 @@ const errors = {
       status: 400,
       message: "The provided policy is malformed or invalid",
     },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message: "Invalid principal in policy",
+    },
     { kind: "permission", code: "AccessDeniedException", status: 403 },
     { kind: "retry", code: "InternalServerException", status: 500 },
     { kind: "retry", code: "RequestTimeoutException", status: 408 },
@@ -188,6 +194,13 @@ const errors = {
       code: "ValidationException",
       status: 400,
       message: "Too many tags specified",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected. Value with length {length} at '/tags/{key}' failed to satisfy constraint: Member must have length between 0 and 256, inclusive",
     },
     {
       kind: "already exists",
@@ -416,6 +429,13 @@ const errors = {
       message: "Too many tags specified",
     },
     {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected. Value with length {length} at '/tags/{key}' failed to satisfy constraint: Member must have length between 0 and 256, inclusive",
+    },
+    {
       kind: "not found",
       code: "NotFoundException",
       status: 404,
@@ -508,6 +528,13 @@ const errors = {
       code: "ValidationException",
       status: 400,
       message:
+        "1 validation error detected. Value at '/dimension' failed to satisfy constraint: Member must be between 1 and 4096, inclusive",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
         "1 validation error detected. Value at '/distanceMetric' failed to satisfy constraint: Member must not be null",
     },
     {
@@ -546,7 +573,28 @@ const errors = {
       code: "ValidationException",
       status: 400,
       message:
+        "1 validation error detected. Value with length {length} at '/metadataConfiguration/nonFilterableMetadataKeys/{index}' failed to satisfy constraint: Member must have length between 1 and 63, inclusive",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "Total number of nonFilterableMetadataKeys exceeds the maximum allowed",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
         "status is a read-only field and cannot be specified in the request",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "Total number of textSearchConfigurations exceeds the maximum allowed",
     },
     {
       kind: "invalid input",
@@ -561,6 +609,13 @@ const errors = {
       status: 400,
       message:
         "1 validation error detected. Value at '/metadataConfiguration/textSearchConfigurations/0/metadataKey' failed to satisfy constraint: Member must not be null",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected. Value with length {length} at '/{change}/textSearchConfigurations/{index}/metadataKey' failed to satisfy constraint: Member must have length between 1 and 63, inclusive",
     },
     {
       kind: "invalid input",
@@ -587,6 +642,13 @@ const errors = {
       code: "ValidationException",
       status: 400,
       message: "Too many tags specified",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected. Value with length {length} at '/tags/{key}' failed to satisfy constraint: Member must have length between 0 and 256, inclusive",
     },
     {
       kind: "already exists",
@@ -689,6 +751,13 @@ const errors = {
       code: "ValidationException",
       status: 400,
       message:
+        "Total number of textSearchConfigurations exceeds the maximum allowed",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
         "textSearchConfigurations must not configure the same metadataKey more than once",
     },
     {
@@ -697,6 +766,13 @@ const errors = {
       status: 400,
       message:
         "1 validation error detected. Value at '/{change}/textSearchConfigurations/0/metadataKey' failed to satisfy constraint: Member must not be null",
+    },
+    {
+      kind: "invalid input",
+      code: "ValidationException",
+      status: 400,
+      message:
+        "1 validation error detected. Value with length {length} at '/{change}/textSearchConfigurations/{index}/metadataKey' failed to satisfy constraint: Member must have length between 1 and 63, inclusive",
     },
     {
       kind: "not found",

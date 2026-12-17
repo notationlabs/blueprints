@@ -5,6 +5,7 @@ import {
   bucketSelector,
   client,
   invalid,
+  name,
   notFound,
   required,
   resources,
@@ -198,4 +199,40 @@ test("Policy writes accept 20480 bytes and count trailing spaces toward the limi
     "The provided policy is malformed or invalid",
   );
   expect(await read()).toEqual(expected);
+});
+
+test("Policy writes reject an unknown principal or another service's action but accept an unknown action or another bucket's ARN", async () => {
+  const owner = "arn:aws:iam::" + (await account()) + ":root";
+  const { vectorBucketArn } = await bucket();
+  const other = await bucket();
+  const put = (policy: ReturnType<typeof document>) =>
+    client.putVectorBucketPolicy({
+      vectorBucketArn,
+      policy: JSON.stringify(policy),
+    });
+  for (const policy of [
+    document(owner, vectorBucketArn, "NoSuchAction"),
+    document(owner, other.vectorBucketArn, "ListIndexes"),
+  ]) {
+    await put(policy);
+    const read = async () =>
+      JSON.parse(
+        (await client.getVectorBucketPolicy({ vectorBucketArn })).policy,
+      );
+    expect(await read()).toEqual(policy);
+    await invalid(
+      put(
+        document(
+          owner.replace(":root", ":role/" + name()),
+          vectorBucketArn,
+          "ListIndexes",
+        ),
+      ),
+      "Invalid principal in policy",
+    );
+    const foreign = document(owner, vectorBucketArn, "ListIndexes");
+    foreign.Statement[0]!.Action = "s3:GetObject";
+    await invalid(put(foreign), "The provided policy is malformed or invalid");
+    expect(await read()).toEqual(policy);
+  }
 });

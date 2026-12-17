@@ -37,7 +37,8 @@ export async function failure(call: Promise<unknown>): Promise<AwsError> {
   throw new Error("AWS accepted the request");
 }
 
-export async function invalid(call: Promise<unknown>, message?: string) {
+// The message is required because every invalid input has the same code.
+export async function invalid(call: Promise<unknown>, message: string) {
   expectError(await failure(call), AwsInvalidInputError, {
     code: "ValidationException",
     status: 400,
@@ -47,6 +48,18 @@ export async function invalid(call: Promise<unknown>, message?: string) {
 
 export function required(path: string) {
   return `1 validation error detected. Value at '/${path}' failed to satisfy constraint: Member must not be null`;
+}
+
+export function between(path: string, min: number, max: number) {
+  return `1 validation error detected. Value at '/${path}' failed to satisfy constraint: Member must be between ${min} and ${max}, inclusive`;
+}
+
+export function lengthBetween(path: string, min: number, max: number) {
+  return `1 validation error detected. Value with length {length} at '/${path}' failed to satisfy constraint: Member must have length between ${min} and ${max}, inclusive`;
+}
+
+export function oneOf(path: string, ...values: string[]) {
+  return `1 validation error detected. Value at '/${path}' failed to satisfy constraint: Member must satisfy enum value set: [${values.join(", ")}]`;
 }
 
 export async function notFound(
