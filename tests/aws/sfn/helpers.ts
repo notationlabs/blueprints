@@ -8,6 +8,7 @@ import {
   AwsNetworkError,
   AwsInvalidInputError,
   AwsNotFoundError,
+  AwsPermissionError,
   StepFunctions,
   type CreateActivityInput,
   type CreateStateMachineInput,
@@ -109,6 +110,26 @@ export async function until<T>(
   }
 }
 
+// A new session can assume the role before Step Functions sees the inline policy.
+export async function authorized<T>(read: () => Promise<T>): Promise<T> {
+  const result = await until(
+    async () => {
+      try {
+        return await read();
+      } catch (error) {
+        if (
+          error instanceof AwsPermissionError &&
+          error.code === "AccessDeniedException"
+        )
+          return undefined;
+        throw error;
+      }
+    },
+    (value) => value !== undefined,
+  );
+  return result!;
+}
+
 async function absent(read: () => Promise<unknown>, code: string) {
   await until(
     async () => {
@@ -208,21 +229,13 @@ export function resources() {
       tracked.add(id);
     }
   }
-  async function role(statements: object[] = []) {
+  async function provisionRole(trust: object, statements: object[]) {
     const RoleName = name();
-    const owner = await account();
     const { Role } = await iam.createRole({
       RoleName,
       AssumeRolePolicyDocument: JSON.stringify({
         Version: "2012-10-17",
-        Statement: [
-          {
-            Effect: "Allow",
-            Principal: { Service: "states.amazonaws.com" },
-            Action: "sts:AssumeRole",
-            Condition: { StringEquals: { "aws:SourceAccount": owner } },
-          },
-        ],
+        Statement: [{ Effect: "Allow", Action: "sts:AssumeRole", ...trust }],
       }),
     });
     own(Role!.Arn!, async () => {
@@ -234,7 +247,7 @@ export function resources() {
       await roleGone(RoleName);
     });
     if (statements.length) {
-      const PolicyName = "execution";
+      const PolicyName = "fixture";
       await iam.putRolePolicy({
         RoleName,
         PolicyName,
@@ -249,8 +262,51 @@ export function resources() {
     }
     return Role!.Arn!;
   }
-  async function activity(input: CreateActivityInput = { name: name() }) {
-    const created = await client.createActivity(input);
+  async function role(statements: object[] = []) {
+    return provisionRole(
+      {
+        Principal: { Service: "states.amazonaws.com" },
+        Condition: { StringEquals: { "aws:SourceAccount": await account() } },
+      },
+      statements,
+    );
+  }
+  async function caller(statements: object[] = []) {
+    const sts = new STS({ region });
+    const { Arn } = await sts.getCallerIdentity({});
+    const RoleArn = await provisionRole(
+      { Principal: { AWS: Arn } },
+      statements,
+    );
+    const credentials = await until(async () => {
+      try {
+        const response = await sts.assumeRole({
+          RoleArn,
+          RoleSessionName: "sfn-test",
+          DurationSeconds: 900,
+        });
+        return response.Credentials;
+      } catch (error) {
+        // The role's trust policy takes a few seconds to propagate.
+        if (error instanceof Error && error.name === "AccessDenied")
+          return undefined;
+        throw error;
+      }
+    }, Boolean);
+    return new StepFunctions({
+      region,
+      credentials: {
+        accessKeyId: credentials!.AccessKeyId!,
+        secretAccessKey: credentials!.SecretAccessKey!,
+        sessionToken: credentials!.SessionToken!,
+      },
+    });
+  }
+  async function activity(
+    input: CreateActivityInput = { name: name() },
+    as = client,
+  ) {
+    const created = await as.createActivity(input);
     const { activityArn } = created;
     own(activityArn, async () => {
       await client.deleteActivity({ activityArn });
@@ -265,14 +321,19 @@ export function resources() {
       await machineGone(stateMachineVersionArn);
     });
   }
-  async function create(input: CreateStateMachineInput) {
-    const created = await client.createStateMachine(input);
-    const { stateMachineArn } = created;
+  function trackMachine(
+    stateMachineArn: string,
+    stateMachineVersionArn?: string,
+  ) {
     own(stateMachineArn, async () => {
       await client.deleteStateMachine({ stateMachineArn });
       await machineGone(stateMachineArn);
     });
-    version(created.stateMachineVersionArn);
+    version(stateMachineVersionArn);
+  }
+  async function create(input: CreateStateMachineInput, as = client) {
+    const created = await as.createStateMachine(input);
+    trackMachine(created.stateMachineArn, created.stateMachineVersionArn);
     return created;
   }
   async function machine(
@@ -281,8 +342,8 @@ export function resources() {
   ) {
     return create({ name: name(), definition: pass, roleArn, ...settings });
   }
-  async function update(input: UpdateStateMachineInput) {
-    const response = await client.updateStateMachine(input);
+  async function update(input: UpdateStateMachineInput, as = client) {
+    const response = await as.updateStateMachine(input);
     version(response.stateMachineVersionArn);
     return response;
   }
@@ -311,12 +372,19 @@ export function resources() {
   }
   async function start(input: StartExecutionInput) {
     const created = await client.startExecution(input);
-    const { executionArn } = created;
+    trackExecution(created.executionArn);
+    return created;
+  }
+  function trackExecution(executionArn: string) {
     // Express runs cannot be stopped. The test definitions finish on their own.
     if (executionArn.includes(":execution:")) {
       own(executionArn, async () => {
         try {
-          const read = () => client.describeExecution({ executionArn });
+          const read = () =>
+            client.describeExecution({
+              executionArn,
+              includedData: "METADATA_ONLY",
+            });
           if ((await read()).status === "RUNNING")
             await client.stopExecution({ executionArn });
           await until(read, (x) => x.status !== "RUNNING");
@@ -328,11 +396,11 @@ export function resources() {
         }
       });
     }
-    return created;
   }
   return {
     register,
     role,
+    caller,
     activity,
     create,
     machine,
@@ -340,5 +408,7 @@ export function resources() {
     publish,
     alias,
     start,
+    trackExecution,
+    trackMachine,
   };
 }
