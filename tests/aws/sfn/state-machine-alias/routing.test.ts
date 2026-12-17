@@ -1,3 +1,4 @@
+import { matchError } from "@notation/blueprints-core";
 import { expect, test } from "vitest";
 import {
   AwsAlreadyExistsError,
@@ -54,16 +55,14 @@ test("An alias belongs to the target machine and creation is idempotent only wit
     { description: "different" },
     { routingConfiguration: [route(two)] },
   ]) {
-    expectError(
-      await failure(alias({ ...input, ...change })),
-      AwsAlreadyExistsError,
-      {
-        code: "ConflictException",
-        status: 400,
-        message:
-          "Failed to create alias because an alias with the same name and a different routing configuration already exists.",
-      },
-    );
+    const duplicate = await failure(alias({ ...input, ...change }));
+    expectError(duplicate, AwsAlreadyExistsError, {
+      code: "ConflictException",
+      status: 400,
+      message:
+        "Failed to create alias because an alias with the same name and a different routing configuration already exists.",
+    });
+    expect(matchError(duplicate)).toMatchObject({ kind: "already exists" });
   }
   const other = await machine(await role(), { publish: true });
   const independent = await alias({

@@ -1,3 +1,4 @@
+import { matchError } from "@notation/blueprints-core";
 import { expect, test } from "vitest";
 import {
   AwsAlreadyExistsError,
@@ -74,20 +75,22 @@ test("Publication pins the revision, checks INITIAL and ignores a new descriptio
   const { revisionId } = await update({ ...id, ...changes });
   expect(revisionId).toEqual(expect.any(String));
   for (const stale of ["INITIAL", "wrong"]) {
-    expectError(
-      await failure(publish({ ...id, revisionId: stale })),
-      AwsPreconditionError,
-      {
-        status: 400,
-        code: "ConflictException",
-        message:
-          "Failed to publish the State Machine version for revision " +
-          stale +
-          ". The current State Machine revision is " +
-          revisionId +
-          ".",
-      },
-    );
+    const outdated = await failure(publish({ ...id, revisionId: stale }));
+    expectError(outdated, AwsPreconditionError, {
+      status: 400,
+      code: "ConflictException",
+      message:
+        "Failed to publish the State Machine version for revision " +
+        stale +
+        ". The current State Machine revision is " +
+        revisionId +
+        ".",
+    });
+    expect(matchError(outdated)).toMatchObject({
+      kind: "refused",
+      message:
+        "Failed to publish the State Machine version for revision {revisionId}. The current State Machine revision is {currentRevisionId}.",
+    });
   }
   const second = await publish({ ...id, revisionId });
   expect(second.stateMachineVersionArn).toBe(stateMachineArn + ":2");

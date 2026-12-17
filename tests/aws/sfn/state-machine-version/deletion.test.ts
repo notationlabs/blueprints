@@ -1,3 +1,4 @@
+import { matchError } from "@notation/blueprints-core";
 import { expect, test } from "vitest";
 import { AwsPreconditionError } from "../../../../blueprints/aws/sfn/index.ts";
 import { expectError } from "../../../helpers.ts";
@@ -31,16 +32,18 @@ test("Even a zero-weight alias route prevents deletion until the route is remove
     routingConfiguration: [route(stateMachineVersionArn!, 0), route(other!)],
   });
   const id = { stateMachineVersionArn: stateMachineVersionArn! };
-  expectError(
-    await failure(client.deleteStateMachineVersion(id)),
-    AwsPreconditionError,
-    {
-      code: "ConflictException",
-      status: 400,
-      message:
-        "Version to be deleted must not be referenced by an alias. Current list of aliases referencing this version: [live]",
-    },
-  );
+  const referenced = await failure(client.deleteStateMachineVersion(id));
+  expectError(referenced, AwsPreconditionError, {
+    code: "ConflictException",
+    status: 400,
+    message:
+      "Version to be deleted must not be referenced by an alias. Current list of aliases referencing this version: [live]",
+  });
+  expect(matchError(referenced)).toMatchObject({
+    kind: "refused",
+    message:
+      "Version to be deleted must not be referenced by an alias. Current list of aliases referencing this version: [{aliases}]",
+  });
   const routingConfiguration = [route(other!)];
   await client.updateStateMachineAlias({
     stateMachineAliasArn,

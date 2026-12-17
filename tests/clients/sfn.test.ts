@@ -1,6 +1,13 @@
 import { expect, expectTypeOf, test, vi } from "vitest";
-import { SFNClient } from "@aws-sdk/client-sfn";
 import {
+  ConflictException,
+  ServiceQuotaExceededException,
+  SFNClient,
+} from "@aws-sdk/client-sfn";
+import {
+  AwsPreconditionError,
+  AwsQuotaExceededError,
+  AwsUnavailableError,
   StepFunctions,
   type CreateActivityInput,
   type CreateStateMachineInput,
@@ -9,6 +16,42 @@ import {
   type UpdateMapRunInput,
   type UpdateStateMachineInput,
 } from "../../blueprints/aws/sfn/index.ts";
+
+test("version publication distinguishes concurrency, stale revisions and service quotas", async () => {
+  const send = vi.spyOn(SFNClient.prototype, "send");
+  try {
+    const client = new StepFunctions({ region: "eu-west-2" });
+    const publish = () =>
+      client.publishStateMachineVersion({
+        stateMachineArn: "machine",
+        revisionId: "INITIAL",
+      });
+    send.mockRejectedValueOnce(
+      new ConflictException({
+        $metadata: { httpStatusCode: 409 },
+        message: "Concurrent update",
+      }),
+    );
+    await expect(publish()).rejects.toBeInstanceOf(AwsUnavailableError);
+    send.mockRejectedValueOnce(
+      new ConflictException({
+        $metadata: { httpStatusCode: 400 },
+        message:
+          "Failed to publish the State Machine version for revision INITIAL. The current State Machine revision is rev2.",
+      }),
+    );
+    await expect(publish()).rejects.toBeInstanceOf(AwsPreconditionError);
+    send.mockRejectedValueOnce(
+      new ServiceQuotaExceededException({
+        $metadata: { httpStatusCode: 402 },
+        message: "Version quota exceeded",
+      }),
+    );
+    await expect(publish()).rejects.toBeInstanceOf(AwsQuotaExceededError);
+  } finally {
+    send.mockRestore();
+  }
+});
 
 test("alias writes leave missing weights for Step Functions to assign", async () => {
   const send = vi
