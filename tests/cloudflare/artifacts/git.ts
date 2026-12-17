@@ -26,7 +26,18 @@ export async function workTree(branch = "main") {
           "user.email=test@example.com",
           ...args,
         ],
-        { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env } },
+        {
+          cwd,
+          env: {
+            ...process.env,
+            // A rule of the user's Git config, such as one that rewrites
+            // HTTPS URLs to SSH, would change what the tests reach.
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GIT_CONFIG_NOSYSTEM: "1",
+            GIT_TERMINAL_PROMPT: "0",
+            ...env,
+          },
+        },
         (error, stdout, stderr) =>
           resolve({ ok: !error, output: error ? stderr : stdout.trim() }),
       );

@@ -91,8 +91,9 @@ test("while a fork runs, reading it answers 409 and the list leaves it out", asy
     url: "https://github.com/pallets/flask",
   });
   let observed = false;
-  // A fork of this repository takes about two seconds.
-  for (let i = 0; i < 5 && !observed; i++) {
+  // A fork of this repository takes about two seconds, so the three reads
+  // below often do not all happen while it runs.
+  for (let i = 0; i < 15 && !observed; i++) {
     const fork = { ...at, name: `fork-${i}` };
     let ended = false;
     const forking = settle(

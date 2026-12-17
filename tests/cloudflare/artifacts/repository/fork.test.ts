@@ -126,32 +126,32 @@ test("a fork keeps its content and source after the source repository is deleted
   expect(new TextDecoder().decode(file.body)).toBe("b");
 });
 
-test("ten forks of a small repository that start together all succeed", async () => {
-  const { fork, refs } = await source();
-  const names = Array.from({ length: 10 }, (_, i) => `fork-${i}`);
-  await Promise.all(
-    names.map((name) => artifacts.forkRepository({ ...fork, name })),
-  );
-  for (const name of names) {
-    expect(await refsOf({ ...fork, name })).toEqual(refs);
-  }
-});
-
-test("ten forks of one source at the same time take less time than five forks in turn", async () => {
+test("ten forks of one source at the same time all succeed, and take less time than five forks in turn", async () => {
   const { at } = await newRepository();
   const from = { ...at, name: "source" };
   await artifacts.importRepository({
     ...from,
     url: "https://github.com/pallets/flask",
   });
-  const fork = async (name: string) => {
+  const fork = (name: string) =>
+    artifacts.forkRepository({ ...at, source_name: from.name, name });
+  const time = async (work: () => Promise<unknown>) => {
     const started = Date.now();
-    await artifacts.forkRepository({ ...at, source_name: from.name, name });
+    await work();
     return Date.now() - started;
   };
-  const alone = await fork("alone");
-  const together = await Promise.all(
-    Array.from({ length: 10 }, (_, i) => fork(`together-${i}`)),
-  );
-  expect(Math.max(...together)).toBeLessThan(5 * alone);
+  // The first fork of a source can take longer than later ones.
+  await fork("first");
+  const inTurn = await time(async () => {
+    for (let i = 0; i < 5; i++) await fork(`turn-${i}`);
+  });
+  const names = Array.from({ length: 10 }, (_, i) => `together-${i}`);
+  const together = await time(() => Promise.all(names.map(fork)));
+  expect(together).toBeLessThan(inTurn);
+  const head = (await artifacts.listRefs(from)).result.head;
+  for (const name of names) {
+    expect((await artifacts.listRefs({ ...at, name })).result.head).toEqual(
+      head,
+    );
+  }
 });

@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { randomBytes } from "node:crypto";
+import { expect, onTestFinished, test } from "vitest";
 import {
   CloudflareError,
   CloudflareQuotaExceededError,
@@ -15,22 +16,31 @@ import {
 } from "../helpers.ts";
 import { remoteRepository } from "../remote.ts";
 
-test("an import answers only when its repository can be read, and one that is not complete in a minute fails and leaves no repository", async () => {
-  const remote = await remoteRepository({ "a.txt": "a".repeat(5000) });
+test("an import answers only when its repository can be read, and one that takes more than a minute fails and leaves no repository, even while data arrives", async () => {
+  // Random bytes do not compress, so the remote can send them over a minute.
+  const remote = await remoteRepository({ "a.bin": randomBytes(900_000) });
   const namespace = reserveNamespace();
   await artifacts.createNamespace(namespace);
+  // The cleanup cannot see a repository that is being imported, so it waits
+  // until every import has ended.
+  const started: Promise<unknown>[] = [];
+  onTestFinished(async () => {
+    await Promise.all(started);
+  });
   const start = (delivery: Parameters<typeof remote.url>[0]) => {
     const at = { ...namespace, name: delivery };
-    const started = Date.now();
+    const begun = Date.now();
     const result = settle(
       artifacts.importRepository({ ...at, url: remote.url(delivery) }),
-    ).then((r) => ({ ...r, seconds: (Date.now() - started) / 1000 }));
+    ).then((r) => ({ ...r, seconds: (Date.now() - begun) / 1000 }));
+    started.push(result);
     return { at, result };
   };
 
   const slow = start("slow-20");
   const hang = start("hang");
   const cut = start("cut");
+  const steady = start("drip-90");
   await sleep(10_000);
   for (const { at } of [slow, hang]) {
     expectError(
@@ -51,14 +61,17 @@ test("an import answers only when its repository can be read, and one that is no
     remote.head,
   );
 
-  const timedOut = await hang.result;
-  expect(timedOut.seconds).toBeGreaterThan(50);
-  expect(timedOut.seconds).toBeLessThan(90);
-  expectError(!timedOut.ok && timedOut.error, CloudflareUnavailableError, {
-    code: "10401",
-    status: 504,
-    message: "The request timed out. Please retry the operation.",
-  });
+  // The limit applies to the whole import, also when the remote keeps sending.
+  for (const { result } of [hang, steady]) {
+    const timedOut = await result;
+    expect(timedOut.seconds).toBeGreaterThan(50);
+    expect(timedOut.seconds).toBeLessThan(80);
+    expectError(!timedOut.ok && timedOut.error, CloudflareUnavailableError, {
+      code: "10401",
+      status: 504,
+      message: "The request timed out. Please retry the operation.",
+    });
+  }
 
   const broken = await cut.result;
   expect(!broken.ok && broken.error).toBeInstanceOf(CloudflareError);
@@ -66,7 +79,7 @@ test("an import answers only when its repository can be read, and one that is no
     500,
     "10400",
   ]);
-  for (const { at } of [hang, cut]) {
+  for (const { at } of [hang, cut, steady]) {
     await missing(artifacts.getRepository(at), "Repository not found");
   }
 });

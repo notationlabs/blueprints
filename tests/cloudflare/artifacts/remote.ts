@@ -15,8 +15,10 @@ import { until, uniqueName } from "./helpers.ts";
  * - `hang` sends half of it and then keeps the connection open.
  * - `cut` sends half of it and then closes the connection.
  * - `slow-N` sends half of it, and the rest after N seconds.
+ * - `drip-N` sends a small part of it every second for N seconds.
  */
-export type Delivery = "whole" | "hang" | "cut" | `slow-${number}`;
+export type Delivery =
+  "whole" | "hang" | "cut" | `slow-${number}` | `drip-${number}`;
 
 // Speaks version 0 of Git's smart HTTP protocol for a repository with one
 // branch. Every fetch gets the whole repository.
@@ -60,16 +62,25 @@ export default {
     const band = body.includes("side-band");
     const send = (bytes) => (band ? packets(bytes) : [bytes]);
     const half = pack.length >> 1;
+    const seconds = Number(delivery.split("-")[1] ?? 0);
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const { readable, writable } = new TransformStream();
     const writer = writable.getWriter();
     const write = async () => {
       await writer.write(encoder.encode("0008NAK\\n"));
-      for (const packet of send(pack.subarray(0, half))) await writer.write(packet);
-      if (delivery === "cut") return writer.abort(new Error("cut"));
-      if (delivery === "hang") return new Promise((resolve) => setTimeout(resolve, 600_000));
-      const wait = Number(delivery.split("-")[1] ?? 0);
-      if (wait) await new Promise((resolve) => setTimeout(resolve, wait * 1000));
-      for (const packet of send(pack.subarray(half))) await writer.write(packet);
+      if (delivery.startsWith("drip-")) {
+        const size = Math.ceil(pack.length / seconds);
+        for (let i = 0; i < pack.length; i += size) {
+          for (const packet of send(pack.subarray(i, i + size))) await writer.write(packet);
+          await sleep(1000);
+        }
+      } else {
+        for (const packet of send(pack.subarray(0, half))) await writer.write(packet);
+        if (delivery === "cut") return writer.abort(new Error("cut"));
+        if (delivery === "hang") return sleep(600_000);
+        await sleep(seconds * 1000);
+        for (const packet of send(pack.subarray(half))) await writer.write(packet);
+      }
       if (band) await writer.write(encoder.encode("0000"));
       await writer.close();
     };
@@ -83,7 +94,7 @@ export default {
  * deletes it when the test ends. Returns the hash of the repository's commit
  * and the URL for a way to deliver it.
  */
-export async function remoteRepository(files: Record<string, string>) {
+export async function remoteRepository(files: Record<string, string | Buffer>) {
   const git = await workTree();
   const head = await git.commit("remote", files);
   const pack = await git.pack();
