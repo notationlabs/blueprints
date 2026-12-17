@@ -11,6 +11,7 @@ import {
   failure,
   newRepository,
   reserveNamespace,
+  settle,
   uniqueName,
   until,
 } from "../helpers.ts";
@@ -64,9 +65,12 @@ beforeAll(async () => {
 }, 600_000);
 
 afterAll(async () => {
-  for (const token_id of created) {
-    await tokens.deleteAccountToken({ ...account, token_id });
-  }
+  const deleted = await Promise.all(
+    created.map((token_id) =>
+      settle(tokens.deleteAccountToken({ ...account, token_id })),
+    ),
+  );
+  expect(deleted.filter((r) => !r.ok)).toEqual([]);
 });
 
 type Repository = { account_id: string; namespace: string; name: string };
@@ -154,11 +158,17 @@ test("a token with Artifacts Read can read and is refused every write, also for 
   const f = await fixture();
   for (const request of reads(read, f.at, f.commit, f.blob)) await request();
   await denied(writes(read, f.at, f.commit, f.token, f.empty));
-  const missing = { ...account, namespace: uniqueName(), name: "missing" };
+  const missing = { ...reserveNamespace(), name: "missing" };
   await denied(writes(read, missing, f.commit, f.token, missing.namespace));
   const { result } = await artifacts.listRepositories(f.at);
   expect(result.map((r) => r.name)).toEqual([f.at.name]);
   expect((await artifacts.listTokens(f.at)).result).toHaveLength(1);
+  for (const namespace of [f.empty, missing.namespace]) {
+    const read = await settle(
+      artifacts.getNamespace({ ...account, namespace }),
+    );
+    expect(read.ok).toBe(false);
+  }
 });
 
 test("a token with Artifacts Write can read and write", async () => {
@@ -173,7 +183,7 @@ test("a token with Artifacts Write can read and write", async () => {
 
 test("a token without an Artifacts permission is refused every call", async () => {
   const f = await fixture();
-  const missing = { ...account, namespace: uniqueName(), name: "missing" };
+  const missing = { ...reserveNamespace(), name: "missing" };
   for (const at of [f.at, missing]) {
     await denied(reads(none, at, f.commit, f.blob));
     await denied(writes(none, at, f.commit, f.token, f.empty));

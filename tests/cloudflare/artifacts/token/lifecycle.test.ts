@@ -36,9 +36,13 @@ test("a token created with only a repository has write scope for a day, and the 
     expires_at: token.expires_at,
   });
   expect(JSON.stringify(list)).not.toContain(token.plaintext.split("?")[0]);
+  const deleted = await until(
+    () => settle(artifacts.deleteToken({ ...at, id: token.id })),
+    (r) => r.ok,
+  );
   expectLeftOut(
-    { create: token, list },
-    { ...at, repo: at.name, ttl: undefined },
+    { create: token, list, deleted },
+    { account_id: at.account_id, namespace: at.namespace, repo: at.name },
   );
 });
 
@@ -55,20 +59,26 @@ test("a create sets the scope and lifetime, and accepts 60 seconds and one year"
     expect(token.scope).toBe("read");
     const lifetime = Date.parse(token.expires_at) - before;
     expect(Math.abs(lifetime - ttl * 1000)).toBeLessThan(30_000);
-    expectLeftOut({ token }, { ttl: undefined }, [ttl]);
+    const list = await artifacts.listTokens(at);
+    const deleted = await until(
+      () => settle(artifacts.deleteToken({ ...at, id: token.id })),
+      (r) => r.ok,
+    );
+    expectLeftOut({ token, list, deleted }, { ttl: undefined }, [ttl]);
   }
 });
 
-test("two creates with the same input make separate tokens", async () => {
+test("creates with the same or different input make separate tokens", async () => {
   const { at } = await newRepository();
   const input = { ...at, repo: at.name, scope: "read", ttl: 3600 } as const;
   const first = await artifacts.createToken(input);
   const second = await artifacts.createToken(input);
   expect(second.id).not.toBe(first.id);
   expect(second.plaintext).not.toBe(first.plaintext);
+  const third = await artifacts.createToken({ ...input, scope: "write" });
   const { result } = await artifacts.listTokens(at);
   expect(result.map((t) => t.id)).toEqual(
-    expect.arrayContaining([first.id, second.id]),
+    expect.arrayContaining([first.id, second.id, third.id]),
   );
 });
 
@@ -96,34 +106,45 @@ test("a revoked token moves from the active to the revoked list, and can be revo
   expect(await ids("revoked")).toEqual([revoked]);
 });
 
-test("the initial token of a repository is in the list and can be revoked", async () => {
+test("the initial token of a created, forked or imported repository is in the list, expires after a day and can be revoked", async () => {
+  const before = Date.now();
   const { at, created } = await newRepository();
+  const forked = await artifacts.forkRepository({
+    ...at,
+    source_name: at.name,
+    name: "forked",
+  });
+  const imported = await artifacts.importRepository({
+    ...at,
+    name: "imported",
+    url: "https://github.com/octocat/Hello-World",
+    depth: 1,
+  });
   const git = await workTree();
-  expect(
-    (await git.remote(created.token, "ls-remote", created.remote)).ok,
-  ).toBe(true);
-  const { result } = await artifacts.listTokens(at);
-  expect(result).toEqual([expect.objectContaining({ id, scope: "write" })]);
-  await until(
-    () => settle(artifacts.deleteToken({ ...at, id: result[0]!.id })),
-    (r) => r.ok,
-  );
-  await until(
-    () => git.remote(created.token, "ls-remote", created.remote),
-    (r) => !r.ok && r.output.includes("Invalid or expired token"),
-  );
+  for (const { name, token, remote } of [created, forked, imported]) {
+    const use = () => git.remote(token, "ls-remote", remote);
+    expect((await use()).ok).toBe(true);
+    const { result } = await artifacts.listTokens({ ...at, name });
+    expect(result).toEqual([expect.objectContaining({ id, scope: "write" })]);
+    const expires = Date.parse(result[0]!.expires_at);
+    expect(Math.abs(expires - before - DAY)).toBeLessThan(120_000);
+    const suffix = Number(token.split("?expires=")[1]);
+    expect(Math.abs(expires / 1000 - suffix)).toBeLessThanOrEqual(1);
+    await until(
+      () => settle(artifacts.deleteToken({ ...at, id: result[0]!.id })),
+      (r) => r.ok,
+    );
+    await until(
+      use,
+      (r) => !r.ok && r.output.includes("Invalid or expired token"),
+    );
+  }
 });
 
 test("a delete in another namespace does not find the token and leaves it working", async () => {
   const { at, created } = await newRepository();
   const other = await newRepository();
   const token = await artifacts.createToken({ ...at, repo: at.name });
-  // Wait for the ID to be known, so that not found is about the namespace.
-  const control = await artifacts.createToken({ ...at, repo: at.name });
-  await until(
-    () => settle(artifacts.deleteToken({ ...at, id: control.id })),
-    (r) => r.ok,
-  );
   await missing(
     artifacts.deleteToken({ ...other.at, id: token.id }),
     "Token not found",
@@ -131,6 +152,10 @@ test("a delete in another namespace does not find the token and leaves it workin
   const git = await workTree();
   const used = await git.remote(token.plaintext, "ls-remote", created.remote);
   expect(used.ok).toBe(true);
+  // The ID is already known, so not found was about the namespace.
+  expect(await artifacts.deleteToken({ ...at, id: token.id })).toEqual({
+    id: token.id,
+  });
 });
 
 test("the list returns the newest token first and pages by number", async () => {
@@ -161,16 +186,19 @@ test("the list returns the newest token first and pages by number", async () => 
 
 test("after a repository is deleted its tokens cannot be listed, stop working and are removed by the cleanup", async () => {
   const { at, created } = await newRepository();
+  const kept = await artifacts.createRepository({ ...at, name: "kept" });
   const token = await artifacts.createToken({ ...at, repo: at.name });
   const git = await workTree();
-  const use = () => git.remote(token.plaintext, "ls-remote", created.remote);
+  // This token is never revoked, so only the deletion can stop it.
+  const use = () => git.remote(created.token, "ls-remote", created.remote);
   expect((await use()).ok).toBe(true);
   await artifacts.deleteRepository(at);
   await missing(artifacts.listTokens(at), "Repository not found");
-  expect(await artifacts.deleteToken({ ...at, id: token.id })).toEqual({
-    id: token.id,
-  });
-  await until(use, (r) => !r.ok);
+  const refused = await until(use, (r) => !r.ok);
+  expect(refused.output).toContain("Invalid or expired token");
+  expect((await git.remote(kept.token, "ls-remote", kept.remote)).ok).toBe(
+    true,
+  );
   const gone = await until(
     () => settle(artifacts.deleteToken({ ...at, id: token.id })),
     (r) => !r.ok,

@@ -17,6 +17,11 @@
             "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
             "name": "a deleted namespace is not found and its name can be created again at once",
             "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+            "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
+            "verifiedAt": "2026-12-17"
           }
         ]
       }
@@ -264,19 +269,6 @@
               }
             ]
           }
-        },
-        {
-          "behaviour": "Reads and token creation in a missing namespace do not create it.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "reads and token creation in a missing namespace do not create it",
-                "verifiedAt": "2026-12-17"
-              }
-            ]
-          }
         }
       ]
     },
@@ -330,7 +322,7 @@
       ],
       "notes": [
         {
-          "behaviour": "It changes when `repo_count` is updated.",
+          "behaviour": "It can change without a change to the namespace itself. It was later after repositories were created.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -530,7 +522,7 @@
         {
           "path": "result_info.page",
           "type": "integer",
-          "omittedFromResponseWhen": "More results follow, and the page has a cursor instead."
+          "omittedFromResponseWhen": "The page is full, and has a cursor instead."
         },
         {
           "path": "result_info.per_page",
@@ -539,7 +531,7 @@
         {
           "path": "result_info.total_pages",
           "type": "integer",
-          "omittedFromResponseWhen": "More results follow, and the page has a cursor instead."
+          "omittedFromResponseWhen": "The page is full, and has a cursor instead."
         },
         {
           "path": "result_info.count",
@@ -548,12 +540,12 @@
         {
           "path": "result_info.total_count",
           "type": "integer",
-          "omittedFromResponseWhen": "More results follow, and the page has a cursor instead."
+          "omittedFromResponseWhen": "The page is full, and has a cursor instead."
         },
         {
           "path": "result_info.cursor",
           "type": "string",
-          "omittedFromResponseWhen": "No more results follow.",
+          "omittedFromResponseWhen": "The page has fewer results than `limit`.",
           "text": "Send it as `cursor` to get the next page."
         }
       ],
@@ -591,7 +583,7 @@
       },
       "notes": [
         {
-          "behaviour": "The form of `result_info` depends on the page. A page has `cursor` when more results follow. The last page has `page`, `total_pages` and `total_count` instead, and its `page` is 1 even after other pages. The last page can be empty.",
+          "behaviour": "The form of `result_info` depends on the page. A full page has `cursor`, even when no more results follow, so the last page can be empty. A page that is not full has `page`, `total_pages` and `total_count` instead, and its `page` is 1 even after other pages.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -796,7 +788,26 @@
           ]
         }
       },
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A create or import of a repository also creates its namespace if it is missing. Reads and token creation do not.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+                "name": "creating or importing a repository in a missing namespace creates an unrestricted namespace",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
+                "name": "reads and token creation in a missing namespace do not create it",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "read",
@@ -836,7 +847,7 @@
             "tests": [
               {
                 "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-                "name": "a namespace with a repository refuses deletion and can be deleted after its repository is deleted",
+                "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
                 "verifiedAt": "2026-12-17"
               }
             ]
@@ -954,7 +965,7 @@
         "tests": [
           {
             "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-            "name": "a namespace with a repository refuses deletion and can be deleted after its repository is deleted",
+            "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
             "verifiedAt": "2026-12-17"
           }
         ]
@@ -965,7 +976,7 @@
           "tests": [
             {
               "path": "tests/cloudflare/artifacts/namespace/lifecycle.test.ts",
-              "name": "a namespace with a repository refuses deletion and can be deleted after its repository is deleted",
+              "name": "a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted",
               "verifiedAt": "2026-12-17"
             }
           ]
@@ -975,7 +986,6 @@
     {
       "kind": "retry",
       "code": "10305",
-      "status": 409,
       "proof": {
         "source": "https://developers.cloudflare.com/artifacts/api/errors/"
       }
@@ -983,7 +993,6 @@
     {
       "kind": "retry",
       "code": "10306",
-      "status": 409,
       "proof": {
         "source": "https://developers.cloudflare.com/artifacts/api/errors/"
       }
@@ -1006,6 +1015,25 @@
       },
       "notes": [
         {
+          "behaviour": "The API model describes status 403 for a missing permission, but the answer was this error.",
+          "status": "verified",
+          "proof": {
+            "contradicts": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
+                "name": "a token with Artifacts Read can read and is refused every write, also for missing resources",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/cloudflare/artifacts/namespace/permissions.test.ts",
+                "name": "a token without an Artifacts permission is refused every call",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
           "behaviour": "A token without the permission gets the same answer for a resource that does not exist.",
           "status": "verified",
           "proof": {
@@ -1024,6 +1052,14 @@
           }
         }
       ]
+    },
+    {
+      "kind": "permission",
+      "code": "10003",
+      "status": 403,
+      "proof": {
+        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
+      }
     },
     {
       "kind": "permission",
@@ -1062,7 +1098,7 @@
       },
       "notes": [
         {
-          "behaviour": "On a create, `Retry-After` gives the seconds until the daily quota resets at midnight UTC, so the wait can be hours.",
+          "behaviour": "When the daily quota of Workers Free is used up, `Retry-After` gives the seconds until midnight UTC. The wait can be hours, so a few quick retries do not help.",
           "status": "assumed",
           "proof": {
             "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces/post"
@@ -1073,10 +1109,9 @@
     {
       "kind": "unknown",
       "code": "10400",
-      "message": "An internal error occurred.",
       "status": 500,
       "proof": {
-        "source": "https://developers.cloudflare.com/artifacts/api/errors/"
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D/get"
       }
     }
   ],

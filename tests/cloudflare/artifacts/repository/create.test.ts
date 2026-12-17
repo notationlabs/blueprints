@@ -34,8 +34,20 @@ test("a repository created with only a name has the documented defaults, and the
   });
   const list = await artifacts.listRepositories(at);
   expect(list.result).toEqual([{ ...read, status: "ready" }]);
+  const forked = await artifacts.forkRepository({
+    ...at,
+    source_name: at.name,
+    name: "forked",
+  });
+  const imported = await artifacts.importRepository({
+    ...at,
+    name: "imported",
+    url: "https://github.com/octocat/Hello-World",
+    depth: 1,
+  });
+  const deleted = await artifacts.deleteRepository(at);
   expectLeftOut(
-    { created, read, list },
+    { created, read, list, forked, imported, deleted },
     { account_id: at.account_id, namespace: at.namespace },
   );
 });

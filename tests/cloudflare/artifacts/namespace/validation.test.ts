@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   account,
@@ -7,6 +7,7 @@ import {
   invalid,
   missing,
   reserveNamespace,
+  settle,
   uniqueName,
 } from "../helpers.ts";
 
@@ -20,22 +21,38 @@ test.each([
   ["a/b", "Invalid namespace name"],
   ["aé", "Invalid namespace name"],
 ])("a create refuses the name %j", async (namespace, message) => {
-  await invalid(artifacts.createNamespace({ ...account, namespace }), message);
+  const request = artifacts.createNamespace({ ...account, namespace });
+  // An unexpected success would leave a namespace.
+  onTestFinished(async () => {
+    const result = await settle(request);
+    if (result.ok) {
+      await artifacts.deleteNamespace({ ...account, namespace });
+    }
+  });
+  await invalid(request, message);
 });
 
 test("a create accepts names of 2 and 63 characters, and a trailing dot or underscore", async () => {
   const random = uniqueName().slice(-8);
+  let short: string;
+  do {
+    short = uniqueName().slice(-2);
+  } while (
+    (await settle(artifacts.getNamespace({ ...account, namespace: short }))).ok
+  );
   for (const namespace of [
-    random.slice(0, 2),
+    short,
     `${random}.`,
     `${random}_`,
     random + "x".repeat(63 - random.length),
   ]) {
-    const at = { ...account, namespace };
-    // A name of 2 characters could belong to someone else.
-    await missing(artifacts.getNamespace(at), "Namespace not found");
-    reserveNamespace(namespace);
-    expect((await artifacts.createNamespace(at)).namespace).toBe(namespace);
+    const created = await artifacts.createNamespace({ ...account, namespace });
+    // Only the create shows that the namespace is this test's. Another user
+    // of the account could have taken a name of 2 characters.
+    onTestFinished(async () => {
+      await artifacts.deleteNamespace({ ...account, namespace });
+    });
+    expect(created.namespace).toBe(namespace);
   }
 });
 
@@ -44,7 +61,7 @@ test("a create refuses a missing name, an unknown property and an unknown jurisd
     artifacts.createNamespace(account as never),
     "Invalid input: expected string, received undefined",
   );
-  const at = { ...account, namespace: uniqueName() };
+  const at = reserveNamespace();
   for (const jurisdiction of ["EU", "xx", null]) {
     await invalid(
       artifacts.createNamespace({ ...at, jurisdiction } as never),
@@ -63,6 +80,12 @@ test("a create refuses a missing name, an unknown property and an unknown jurisd
     "10100",
     'Unrecognized key: "color"',
   ]);
+  const wrong = await failure(
+    artifacts.createNamespace({ ...account, namespace: "a" }),
+  );
+  expect(wrong.body).toMatchObject({
+    errors: [{ source: { pointer: "/namespace" } }],
+  });
   await missing(artifacts.getNamespace(at), "Namespace not found");
 });
 

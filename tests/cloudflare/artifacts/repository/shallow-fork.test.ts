@@ -19,7 +19,8 @@ async function source() {
   const git = await workTree();
   const first = await git.commit("first", { "a.txt": "a", "d/b.txt": "b" });
   const commit = await git.commit("second", { "a.txt": "c" });
-  await git.remote(created.token, "push", created.remote, "main");
+  const push = await git.remote(created.token, "push", created.remote, "main");
+  expect(push.ok).toBe(true);
   const target = { ...at, name: "target" };
   const input = {
     ...target,

@@ -9,7 +9,10 @@ export async function workTree(branch = "main") {
   const cwd = await mkdtemp(join(tmpdir(), "bp-art-"));
   onTestFinished(() => rm(cwd, { recursive: true, force: true }));
 
-  function run(args: string[], input?: string) {
+  function run(
+    args: string[],
+    { input, env }: { input?: string; env?: Record<string, string> } = {},
+  ) {
     return new Promise<{ ok: boolean; output: string }>((resolve) => {
       const child = execFile(
         "git",
@@ -23,7 +26,7 @@ export async function workTree(branch = "main") {
           "user.email=test@example.com",
           ...args,
         ],
-        { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
+        { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env } },
         (error, stdout, stderr) =>
           resolve({ ok: !error, output: error ? stderr : stdout.trim() }),
       );
@@ -37,9 +40,19 @@ export async function workTree(branch = "main") {
     return output;
   }
 
-  // Runs a Git command that authenticates to Artifacts with `token`.
+  // Runs a Git command that sends an Authorization header. The environment
+  // carries it, because other users can read the arguments of a process.
+  const authorized = (authorization: string, ...args: string[]) =>
+    run(args, {
+      env: {
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "http.extraHeader",
+        GIT_CONFIG_VALUE_0: `Authorization: ${authorization}`,
+      },
+    });
+
   const remote = (token: string, ...args: string[]) =>
-    run(["-c", `http.extraHeader=Authorization: Bearer ${token}`, ...args]);
+    authorized(`Bearer ${token}`, ...args);
 
   async function commit(message: string, files: Record<string, string> = {}) {
     for (const [path, text] of Object.entries(files)) {
@@ -55,6 +68,7 @@ export async function workTree(branch = "main") {
   return {
     git,
     run,
+    authorized,
     remote,
     commit,
     link: (target: string, path: string) => symlink(target, join(cwd, path)),

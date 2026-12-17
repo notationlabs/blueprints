@@ -66,7 +66,7 @@ test("a deleted namespace is not found and its name can be created again at once
   expect(second.created_at > first.created_at).toBe(true);
 });
 
-test("a namespace with a repository refuses deletion and can be deleted after its repository is deleted", async () => {
+test("a namespace with a repository refuses deletion, and can be deleted and created again after its repository is deleted", async () => {
   const at = reserveNamespace();
   await artifacts.createNamespace(at);
   await artifacts.createRepository({ ...at, name: "repo" });
@@ -81,6 +81,9 @@ test("a namespace with a repository refuses deletion and can be deleted after it
   await artifacts.deleteRepository({ ...at, name: "repo" });
   await artifacts.deleteNamespace(at);
   await missing(artifacts.getNamespace(at), "Namespace not found");
+  // The repository's cleanup can still be running.
+  await artifacts.createNamespace(at);
+  expect((await artifacts.listRepositories(at)).result).toEqual([]);
 });
 
 test("creating or importing a repository in a missing namespace creates an unrestricted namespace", async () => {

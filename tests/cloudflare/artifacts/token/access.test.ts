@@ -21,17 +21,23 @@ test("a read token can fetch but not push, and a write token can do both", async
   ];
   const push = (token: string) =>
     git.remote(token, "push", created.remote, "main");
-  const fetched = (token: string) =>
-    git.remote(token, "ls-remote", created.remote, "refs/heads/main");
 
   const refused = await push(read.plaintext);
   expect(refused.ok).toBe(false);
   expect(refused.output).toContain("Insufficient permissions");
-  expect(await fetched(read.plaintext)).toEqual({ ok: true, output: "" });
+  expect((await artifacts.listRefs(at)).result.refs).toEqual([]);
 
   expect((await push(write.plaintext)).ok).toBe(true);
   for (const token of [read, write]) {
-    expect((await fetched(token.plaintext)).output).toContain(head);
+    const clone = await workTree();
+    const fetch = await clone.remote(
+      token.plaintext,
+      "fetch",
+      created.remote,
+      "main",
+    );
+    expect(fetch.ok).toBe(true);
+    expect(await clone.git("show", `${head}:a.txt`)).toBe("a");
   }
 });
 
@@ -55,12 +61,14 @@ test("a token works for only its own repository and not for the REST API", async
 test("Git accepts the token without its expiry as a password", async () => {
   const { created } = await newRepository();
   const git = await workTree();
-  const url = new URL(created.remote);
-  url.username = "anyone";
-  url.password = created.token.split("?")[0]!;
-  expect((await git.run(["ls-remote", url.href])).ok).toBe(true);
-  url.password = `art_v2_x_${"0".repeat(40)}`;
-  expect((await git.run(["ls-remote", url.href])).ok).toBe(false);
+  const use = (password: string) =>
+    git.authorized(
+      `Basic ${Buffer.from(`anyone:${password}`).toString("base64")}`,
+      "ls-remote",
+      created.remote,
+    );
+  expect((await use(created.token.split("?")[0]!)).ok).toBe(true);
+  expect((await use(`art_v2_x_${"0".repeat(40)}`)).ok).toBe(false);
 });
 
 test("Git refuses a revoked token", async () => {

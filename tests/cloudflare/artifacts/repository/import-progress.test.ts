@@ -1,0 +1,85 @@
+import { expect, onTestFinished, test } from "vitest";
+import { CloudflareUnavailableError } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  artifacts,
+  expectError,
+  failure,
+  missing,
+  reserveNamespace,
+  settle,
+  sleep,
+  until,
+} from "../helpers.ts";
+
+const refused = (error: unknown) =>
+  expectError(error, CloudflareUnavailableError, {
+    code: "10302",
+    status: 409,
+    message:
+      'Repository "repo" is currently being imported and is not yet available.',
+  });
+
+// Starts an import that takes several seconds and waits until a read is
+// refused because of it.
+async function startImport() {
+  const at = { ...reserveNamespace(), name: "repo" };
+  let ended = false;
+  const importing = settle(
+    artifacts.importRepository({
+      ...at,
+      url: "https://github.com/pallets/flask",
+    }),
+  ).finally(() => (ended = true));
+  // The cleanup of the namespace needs the import to have ended.
+  onTestFinished(async () => {
+    await importing;
+  });
+  // The repository does not exist until the import request is accepted.
+  let read = await settle(artifacts.getRepository(at));
+  while (!ended && !read.ok && read.error.status === 404) {
+    await sleep(100);
+    read = await settle(artifacts.getRepository(at));
+  }
+  if (ended) {
+    const result = await importing;
+    throw result.ok
+      ? new Error("the import ended before it was observed")
+      : result.error;
+  }
+  refused(!read.ok && read.error);
+  return { at, importing };
+}
+
+test("while an import runs, calls on the repository answer 409 and the list leaves it out", async () => {
+  const { at, importing } = await startImport();
+  const [list, ...errors] = await Promise.all([
+    artifacts.listRepositories(at),
+    failure(artifacts.listRefs(at)),
+    failure(artifacts.listTokens(at)),
+    failure(artifacts.createToken({ ...at, repo: at.name })),
+    failure(
+      artifacts.forkRepository({ ...at, source_name: "repo", name: "fork" }),
+    ),
+  ]);
+  expect(list.result).toEqual([]);
+  errors.forEach(refused);
+  expect((await importing).ok).toBe(true);
+  await until(
+    () => settle(artifacts.getRepository(at)),
+    (r) => r.ok,
+  );
+  expect((await artifacts.listRepositories(at)).result).toEqual([
+    expect.objectContaining({ name: "repo", status: "ready" }),
+  ]);
+});
+
+test("a delete during an import is accepted, and the import then fails", async () => {
+  const { at, importing } = await startImport();
+  await artifacts.deleteRepository(at);
+  const imported = await importing;
+  expect(!imported.ok && [imported.error.status, imported.error.code]).toEqual([
+    500,
+    "10400",
+  ]);
+  await missing(artifacts.getRepository(at), "Repository not found");
+});

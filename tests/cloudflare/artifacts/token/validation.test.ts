@@ -62,11 +62,15 @@ test("a create and a list for a missing repository answer not found", async () =
   }
 });
 
-test("a list refuses an unknown state and a page size outside 1 to 100", async () => {
+test("a list refuses an unknown state and a page or page size out of range", async () => {
   const { at } = await newRepository();
   await invalid(
     artifacts.listTokens({ ...at, state: "other" as never }),
     'Invalid option: expected one of "active"|"expired"|"revoked"|"all"',
+  );
+  await invalid(
+    artifacts.listTokens({ ...at, page: 0 }),
+    "Too small: expected number to be >=1",
   );
   await invalid(
     artifacts.listTokens({ ...at, per_page: 0 }),

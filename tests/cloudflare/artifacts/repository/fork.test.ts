@@ -88,6 +88,7 @@ test("a fork reports main as its default branch while its HEAD follows the sourc
 test("a fork refuses an existing name, including its source, and a missing source", async () => {
   const { at, fork } = await source();
   await artifacts.createRepository(fork);
+  const before = await artifacts.getRepository(fork);
   for (const name of ["fork", "repo"]) {
     expectError(
       await failure(artifacts.forkRepository({ ...fork, name })),
@@ -95,6 +96,7 @@ test("a fork refuses an existing name, including its source, and a missing sourc
       { code: "10201", status: 409, message: `repo already exists: ${name}` },
     );
   }
+  expect(await artifacts.getRepository(fork)).toEqual(before);
   await missing(
     artifacts.forkRepository({ ...at, source_name: "none", name: "new" }),
     "Repository not found",

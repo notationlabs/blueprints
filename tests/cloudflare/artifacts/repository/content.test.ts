@@ -125,8 +125,11 @@ test("log returns 50 commits by default and at most 1,000 for any limit", async 
     (_, i) =>
       `commit refs/heads/main\ncommitter T <t@example.com> ${1_700_000_000 + i} +0000\ndata 1\nc\n`,
   ).join("\n");
-  expect((await git.run(["fast-import", "--quiet"], commits)).ok).toBe(true);
-  await git.remote(created.token, "push", created.remote, "main");
+  expect(
+    (await git.run(["fast-import", "--quiet"], { input: commits })).ok,
+  ).toBe(true);
+  const push = await git.remote(created.token, "push", created.remote, "main");
+  expect(push.ok).toBe(true);
   const count = async (options: { limit?: number; offset?: number }) =>
     (await artifacts.listCommits({ ...at, ...options })).length;
   expect(await count({})).toBe(50);
@@ -364,6 +367,20 @@ test("raw serves text types as plain text and other bytes as an octet stream, wi
       "content-security-policy": "default-src 'none'; sandbox",
       "cache-control": "no-store",
     });
+  }
+});
+
+test("file and raw do not find a file by a full ref name", async () => {
+  const { at } = await content();
+  for (const ref of ["main", "refs/heads/main"]) {
+    const input = { ...at, ref, path: "a.txt" };
+    if (ref === "main") {
+      expect(text(await artifacts.getFile(input))).toBe("two");
+      expect(text(await artifacts.getRawFile(input))).toBe("two");
+    } else {
+      await missing(artifacts.getFile(input), "File not found");
+      await missing(artifacts.getRawFile(input), "File not found");
+    }
   }
 });
 

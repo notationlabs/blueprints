@@ -36,7 +36,11 @@ test("a deleted repository is gone at once, but its name is refused and the dele
     () => settle(artifacts.deleteRepository(at)),
     (r) => !r.ok,
   );
-  expect(!ended.ok && ended.error).toBeInstanceOf(CloudflareNotFoundError);
+  expectError(!ended.ok && ended.error, CloudflareNotFoundError, {
+    code: "10200",
+    status: 404,
+    message: "Repository not found",
+  });
   await until(
     () => settle(artifacts.createRepository(at)),
     (r) => r.ok,
@@ -57,6 +61,10 @@ test("a repository created again with the name of a deleted one has a new id and
   );
   expect(again.ok && again.body.id).not.toBe(created.id);
   expect((await artifacts.listRefs(at)).result.refs).toEqual([]);
-  const used = await git.remote(created.token, "ls-remote", created.remote);
-  expect(used.ok).toBe(false);
+  if (!again.ok) throw again.error;
+  const use = (token: string) => git.remote(token, "ls-remote", created.remote);
+  expect((await use(again.body.token)).ok).toBe(true);
+  const refused = await use(created.token);
+  expect(refused.ok).toBe(false);
+  expect(refused.output).toContain("Invalid or expired token");
 });

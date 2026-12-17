@@ -49,6 +49,17 @@ test.each([
   expect(result.map((r) => r.name)).toEqual(["repo"]);
 });
 
+test("a create and a fork refuse a missing name", async () => {
+  const { at } = await newRepository();
+  const { name: _, ...unnamed } = at;
+  await invalid(artifacts.createRepository(unnamed as never), PATTERN, "10101");
+  await invalid(
+    artifacts.forkRepository({ ...unnamed, source_name: "repo" } as never),
+    PATTERN,
+    "10101",
+  );
+});
+
 test("a create, fork and import refuse a name over 256 characters", async () => {
   const { at } = await newRepository();
   const name = "x".repeat(257);
@@ -177,9 +188,10 @@ const calls = (at: { account_id: string; namespace: string; name: string }) => [
 
 test("calls on a repository refuse an invalid name in the path", async () => {
   const { at } = await newRepository();
-  for (const result of await Promise.allSettled(
-    calls({ ...at, name: "-repo" }),
-  )) {
+  for (const result of await Promise.allSettled([
+    ...calls({ ...at, name: "-repo" }),
+    artifacts.forkRepository({ ...at, source_name: "-repo", name: "fork" }),
+  ])) {
     const error = result.status === "rejected" ? result.reason : undefined;
     expect([error?.status, error?.code]).toEqual([400, "10100"]);
   }

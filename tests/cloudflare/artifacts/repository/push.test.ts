@@ -67,7 +67,8 @@ test("pushing another branch to an empty repository leaves HEAD on the missing d
   const { at, created } = await newRepository();
   const git = await workTree("dev");
   await git.commit("first", { "a.txt": "a" });
-  await git.remote(created.token, "push", created.remote, "dev");
+  const push = await git.remote(created.token, "push", created.remote, "dev");
+  expect(push.ok).toBe(true);
   const { result } = await artifacts.listRefs(at);
   expect(result.refs.map((r) => r.name)).toEqual(["refs/heads/dev"]);
   expect(result.head).toEqual({ target: "refs/heads/main", hash: null });

@@ -41,11 +41,37 @@ test("a name with two dots in a row can be created, but Cloudflare refuses calls
   onTestFinished(async () => {
     await deleteWithBinding(at.namespace, at.name);
   });
+  // Without the binding, the repository could not be deleted.
+  await artifacts.createRepository({ ...at, name: "plain" });
+  expect(await deleteWithBinding(at.namespace, "plain")).toBe(true);
   expect((await artifacts.createRepository(at)).name).toBe("a..b");
+  const hash = "a".repeat(40);
   for (const request of [
     () => artifacts.getRepository(at),
-    () => artifacts.listRefs(at),
     () => artifacts.deleteRepository(at),
+    () => artifacts.listRefs(at),
+    () => artifacts.listCommits(at),
+    () => artifacts.listTree(at),
+    () => artifacts.getCommit({ ...at, hash }),
+    () => artifacts.getTree({ ...at, hash }),
+    () => artifacts.getBlob({ ...at, hash }),
+    () => artifacts.getFile({ ...at, ref: "main", path: "a" }),
+    () => artifacts.getRawFile({ ...at, ref: "main", path: "a" }),
+    () => artifacts.listTokens(at),
+    () =>
+      artifacts.importRepository({
+        ...at,
+        url: "https://github.com/octocat/Hello-World",
+        depth: 1,
+      }),
+    () =>
+      artifacts.forkRepository({ ...at, source_name: at.name, name: "fork" }),
+    () =>
+      artifacts.shallowForkRepository({
+        ...at,
+        source: { namespace: at.namespace, name: "plain" },
+        commit: hash,
+      }),
   ]) {
     const error = await failure(request());
     expect(error).toBeInstanceOf(CloudflarePreconditionError);
