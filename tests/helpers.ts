@@ -30,16 +30,20 @@ export function expectError(
 }
 
 /**
- * Asserts that none of `answers` returns one of the `sent` fields: no property
- * at any depth has the field's name, and no string equals the string that the
- * request sent. A longer string that contains the value is allowed.
+ * Checks every response for the field names and exact string values in
+ * `sent`. Include distinctive numbers in `numbers` to check for them under
+ * other names, including durations that the provider converts to milliseconds.
  */
 export function expectLeftOut(
   answers: Record<string, unknown>,
   sent: Record<string, unknown>,
+  numbers: readonly number[] = [],
 ) {
   const found: string[] = [];
   const visit = (value: unknown, at: string) => {
+    if (typeof value === "number" && numbers.includes(value)) {
+      found.push(`${at} contains a submitted or converted number`);
+    }
     for (const [name, text] of Object.entries(sent)) {
       if (typeof text === "string" && value === text) {
         found.push(`${at} is the value of ${name}`);
@@ -61,5 +65,5 @@ export function expectLeftOut(
     expect(answer, `${call} has an answer`).toBeDefined();
     visit(answer, call);
   }
-  expect(found).toEqual([]);
+  expect(found.length, found.join("\n")).toBe(0);
 }
