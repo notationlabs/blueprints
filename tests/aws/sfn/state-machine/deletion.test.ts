@@ -5,11 +5,13 @@ import {
   aliasGone,
   client,
   execution,
+  executionGone,
   failure,
   machineGone,
   missing,
   name,
   resources,
+  stateMachineSummaries,
   tags,
   until,
 } from "../helpers.ts";
@@ -56,7 +58,7 @@ test(
       status: "DELETING",
       creationDate: created.creationDate,
     });
-    expect((await client.listStateMachines({})).stateMachines).toContainEqual(
+    expect(await stateMachineSummaries(stateMachineArn)).toContainEqual(
       expect.objectContaining(id),
     );
     expect(await tags(stateMachineArn)).toMatchObject(input.tags);
@@ -78,6 +80,7 @@ test(
     await machineGone(stateMachineArn);
     await machineGone(stateMachineVersionArn!);
     await aliasGone(stateMachineAliasArn);
+    await executionGone(executionArn);
     await missing(client.describeStateMachine(id), "StateMachineDoesNotExist");
     await missing(
       client.describeStateMachine({ stateMachineArn: stateMachineVersionArn! }),
@@ -87,6 +90,7 @@ test(
       client.describeStateMachineAlias({ stateMachineAliasArn }),
       "ResourceNotFound",
     );
+    await client.deleteStateMachineAlias({ stateMachineAliasArn });
     await missing(
       client.describeExecution({ executionArn }),
       "ExecutionDoesNotExist",
@@ -104,5 +108,9 @@ test(
       (await client.listStateMachineAliases(id)).stateMachineAliases,
     ).toEqual([]);
     expect((await client.listExecutions(id)).executions).toEqual([]);
+    await missing(
+      client.describeExecution({ executionArn }),
+      "ExecutionDoesNotExist",
+    );
   },
 );

@@ -18,6 +18,7 @@ import {
   region,
   required,
   resources,
+  stateMachineSummaries,
   tags,
   until,
 } from "../helpers.ts";
@@ -309,11 +310,9 @@ test("List returns summaries across pages and rejects invalid page bounds and to
   const roleArn = await role();
   const a = await machine(roleArn);
   const b = await machine(roleArn, { type: "EXPRESS" });
-  const list = () => client.listStateMachines({ maxResults: 0 });
-  const { stateMachines } = await until(list, (p) =>
-    [a, b].every((y) =>
-      p.stateMachines.some((x) => x.stateMachineArn === y.stateMachineArn),
-    ),
+  const stateMachines = await stateMachineSummaries(
+    a.stateMachineArn,
+    b.stateMachineArn,
   );
   for (const [created, type] of [
     [a, "STANDARD"],

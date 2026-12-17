@@ -110,6 +110,50 @@ export async function until<T>(
   }
 }
 
+async function summaries<Page extends { nextToken?: string }, Item>(
+  arns: string[],
+  read: (nextToken?: string) => Promise<Page>,
+  items: (page: Page) => Item[],
+  arn: (item: Item) => string,
+) {
+  return until(
+    async () => {
+      const wanted = new Set(arns);
+      const matches: Item[] = [];
+      const seen = new Set<string>();
+      let nextToken: string | undefined;
+      for (;;) {
+        const page = await read(nextToken);
+        for (const item of items(page)) {
+          if (wanted.delete(arn(item))) matches.push(item);
+        }
+        nextToken = page.nextToken;
+        if (!nextToken || !wanted.size) break;
+        if (seen.has(nextToken)) throw new Error("Repeated pagination token");
+        seen.add(nextToken);
+      }
+      return matches;
+    },
+    (results) => results.length === arns.length,
+  );
+}
+
+export const stateMachineSummaries = (...arns: string[]) =>
+  summaries(
+    arns,
+    (nextToken) => client.listStateMachines({ nextToken, maxResults: 0 }),
+    (page) => page.stateMachines,
+    (item) => item.stateMachineArn,
+  );
+
+export const activitySummaries = (...arns: string[]) =>
+  summaries(
+    arns,
+    (nextToken) => client.listActivities({ nextToken, maxResults: 0 }),
+    (page) => page.activities,
+    (item) => item.activityArn,
+  );
+
 // Step Functions can take time to recognize a new session and its inline policy.
 export async function authorized<T>(read: () => Promise<T>): Promise<T> {
   const result = await until(
@@ -162,6 +206,11 @@ export const activityGone = (activityArn: string) =>
   absent(
     () => client.describeActivity({ activityArn }),
     "ActivityDoesNotExist",
+  );
+export const executionGone = (executionArn: string) =>
+  absent(
+    () => client.describeExecution({ executionArn }),
+    "ExecutionDoesNotExist",
   );
 export const aliasGone = (stateMachineAliasArn: string) =>
   absent(

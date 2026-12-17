@@ -21,6 +21,7 @@ import {
   region,
   resources,
   route,
+  until,
 } from "../helpers.ts";
 
 const { caller, role, create, activity, update, start } = resources();
@@ -54,6 +55,10 @@ test(
     const alias = { stateMachineAliasArn: stateMachineArn + ":test" };
     const routes = { routingConfiguration: [route(stateMachineVersionArn)] };
     const resourceArn = stateMachineArn;
+    await until(
+      () => failure(restricted.listStateMachines({})),
+      (error) => error.code !== "UnrecognizedClientException",
+    );
     // The callback APIs validate the token before checking permissions.
     for (const request of [
       () => restricted.sendTaskHeartbeat({ taskToken: "invalid" }),

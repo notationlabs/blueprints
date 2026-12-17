@@ -3,6 +3,7 @@ import { activityArn as arn } from "../../../../blueprints/aws/sfn/index.ts";
 import {
   account,
   activityGone,
+  activitySummaries,
   badToken,
   client,
   invalid,
@@ -12,7 +13,6 @@ import {
   required,
   resources,
   tags,
-  until,
 } from "../helpers.ts";
 import { initialTags, verifyTagErrors, verifyTagWrites } from "../tags.ts";
 
@@ -104,13 +104,7 @@ test("List pages contain only the ARN, name and creation date for each activity"
     secondName = name();
   const a = await activity({ name: firstName }),
     b = await activity({ name: secondName });
-  const { activities } = await until(
-    () => client.listActivities({ maxResults: 0 }),
-    (list) =>
-      [a, b].every((y) =>
-        list.activities.some((x) => x.activityArn === y.activityArn),
-      ),
-  );
+  const activities = await activitySummaries(a.activityArn, b.activityArn);
   for (const [created, n] of [
     [a, firstName],
     [b, secondName],
