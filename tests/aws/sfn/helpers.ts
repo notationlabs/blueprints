@@ -62,10 +62,15 @@ export async function invalid(
 }
 
 export async function required(call: Promise<unknown>, path: string) {
+  const value = ["definition", "taskToken", "output"].includes(path)
+    ? "Value"
+    : "Value null";
   await invalid(
     call,
     "ValidationException",
-    "1 validation error detected: Value null at '" +
+    "1 validation error detected: " +
+      value +
+      " at '" +
       path +
       "' failed to satisfy constraint: Member must not be null",
   );
@@ -168,24 +173,38 @@ export async function roleGone(RoleName: string) {
 
 export function resources() {
   const record = fixtures();
-  // Machine deletion can take a minute. Release each test's own fixtures in
-  // reverse order, then let the file's fixture stack await and report each result.
-  const releases: Array<(previous: Promise<unknown>) => Promise<unknown>> = [];
+  // An alias can move to a version published after it was created.
+  // Remove aliases first, then release the other fixtures in reverse order.
+  type Release = (previous: Promise<unknown>) => Promise<unknown>;
+  const aliases: Release[] = [];
+  const releases: Release[] = [];
   afterEach(() => {
     let previous: Promise<unknown> = Promise.resolve();
-    for (const release of releases.splice(0).reverse()) {
+    // Each test can start cleanup independently. The file's fixture stack
+    // awaits every original promise and reports failures, including early ones.
+    for (const release of [
+      ...aliases.splice(0),
+      ...releases.splice(0).reverse(),
+    ]) {
       previous = Promise.allSettled([release(previous)]);
     }
   });
-  function register(id: string, remove: () => Promise<unknown>) {
+  function register(
+    id: string,
+    remove: () => Promise<unknown>,
+    queue = releases,
+  ) {
     let result: Promise<unknown> | undefined;
-    releases.push((previous) => (result = previous.then(() => remove())));
+    queue.push((previous) => {
+      result = previous.then(() => remove());
+      return result;
+    });
     record(id, () => result ?? remove());
   }
   const tracked = new Set<string>();
-  function own(id: string, remove: () => Promise<unknown>) {
+  function own(id: string, remove: () => Promise<unknown>, queue = releases) {
     if (!tracked.has(id)) {
-      register(id, remove);
+      register(id, remove, queue);
       tracked.add(id);
     }
   }
@@ -275,15 +294,19 @@ export function resources() {
   async function alias(input: CreateStateMachineAliasInput) {
     const created = await client.createStateMachineAlias(input);
     const { stateMachineAliasArn } = created;
-    own(stateMachineAliasArn, async () => {
-      try {
-        await client.deleteStateMachineAlias({ stateMachineAliasArn });
-      } catch (error) {
-        if (!(error instanceof AwsError && error.code === "ResourceNotFound"))
-          throw error;
-      }
-      await aliasGone(stateMachineAliasArn);
-    });
+    own(
+      stateMachineAliasArn,
+      async () => {
+        try {
+          await client.deleteStateMachineAlias({ stateMachineAliasArn });
+        } catch (error) {
+          if (!(error instanceof AwsError && error.code === "ResourceNotFound"))
+            throw error;
+        }
+        await aliasGone(stateMachineAliasArn);
+      },
+      aliases,
+    );
     return created;
   }
   async function start(input: StartExecutionInput) {
