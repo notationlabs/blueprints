@@ -219,34 +219,105 @@ test("ListRequestedServiceQuotaChangeHistoryByQuota requires both codes, rejects
   expect(unknown.NextToken).toBeUndefined();
 });
 
+async function anycastHistory() {
+  const { RequestedQuotas } =
+    await quotas.listRequestedServiceQuotaChangeHistoryByQuota(quota);
+  return RequestedQuotas[0];
+}
+
+const noRequest = "No CloudFront Anycast quota request in history";
+
+async function findRequest(
+  list: (NextToken?: string) => Promise<{
+    NextToken?: string;
+    RequestedQuotas: { Id: string }[];
+  }>,
+  id: string,
+) {
+  let NextToken: string | undefined;
+  do {
+    const page = await list(NextToken);
+    const found = page.RequestedQuotas.find((item) => item.Id === id);
+    if (found) return found;
+    NextToken = page.NextToken;
+  } while (NextToken);
+}
+
 test("Both histories and GetRequestedServiceQuotaChange return the same account request details", async ({
   skip,
 }) => {
-  const { RequestedQuotas } =
-    await quotas.listRequestedServiceQuotaChangeHistoryByQuota(quota);
-  const request = RequestedQuotas[0];
-  if (!request) return skip("No CloudFront Anycast quota request in history");
+  const request = await anycastHistory();
+  if (!request) return skip(noRequest);
+  expect(request).toMatchObject(anycastRequest);
+  expect(request.RequestType).toBeUndefined();
+  expect(request.QuotaContext).toBeUndefined();
+  expect(JSON.parse(request.Requester)).toEqual({
+    accountId: expect.stringMatching(/^\d{12}$/),
+    callerArn: expect.stringMatching(/^arn:aws:/),
+  });
+  if (request.Status === "CASE_OPENED") {
+    expect(request.CaseId).toEqual(expect.any(String));
+    expect(request.LastUpdated).toEqual(expect.any(Date));
+  }
   const { RequestedQuota } = await quotas.getRequestedServiceQuotaChange({
     RequestId: request.Id,
   });
-  let NextToken: string | undefined;
-  let listed;
-  do {
-    const history = await quotas.listRequestedServiceQuotaChangeHistory({
-      ServiceCode,
-      QuotaRequestedAtLevel: "ACCOUNT",
-      NextToken,
-    });
-    listed = history.RequestedQuotas.find((item) => item.Id === request.Id);
-    NextToken = history.NextToken;
-  } while (!listed && NextToken);
-  for (const item of [request, RequestedQuota, listed]) {
-    expect(item).toMatchObject(anycastRequest);
-    expect(item?.Id).toBe(request.Id);
-    expect(item?.QuotaContext).toBeUndefined();
-    if (item?.Status === "CASE_OPENED") {
-      expect(item.CaseId).toEqual(expect.any(String));
-      expect(item.LastUpdated).toEqual(expect.any(Date));
-    }
+  expect(RequestedQuota).toEqual(request);
+  const listed = await findRequest(
+    (NextToken) => listHistory({ NextToken }),
+    request.Id,
+  );
+  expect(listed).toEqual(request);
+});
+
+test("Both histories filter requests by status and requested-at level", async ({
+  skip,
+}) => {
+  const request = await anycastHistory();
+  if (!request) return skip(noRequest);
+  const { Id, Status } = request;
+  const otherStatus = Status === "DENIED" ? "APPROVED" : "DENIED";
+  for (const list of [
+    listHistory,
+    (filter: ListRequestedServiceQuotaChangeHistoryInput) =>
+      quotas.listRequestedServiceQuotaChangeHistoryByQuota({
+        ...filter,
+        ...quota,
+      }),
+  ]) {
+    const find = (filter: ListRequestedServiceQuotaChangeHistoryInput) =>
+      findRequest((NextToken) => list({ ...filter, NextToken }), Id);
+    expect(await find({ Status })).toBeDefined();
+    expect(await find({ Status: otherStatus })).toBeUndefined();
+    expect(await find({ QuotaRequestedAtLevel: "ACCOUNT" })).toBeDefined();
+    expect(await find({ QuotaRequestedAtLevel: "ALL" })).toBeDefined();
+    expect(await find({ QuotaRequestedAtLevel: "RESOURCE" })).toBeUndefined();
   }
+});
+
+test("A request for a global quota in us-east-1 cannot be read or listed in us-west-2", async ({
+  skip,
+}) => {
+  const request = await anycastHistory();
+  if (!request) return skip(noRequest);
+  expect(request.GlobalQuota).toBe(true);
+  const otherRegion = new ServiceQuotas({ region: "us-west-2" });
+  expectError(
+    await failure(
+      otherRegion.getRequestedServiceQuotaChange({ RequestId: request.Id }),
+    ),
+    AwsNotFoundError,
+    notFound,
+  );
+  const list = (client: ServiceQuotas) =>
+    findRequest(
+      (NextToken) =>
+        client.listRequestedServiceQuotaChangeHistory({
+          QuotaRequestedAtLevel: "ALL",
+          NextToken,
+        }),
+      request.Id,
+    );
+  expect(await list(quotas)).toBeDefined();
+  expect(await list(otherRegion)).toBeUndefined();
 });
