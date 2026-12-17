@@ -110,7 +110,7 @@ export async function until<T>(
   }
 }
 
-// A new session can assume the role before Step Functions sees the inline policy.
+// Step Functions can take time to recognize a new session and its inline policy.
 export async function authorized<T>(read: () => Promise<T>): Promise<T> {
   const result = await until(
     async () => {
@@ -118,8 +118,10 @@ export async function authorized<T>(read: () => Promise<T>): Promise<T> {
         return await read();
       } catch (error) {
         if (
-          error instanceof AwsPermissionError &&
-          error.code === "AccessDeniedException"
+          (error instanceof AwsPermissionError &&
+            error.code === "AccessDeniedException") ||
+          (error instanceof AwsError &&
+            error.code === "UnrecognizedClientException")
         )
           return undefined;
         throw error;

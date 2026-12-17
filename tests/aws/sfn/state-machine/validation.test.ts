@@ -155,3 +155,41 @@ test(
     });
   },
 );
+
+test(
+  "TestState requires a mock for Parallel and only accepts a context with a mock",
+  { tags: ["cost"] },
+  async () => {
+    const parallel = JSON.stringify({
+      Type: "Parallel",
+      Branches: [JSON.parse(pass)],
+      End: true,
+    });
+    const result = '[{"ok":true}]';
+    const mocked = await client.testState({
+      definition: parallel,
+      mock: { result },
+      context: "{}",
+      inspectionLevel: "TRACE",
+      input: '{"ok":false}',
+    });
+    expect(mocked).toMatchObject({
+      status: "SUCCEEDED",
+      output: result,
+      inspectionData: { input: '{"ok":false}' },
+    });
+    const state = JSON.stringify({ Type: "Pass", End: true });
+    await invalid(
+      client.testState({ definition: parallel }),
+      "InvalidDefinition",
+    );
+    await invalid(
+      client.testState({ definition: state, mock: { result } }),
+      "ValidationException",
+    );
+    await invalid(
+      client.testState({ definition: state, context: "{}" }),
+      "ValidationException",
+    );
+  },
+);
