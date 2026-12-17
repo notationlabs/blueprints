@@ -4,13 +4,17 @@ import {
   indexSelector,
   invalidIndexSelectors,
   invalid,
+  lengthBetween,
   name,
+  oneOf,
   required,
   resources,
   settings,
 } from "../helpers.ts";
 
 const { bucket, index } = resources();
+const tooManyKeys =
+  "Total number of textSearchConfigurations exceeds the maximum allowed";
 
 test("Removing and re-adding a text key changes its language without replacing other analyzers or non-filterable keys", async () => {
   const { vectorBucketName } = await bucket();
@@ -147,11 +151,19 @@ test("Text settings require distinct keys on create and add, reject status input
             indexArn,
             add: { textSearchConfigurations },
           } as never);
+    const path =
+      (create ? "metadataConfiguration" : "add") + "/textSearchConfigurations";
+    await invalid(apply([{}]), required(path + "/0/metadataKey"));
+    for (const metadataKey of ["", "a".repeat(64)])
+      await invalid(
+        apply([{ metadataKey }]),
+        lengthBetween(path + "/0/metadataKey", 1, 63),
+      );
     await invalid(
-      apply([{}]),
-      required(
-        (create ? "metadataConfiguration" : "add") +
-          "/textSearchConfigurations/0/metadataKey",
+      apply([{ ...key, language: "xx" }]),
+      oneOf(
+        path + "/0/language",
+        ...["en", "fr", "es", "pt", "it", "de", "nl", "zh", "ja", "ko"],
       ),
     );
     await invalid(
@@ -164,6 +176,7 @@ test("Text settings require distinct keys on create and add, reject status input
     );
     await invalid(
       apply(Array.from({ length: 11 }, (_, i) => ({ metadataKey: "key" + i }))),
+      create ? tooManyKeys : lengthBetween(path, 0, 10),
     );
   }
   await invalid(
@@ -212,12 +225,14 @@ test("UpdateMetadataConfiguration requires an index and exactly one change and r
       indexArn,
       add: { textSearchConfigurations: [] },
     }),
+    "At least one metadata configuration change must be specified",
   );
   await invalid(
     client.updateMetadataConfiguration({
       indexArn,
       delete: { textSearchConfigurations: [] },
     }),
+    lengthBetween("delete/textSearchConfigurations", 1, 10),
   );
   await invalid(
     client.updateMetadataConfiguration({ indexArn, delete: change }),
@@ -251,6 +266,7 @@ test("Ten text keys can be active together and adding an eleventh preserves all 
       indexArn,
       add: { textSearchConfigurations: [{ metadataKey: "extra" }] },
     }),
+    tooManyKeys,
   );
   expect(await read()).toEqual(expected);
 });

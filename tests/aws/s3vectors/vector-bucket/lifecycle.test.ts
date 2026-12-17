@@ -7,6 +7,7 @@ import {
 import { expectError } from "../../../helpers.ts";
 import {
   account,
+  between,
   bucketSelector,
   client,
   failure,
@@ -183,7 +184,10 @@ test("ListVectorBuckets filters dotted names by prefix and follows the token to 
     "Invalid page token",
   );
   for (const maxResults of [0, 501])
-    await invalid(client.listVectorBuckets({ prefix, maxResults }));
+    await invalid(
+      client.listVectorBuckets({ prefix, maxResults }),
+      between("maxResults", 1, 500),
+    );
 });
 
 test("Deleting an empty tagged bucket frees the name immediately and reusing its ARN starts with no tags", async () => {

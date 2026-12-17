@@ -3,6 +3,7 @@ import {
   account,
   client,
   invalid,
+  lengthBetween,
   name,
   notFound,
   region,
@@ -141,7 +142,10 @@ test("Creating buckets and indexes checks reserved tag keys, lengths and tag cou
         send({ [key]: "v" }),
         "1 validation error detected. Value with length {length} at '/tags' failed to satisfy constraint: Member must have length between 1 and 128, inclusive",
       );
-    await invalid(send({ long: "v".repeat(257) }));
+    await invalid(
+      send({ long: "v".repeat(257) }),
+      lengthBetween("tags/long", 0, 256),
+    );
     await invalid(
       send({ "<": "v" }),
       "1 validation error detected. Value at '/tags' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}",

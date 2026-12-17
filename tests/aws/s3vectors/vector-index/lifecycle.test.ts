@@ -6,6 +6,7 @@ import {
 import { expectError } from "../../../helpers.ts";
 import {
   account,
+  between,
   bucketSelector,
   client,
   failure,
@@ -124,7 +125,10 @@ test("ListIndexes returns only summaries and paginates a name prefix under eithe
     "Invalid page token",
   );
   for (const maxResults of [0, 501])
-    await invalid(client.listIndexes({ vectorBucketName, maxResults }));
+    await invalid(
+      client.listIndexes({ vectorBucketName, maxResults }),
+      between("maxResults", 1, 500),
+    );
 });
 
 test("A new index accepts ENHANCED through either selector and refuses a switch to CLASSIC", async () => {

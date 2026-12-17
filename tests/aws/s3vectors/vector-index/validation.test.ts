@@ -1,8 +1,11 @@
 import { expect, test } from "vitest";
 import {
+  between,
   client,
   invalid,
+  lengthBetween,
   name,
+  oneOf,
   required,
   resources,
   settings,
@@ -19,13 +22,16 @@ test("CreateIndex requires name, data type, dimension and distance metric and ch
       required(key),
     );
   }
-  for (const change of [
-    { dataType: "float64" },
-    { distanceMetric: "dotProduct" },
-    { dimension: 0 },
-    { dimension: 4097 },
-  ]) {
-    await invalid(index({ ...input, ...change } as never));
+  for (const [change, message] of [
+    [{ dataType: "float64" }, oneOf("dataType", "float32")],
+    [
+      { distanceMetric: "dotProduct" },
+      oneOf("distanceMetric", "euclidean", "cosine"),
+    ],
+    [{ dimension: 0 }, between("dimension", 1, 4096)],
+    [{ dimension: 4097 }, between("dimension", 1, 4096)],
+  ] as const) {
+    await invalid(index({ ...input, ...change } as never), message);
   }
   for (const dimension of [1, 4096]) {
     const { indexArn } = await index({
@@ -125,6 +131,13 @@ test("Empty metadata settings disappear, and non-filterable keys must be distinc
     create({ nonFilterableMetadataKeys: ["a", "a"] }),
     "metadataConfiguration must not contain duplicate keys",
   );
-  for (const bad of [[""], ["a".repeat(64)], [...keys, "extra"]])
-    await invalid(create({ nonFilterableMetadataKeys: bad }));
+  for (const key of ["", "a".repeat(64)])
+    await invalid(
+      create({ nonFilterableMetadataKeys: [key] }),
+      lengthBetween("metadataConfiguration/nonFilterableMetadataKeys/0", 1, 63),
+    );
+  await invalid(
+    create({ nonFilterableMetadataKeys: [...keys, "extra"] }),
+    "Total number of nonFilterableMetadataKeys exceeds the maximum allowed",
+  );
 });
