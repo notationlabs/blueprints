@@ -70,10 +70,9 @@ export function batchList(call: Call) {
  * `policies[].id` inside `policies`), which opts that nested output field into
  * the request type.
  *
- * In `returns`, a name that maps a field may be inside an unmapped `object`
- * only when the object has `omittedFromResponseWhen`. Such an object is an
- * envelope that the answer can leave out, and `omittedFromResponseWhen` makes
- * it optional.
+ * In `returns`, declare an unmapped object around mapped members when the
+ * answer can omit the object or set it to null. Otherwise the member paths
+ * already describe the object.
  */
 export function memberProblems(
   side: "sends" | "returns",
@@ -113,10 +112,11 @@ export function memberProblems(
         side === "returns" &&
         "field" in name &&
         outer.type === "object" &&
-        outer.omittedFromResponseWhen === undefined
+        outer.omittedFromResponseWhen === undefined &&
+        !("nullWhen" in outer && outer.nullWhen !== undefined)
       ) {
         problems.push(
-          `${at}, which maps a field, inside ${outer.path}, an unmapped object without omittedFromResponseWhen. An unmapped object holds names that map fields only when the answer can leave it out, which its omittedFromResponseWhen says.`,
+          `${at}, which maps a field, inside ${outer.path}, an unmapped object without omittedFromResponseWhen or nullWhen. Omit the object declaration when the answer always includes the object.`,
         );
       }
     }
