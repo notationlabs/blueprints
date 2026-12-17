@@ -123,23 +123,23 @@ export const pagedMethod = methodOf((answer) => ({
 }));
 
 /**
- * Response headers to return alongside a raw binary body. Each key is a header
- * name, and its value specifies how to parse the header text.
+ * Describes a response that can contain a binary body. Each key in `headers`
+ * names a response header and its value specifies how to parse the text.
  */
 export interface Answer {
   headers: Record<string, "string" | "number" | "boolean">;
-  /** Some calls return an octet stream for a file and a JSON result for other values. */
+  /** The endpoint can also return a Cloudflare JSON envelope. */
   jsonResult?: true;
 }
 
 /**
- * Creates a client method like {@link method}, but for endpoints that return
- * raw bytes (such as a stored value) instead of Cloudflare's JSON envelope.
- * The returned object contains `body` as a `Uint8Array`, plus any response
+ * Creates a method for endpoints that return raw bytes, such as a stored
+ * value. For a binary response it returns `body` as a `Uint8Array` and the
  * headers configured in `answer` that are present on the response. Numeric
  * headers are parsed as numbers, and boolean headers are `true` only when the
- * header value is `"true"`. Non-2xx responses are still parsed as JSON errors,
- * matching {@link method}.
+ * header value is `"true"`. With `jsonResult` enabled, only an octet stream
+ * takes this form. For a JSON envelope the method returns the result or
+ * throws the error like {@link method}.
  */
 export const answerMethod = <Input, Output, Errors extends ErrorEntry>(
   client: CloudflareClient,

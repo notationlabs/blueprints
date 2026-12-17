@@ -1164,7 +1164,8 @@ const answerUnmapped = unmapped
   })
   .meta({
     id: "answerUnmapped",
-    description: "A property in a call's response that doesn't map to a field.",
+    description:
+      "A property in a call's response that doesn't map to a field. For a Cloudflare endpoint that returns either an octet stream or a JSON envelope, describe the stream as a binary `$` with `omittedFromResponseWhen` and the JSON response under `result`.",
   });
 
 const call = withRules(

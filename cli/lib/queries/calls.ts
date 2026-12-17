@@ -183,9 +183,9 @@ function fits(value: string | number | boolean, name: Unmapped) {
  * Enforced rules:
  * - `$` (whole body) must appear alone or followed by `[`. Requests using `$`
  *   cannot also declare body properties, multipart parts, or another parameter
- *   named `body`. In responses, `$` must be `binary` and may appear only
- *   alongside response headers. A conditional binary response can also
- *   describe the JSON result returned for other requests.
+ *   named `body`. A binary `$` response can include header declarations.
+ *   If the endpoint can also return JSON, use `omittedFromResponseWhen` on
+ *   `$` and describe the other response under `result`.
  * - Response headers must be scalar types and are only supported alongside a
  *   binary `$` response.
  * - Multipart requests (`in: "part"`) cannot also declare JSON body entries.

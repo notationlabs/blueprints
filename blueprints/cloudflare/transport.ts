@@ -559,9 +559,9 @@ function parse(bytes: Uint8Array): unknown {
 
 /**
  * Sends a request to Cloudflare's API like {@link call} and returns the HTTP
- * status, headers, and raw body bytes. Error handling matches {@link call},
- * except that when `options.answer` is `"bytes"`, any 2xx response succeeds
- * without checking for a JSON error envelope.
+ * status, headers, and raw body bytes. A successful binary response can
+ * contain any bytes, including the text of a JSON error envelope. See
+ * {@link ExchangeOptions.answer} for how the caller selects the format.
  */
 export async function exchange(
   name: string,

@@ -948,7 +948,7 @@ export interface AnswerMapping {
 }
 
 /**
- * A property in a call's response that doesn't map to a field.
+ * A property in a call's response that doesn't map to a field. For a Cloudflare endpoint that returns either an octet stream or a JSON envelope, describe the stream as a binary `$` with `omittedFromResponseWhen` and the JSON response under `result`.
  */
 export interface AnswerUnmapped {
   /**
