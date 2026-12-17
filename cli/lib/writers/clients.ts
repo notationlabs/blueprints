@@ -364,6 +364,14 @@ function methodSource(provider: Provider, method: Method) {
     (name) => `${key(name)}: undefined,`,
   );
   let sent = unset.length > 0 ? `{ ${unset.join(" ")} ...input }` : "input";
+  // Step Functions accepts a missing weight as zero. The SDK requires the
+  // property but omits it on the wire when its value is undefined.
+  if (
+    owner.id === "aws/sfn/state-machine-alias" &&
+    call.sends.some((send) => send.path === "routingConfiguration")
+  ) {
+    sent = `{ ...input, routingConfiguration: input.routingConfiguration?.map(route => ({ ...route, weight: route.weight })) }`;
+  }
   // Service Quotas accepts PARTIALLY_APPROVED, but the SDK omits it from
   // RequestStatus. Narrow only this property for the SDK's type check.
   if (

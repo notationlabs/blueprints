@@ -1101,7 +1101,7 @@ export interface Step {
 export type CreateResult = "refused" | "duplicate" | "kept" | "changed";
 
 /**
- * An error the provider can return. One entry per code and kind.
+ * An error the provider can return. Entries with the same code and kind must have different message templates and explicitly name disjoint sets of calls.
  *
  * - An error has `calls` or `everyCall`, or neither when it isn't recorded which calls can return it.
  * - An error with `withoutCode` has no `code`.

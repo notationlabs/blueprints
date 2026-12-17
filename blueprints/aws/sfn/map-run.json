@@ -1,0 +1,1245 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "aws/sfn/map-run",
+  "version": "1.0.0",
+  "provider": "AWS",
+  "service": "Step Functions",
+  "name": "MapRun",
+  "title": "Step Functions Map Run",
+  "summary": "A Distributed Map invocation that manages a group of child executions and tracks progress by item and execution.",
+  "identity": {
+    "fields": ["mapRunArn"],
+    "notes": [
+      {
+        "behaviour": "A Distributed Map state starts a Map Run. Find the ARN with ListMapRuns or the MapRunStarted history event of the parent execution. The ARN contains the state machine name, a slash, a label and a unique suffix.",
+        "status": "verified",
+        "proof": {
+          "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListMapRuns.html",
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Multiple Map states appear on separate list pages and history points to each Map Run",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "Grant the parent execution role states:StartExecution on the state machine and states:DescribeExecution and states:RedriveExecution on the labelled child execution ARNs. Stopping the parent aborted its running children even though the role lacked states:StopExecution.",
+        "status": "verified",
+        "proof": {
+          "source": "https://docs.aws.amazon.com/step-functions/latest/dg/iam-policies-eg-dist-map.html",
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/aws/sfn/execution/map-children.test.ts",
+              "name": "Standard children expose batch size and redrive only through their parent",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "aws/sfn/execution",
+      "name": "Execution"
+    },
+    {
+      "id": "aws/sfn/state-machine",
+      "name": "StateMachine"
+    }
+  ],
+  "fields": [
+    {
+      "name": "mapRunArn",
+      "type": "string",
+      "role": "output",
+      "notes": [],
+      "requiredBy": [
+        {
+          "call": "DescribeMapRun",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'mapRunArn' failed to satisfy constraint: Member must not be null"
+          }
+        },
+        {
+          "call": "UpdateMapRun",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'mapRunArn' failed to satisfy constraint: Member must not be null"
+          }
+        }
+      ],
+      "returnedBy": ["DescribeMapRun", "ListMapRuns"],
+      "immutable": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "constraints": "Map Run ARN of 1 to 2,000 characters."
+    },
+    {
+      "name": "executionArn",
+      "type": "string",
+      "role": "output",
+      "notes": [],
+      "references": {
+        "resource": "aws/sfn/execution",
+        "field": "executionArn"
+      },
+      "returnedBy": ["DescribeMapRun", "ListMapRuns"],
+      "requiredBy": [
+        {
+          "call": "ListMapRuns",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          },
+          "error": {
+            "code": "ValidationException",
+            "kind": "invalid input",
+            "message": "1 validation error detected: Value null at 'executionArn' failed to satisfy constraint: Member must not be null"
+          }
+        }
+      ],
+      "immutable": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "constraints": "ARN of 1 to 256 characters."
+    },
+    {
+      "name": "status",
+      "type": "enum",
+      "role": "output",
+      "values": ["RUNNING", "SUCCEEDED", "FAILED", "ABORTED"],
+      "notes": [
+        {
+          "behaviour": "Stopping the parent aborts its running Map Run. Redriving the parent can reopen the same run, increment redriveCount and clear stopDate.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-map-run.html",
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "returnedBy": ["DescribeMapRun"],
+      "blocksCalls": {
+        "values": ["SUCCEEDED"],
+        "calls": ["UpdateMapRun"],
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Successful runs report defaults, child totals and a terminal update refusal",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "startDate",
+      "type": "timestamp",
+      "role": "output",
+      "notes": [],
+      "returnedBy": ["DescribeMapRun", "ListMapRuns"],
+      "immutable": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "stopDate",
+      "type": "timestamp",
+      "role": "output",
+      "notes": [],
+      "omittedFromResponseWhen": "The Map Run is still running.",
+      "returnedBy": ["DescribeMapRun", "ListMapRuns"]
+    },
+    {
+      "name": "itemCounts",
+      "type": "object",
+      "role": "output",
+      "fields": [
+        {
+          "name": "pending",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "running",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "succeeded",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "failed",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "timedOut",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "aborted",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "total",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "resultsWritten",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "failuresNotRedrivable",
+          "type": "long",
+          "role": "output",
+          "omittedFromResponseWhen": "The service does not report redrive counters for this run.",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"],
+          "description": "Failures that cannot be redriven."
+        },
+        {
+          "name": "pendingRedrive",
+          "type": "long",
+          "role": "output",
+          "omittedFromResponseWhen": "The service does not report redrive counters for this run.",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"],
+          "description": "Waiting for a redrive."
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A batch of two inputs adds two items to itemCounts and one child to executionCounts.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/step-functions/latest/dg/concepts-examine-map-run.html",
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/execution/map-children.test.ts",
+                "name": "Standard children expose batch size and redrive only through their parent",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "returnedBy": ["DescribeMapRun"]
+    },
+    {
+      "name": "executionCounts",
+      "type": "object",
+      "role": "output",
+      "fields": [
+        {
+          "name": "pending",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "running",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "succeeded",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "failed",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "timedOut",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "aborted",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "total",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "resultsWritten",
+          "type": "long",
+          "role": "output",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"]
+        },
+        {
+          "name": "failuresNotRedrivable",
+          "type": "long",
+          "role": "output",
+          "omittedFromResponseWhen": "The service does not report redrive counters for this run.",
+          "notes": [],
+          "returnedBy": ["DescribeMapRun"],
+          "description": "Failures that cannot be redriven."
+        },
+        {
+          "name": "pendingRedrive",
+          "type": "long",
+          "role": "output",
+          "omittedFromResponseWhen": "The service does not report redrive counters for this run.",
+          "notes": [
+            {
+              "behaviour": "With concurrency limited to one, the second batch waited while the Map Run was RUNNING. That batch counted as one pending redrive under executionCounts and two under itemCounts. Raising concurrency to two cleared both counts.",
+              "status": "verified",
+              "proof": {
+                "source": "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-map-run.html",
+                "tests": [
+                  {
+                    "path": "tests/aws/sfn/execution/map-children.test.ts",
+                    "name": "Standard children expose batch size and redrive only through their parent",
+                    "verifiedAt": "2026-12-17"
+                  }
+                ]
+              }
+            }
+          ],
+          "returnedBy": ["DescribeMapRun"],
+          "description": "Waiting for a redrive."
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Without a ResultWriter, resultsWritten reached the total for both successful and aborted runs.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Successful runs report defaults, child totals and a terminal update refusal",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "returnedBy": ["DescribeMapRun"]
+    },
+    {
+      "name": "redriveCount",
+      "type": "integer",
+      "role": "output",
+      "notes": [],
+      "returnedBy": ["DescribeMapRun"],
+      "readWhenNeverSet": {
+        "value": "0",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Successful runs report defaults, child totals and a terminal update refusal",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "redriveDate",
+      "type": "timestamp",
+      "role": "output",
+      "notes": [],
+      "returnedBy": ["DescribeMapRun"],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "stateMachineArn",
+      "type": "string",
+      "role": "output",
+      "notes": [
+        {
+          "behaviour": "The ARN identifies the Map processor. It is the parent state machine ARN followed by a slash and the label.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Multiple Map states appear on separate list pages and history points to each Map Run",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/execution/map-children.test.ts",
+                "name": "Express Map children are readable by ARN but cannot be stopped, redriven or queried for history",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "references": {
+        "resource": "aws/sfn/state-machine",
+        "field": "stateMachineArn"
+      },
+      "returnedBy": ["ListMapRuns"],
+      "constraints": "ARN of 1 to 256 characters."
+    },
+    {
+      "name": "maxConcurrency",
+      "type": "integer",
+      "role": "input",
+      "updatedBy": ["UpdateMapRun"],
+      "notes": [
+        {
+          "behaviour": "An explicit zero round-trips as zero. UpdateMapRun also stored 10001, which exceeds the number of children AWS allows to execute in parallel.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html",
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ],
+      "returnedBy": ["DescribeMapRun"],
+      "readWhenNeverSet": {
+        "value": "2147483647",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Successful runs report defaults, child totals and a terminal update refusal",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "constraints": "Nonnegative integer. Zero removes the requested limit. The service concurrency quota still applies."
+    },
+    {
+      "name": "toleratedFailurePercentage",
+      "type": "number",
+      "role": "input",
+      "updatedBy": ["UpdateMapRun"],
+      "notes": [
+        {
+          "behaviour": "Step Functions counts failed and timed out items against all inputs. When both thresholds are specified, exceeding either can fail the Map Run with States.ExceedToleratedFailureThreshold.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/step-functions/latest/dg/state-map-distributed.html"
+          }
+        }
+      ],
+      "returnedBy": ["DescribeMapRun"],
+      "readWhenNeverSet": {
+        "value": "0",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Successful runs report defaults, child totals and a terminal update refusal",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "constraints": "Percentage from 0 through 100, including fractional values."
+    },
+    {
+      "name": "toleratedFailureCount",
+      "type": "long",
+      "role": "input",
+      "updatedBy": ["UpdateMapRun"],
+      "notes": [],
+      "returnedBy": ["DescribeMapRun"],
+      "readWhenNeverSet": {
+        "value": "0",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Successful runs report defaults, child totals and a terminal update refusal",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      },
+      "constraints": "Nonnegative integer. The run can tolerate this many failed or timed out items."
+    }
+  ],
+  "calls": [
+    {
+      "name": "DescribeMapRun",
+      "sends": [
+        {
+          "path": "mapRunArn",
+          "field": "mapRunArn"
+        }
+      ],
+      "returns": [
+        {
+          "path": "mapRunArn",
+          "field": "mapRunArn"
+        },
+        {
+          "path": "executionArn",
+          "field": "executionArn"
+        },
+        {
+          "path": "status",
+          "field": "status"
+        },
+        {
+          "path": "startDate",
+          "field": "startDate"
+        },
+        {
+          "path": "stopDate",
+          "field": "stopDate"
+        },
+        {
+          "path": "maxConcurrency",
+          "field": "maxConcurrency"
+        },
+        {
+          "path": "toleratedFailurePercentage",
+          "field": "toleratedFailurePercentage"
+        },
+        {
+          "path": "toleratedFailureCount",
+          "field": "toleratedFailureCount"
+        },
+        {
+          "path": "itemCounts",
+          "field": "itemCounts"
+        },
+        {
+          "path": "executionCounts",
+          "field": "executionCounts"
+        },
+        {
+          "path": "redriveCount",
+          "field": "redriveCount"
+        },
+        {
+          "path": "redriveDate",
+          "field": "redriveDate"
+        }
+      ],
+      "permission": "states:DescribeMapRun",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeMapRun.html",
+        "tests": [
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Successful runs report defaults, child totals and a terminal update refusal",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Failed runs keep counts for each child and accept a new failure threshold before redrive",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/execution/map-children.test.ts",
+            "name": "Standard children expose batch size and redrive only through their parent",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "notFound": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        },
+        "error": {
+          "code": "ResourceNotFound",
+          "kind": "not found"
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Use ListExecutions with mapRunArn for individual children. A redrive through the parent resumes Standard children. Unsuccessful Express children restart from the first state using the original ARN.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/step-functions/latest/dg/redrive-map-run.html",
+            "tests": [
+              {
+                "path": "tests/aws/sfn/execution/map-children.test.ts",
+                "name": "Express Map children are readable by ARN but cannot be stopped, redriven or queried for history",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/execution/map-children.test.ts",
+                "name": "Standard children expose batch size and redrive only through their parent",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/execution/map-children.test.ts",
+                "name": "Redriving a failed Express child through its parent reuses the child ARN",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ListMapRuns",
+      "sends": [
+        {
+          "path": "executionArn",
+          "field": "executionArn"
+        },
+        {
+          "path": "maxResults",
+          "type": "integer",
+          "text": "Page size from 0 to 1,000. Zero or omission selects 100. AWS can return fewer items."
+        },
+        {
+          "path": "nextToken",
+          "type": "string",
+          "text": "Continue with the previous page token and the same filters. Tokens have 1 to 1,024 characters and expire after 24 hours."
+        }
+      ],
+      "returns": [
+        {
+          "path": "mapRuns[].executionArn",
+          "field": "executionArn"
+        },
+        {
+          "path": "mapRuns[].mapRunArn",
+          "field": "mapRunArn"
+        },
+        {
+          "path": "mapRuns[].stateMachineArn",
+          "field": "stateMachineArn"
+        },
+        {
+          "path": "mapRuns[].startDate",
+          "field": "startDate"
+        },
+        {
+          "path": "mapRuns[].stopDate",
+          "field": "stopDate"
+        },
+        {
+          "path": "nextToken",
+          "type": "string",
+          "omittedFromResponseWhen": "There are no more results."
+        }
+      ],
+      "pageParameter": "nextToken",
+      "permission": "states:ListMapRuns",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_ListMapRuns.html",
+        "tests": [
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Multiple Map states appear on separate list pages and history points to each Map Run",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "notFound": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        },
+        "error": {
+          "code": "ExecutionDoesNotExist",
+          "kind": "not found"
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "ListMapRuns requires a Standard execution ARN. The ARN of an Express execution, including an Express Map child, returned InvalidArn.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/execution/express.test.ts",
+                "name": "Asynchronous Express starts with the same name return distinct ARNs which Standard APIs reject",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/execution/map-children.test.ts",
+                "name": "Express Map children are readable by ARN but cannot be stopped, redriven or queried for history",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Two sequential Map states appeared in start order across pages, matching the MapRunStarted events in their parent history. The list included stopDate once each run closed.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Multiple Map states appear on separate list pages and history points to each Map Run",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "UpdateMapRun",
+      "sends": [
+        {
+          "path": "mapRunArn",
+          "field": "mapRunArn"
+        },
+        {
+          "path": "maxConcurrency",
+          "field": "maxConcurrency"
+        },
+        {
+          "path": "toleratedFailurePercentage",
+          "field": "toleratedFailurePercentage"
+        },
+        {
+          "path": "toleratedFailureCount",
+          "field": "toleratedFailureCount"
+        }
+      ],
+      "returns": [],
+      "permission": "states:UpdateMapRun",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_UpdateMapRun.html",
+        "tests": [
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Successful runs report defaults, child totals and a terminal update refusal",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Failed runs keep counts for each child and accept a new failure threshold before redrive",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+            "verifiedAt": "2026-12-17"
+          },
+          {
+            "path": "tests/aws/sfn/execution/map-children.test.ts",
+            "name": "Standard children expose batch size and redrive only through their parent",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "requiresAtLeastOneOf": [
+        "maxConcurrency",
+        "toleratedFailureCount",
+        "toleratedFailurePercentage"
+      ],
+      "onOmittedFields": "kept",
+      "notFound": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        },
+        "error": {
+          "code": "ResourceNotFound",
+          "kind": "not found"
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "With no setting to change the call fails with ValidationException and reason MISSING_REQUIRED_PARAMETER.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The call also accepts changes after abort or failure. Updates to the concurrency and failure thresholds carried over when the parent was redriven.",
+          "status": "verified",
+          "proof": {
+            "contradicts": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_UpdateMapRun.html",
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+                "verifiedAt": "2026-12-17"
+              },
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Failed runs keep counts for each child and accept a new failure threshold before redrive",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": ["ListMapRuns"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": ["DescribeMapRun"]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The first run starts with limits from the Map definition. Updates affect this run and do not rewrite the definition used by subsequent invocations.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/step-functions/latest/apireference/API_UpdateMapRun.html"
+          }
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": ["UpdateMapRun"]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "code": "InvalidArn",
+      "kind": "invalid input",
+      "status": 400,
+      "everyCall": {
+        "proof": {
+          "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
+          "tests": [
+            {
+              "path": "tests/aws/sfn/execution/express.test.ts",
+              "name": "Asynchronous Express starts with the same name return distinct ARNs which Standard APIs reject",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/aws/sfn/execution/map-children.test.ts",
+              "name": "Express Map children are readable by ARN but cannot be stopped, redriven or queried for history",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "ResourceNotFound",
+      "kind": "not found",
+      "status": 400,
+      "calls": ["DescribeMapRun", "UpdateMapRun"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+            "verifiedAt": "2026-12-17"
+          }
+        ],
+        "contradicts": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json"
+      },
+      "notes": [
+        {
+          "behaviour": "AWS can include the affected ARN in resourceName.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json"
+          }
+        }
+      ]
+    },
+    {
+      "code": "ExecutionDoesNotExist",
+      "kind": "not found",
+      "status": 400,
+      "calls": ["ListMapRuns"],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
+        "tests": [
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      }
+    },
+    {
+      "code": "InvalidToken",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["ListMapRuns"],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json",
+        "tests": [
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Multiple Map states appear on separate list pages and history points to each Map Run",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "message": "Invalid Token: 'Invalid token'"
+    },
+    {
+      "code": "ValidationException",
+      "kind": "invalid input",
+      "status": 400,
+      "notes": [
+        {
+          "behaviour": "When present, reason identifies the failed check. A generic request validation error can omit it.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/aws/api-models-aws/main/models/sfn/service/2016-11-23/sfn-2016-11-23.json"
+          }
+        }
+      ],
+      "everyCall": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Partial updates keep omitted settings and an aborted batched run retains edits on redrive",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Multiple Map states appear on separate list pages and history points to each Map Run",
+              "verifiedAt": "2026-12-17"
+            },
+            {
+              "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+              "name": "Missing parent and run ARNs have different errors from invalid ARNs",
+              "verifiedAt": "2026-12-17"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "AccessDeniedException",
+      "kind": "permission",
+      "status": 400,
+      "missingFromApiModel": true,
+      "everyCall": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/sfn/state-machine/permissions.test.ts",
+              "name": "A caller with no Step Functions permissions is denied every action with valid inputs",
+              "verifiedAt": "2026-12-17"
+            }
+          ],
+          "contradicts": "https://docs.aws.amazon.com/step-functions/latest/apireference/CommonErrors.html"
+        }
+      }
+    },
+    {
+      "code": "ValidationException",
+      "kind": "refused",
+      "message": "Cannot update completed MapRun {mapRunArn}",
+      "status": 400,
+      "calls": ["UpdateMapRun"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+            "name": "Successful runs report defaults, child totals and a terminal update refusal",
+            "verifiedAt": "2026-12-17"
+          }
+        ]
+      },
+      "reason": "The Map Run has succeeded.",
+      "notes": [
+        {
+          "behaviour": "The response includes reason CANNOT_UPDATE_COMPLETED_MAP_RUN.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/sfn/map-run/lifecycle.test.ts",
+                "name": "Successful runs report defaults, child totals and a terminal update refusal",
+                "verifiedAt": "2026-12-17"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Open Map Runs per account and Region",
+      "max": "1,000",
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Parallel child executions per Map Run",
+      "max": "10,000",
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Redrives per Map Run",
+      "max": "1,000",
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Individual input file in Amazon S3",
+      "max": "10 GB",
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/input-output-itemreader.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Items read per Map Run",
+      "max": "100,000,000",
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/input-output-itemreader.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Standard child executions started per second",
+      "max": "100",
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Express child executions started per second",
+      "max": "1,000",
+      "adjustable": false,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html"
+      }
+    }
+  ]
+}

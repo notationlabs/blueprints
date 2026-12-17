@@ -29,21 +29,16 @@ export const uniqueSteps: Check = ({ blueprint }) =>
     ),
   );
 
-// Entries that share a code differ in kind, and at most one of them has no
-// message. The entries of a call describe each error once, including those that
-// a reference such as a field's `rejectedInputs` gives a message of its own:
-// two entries with the same code and message must both have a status, and
-// differ in it, because `findErrorEntry` takes an entry without `status` to
-// match any status. This holds for entries without a code too, including two
-// that are the same apart from `calls`, and two entries with only a status,
-// which `findErrorEntry` takes to match any code: of two such entries with the
-// same status on a call, only one can ever match.
+// A reference identifies its entry by code and kind within a call. Different
+// calls can use the same code and kind for errors with different messages.
+// Keep one entry per call so the reference has an unambiguous status.
 export const uniqueErrors: Check = ({ blueprint }, all) => {
   const service = all
     .map((s) => s.blueprint)
     .filter((b) => serviceIdOf(b.id) === serviceIdOf(blueprint.id));
   const coded = blueprint.errors.filter((e) => e.code);
   const byCode = Map.groupBy(coded, (e) => e.code);
+  const byCodeAndKind = Map.groupBy(coded, errorKey);
   // The calls of each set of entries that describe the same error.
   const duplicates = new Map<
     string,
@@ -71,9 +66,17 @@ export const uniqueErrors: Check = ({ blueprint }, all) => {
     }
   }
   return [
-    ...repeats(coded, errorKey).map(
-      (e) => `error ${e.code} has more than one entry of the kind "${e.kind}"`,
-    ),
+    ...[...byCodeAndKind.values()].flatMap((entries) => {
+      if (entries.length === 1) return [];
+      if (
+        entries.every((e) => e.message && e.calls) &&
+        !repeats(entries, (e) => e.message).length &&
+        !repeats(entries.flatMap((e) => e.calls!)).length
+      )
+        return [];
+      const { code, kind } = entries[0]!;
+      return [`error ${code} has more than one entry of the kind "${kind}"`];
+    }),
     ...[...byCode].flatMap(([code, entries]) => {
       const withoutMessage = entries.filter((e) => !e.message).length;
       if (entries.length < 2 || withoutMessage < 2) return [];
@@ -106,9 +109,9 @@ export const uniqueErrors: Check = ({ blueprint }, all) => {
   ];
 };
 
-// Whether two entries with the same code and message can match one error.
-// Entries with the same code and kind are left to the check of `repeats`, so
-// that they are reported once.
+// An entry without a status matches any status. The check by code and kind
+// already reports overlaps within one kind. Entries without a code still
+// need this check, including those that match by status alone.
 const duplicate = (a: ErrorEntry, b: ErrorEntry) =>
   (a.code === undefined || a.code !== b.code || a.kind !== b.kind) &&
   (a.status === undefined || b.status === undefined || a.status === b.status);
