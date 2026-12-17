@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "vitest";
 import {
   AwsPermissionError,
-  type StepFunctions,
+  StepFunctions,
+  stateMachineArn as arn,
 } from "../../../../blueprints/aws/sfn/index.ts";
 import { matchError } from "@notation/blueprints-core";
 import { expectError } from "../../../helpers.ts";
@@ -10,9 +11,9 @@ import {
   account,
   authorized,
   badToken,
+  client,
   definition,
   execution,
-  client,
   fail,
   failure,
   name,
@@ -223,3 +224,27 @@ test(
     expect(changed.revisionId).toEqual(expect.any(String));
   },
 );
+
+test("An unrecognized key returns UnrecognizedClientException on DescribeStateMachine", async () => {
+  const unknown = new StepFunctions({
+    region,
+    credentials: {
+      accessKeyId: "AKIAIOSFODNN7EXAMPLE",
+      secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    },
+  });
+  const stateMachineArn = arn({
+    region,
+    account: await account(),
+    name: name(),
+  });
+  expectError(
+    await failure(unknown.describeStateMachine({ stateMachineArn })),
+    AwsPermissionError,
+    {
+      code: "UnrecognizedClientException",
+      status: 400,
+      message: "The security token included in the request is invalid.",
+    },
+  );
+});
