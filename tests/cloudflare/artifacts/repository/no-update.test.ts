@@ -11,7 +11,7 @@ async function send(method: string, path: string) {
         Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ description: "changed", scope: "write" }),
+      body: JSON.stringify({ description: "changed", scope: "read" }),
     },
   );
   return { status: response.status, body: await response.text() };
@@ -25,11 +25,16 @@ test.each(["PATCH", "PUT"])(
     const namespace = `/namespaces/${at.namespace}`;
     const nonsense = await send(method, `${namespace}/nonsense/${at.name}`);
     expect(nonsense.status).toBe(401);
+    expect(JSON.parse(nonsense.body).errors).toEqual([
+      { code: 10000, message: "Authentication error" },
+    ]);
     expect(await send(method, `${namespace}/repos/${at.name}`)).toEqual(
       nonsense,
     );
     expect(await send(method, `${namespace}/tokens/${id}`)).toEqual(nonsense);
     const read = await artifacts.getRepository(at);
     expect(read.description).toBeNull();
+    const tokens = await artifacts.listTokens(at);
+    expect(tokens.result.find((t) => t.id === id)?.scope).toBe("write");
   },
 );

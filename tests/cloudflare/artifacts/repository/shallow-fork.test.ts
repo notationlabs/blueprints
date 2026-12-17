@@ -247,7 +247,7 @@ test("a shallow fork refuses a file that Cloudflare compresses to more than 32 M
   expect((await artifacts.listRefs(target)).result.refs).toEqual([]);
 });
 
-test("ten shallow forks of one source at the same time each take as long as one alone", async () => {
+test("ten shallow forks of one source at the same time each take less than twice as long as one alone", async () => {
   const { at, created } = await newRepository();
   const git = await workTree();
   const commit = await git.commit("source", {
@@ -269,10 +269,12 @@ test("ten shallow forks of one source at the same time each take as long as one 
   };
   // The first shallow fork of a source can take longer than later ones.
   await shallowFork("first");
-  let inTurn = 0;
-  for (let i = 0; i < 5; i++) inTurn += await shallowFork(`turn-${i}`);
+  let alone = 0;
+  for (let i = 0; i < 5; i++) alone += (await shallowFork(`turn-${i}`)) / 5;
   const together = await Promise.all(
     Array.from({ length: 10 }, (_, i) => shallowFork(`together-${i}`)),
   );
-  expect(Math.max(...together)).toBeLessThan(inTurn);
+  // Shallow forks that ran one after another would take up to ten times as
+  // long as one alone.
+  expect(Math.max(...together)).toBeLessThan(2 * alone);
 });
