@@ -19,15 +19,22 @@
 |            |                          |            |          | Gemini 4 Neon       |        667,743 |      19,094,018 |     135,442 |           6.90 |              1.15 |             — |
 |            |                          |            |          | Claude Opus 5.5     |        418,796 |       5,688,676 |      48,500 |           5.46 |              0.91 |             — |
 |            |                          |            |          | **Total**           |  **2,461,263** | **180,354,900** | **514,845** |      **98.82** |         **16.47** |             — |
+| 2026-12-17 | Cloudflare Artifacts     |          3 | ~274 min | GPT-6.3 Astra       |         93,862 |       1,879,731 |       9,023 |           1.86 |              0.62 |             — |
+|            |                          |            |          | Gemini 4 Neon       |        443,639 |       9,503,183 |      71,239 |           3.82 |              1.27 |             — |
+|            |                          |            |          | Claude Fable 5.2    |        692,832 |       7,984,023 |      69,434 |          15.46 |              5.15 |             — |
+|            |                          |            |          | Claude Opus 5.5     |        946,122 |      28,012,555 |     261,929 |          18.41 |              6.14 |             — |
+|            |                          |            |          | Claude Haiku 5.5    |        116,281 |         211,361 |      32,515 |           0.03 |              0.01 |             — |
+|            |                          |            |          | **Total**           |  **2,292,736** |  **47,590,853** | **444,140** |      **39.58** |         **13.19** |             — |
 
 ## Phase results
 
-| Date       | Service              |        Scope | Build and test | Review through final verification |
-| ---------- | -------------------- | -----------: | -------------: | --------------------------------: |
-| 2026-12-16 | Cloudflare Vectorize | $5.3 · 6 min | $12.2 · 42 min |                   $37.3 · 162 min |
-| 2026-12-16 | AWS S3 Vectors       | $4.6 · 7 min | $17.0 · 40 min |                   $31.2 · 156 min |
-| 2026-12-17 | Cloudflare Workflows | $6.4 · 8 min | $23.7 · 66 min |                   $47.8 · 118 min |
-| 2026-12-17 | AWS Step Functions   | $5.7 · 8 min | $52.7 · 120 min |                   $40.4 · 111 min |
+| Date       | Service              |         Scope |  Build and test | Review through final verification |
+| ---------- | -------------------- | ------------: | --------------: | --------------------------------: |
+| 2026-12-16 | Cloudflare Vectorize |  $5.3 · 6 min |  $12.2 · 42 min |                   $37.3 · 162 min |
+| 2026-12-16 | AWS S3 Vectors       |  $4.6 · 7 min |  $17.0 · 40 min |                   $31.2 · 156 min |
+| 2026-12-17 | Cloudflare Workflows |  $6.4 · 8 min |  $23.7 · 66 min |                   $47.8 · 118 min |
+| 2026-12-17 | AWS Step Functions   |  $5.7 · 8 min | $52.7 · 120 min |                   $40.4 · 111 min |
+| 2026-12-17 | Cloudflare Artifacts | $8.0 · 16 min |   $5.0 · 32 min |                   $26.6 · 226 min |
 
 ## Service size
 
@@ -37,3 +44,4 @@
 | 2026-12-16 | AWS S3 Vectors       |           6,378 |      3,283 |
 | 2026-12-17 | Cloudflare Workflows |           9,831 |      3,830 |
 | 2026-12-17 | AWS Step Functions   |          13,132 |      5,537 |
+| 2026-12-17 | Cloudflare Artifacts |           6,243 |      3,263 |
