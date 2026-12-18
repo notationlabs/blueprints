@@ -39,6 +39,8 @@ export default defineConfig({
   appName: "blueprints",
   plugins: [
     release({
+      // `pok changeset` records changes and `pok version` consumes them.
+      changesets: true,
       // `pok check` fails when a client is out of date with its blueprint, or
       // the schema's types are out of date with schema/blueprint.schema.ts. It runs
       // once, before the builds, since it builds core, which would race the
@@ -56,7 +58,7 @@ export default defineConfig({
               file: "schema/package.json",
               build: "pnpm --filter @notation/blueprints-schema build",
             },
-            // The schema's own version is bumped with the package's.
+            // `pok version` gives the schema the package's version.
             { file: "schema/blueprint.schema.json", publish: false },
           ],
         },
