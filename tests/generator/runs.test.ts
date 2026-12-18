@@ -2,7 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, expect } from "vitest";
-import { readRun, startBatch, waitForBatch } from "../../cli/lib/files/runs.ts";
+import {
+  partition,
+  readRun,
+  startBatch,
+  waitForBatch,
+} from "../../cli/lib/files/runs.ts";
 import { reconcile } from "../../cli/lib/reports/evidence.ts";
 import { readBlueprints } from "../../cli/lib/files/blueprints.ts";
 import { listCitations } from "../../cli/lib/queries/citations.ts";
@@ -67,6 +72,99 @@ test("a timeout leaves the batch running and an interrupted run cannot be reused
   finish();
   expect(readRun("new", dir).status).toBe("incomplete");
   expect(() => startBatch("new", dir)).toThrow(/Incomplete/);
+});
+
+test("a run reuses only unchanged passing files and keeps their evidence", ({
+  onTestFinished,
+}) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "run-"));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const third = { ...first, path: "tests/aws/example/c/third.test.ts" };
+  startBatch(
+    "reuse",
+    dir,
+  )({
+    files: new Map([
+      [first.path, "passed"],
+      [second.path, "passed"],
+      [third.path, "failed"],
+    ]),
+    passed: [first, second],
+    success: false,
+    fingerprints: new Map([
+      [first.path, "1"],
+      [second.path, "2"],
+      [third.path, "3"],
+    ]),
+  });
+  const run = readRun("reuse", dir);
+  expect(run.fingerprints).toEqual({ [first.path]: "1", [second.path]: "2" });
+  const newFile = "tests/aws/example/d/new.test.ts";
+  // The second file changed, the third failed and the fourth is new.
+  expect(
+    partition(
+      run,
+      new Map([
+        [first.path, "1"],
+        [second.path, "changed"],
+        [third.path, "3"],
+        [newFile, "4"],
+      ]),
+    ),
+  ).toEqual({
+    reused: [first.path],
+    execute: [second.path, third.path, newFile],
+  });
+  expect(partition(undefined, new Map([[first.path, "1"]]))).toEqual({
+    reused: [],
+    execute: [first.path],
+  });
+
+  // A batch that reruns only the third file keeps the others' evidence and dates.
+  const fixed = { ...third, verifiedAt: "2026-12-18" };
+  startBatch(
+    "reuse",
+    dir,
+  )({
+    files: new Map([[third.path, "passed"]]),
+    passed: [fixed],
+    success: true,
+    fingerprints: new Map([[third.path, "3"]]),
+    reused: true,
+  });
+  expect(readRun("reuse", dir)).toMatchObject({
+    status: "passed",
+    failed: [],
+    passed: [first, second, fixed],
+    fingerprints: { [first.path]: "1", [second.path]: "2", [third.path]: "3" },
+  });
+
+  // A batch that reuses every file runs none and leaves the run as it was.
+  startBatch(
+    "reuse",
+    dir,
+  )({
+    files: new Map(),
+    passed: [],
+    success: true,
+    reused: true,
+  });
+  expect(readRun("reuse", dir)).toMatchObject({
+    status: "passed",
+    passed: [first, second, fixed],
+  });
+
+  // A file that fails loses its fingerprint, so the next batch reruns it.
+  startBatch(
+    "reuse",
+    dir,
+  )({
+    files: new Map([[first.path, "failed"]]),
+    passed: [],
+    success: false,
+    fingerprints: new Map([[first.path, "1"]]),
+  });
+  expect(readRun("reuse", dir).fingerprints).not.toHaveProperty(first.path);
 });
 
 test("reconciliation requires exact path, title and date and ignores unrelated services", () => {

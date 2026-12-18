@@ -21,3 +21,22 @@ export const vitestTask = defineTask({
     ...params.files,
   ],
 });
+
+export const vitestListTask = defineTask({
+  label: "List the test files",
+  params: z.object({
+    /** Test files to list, or parts of their paths. All when empty. */
+    files: z.array(z.string()),
+    /** Where vitest writes the list as JSON. */
+    reportPath: z.string(),
+  }),
+  exec: ({ params }) => [
+    "pnpm",
+    "exec",
+    "vitest",
+    "list",
+    "--filesOnly",
+    `--json=${params.reportPath}`,
+    ...params.files,
+  ],
+});
