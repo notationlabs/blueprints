@@ -39,11 +39,13 @@ Run `pok generate`, `pok format`, `pok check` and `pok coverage <provider>/<serv
 
 Assign each operation to its owning blueprint. Reference shared calls by `blueprintId` and `call`. Leave operations for unfinished resources visible and justify permanent exclusions in `services/<provider>/<service>.json`.
 
-Get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
-
 Reconcile the implementation against the final scope and behavioural oracle. Resolve discrepancies and fix defects uncovered during verification.
 
 For each claim that still relies on documentation or assumptions, consider how you could create the conditions needed to test it. Verify it live wherever feasible and explain what prevents verification of any remaining claims.
+
+When you consider the work complete, get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
+
+If Opus leads, use a separate Opus session for implementation review. Ask that reviewer to request a final review from Astra Medium once satisfied. The lead fixes and verifies findings from either reviewer, then returns the changes to the same Opus reviewer. Repeat with the same reviewers until Astra approves the final changes.
 
 On completing a service, append table rows only to `COST_CONTROL.md`. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
 
