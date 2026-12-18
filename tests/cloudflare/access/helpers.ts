@@ -45,7 +45,8 @@ const cleanups: (() => Promise<unknown>)[] = [];
 export const onCleanup = (cleanup: () => Promise<unknown>) =>
   cleanups.push(cleanup);
 
-const gone = (promise: Promise<unknown>) =>
+/** Accepts that the resource of a DELETE no longer exists. */
+export const gone = (promise: Promise<unknown>) =>
   promise.catch((error: unknown) => {
     if (!(error instanceof CloudflareError) || error.status !== 404)
       throw error;

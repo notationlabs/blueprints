@@ -4,6 +4,7 @@ import {
   account_id,
   cleanUp,
   everyone,
+  gone,
   invalid,
   makeApplication,
   makePolicy,
@@ -38,9 +39,7 @@ async function makeGroup(include: object[] = everyone) {
   );
   const path = { id };
   onCleanup(() =>
-    raw("DELETE /accounts/{account_id}/access/groups/{id}", path).catch(
-      () => {},
-    ),
+    gone(raw("DELETE /accounts/{account_id}/access/groups/{id}", path)),
   );
   return id as string;
 }
