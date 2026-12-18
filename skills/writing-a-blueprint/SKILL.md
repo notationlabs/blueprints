@@ -41,7 +41,9 @@ Assign each operation to its owning blueprint. Reference shared calls by `bluepr
 
 Get an independent [review](../reviewing-a-blueprint/SKILL.md) before publication.
 
-Reconcile the implementation against the final scope and behavioural oracle. Resolve discrepancies and account for remaining gaps.
+Reconcile the implementation against the final scope and behavioural oracle. Resolve discrepancies and fix defects uncovered during verification.
+
+For each claim that still relies on documentation or assumptions, consider how you could create the conditions needed to test it. Verify it live wherever feasible and explain what prevents verification of any remaining claims.
 
 On completing a service, append table rows only to `COST_CONTROL.md`. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
 
