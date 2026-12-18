@@ -3,14 +3,13 @@ name: reviewing-a-blueprint
 description: Independently review blueprint scope, claims and test safety.
 ---
 
-Compare the provider API with the proposed resource boundaries, exclusions and stored fields. Check for missing calls, nested fields, transitions and errors even when operation coverage is complete.
+## Review checklist
 
-Check each claim against the proof criteria in `schema/index.d.ts`. Require a test or first-party source for factual claims and flag unsupported assumptions. Check each stored value, lifecycle call and observed error against the blueprint. Flag duplicate facts and misplaced notes.
+- [ ] **Scope.** Compare the provider API, final scope and behavioural oracle. Check resource boundaries, exclusions, lifecycle calls, nested fields, transitions and observed errors even when operation coverage is complete.
+- [ ] **Blueprint.** Check each stored value and behaviour against `schema/index.d.ts`. Flag duplicate facts, misplaced notes and unsupported assumptions.
+- [ ] **Evidence.** Check each claim against its cited assertions or first-party source. Could the test pass if the claim were false? Suggest how to reproduce untested behaviour where feasible.
+- [ ] **Edge cases.** Check every call and setter covered by a claim, including variants, ordering and negative results. Require proof for create-only and immutable fields. Distinguish account restrictions from invalid values.
+- [ ] **Updates.** Verify that live reads distinguish replacement, retention and clearing. For ignored updates, check both changing and omitting the field.
+- [ ] **Tests.** Check that each test proves a distinct behaviour consumers rely on. Review cost gates, concurrency and cleanup on failure.
 
-Each test proves a behaviour that consumers rely on to manage the resource, and does not duplicate what other tests already prove.
-
-Read the cited assertions. Could any test pass if the behaviour it claims to prove were false? For claims left untested, suggest how to reproduce the behaviour where feasible.
-
-Challenge claims about every call or setter, omitted values, variants, ordering and negative results. Verify that live reads distinguish replacement, retention and clearing. Require evidence for create-only and immutable fields. An ignored update needs both a changed and an omitted value. Check account restrictions before treating a value as invalid.
-
-Review cost gates, concurrency and cleanup on failure. Report actionable findings with file references and disclose any gaps in the review.
+Report actionable findings with file references and disclose any gaps in the review.
