@@ -203,6 +203,16 @@ test("an entry with a comma of a comma-separated list throws a CloudflareInvalid
   expect(fetch).not.toHaveBeenCalled();
 });
 
+test("an error entry with its message in `error` gives its code and message", async () => {
+  const errors = [{ code: 1010, error: "auth.forbidden" }];
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ success: false, errors }, { status: 403 }),
+  );
+  const error = await call("GET /", {}, { token: "t" }).catch((e) => e);
+  expect(error.code).toBe("1010");
+  expect(error.message).toBe("auth.forbidden");
+});
+
 test("an HTML error page or a long text gives the status as the message, and the answer stays on the error", async () => {
   const page = `<!DOCTYPE html>\n<html><head><title>502: Bad gateway</title></head></html>`;
   vi.stubGlobal("fetch", async () => new Response(page, { status: 502 }));
