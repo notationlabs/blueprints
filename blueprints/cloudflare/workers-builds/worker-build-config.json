@@ -1,0 +1,2903 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workers-builds/worker-build-config",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "Workers Builds",
+  "name": "WorkerBuildConfig",
+  "title": "Workers Builds configuration of a Worker",
+  "summary": "Connects a Worker to a Git repository, with the settings of its production builds and of its Previews.",
+  "identity": {
+    "fields": ["account_id", "script_tag"],
+    "notes": [
+      {
+        "behaviour": "The key is the Worker's tag, its `id` in the Workers API, not its name. A Worker has at most one configuration.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a second create for the same Worker is refused",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "Deleting the production trigger deletes the configuration and its deploy hooks, and cancels the trigger's unfinished builds.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "deleting the production trigger cancels its builds and deletes the configuration, but keeps the builds",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "The configuration is a view of the Worker's triggers. The create makes the production trigger, named after the tag, and a repository connection. A trigger made with the trigger API that builds other branches is the legacy non-production trigger, which `previews_base_config` shows.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+              "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/workers/worker",
+      "name": "Worker"
+    },
+    {
+      "id": "cloudflare/workers-builds/build-token",
+      "name": "BuildToken"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/workers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/workers/{script_tag}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/get"
+          }
+        },
+        {
+          "call": "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/builds/workers/{script_tag}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/delete"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1migrate_to_previews/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/builds/workers/{script_tag}/purge_build_cache",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1purge_build_cache/post"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "script_tag",
+      "description": "The Worker's tag.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/workers",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "references": {
+        "resource": "cloudflare/workers/worker",
+        "field": "id",
+        "whenMissing": {
+          "result": "accepted",
+          "calls": ["POST /accounts/{account_id}/builds/workers"],
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create takes a tag that no Worker has and finds an Artifacts repository by name, but refuses an unknown build token, as an update does",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The configuration, its trigger and its deploy hooks stay. Delete the configuration too.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "deleting the Worker keeps its build configuration, trigger and deploy hook",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      },
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/workers",
+          "error": {
+            "code": "12002",
+            "kind": "invalid input"
+          },
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "git_repository",
+      "description": "The repository that builds clone, and the branch that production builds track.",
+      "type": "object",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/workers",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/workers",
+          "error": {
+            "code": "12002",
+            "kind": "invalid input"
+          },
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "provider_type",
+          "description": "The Git provider.",
+          "type": "enum",
+          "role": "input",
+          "values": [
+            "github",
+            "gitlab",
+            "gitlab_internal",
+            "origin",
+            "cloudflare_artifacts"
+          ],
+          "createOnly": true,
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "`cloudflare_artifacts`, a Cloudflare Artifacts repository, is missing from the API model. `origin` is Cursor Origin. Cloudflare documents that self-hosted GitHub and GitLab are not supported.",
+              "status": "verified",
+              "proof": {
+                "source": "https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "provider_account_id",
+          "description": "The provider's ID of the repository's owner. For Cloudflare Artifacts, the namespace.",
+          "type": "string",
+          "role": "input",
+          "createOnly": true,
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "provider_account_name",
+          "description": "The name of the repository's owner. For Cloudflare Artifacts, the namespace.",
+          "type": "string",
+          "role": "input",
+          "createOnly": true,
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "repo_id",
+          "description": "The provider's ID of the repository. For Cloudflare Artifacts, the repository's `id`.",
+          "type": "string",
+          "role": "input",
+          "createOnly": true,
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "repo_name",
+          "description": "The repository's name.",
+          "type": "string",
+          "role": "input",
+          "createOnly": true,
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "branch",
+          "description": "The production branch.",
+          "type": "string",
+          "role": "input",
+          "constraints": "1 to 256 characters.",
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "An empty name, or one of 257 characters or more.",
+              "calls": [
+                "POST /accounts/{account_id}/builds/workers",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+              ],
+              "error": {
+                "code": "12002",
+                "kind": "invalid input",
+                "message": "Invalid request body"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "notes": [
+            {
+              "behaviour": "Changing the branch changes `branch_includes` of the production trigger.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "an update changes only what it sends, a null variable is deleted, and the trigger follows",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "grant_id",
+          "description": "The grant of a `gitlab_internal` or `origin` repository. `null` for the others.",
+          "type": "string",
+          "role": "input",
+          "createOnly": true,
+          "requiredWhen": {
+            "field": "git_repository.provider_type",
+            "is": ["gitlab_internal", "origin"],
+            "proof": {
+              "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post"
+            }
+          },
+          "acceptedWhen": {
+            "field": "git_repository.provider_type",
+            "is": ["gitlab_internal", "origin"],
+            "proof": {
+              "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post"
+            }
+          },
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "For a Cloudflare Artifacts repository, the create finds the repository by `provider_account_name` and `repo_name`. A wrong `repo_id` is accepted, and the answer has the right one.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create takes a tag that no Worker has and finds an Artifacts repository by name, but refuses an unknown build token, as an update does",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The update accepts the members other than `branch` and ignores them. Cloudflare documents that another repository needs the Worker to be disconnected and connected again.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "an update of the repository changes only the branch",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "production_settings",
+      "description": "How production builds run. These are the settings of the production trigger.",
+      "type": "object",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+      "updatedBy": ["PATCH /accounts/{account_id}/builds/workers/{script_tag}"],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/workers",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/workers",
+          "error": {
+            "code": "12002",
+            "kind": "invalid input"
+          },
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "build_command",
+          "description": "Command that builds the Worker. Empty for none.",
+          "type": "string",
+          "role": "input",
+          "notes": [],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "deploy_command",
+          "description": "Command that deploys the Worker, such as `npx wrangler deploy`.",
+          "type": "string",
+          "role": "input",
+          "notes": [],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "root_directory",
+          "description": "Directory of the repository in which the commands run.",
+          "type": "string",
+          "role": "input",
+          "notes": [],
+          "readWhenNeverSet": {
+            "value": "/",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                  "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                  "verifiedAt": "2026-12-18"
+                }
+              ]
+            }
+          },
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "build_caching_enabled",
+          "description": "Whether builds reuse cached dependencies and build output.",
+          "type": "boolean",
+          "role": "input",
+          "notes": [],
+          "readWhenNeverSet": {
+            "value": "true",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                  "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                  "verifiedAt": "2026-12-18"
+                }
+              ]
+            }
+          },
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "path_includes",
+          "description": "Changed paths that start a build. `path_includes` of the trigger says when it applies.",
+          "type": "list<string>",
+          "role": "input",
+          "notes": [],
+          "readWhenNeverSet": {
+            "value": "[\"*\"]",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                  "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                  "verifiedAt": "2026-12-18"
+                }
+              ]
+            }
+          },
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "path_excludes",
+          "description": "Changed paths that don't start a build. `path_includes` of the trigger says when it applies.",
+          "type": "list<string>",
+          "role": "input",
+          "notes": [],
+          "readWhenNeverSet": {
+            "value": "[]",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                  "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                  "verifiedAt": "2026-12-18"
+                }
+              ]
+            }
+          },
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "build_token_uuid",
+          "description": "The build token that builds use.",
+          "type": "string",
+          "role": "input",
+          "references": {
+            "resource": "cloudflare/workers-builds/build-token",
+            "field": "build_token_uuid",
+            "whenMissing": {
+              "result": "refused",
+              "calls": [
+                "POST /accounts/{account_id}/builds/workers",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+              ],
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create takes a tag that no Worker has and finds an Artifacts repository by name, but refuses an unknown build token, as an update does",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          },
+          "notes": [],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "environment_variables",
+          "description": "Variables that builds get, by name.",
+          "type": "map<string, object>",
+          "role": "input",
+          "fields": [
+            {
+              "name": "value",
+              "description": "The value, at most 5000 characters. Reads give `null` for a secret.",
+              "type": "string",
+              "role": "input",
+              "constraints": "At most 5000 characters.",
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "POST /accounts/{account_id}/builds/workers",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+              "updatedBy": [
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+              ],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/workers",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ]
+            },
+            {
+              "name": "is_secret",
+              "description": "Whether reads hide the value. Builds still get it.",
+              "type": "boolean",
+              "role": "input",
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "POST /accounts/{account_id}/builds/workers",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+              "updatedBy": [
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+              ],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/workers",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ]
+            },
+            {
+              "name": "created_on",
+              "description": "When the variable was set.",
+              "type": "timestamp",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/workers",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "Names start with a letter or underscore and contain only letters, digits and underscores.",
+              "status": "verified",
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/builds_EnvironmentVariablesRequest"
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "An update changes only the members it sends. In `environment_variables`, it adds or replaces the named variables, deletes those sent as `null` and keeps the others.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "an update changes only what it sends, a null variable is deleted, and the trigger follows",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "These are the settings of the Worker's production trigger: an update of either shows in the other, and so do the trigger's environment variables.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "an update changes only what it sends, a null variable is deleted, and the trigger follows",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/environment-variables/lifecycle.test.ts",
+                "name": "an upsert answers with the variables it sent and keeps the others, a secret reads as null, and a deleted key is not found again",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "previews_enabled",
+      "description": "Whether pushes to other branches make and build Previews.",
+      "type": "boolean",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/workers",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/workers",
+          "error": {
+            "code": "12002",
+            "kind": "invalid input"
+          },
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Turning Previews on needs `previews_base_config`, already stored or in the same request. The first time, the request must send every setting of `previews_base_config`.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+                "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A create with `true` answers 201 but leaves Previews off when the `deploy_command` of `previews_base_config` is `npx wrangler versions upload` or `npx wrangler deploy`. It then makes a legacy non-production trigger. With `npx wrangler preview`, Previews are on.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create turns Previews on only for a wrangler preview deploy command, and otherwise makes a legacy trigger",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Turning Previews off empties the list of Preview build settings. The Previews stay in the Workers API.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+                "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A migration turns it on.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+                "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "previews_base_config",
+      "description": "The settings that a new Preview copies. Before a migration to Previews, the settings of the legacy non-production trigger.",
+      "type": "object",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/workers",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/workers",
+          "error": {
+            "code": "12002",
+            "kind": "invalid input"
+          },
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "omittedFromResponseWhen": "Previews have never been on and the Worker has no legacy non-production trigger.",
+      "fields": [
+        {
+          "name": "build_command",
+          "description": "Command that builds the Worker. Empty for none.",
+          "type": "string",
+          "role": "input",
+          "notes": [],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "deploy_command",
+          "description": "Command that deploys the Worker, such as `npx wrangler deploy`.",
+          "type": "string",
+          "role": "input",
+          "notes": [],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "root_directory",
+          "description": "Directory of the repository in which the commands run.",
+          "type": "string",
+          "role": "input",
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "build_caching_enabled",
+          "description": "Whether builds reuse cached dependencies and build output.",
+          "type": "boolean",
+          "role": "input",
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "path_includes",
+          "description": "Changed paths that start a build. `path_includes` of the trigger says when it applies.",
+          "type": "list<string>",
+          "role": "input",
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "path_excludes",
+          "description": "Changed paths that don't start a build. `path_includes` of the trigger says when it applies.",
+          "type": "list<string>",
+          "role": "input",
+          "notes": [],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "build_token_uuid",
+          "description": "The build token that builds use.",
+          "type": "string",
+          "role": "input",
+          "references": {
+            "resource": "cloudflare/workers-builds/build-token",
+            "field": "build_token_uuid"
+          },
+          "notes": [],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/builds/workers",
+              "error": {
+                "code": "12002",
+                "kind": "invalid input"
+              },
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "environment_variables",
+          "description": "Variables that builds get, by name.",
+          "type": "map<string, object>",
+          "role": "input",
+          "fields": [
+            {
+              "name": "value",
+              "description": "The value, at most 5000 characters. Reads give `null` for a secret.",
+              "type": "string",
+              "role": "input",
+              "constraints": "At most 5000 characters.",
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "POST /accounts/{account_id}/builds/workers",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+              "updatedBy": [
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/workers",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ]
+            },
+            {
+              "name": "is_secret",
+              "description": "Whether reads hide the value. Builds still get it.",
+              "type": "boolean",
+              "role": "input",
+              "notes": [],
+              "requiredBy": [
+                {
+                  "call": "POST /accounts/{account_id}/builds/workers",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "call": "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                  "error": {
+                    "code": "12002",
+                    "kind": "invalid input"
+                  },
+                  "proof": {
+                    "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch",
+                    "tests": [
+                      {
+                        "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                        "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+                        "verifiedAt": "2026-12-18"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+              "updatedBy": [
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/workers",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ]
+            },
+            {
+              "name": "created_on",
+              "description": "When the variable was set.",
+              "type": "timestamp",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/workers",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}",
+                "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "behaviour": "Names start with a letter or underscore and contain only letters, digits and underscores.",
+              "status": "verified",
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/components/schemas/builds_EnvironmentVariablesRequest"
+              }
+            }
+          ],
+          "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+          "updatedBy": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ]
+        },
+        {
+          "name": "proposed_deploy_command",
+          "description": "The deploy command that a migration to Previews would use.",
+          "type": "string",
+          "role": "output",
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/workers",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}",
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ],
+          "omittedFromResponseWhen": "The Worker has no legacy non-production trigger.",
+          "notes": [
+            {
+              "behaviour": "It is `npx wrangler preview` for a trigger with `npx wrangler versions upload`, and `null` for one with `npx wrangler deploy`.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+                    "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+                    "verifiedAt": "2026-12-18"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                    "name": "a create turns Previews on only for a wrangler preview deploy command, and otherwise makes a legacy trigger",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The create requires the object even with `previews_enabled` false, and then stores nothing: reads leave it out.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Turning Previews off keeps it, and turning them on again uses it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "turning Previews off keeps the base config, which turning them on again uses",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Each Preview gets its own copy when it is made. `patch_existing_previews=true` on the update also changes the existing Previews.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+                "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "auto_build_enabled",
+      "description": "Whether pushes to the production branch start builds.",
+      "type": "boolean",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/workers"],
+      "updatedBy": ["PATCH /accounts/{account_id}/builds/workers/{script_tag}"],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/workers",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "missingFromApiModel": true,
+      "readWhenNeverSet": {
+        "value": "true",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "With `false`, a push to the production branch starts no build, and a build started through the API still runs. Pushes to other branches still make and build Previews, whose own `auto_build` controls that.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "with auto_build_enabled false, a push to the production branch starts no build but a push to another branch makes and builds a Preview, and a create and an update can set it",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/builds/workers",
+      "clientFunction": "createWorkerBuildConfig",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "field": "script_tag"
+        },
+        {
+          "path": "git_repository",
+          "field": "git_repository"
+        },
+        {
+          "path": "production_settings",
+          "field": "production_settings"
+        },
+        {
+          "path": "previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        },
+        {
+          "path": "auto_build_enabled",
+          "field": "auto_build_enabled"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.script_tag",
+          "field": "script_tag"
+        },
+        {
+          "path": "result.git_repository.provider_type",
+          "field": "git_repository.provider_type"
+        },
+        {
+          "path": "result.git_repository.provider_account_id",
+          "field": "git_repository.provider_account_id"
+        },
+        {
+          "path": "result.git_repository.provider_account_name",
+          "field": "git_repository.provider_account_name"
+        },
+        {
+          "path": "result.git_repository.repo_id",
+          "field": "git_repository.repo_id"
+        },
+        {
+          "path": "result.git_repository.repo_name",
+          "field": "git_repository.repo_name"
+        },
+        {
+          "path": "result.git_repository.branch",
+          "field": "git_repository.branch"
+        },
+        {
+          "path": "result.git_repository.grant_id",
+          "field": "git_repository.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.production_settings",
+          "field": "production_settings"
+        },
+        {
+          "path": "result.previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "result.previews_base_config.build_command",
+          "field": "previews_base_config.build_command"
+        },
+        {
+          "path": "result.previews_base_config.deploy_command",
+          "field": "previews_base_config.deploy_command"
+        },
+        {
+          "path": "result.previews_base_config.root_directory",
+          "field": "previews_base_config.root_directory"
+        },
+        {
+          "path": "result.previews_base_config.build_caching_enabled",
+          "field": "previews_base_config.build_caching_enabled"
+        },
+        {
+          "path": "result.previews_base_config.path_includes",
+          "field": "previews_base_config.path_includes"
+        },
+        {
+          "path": "result.previews_base_config.path_excludes",
+          "field": "previews_base_config.path_excludes"
+        },
+        {
+          "path": "result.previews_base_config.build_token_uuid",
+          "field": "previews_base_config.build_token_uuid"
+        },
+        {
+          "path": "result.previews_base_config.environment_variables",
+          "field": "previews_base_config.environment_variables"
+        },
+        {
+          "path": "result.previews_base_config.proposed_deploy_command",
+          "field": "previews_base_config.proposed_deploy_command",
+          "nullWhen": "The trigger's deploy command is not one that a migration replaces, such as `npx wrangler deploy`."
+        },
+        {
+          "path": "result.auto_build_enabled",
+          "field": "auto_build_enabled"
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a second create for the same Worker is refused",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create refuses a build token that can't read the Artifacts repository",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "with auto_build_enabled false, a push to the production branch starts no build but a push to another branch makes and builds a Preview, and a create and an update can set it",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The call answers 201.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "No build starts when the Worker is connected.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/workers/{script_tag}",
+      "clientFunction": "getWorkerBuildConfig",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "field": "script_tag"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.script_tag",
+          "field": "script_tag"
+        },
+        {
+          "path": "result.git_repository.provider_type",
+          "field": "git_repository.provider_type"
+        },
+        {
+          "path": "result.git_repository.provider_account_id",
+          "field": "git_repository.provider_account_id"
+        },
+        {
+          "path": "result.git_repository.provider_account_name",
+          "field": "git_repository.provider_account_name"
+        },
+        {
+          "path": "result.git_repository.repo_id",
+          "field": "git_repository.repo_id"
+        },
+        {
+          "path": "result.git_repository.repo_name",
+          "field": "git_repository.repo_name"
+        },
+        {
+          "path": "result.git_repository.branch",
+          "field": "git_repository.branch"
+        },
+        {
+          "path": "result.git_repository.grant_id",
+          "field": "git_repository.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.production_settings",
+          "field": "production_settings"
+        },
+        {
+          "path": "result.previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "result.previews_base_config.build_command",
+          "field": "previews_base_config.build_command"
+        },
+        {
+          "path": "result.previews_base_config.deploy_command",
+          "field": "previews_base_config.deploy_command"
+        },
+        {
+          "path": "result.previews_base_config.root_directory",
+          "field": "previews_base_config.root_directory"
+        },
+        {
+          "path": "result.previews_base_config.build_caching_enabled",
+          "field": "previews_base_config.build_caching_enabled"
+        },
+        {
+          "path": "result.previews_base_config.path_includes",
+          "field": "previews_base_config.path_includes"
+        },
+        {
+          "path": "result.previews_base_config.path_excludes",
+          "field": "previews_base_config.path_excludes"
+        },
+        {
+          "path": "result.previews_base_config.build_token_uuid",
+          "field": "previews_base_config.build_token_uuid"
+        },
+        {
+          "path": "result.previews_base_config.environment_variables",
+          "field": "previews_base_config.environment_variables"
+        },
+        {
+          "path": "result.previews_base_config.proposed_deploy_command",
+          "field": "previews_base_config.proposed_deploy_command",
+          "nullWhen": "The trigger's deploy command is not one that a migration replaces, such as `npx wrangler deploy`."
+        },
+        {
+          "path": "result.auto_build_enabled",
+          "field": "auto_build_enabled"
+        }
+      ],
+      "permission": "Workers CI Read or Workers CI Write on the account, in a user-owned token.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12040",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create refuses a build token that can't read the Artifacts repository",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+      "clientFunction": "updateWorkerBuildConfig",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "field": "script_tag"
+        },
+        {
+          "path": "patch_existing_previews",
+          "in": "query",
+          "type": "enum",
+          "values": ["true", "false"],
+          "text": "Whether a change of `previews_base_config` also changes the existing Previews. `false` by default."
+        },
+        {
+          "path": "git_repository.branch",
+          "field": "git_repository.branch"
+        },
+        {
+          "path": "production_settings",
+          "field": "production_settings"
+        },
+        {
+          "path": "previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "previews_base_config",
+          "field": "previews_base_config"
+        },
+        {
+          "path": "auto_build_enabled",
+          "field": "auto_build_enabled"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.script_tag",
+          "field": "script_tag"
+        },
+        {
+          "path": "result.git_repository.provider_type",
+          "field": "git_repository.provider_type"
+        },
+        {
+          "path": "result.git_repository.provider_account_id",
+          "field": "git_repository.provider_account_id"
+        },
+        {
+          "path": "result.git_repository.provider_account_name",
+          "field": "git_repository.provider_account_name"
+        },
+        {
+          "path": "result.git_repository.repo_id",
+          "field": "git_repository.repo_id"
+        },
+        {
+          "path": "result.git_repository.repo_name",
+          "field": "git_repository.repo_name"
+        },
+        {
+          "path": "result.git_repository.branch",
+          "field": "git_repository.branch"
+        },
+        {
+          "path": "result.git_repository.grant_id",
+          "field": "git_repository.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.production_settings",
+          "field": "production_settings"
+        },
+        {
+          "path": "result.previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "result.previews_base_config.build_command",
+          "field": "previews_base_config.build_command"
+        },
+        {
+          "path": "result.previews_base_config.deploy_command",
+          "field": "previews_base_config.deploy_command"
+        },
+        {
+          "path": "result.previews_base_config.root_directory",
+          "field": "previews_base_config.root_directory"
+        },
+        {
+          "path": "result.previews_base_config.build_caching_enabled",
+          "field": "previews_base_config.build_caching_enabled"
+        },
+        {
+          "path": "result.previews_base_config.path_includes",
+          "field": "previews_base_config.path_includes"
+        },
+        {
+          "path": "result.previews_base_config.path_excludes",
+          "field": "previews_base_config.path_excludes"
+        },
+        {
+          "path": "result.previews_base_config.build_token_uuid",
+          "field": "previews_base_config.build_token_uuid"
+        },
+        {
+          "path": "result.previews_base_config.environment_variables",
+          "field": "previews_base_config.environment_variables"
+        },
+        {
+          "path": "result.previews_base_config.proposed_deploy_command",
+          "field": "previews_base_config.proposed_deploy_command",
+          "nullWhen": "The trigger's deploy command is not one that a migration replaces, such as `npx wrangler deploy`."
+        },
+        {
+          "path": "result.auto_build_enabled",
+          "field": "auto_build_enabled"
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/patch",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "an update changes only what it sends, a null variable is deleted, and the trigger follows",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "with auto_build_enabled false, a push to the production branch starts no build but a push to another branch makes and builds a Preview, and a create and an update can set it",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "onOmittedFields": "kept",
+      "notFound": {
+        "error": {
+          "code": "12040",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/builds/workers/{script_tag}",
+      "clientFunction": "deleteWorkerBuildConfig",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "field": "script_tag"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "string",
+          "text": "`ok`."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/delete",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12040",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews",
+      "clientFunction": "migrateWorkerToPreviews",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "field": "script_tag"
+        },
+        {
+          "path": "deploy_command",
+          "type": "string",
+          "text": "The deploy command of the Previews. By default, the trigger's `wrangler versions upload` becomes `wrangler preview`."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.script_tag",
+          "field": "script_tag"
+        },
+        {
+          "path": "result.git_repository.provider_type",
+          "field": "git_repository.provider_type"
+        },
+        {
+          "path": "result.git_repository.provider_account_id",
+          "field": "git_repository.provider_account_id"
+        },
+        {
+          "path": "result.git_repository.provider_account_name",
+          "field": "git_repository.provider_account_name"
+        },
+        {
+          "path": "result.git_repository.repo_id",
+          "field": "git_repository.repo_id"
+        },
+        {
+          "path": "result.git_repository.repo_name",
+          "field": "git_repository.repo_name"
+        },
+        {
+          "path": "result.git_repository.branch",
+          "field": "git_repository.branch"
+        },
+        {
+          "path": "result.git_repository.grant_id",
+          "field": "git_repository.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.production_settings",
+          "field": "production_settings"
+        },
+        {
+          "path": "result.previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "result.previews_base_config.build_command",
+          "field": "previews_base_config.build_command"
+        },
+        {
+          "path": "result.previews_base_config.deploy_command",
+          "field": "previews_base_config.deploy_command"
+        },
+        {
+          "path": "result.previews_base_config.root_directory",
+          "field": "previews_base_config.root_directory"
+        },
+        {
+          "path": "result.previews_base_config.build_caching_enabled",
+          "field": "previews_base_config.build_caching_enabled"
+        },
+        {
+          "path": "result.previews_base_config.path_includes",
+          "field": "previews_base_config.path_includes"
+        },
+        {
+          "path": "result.previews_base_config.path_excludes",
+          "field": "previews_base_config.path_excludes"
+        },
+        {
+          "path": "result.previews_base_config.build_token_uuid",
+          "field": "previews_base_config.build_token_uuid"
+        },
+        {
+          "path": "result.previews_base_config.environment_variables",
+          "field": "previews_base_config.environment_variables"
+        },
+        {
+          "path": "result.auto_build_enabled",
+          "field": "auto_build_enabled"
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1migrate_to_previews/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+            "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+            "name": "a migration can set the deploy command of the Previews",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a cache purge answers ok and can repeat, and a purge or migration of an unknown Worker is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12040",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a cache purge answers ok and can repeat, and a purge or migration of an unknown Worker is not found",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The migration moves the settings of the legacy non-production trigger to `previews_base_config`, turns Previews on and deletes that trigger. Cloudflare documents that it can't be undone.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+                "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /accounts/{account_id}/builds/workers/{script_tag}/purge_build_cache",
+      "clientFunction": "purgeWorkerBuildCache",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "field": "script_tag"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "string",
+          "text": "`ok`."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1purge_build_cache/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/cache.test.ts",
+            "name": "a build of a project with a lockfile restores the dependencies that an earlier build cached, until a purge of the trigger's or the Worker's cache, and with caching off it neither restores nor caches them",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a cache purge answers ok and can repeat, and a purge or migration of an unknown Worker is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12040",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a cache purge answers ok and can repeat, and a purge or migration of an unknown Worker is not found",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A purge can repeat.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a cache purge answers ok and can repeat, and a purge or migration of an unknown Worker is not found",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The next production build restores nothing and caches its dependencies afresh.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/cache.test.ts",
+                "name": "a build of a project with a lockfile restores the dependencies that an earlier build cached, until a purge of the trigger's or the Worker's cache, and with caching off it neither restores nor caches them",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Also deletes the build cache of the Worker's Previews.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1purge_build_cache/post"
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": ["POST /accounts/{account_id}/builds/workers"]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "refused",
+        "differentInput": "refused",
+        "error": {
+          "code": "12041",
+          "kind": "already exists"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a second create for the same Worker is refused",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/builds/workers/{script_tag}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+          ]
+        },
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+          ],
+          "when": "a legacy non-production trigger is to become the Previews base config"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/builds/workers/{script_tag}"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The delete deletes the Worker's triggers, deploy hooks and the build settings of its Previews, and cancels unfinished builds. Finished builds stay listed, and the Worker and its Previews stay.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D/delete",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+                "name": "an update changes a Preview's branch and settings but not to another Preview's branch, and deleting the configuration empties the list and keeps the Previews",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "nonLifecycleCalls": [
+    {
+      "call": "POST /accounts/{account_id}/builds/workers/{script_tag}/purge_build_cache",
+      "description": "Deletes the build cache of the Worker."
+    }
+  ],
+  "errors": [
+    {
+      "kind": "invalid input",
+      "code": "12002",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/builds/workers",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "an update changes only what it sends, a null variable is deleted, and the trigger follows",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The message is `Invalid request body` for a request without a required member, with no settings or with a value out of range, and `When enabling builds for the first time, all settings must be provided` when Previews are turned on without every setting of `previews_base_config`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "an update changes only what it sends, a null variable is deleted, and the trigger follows",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+                "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create refuses a request without a required member, with an incomplete variable or with a branch name that isn't 1 to 256 characters long",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "invalid input",
+      "code": "12037",
+      "status": 400,
+      "message": "Too many environment variables. Maximum of 64 user environment variables allowed",
+      "calls": ["PATCH /accounts/{account_id}/builds/workers/{script_tag}"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "12059",
+      "status": 400,
+      "message": "Cannot enable previews before preview settings exist. Send previews_base_config in the same request.",
+      "calls": ["PATCH /accounts/{account_id}/builds/workers/{script_tag}"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12040",
+      "status": 404,
+      "message": "No build configuration associated with that script tag was found for this account",
+      "calls": [
+        "GET /accounts/{account_id}/builds/workers/{script_tag}",
+        "PATCH /accounts/{account_id}/builds/workers/{script_tag}",
+        "DELETE /accounts/{account_id}/builds/workers/{script_tag}",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/purge_build_cache"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a cache purge answers ok and can repeat, and a purge or migration of an unknown Worker is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "already exists",
+      "code": "12041",
+      "status": 409,
+      "message": "A build configuration already exists for this Worker",
+      "calls": ["POST /accounts/{account_id}/builds/workers"],
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a second create for the same Worker is refused",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a second create for the same Worker is refused",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "permission",
+      "code": "12062",
+      "status": 401,
+      "message": "The Workers Builds token cannot authenticate with Cloudflare Artifacts",
+      "calls": ["POST /accounts/{account_id}/builds/workers"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create refuses a build token that can't read the Artifacts repository",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "12046",
+      "status": 400,
+      "message": "No non-production trigger found to migrate",
+      "calls": [
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/migrate_to_previews"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+            "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12012",
+      "status": 404,
+      "message": "No build token associated with that uuid",
+      "calls": ["POST /accounts/{account_id}/builds/workers"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create takes a tag that no Worker has and finds an Artifacts repository by name, but refuses an unknown build token, as an update does",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12014",
+      "status": 404,
+      "message": "No build token associated with that uuid",
+      "calls": ["PATCH /accounts/{account_id}/builds/workers/{script_tag}"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create takes a tag that no Worker has and finds an Artifacts repository by name, but refuses an unknown build token, as an update does",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "permission",
+      "code": "12006",
+      "status": 401,
+      "message": "Invalid token",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The Builds API acts for a user. It answers this to an account-owned API token, even one with Workers CI Write. Cloudflare's gateway answers a malformed token earlier, with 400 and code 9106.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "permission",
+      "code": "10000",
+      "status": 403,
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The user-owned token has no Builds permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Environment variables of a trigger",
+      "max": "64",
+      "error": {
+        "code": "12037",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Value of an environment variable",
+      "max": "5000 characters",
+      "error": {
+        "code": "12002",
+        "kind": "invalid input"
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "an update refuses a 65th variable, a value over 5000 characters, an incomplete variable and a branch name that isn't 1 to 256 characters long",
+            "verifiedAt": "2026-12-18"
+          }
+        ],
+        "contradicts": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/"
+      }
+    }
+  ]
+}

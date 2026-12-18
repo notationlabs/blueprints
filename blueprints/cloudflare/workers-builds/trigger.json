@@ -1,0 +1,2039 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workers-builds/trigger",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "Workers Builds",
+  "name": "Trigger",
+  "title": "Workers Builds trigger",
+  "summary": "Which branches and paths of a repository build a Worker or a Preview, and how the build runs.",
+  "identity": {
+    "fields": ["account_id", "trigger_uuid"],
+    "notes": [
+      {
+        "behaviour": "There is no call that reads one trigger. Find it in the list of its Worker.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "A Worker build configuration makes the Worker's production trigger, named after the Worker's tag. Each Preview has its own trigger, named after the branch, whose `external_script_id` is the Preview's ID. That trigger is not in the list of the Worker.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+              "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "A Worker can have its production trigger and one more trigger that builds every other branch, which is the legacy way to build branches before Previews. Its settings are the configuration's `previews_base_config` until a migration deletes it.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+              "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/workers/worker",
+      "name": "Worker"
+    },
+    {
+      "id": "cloudflare/workers-builds/build-token",
+      "name": "BuildToken"
+    },
+    {
+      "id": "cloudflare/workers-builds/repo-connection",
+      "name": "RepoConnection"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        },
+        {
+          "call": "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D/patch"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D/delete"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bexternal_script_id%7D~1triggers/get"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/purge_build_cache",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D~1purge_build_cache/post"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "trigger_uuid",
+      "description": "The trigger's ID, a UUID.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "immutable": {
+        "note": "Checked across an update.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "external_script_id",
+      "description": "The tag of the Worker, or the ID of the Preview, that the trigger builds.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "references": {
+        "resource": "cloudflare/workers/worker",
+        "field": "id",
+        "whenMissing": {
+          "result": "accepted",
+          "calls": ["POST /accounts/{account_id}/builds/triggers"],
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a second trigger for one branch is refused, and a trigger for a tag without a configuration makes one, also when no Worker has the tag",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The trigger stays.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "deleting the Worker keeps its build configuration, trigger and deploy hook",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      },
+      "createOnly": true,
+      "notes": [
+        {
+          "behaviour": "An update with other settings ignores it. Sent alone, it is refused.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D/patch",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "an update ignores another Worker and another repository connection, and refuses them alone",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "repo_connection_uuid",
+      "description": "The repository connection that builds clone.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "references": {
+        "resource": "cloudflare/workers-builds/repo-connection",
+        "field": "repo_connection_uuid",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["POST /accounts/{account_id}/builds/triggers"],
+          "error": {
+            "code": "12011",
+            "kind": "not found"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger refuses an unknown build token or repository connection",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The triggers that use the connection are deleted with it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+                "name": "deleting a configuration's connection hides the configuration and its triggers, and deleting the configuration then removes its deploy hooks and cancels its queued build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      },
+      "createOnly": true,
+      "notes": [
+        {
+          "behaviour": "Reads give the connection as `repo_connection`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An update with other settings ignores it. Sent alone, it is refused.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "an update ignores another Worker and another repository connection, and refuses them alone",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "neverReturned": {
+        "note": "Reads give it as `repo_connection.repo_connection_uuid`.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "repo_connection",
+      "description": "The repository connection.",
+      "type": "object",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "fields": [
+        {
+          "name": "repo_connection_uuid",
+          "description": "The repository connection's ID.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "provider_type",
+          "description": "The Git provider, such as `github` or `cloudflare_artifacts`.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "provider_account_id",
+          "description": "The provider's ID of the repository's owner.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "provider_account_name",
+          "description": "The name of the repository's owner.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "repo_id",
+          "description": "The provider's ID of the repository.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "repo_name",
+          "description": "The repository's name.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "grant_id",
+          "description": "The grant of a `gitlab_internal` or `origin` repository, otherwise `null`.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "created_on",
+          "description": "When the connection was made.",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "modified_on",
+          "description": "When the connection last changed.",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        },
+        {
+          "name": "deleted_on",
+          "description": "`null` for a connection that exists.",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "trigger_name",
+      "description": "The trigger's name.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Triggers of one Worker can have the same name.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "two triggers of a Worker can have the same name",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "branch_includes",
+      "description": "Branches that start builds.",
+      "type": "list<string>",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "constraints": "Each name has 1 to 256 characters.",
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "An empty name, or one of 257 characters or more.",
+          "calls": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+          ],
+          "error": {
+            "code": "12002",
+            "kind": "invalid input",
+            "message": "Invalid request body"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger takes a branch name of 1 to 256 characters",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A trigger takes one branch name, the production trigger, or `[\"*\"]` with `branch_excludes` naming branches, the legacy trigger for other branches. Patterns such as `feature/*` and lists of branches are refused, and an update can't turn one kind into the other.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/troubleshoot/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger refuses a branch pattern other than one branch or every branch, and an empty update",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "branch_excludes",
+      "description": "Branches that don't start builds.",
+      "type": "list<string>",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "build_command",
+      "description": "Command that builds the Worker.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "deploy_command",
+      "description": "Command that deploys the Worker.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "root_directory",
+      "description": "Directory in which the commands run.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "path_includes",
+      "description": "Changed paths that start a build, for a GitHub repository.",
+      "type": "list<string>",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "[]",
+          "calls": [
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+          ],
+          "error": {
+            "code": "12002",
+            "kind": "invalid input",
+            "message": "Invalid request body"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "an update replaces the path filters it sends and keeps the others, and only path_excludes can be empty",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Neither path filter skipped a push to a Cloudflare Artifacts repository: each push started a build, whatever paths it changed. Cloudflare documents that the filters skip pushes.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "path filters don't skip pushes to an Artifacts repository",
+                "verifiedAt": "2026-12-18"
+              }
+            ],
+            "contradicts": "https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/"
+          }
+        },
+        {
+          "behaviour": "For a GitHub repository, a push that changes only paths outside `path_includes`, or only paths in `path_excludes`, starts no build.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/github.test.ts",
+                "name": "each path filter skips the pushes to a GitHub repository that change only other or excluded paths",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Whether the filters skip pushes to a GitLab repository was not tested.",
+          "status": "unverified",
+          "testBlockedBy": "needs-git-provider-installation",
+          "testBlockReason": "The test account has no GitLab installation."
+        },
+        {
+          "behaviour": "An update replaces the list, and keeps it when the request leaves it out. `path_excludes` can be set to `[]`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "an update replaces the path filters it sends and keeps the others, and only path_excludes can be empty",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "path_excludes",
+      "description": "Changed paths that don't start a build, for a GitHub repository. See `path_includes`.",
+      "type": "list<string>",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "build_token_uuid",
+      "description": "The build token that builds use.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post"
+          }
+        }
+      ],
+      "references": {
+        "resource": "cloudflare/workers-builds/build-token",
+        "field": "build_token_uuid",
+        "whenMissing": {
+          "result": "refused",
+          "calls": [
+            "POST /accounts/{account_id}/builds/triggers",
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+          ],
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger refuses an unknown build token or repository connection",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "The trigger keeps the ID and name of the deleted build token. Starting a build answers 404 with code 12011.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "deleting a build token that a trigger uses succeeds, the trigger keeps its ID, and a build can't start",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "build_caching_enabled",
+      "description": "Whether builds reuse cached dependencies and build output.",
+      "type": "boolean",
+      "role": "input",
+      "setOnCreateBy": ["POST /accounts/{account_id}/builds/triggers"],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "readWhenNeverSet": {
+        "value": "false",
+        "proof": {
+          "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post",
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A Worker build configuration turns caching on by default instead.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A build caches dependencies only when the project has a lockfile, such as `package-lock.json`. Later builds restore them.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/cache.test.ts",
+                "name": "a build of a project with a lockfile restores the dependencies that an earlier build cached, until a purge of the trigger's or the Worker's cache, and with caching off it neither restores nor caches them",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "build_token_name",
+      "description": "The name of the build token.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "notes": []
+    },
+    {
+      "name": "created_on",
+      "description": "When the trigger was made.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "notes": []
+    },
+    {
+      "name": "modified_on",
+      "description": "When the trigger last changed.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "changedBy": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "notes": []
+    },
+    {
+      "name": "deleted_on",
+      "description": "`null` for a trigger that exists.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+      ],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/builds/triggers",
+      "clientFunction": "createTrigger",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "trigger_name",
+          "field": "trigger_name"
+        },
+        {
+          "path": "external_script_id",
+          "field": "external_script_id"
+        },
+        {
+          "path": "repo_connection_uuid",
+          "field": "repo_connection_uuid"
+        },
+        {
+          "path": "build_token_uuid",
+          "field": "build_token_uuid"
+        },
+        {
+          "path": "build_command",
+          "field": "build_command"
+        },
+        {
+          "path": "deploy_command",
+          "field": "deploy_command"
+        },
+        {
+          "path": "root_directory",
+          "field": "root_directory"
+        },
+        {
+          "path": "branch_includes",
+          "field": "branch_includes"
+        },
+        {
+          "path": "branch_excludes",
+          "field": "branch_excludes"
+        },
+        {
+          "path": "path_includes",
+          "field": "path_includes"
+        },
+        {
+          "path": "path_excludes",
+          "field": "path_excludes"
+        },
+        {
+          "path": "build_caching_enabled",
+          "field": "build_caching_enabled"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.trigger_uuid",
+          "field": "trigger_uuid"
+        },
+        {
+          "path": "result.external_script_id",
+          "field": "external_script_id"
+        },
+        {
+          "path": "result.trigger_name",
+          "field": "trigger_name"
+        },
+        {
+          "path": "result.build_token_uuid",
+          "field": "build_token_uuid"
+        },
+        {
+          "path": "result.build_token_name",
+          "field": "build_token_name"
+        },
+        {
+          "path": "result.build_command",
+          "field": "build_command"
+        },
+        {
+          "path": "result.deploy_command",
+          "field": "deploy_command"
+        },
+        {
+          "path": "result.root_directory",
+          "field": "root_directory"
+        },
+        {
+          "path": "result.branch_includes",
+          "field": "branch_includes"
+        },
+        {
+          "path": "result.branch_excludes",
+          "field": "branch_excludes"
+        },
+        {
+          "path": "result.path_includes",
+          "field": "path_includes"
+        },
+        {
+          "path": "result.path_excludes",
+          "field": "path_excludes"
+        },
+        {
+          "path": "result.build_caching_enabled",
+          "field": "build_caching_enabled"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.deleted_on",
+          "field": "deleted_on",
+          "nullWhen": "The trigger exists."
+        },
+        {
+          "path": "result.repo_connection.repo_connection_uuid",
+          "field": "repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result.repo_connection.provider_type",
+          "field": "repo_connection.provider_type"
+        },
+        {
+          "path": "result.repo_connection.provider_account_id",
+          "field": "repo_connection.provider_account_id"
+        },
+        {
+          "path": "result.repo_connection.provider_account_name",
+          "field": "repo_connection.provider_account_name"
+        },
+        {
+          "path": "result.repo_connection.repo_id",
+          "field": "repo_connection.repo_id"
+        },
+        {
+          "path": "result.repo_connection.repo_name",
+          "field": "repo_connection.repo_name"
+        },
+        {
+          "path": "result.repo_connection.grant_id",
+          "field": "repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.repo_connection.created_on",
+          "field": "repo_connection.created_on"
+        },
+        {
+          "path": "result.repo_connection.modified_on",
+          "field": "repo_connection.modified_on"
+        },
+        {
+          "path": "result.repo_connection.deleted_on",
+          "field": "repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger refuses a branch pattern other than one branch or every branch, and an empty update",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/migration.test.ts",
+            "name": "a legacy non-production trigger is the Previews base config until a migration, which can't run twice",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a second trigger for one branch is refused, and a trigger for a tag without a configuration makes one, also when no Worker has the tag",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger refuses an unknown build token or repository connection",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "A trigger for a tag that has no Worker build configuration makes one.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a second trigger for one branch is refused, and a trigger for a tag without a configuration makes one, also when no Worker has the tag",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Beside a production trigger, a trigger for one branch is refused. Only one for every other branch can be made.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a second trigger for one branch is refused, and a trigger for a tag without a configuration makes one, also when no Worker has the tag",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+      "clientFunction": "updateTrigger",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "trigger_uuid",
+          "in": "path",
+          "field": "trigger_uuid"
+        },
+        {
+          "path": "trigger_name",
+          "field": "trigger_name"
+        },
+        {
+          "path": "build_token_uuid",
+          "field": "build_token_uuid"
+        },
+        {
+          "path": "build_command",
+          "field": "build_command"
+        },
+        {
+          "path": "deploy_command",
+          "field": "deploy_command"
+        },
+        {
+          "path": "root_directory",
+          "field": "root_directory"
+        },
+        {
+          "path": "branch_includes",
+          "field": "branch_includes"
+        },
+        {
+          "path": "branch_excludes",
+          "field": "branch_excludes"
+        },
+        {
+          "path": "path_includes",
+          "field": "path_includes"
+        },
+        {
+          "path": "path_excludes",
+          "field": "path_excludes"
+        },
+        {
+          "path": "build_caching_enabled",
+          "field": "build_caching_enabled"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.trigger_uuid",
+          "field": "trigger_uuid"
+        },
+        {
+          "path": "result.external_script_id",
+          "field": "external_script_id"
+        },
+        {
+          "path": "result.trigger_name",
+          "field": "trigger_name"
+        },
+        {
+          "path": "result.build_token_uuid",
+          "field": "build_token_uuid"
+        },
+        {
+          "path": "result.build_token_name",
+          "field": "build_token_name"
+        },
+        {
+          "path": "result.build_command",
+          "field": "build_command"
+        },
+        {
+          "path": "result.deploy_command",
+          "field": "deploy_command"
+        },
+        {
+          "path": "result.root_directory",
+          "field": "root_directory"
+        },
+        {
+          "path": "result.branch_includes",
+          "field": "branch_includes"
+        },
+        {
+          "path": "result.branch_excludes",
+          "field": "branch_excludes"
+        },
+        {
+          "path": "result.path_includes",
+          "field": "path_includes"
+        },
+        {
+          "path": "result.path_excludes",
+          "field": "path_excludes"
+        },
+        {
+          "path": "result.build_caching_enabled",
+          "field": "build_caching_enabled"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.deleted_on",
+          "field": "deleted_on",
+          "nullWhen": "The trigger exists."
+        },
+        {
+          "path": "result.repo_connection.repo_connection_uuid",
+          "field": "repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result.repo_connection.provider_type",
+          "field": "repo_connection.provider_type"
+        },
+        {
+          "path": "result.repo_connection.provider_account_id",
+          "field": "repo_connection.provider_account_id"
+        },
+        {
+          "path": "result.repo_connection.provider_account_name",
+          "field": "repo_connection.provider_account_name"
+        },
+        {
+          "path": "result.repo_connection.repo_id",
+          "field": "repo_connection.repo_id"
+        },
+        {
+          "path": "result.repo_connection.repo_name",
+          "field": "repo_connection.repo_name"
+        },
+        {
+          "path": "result.repo_connection.grant_id",
+          "field": "repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.repo_connection.created_on",
+          "field": "repo_connection.created_on"
+        },
+        {
+          "path": "result.repo_connection.modified_on",
+          "field": "repo_connection.modified_on"
+        },
+        {
+          "path": "result.repo_connection.deleted_on",
+          "field": "repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D/patch",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger refuses a branch pattern other than one branch or every branch, and an empty update",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "onOmittedFields": "kept",
+      "notFound": {
+        "error": {
+          "code": "12019",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "An update with no settings is refused.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger refuses a branch pattern other than one branch or every branch, and an empty update",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An update of the production trigger shows in the Worker build configuration, and the reverse.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "an update changes only what it sends, a null variable is deleted, and the trigger follows",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+      "clientFunction": "deleteTrigger",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "trigger_uuid",
+          "in": "path",
+          "field": "trigger_uuid"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "string",
+          "text": "`ok`."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D/delete",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12019",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The delete cancels the trigger's queued and running builds. Its finished builds stay listed.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D/delete",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "deleting the production trigger cancels its builds and deletes the configuration, but keeps the builds",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Deleting the production trigger deletes the Worker build configuration and its deploy hooks.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "deleting the production trigger cancels its builds and deletes the configuration, but keeps the builds",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers",
+      "clientFunction": "listTriggers",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "external_script_id",
+          "in": "path",
+          "field": "external_script_id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result[].trigger_uuid",
+          "field": "trigger_uuid"
+        },
+        {
+          "path": "result[].external_script_id",
+          "field": "external_script_id"
+        },
+        {
+          "path": "result[].trigger_name",
+          "field": "trigger_name"
+        },
+        {
+          "path": "result[].build_token_uuid",
+          "field": "build_token_uuid"
+        },
+        {
+          "path": "result[].build_token_name",
+          "field": "build_token_name"
+        },
+        {
+          "path": "result[].build_command",
+          "field": "build_command"
+        },
+        {
+          "path": "result[].deploy_command",
+          "field": "deploy_command"
+        },
+        {
+          "path": "result[].root_directory",
+          "field": "root_directory"
+        },
+        {
+          "path": "result[].branch_includes",
+          "field": "branch_includes"
+        },
+        {
+          "path": "result[].branch_excludes",
+          "field": "branch_excludes"
+        },
+        {
+          "path": "result[].path_includes",
+          "field": "path_includes"
+        },
+        {
+          "path": "result[].path_excludes",
+          "field": "path_excludes"
+        },
+        {
+          "path": "result[].build_caching_enabled",
+          "field": "build_caching_enabled"
+        },
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result[].deleted_on",
+          "field": "deleted_on",
+          "nullWhen": "The trigger exists."
+        },
+        {
+          "path": "result[].repo_connection.repo_connection_uuid",
+          "field": "repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result[].repo_connection.provider_type",
+          "field": "repo_connection.provider_type"
+        },
+        {
+          "path": "result[].repo_connection.provider_account_id",
+          "field": "repo_connection.provider_account_id"
+        },
+        {
+          "path": "result[].repo_connection.provider_account_name",
+          "field": "repo_connection.provider_account_name"
+        },
+        {
+          "path": "result[].repo_connection.repo_id",
+          "field": "repo_connection.repo_id"
+        },
+        {
+          "path": "result[].repo_connection.repo_name",
+          "field": "repo_connection.repo_name"
+        },
+        {
+          "path": "result[].repo_connection.grant_id",
+          "field": "repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result[].repo_connection.created_on",
+          "field": "repo_connection.created_on"
+        },
+        {
+          "path": "result[].repo_connection.modified_on",
+          "field": "repo_connection.modified_on"
+        },
+        {
+          "path": "result[].repo_connection.deleted_on",
+          "field": "repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        }
+      ],
+      "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bexternal_script_id%7D~1triggers/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "emptyListAt": "result",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/purge_build_cache",
+      "clientFunction": "purgeTriggerBuildCache",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "trigger_uuid",
+          "in": "path",
+          "field": "trigger_uuid"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "string",
+          "text": "`ok`."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D~1purge_build_cache/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/cache.test.ts",
+            "name": "a build of a project with a lockfile restores the dependencies that an earlier build cached, until a purge of the trigger's or the Worker's cache, and with caching off it neither restores nor caches them",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a cache purge of an unknown trigger is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12019",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a cache purge of an unknown trigger is not found",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": ["POST /accounts/{account_id}/builds/triggers"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/triggers"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "nonLifecycleCalls": [
+    {
+      "call": "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/purge_build_cache",
+      "description": "Deletes the trigger's build cache. The next build restores nothing and caches its dependencies afresh."
+    }
+  ],
+  "errors": [
+    {
+      "kind": "invalid input",
+      "code": "12002",
+      "status": 400,
+      "message": "Invalid request body",
+      "calls": [
+        "POST /accounts/{account_id}/builds/triggers",
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger refuses a branch pattern other than one branch or every branch, and an empty update",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "an update replaces the path filters it sends and keeps the others, and only path_excludes can be empty",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger takes a branch name of 1 to 256 characters",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "an update ignores another Worker and another repository connection, and refuses them alone",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12019",
+      "status": 404,
+      "message": "No trigger associated with that uuid was found for this account",
+      "calls": [
+        "PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "DELETE /accounts/{account_id}/builds/triggers/{trigger_uuid}",
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/purge_build_cache"
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D/delete",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger made beside the production trigger has caching off by default, and its update and delete leave the other trigger",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a cache purge of an unknown trigger is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "already exists",
+      "code": "12042",
+      "status": 409,
+      "message": "A trigger already exists for this configuration",
+      "calls": ["POST /accounts/{account_id}/builds/triggers"],
+      "missingFromApiModel": true,
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "a second trigger for one branch is refused, and a trigger for a tag without a configuration makes one, also when no Worker has the tag",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a second trigger for one branch is refused, and a trigger for a tag without a configuration makes one, also when no Worker has the tag",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12012",
+      "status": 404,
+      "message": "No build token associated with that uuid",
+      "calls": ["POST /accounts/{account_id}/builds/triggers"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger refuses an unknown build token or repository connection",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12014",
+      "status": 404,
+      "message": "No build token associated with that uuid",
+      "calls": ["PATCH /accounts/{account_id}/builds/triggers/{trigger_uuid}"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger refuses an unknown build token or repository connection",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12011",
+      "status": 404,
+      "message": "No build associated with that uuid was found for this account",
+      "calls": ["POST /accounts/{account_id}/builds/triggers"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "a trigger refuses an unknown build token or repository connection",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The repository connection doesn't exist, although the message names a build.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "a trigger refuses an unknown build token or repository connection",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "permission",
+      "code": "12006",
+      "status": 401,
+      "message": "Invalid token",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The Builds API acts for a user. It answers this to an account-owned API token, even one with Workers CI Write. Cloudflare's gateway answers a malformed token earlier, with 400 and code 9106.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "permission",
+      "code": "10000",
+      "status": 403,
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The user-owned token has no Builds permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "limits": []
+}
