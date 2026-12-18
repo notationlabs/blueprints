@@ -11,9 +11,11 @@ For new AWS services, use `fixtures()` from the scaffolded helper. Unreleased fi
 
 Identify which API calls will take longest to verify, including waits for downstream effects, and start those tests first so you can work on other tasks while they run.
 
-Test uncertain behaviour early when the outcome affects other tests. Batch independent files in one `pok test` run. A failed file yields no citations, so isolate rare cases and waits over ten minutes in `.slow.test.ts` files and run them with `--slow`. Rerun affected files while iterating and reserve the full verification run for after review fixes.
+Test uncertain behaviour early when the outcome affects other tests. Batch independent files in one `pok test` run. A failed file yields no citations, so isolate rare cases and waits over ten minutes in `.slow.test.ts` files and run them with `--slow`.
 
-Report what the assertions prove and cite the file. Use a fresh name for final verification and reuse it across batches. `pok test <files> --run <name> --record` saves passing citations locally and refreshes existing ones. Add `--evidence` to print them. Once a long batch starts, work on independent tasks and use `pok wait <name>` when you need the result.
+Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. Start a new run when switching accounts or regions. Use `--force` to retest selected files when external conditions or untracked inputs change.
+
+Report what the assertions prove and cite the file. Add `--evidence` to print citations. Once a long batch starts, work on independent tasks and use `pok wait <name>` when you need the result.
 
 Blueprint authoring includes running end-to-end tests in the configured test account, including fixture writes and billable tests. Warn before incurring charges, minimise costs and respect the user's budget. Proceed without separate approval.
 
