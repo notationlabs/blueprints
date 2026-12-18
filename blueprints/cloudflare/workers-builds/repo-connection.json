@@ -1,0 +1,872 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workers-builds/repo-connection",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "Workers Builds",
+  "name": "RepoConnection",
+  "title": "Workers Builds repository connection",
+  "summary": "A Git repository that triggers clone.",
+  "identity": {
+    "fields": ["account_id", "repo_connection_uuid"],
+    "notes": [
+      {
+        "behaviour": "There is no call that reads or lists connections. The triggers that use a connection have it as `repo_connection`.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "A Worker build configuration uses the repository's existing connection, or makes one, so Workers with the same repository share a connection.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+              "name": "a repeat upsert of a GitHub repository returns the same connection, Workers share it, and deleting it disconnects each of them",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+              "name": "Workers with the same Artifacts repository share its connection",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "The upsert refuses Cloudflare Artifacts repositories, so only a configuration connects one.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+              "name": "an upsert refuses an Artifacts repository, even the one a configuration connected",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "referencedResources": [],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/builds/repos/connections",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put"
+          }
+        },
+        {
+          "call": "DELETE /accounts/{account_id}/builds/repos/connections/{repo_connection_uuid}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections~1%7Brepo_connection_uuid%7D/delete"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "repo_connection_uuid",
+      "description": "The connection's ID, a UUID.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "notes": []
+    },
+    {
+      "name": "provider_type",
+      "description": "The Git provider.",
+      "type": "enum",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/builds/repos/connections",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put"
+          }
+        }
+      ],
+      "values": [
+        "github",
+        "gitlab",
+        "gitlab_internal",
+        "origin",
+        "cloudflare_artifacts"
+      ],
+      "readOnlyValues": {
+        "values": ["cloudflare_artifacts"],
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+              "name": "an upsert refuses an Artifacts repository, even the one a configuration connected",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "cloudflare_artifacts",
+          "calls": ["PUT /accounts/{account_id}/builds/repos/connections"],
+          "error": {
+            "code": "12065",
+            "kind": "invalid input",
+            "message": "The Cloudflare Artifacts repository configuration is invalid"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+                "name": "an upsert refuses an Artifacts repository, even the one a configuration connected",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "`cloudflare_artifacts` is missing from the API model.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+                "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "provider_account_id",
+      "description": "The provider's ID of the repository's owner.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/builds/repos/connections",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "provider_account_name",
+      "description": "The name of the repository's owner.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/builds/repos/connections",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "repo_id",
+      "description": "The provider's ID of the repository.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/builds/repos/connections",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "repo_name",
+      "description": "The repository's name.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/builds/repos/connections",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "grant_id",
+      "description": "The grant of a `gitlab_internal` or `origin` repository, otherwise `null`.",
+      "type": "string",
+      "role": "output",
+      "notes": [
+        {
+          "behaviour": "The API model gives it only on the connection inside a trigger.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+                "name": "a repeat upsert of a GitHub repository returns the same connection, Workers share it, and deleting it disconnects each of them",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "created_on",
+      "description": "When the connection was made.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "notes": []
+    },
+    {
+      "name": "modified_on",
+      "description": "When the connection last changed.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "notes": []
+    },
+    {
+      "name": "deleted_on",
+      "description": "`null` for a connection that exists.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/builds/repos/connections",
+      "clientFunction": "upsertRepoConnection",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "provider_type",
+          "field": "provider_type"
+        },
+        {
+          "path": "provider_account_id",
+          "field": "provider_account_id"
+        },
+        {
+          "path": "provider_account_name",
+          "field": "provider_account_name"
+        },
+        {
+          "path": "repo_id",
+          "field": "repo_id"
+        },
+        {
+          "path": "repo_name",
+          "field": "repo_name"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.repo_connection_uuid",
+          "field": "repo_connection_uuid"
+        },
+        {
+          "path": "result.provider_type",
+          "field": "provider_type"
+        },
+        {
+          "path": "result.provider_account_id",
+          "field": "provider_account_id"
+        },
+        {
+          "path": "result.provider_account_name",
+          "field": "provider_account_name"
+        },
+        {
+          "path": "result.repo_id",
+          "field": "repo_id"
+        },
+        {
+          "path": "result.repo_name",
+          "field": "repo_name"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.deleted_on",
+          "field": "deleted_on",
+          "nullWhen": "The connection exists."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections/put",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+            "name": "a repeat upsert of a GitHub repository returns the same connection, Workers share it, and deleting it disconnects each of them",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "an upsert refuses an Artifacts repository, even the one a configuration connected",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "an upsert refuses a GitHub repository that the account's app installation can't reach",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "For GitHub and GitLab, the Cloudflare app must be installed for the repository's owner. Without it, the call answers 404 with code 8000008 and a message about a disconnected Pages project.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+                "name": "an upsert refuses a GitHub repository that the account's app installation can't reach",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A repeat upsert of the same repository returns the same connection with a new `modified_on`. After a delete, it returns a new connection.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+                "name": "a repeat upsert of a GitHub repository returns the same connection, Workers share it, and deleting it disconnects each of them",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/builds/repos/connections/{repo_connection_uuid}",
+      "clientFunction": "deleteRepoConnection",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "repo_connection_uuid",
+          "in": "path",
+          "field": "repo_connection_uuid"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result",
+          "type": "string",
+          "text": "`ok`."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections~1%7Brepo_connection_uuid%7D/delete",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "deleting a configuration's connection hides the configuration and its triggers, and deleting the configuration then removes its deploy hooks and cancels its queued build",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12022",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+              "name": "deleting a configuration's connection hides the configuration and its triggers, and deleting the configuration then removes its deploy hooks and cancels its queued build",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/repos/{provider_type}/{provider_account_id}/{repo_id}/config_autofill",
+      "clientFunction": "getConfigAutofill",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "provider_type",
+          "in": "path",
+          "type": "enum",
+          "values": ["github", "gitlab", "gitlab_internal", "origin"]
+        },
+        {
+          "path": "provider_account_id",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "repo_id",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "branch",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "path": "root_directory",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.config_file",
+          "type": "string",
+          "nullWhen": "The directory has no Wrangler configuration with a `name`."
+        },
+        {
+          "path": "result.default_worker_name",
+          "type": "string",
+          "nullWhen": "The directory has no Wrangler configuration with a `name`."
+        },
+        {
+          "path": "result.deploy_tool",
+          "type": "enum",
+          "values": ["cf", "wrangler"],
+          "nullWhen": "The directory has no Wrangler configuration."
+        },
+        {
+          "path": "result.env_worker_names",
+          "type": "map<string, string>",
+          "nullWhen": "The directory has no Wrangler configuration with a `name`."
+        },
+        {
+          "path": "result.package_manager",
+          "type": "enum",
+          "values": ["npm", "yarn", "pnpm", "bun", "uv"]
+        },
+        {
+          "path": "result.scripts",
+          "type": "map<string, string>",
+          "nullWhen": "The directory has no `package.json` with scripts."
+        }
+      ],
+      "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1%7Bprovider_type%7D~1%7Bprovider_account_id%7D~1%7Brepo_id%7D~1config_autofill/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+            "name": "the autofill reads the Wrangler configuration and package scripts of a GitHub branch and directory, and is not found without either",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "the autofill can't read an Artifacts repository, and a GitHub repository it can't reach is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "It can't read an Artifacts repository, even one that a Worker build configuration uses.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+                "name": "the autofill can't read an Artifacts repository, and a GitHub repository it can't reach is not found",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The branch must have a Wrangler configuration, or a `package.json` with scripts, in `root_directory`. Otherwise the call answers 404 with code 12000, as it does for a missing branch or repository.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+                "name": "the autofill reads the Wrangler configuration and package scripts of a GitHub branch and directory, and is not found without either",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "For a GitHub account without the Cloudflare app, the call answered 404 with code 12000 on one run and 8000008 on a later one.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+                "name": "the autofill can't read an Artifacts repository, and a GitHub repository it can't reach is not found",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": ["PUT /accounts/{account_id}/builds/repos/connections"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/builds/repos/connections/{repo_connection_uuid}"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The triggers that use the connection are deleted, and reads of the Worker build configuration then answer not found. The Worker's deploy hooks stay listed but start no build, and a queued build was still queued a minute later. Deleting the configuration still answers `ok`, removes the hooks and cancels the queued build.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+                "name": "deleting a configuration's connection hides the configuration and its triggers, and deleting the configuration then removes its deploy hooks and cancels its queued build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The delete disconnects every Worker that shares the connection.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+                "name": "a repeat upsert of a GitHub repository returns the same connection, Workers share it, and deleting it disconnects each of them",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "nonLifecycleCalls": [
+    {
+      "call": "GET /accounts/{account_id}/builds/repos/{provider_type}/{provider_account_id}/{repo_id}/config_autofill",
+      "description": "Suggests build settings from a repository's files, such as its package manager and Wrangler configuration."
+    }
+  ],
+  "errors": [
+    {
+      "kind": "invalid input",
+      "code": "12065",
+      "status": 400,
+      "message": "The Cloudflare Artifacts repository configuration is invalid",
+      "calls": ["PUT /accounts/{account_id}/builds/repos/connections"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "an upsert refuses an Artifacts repository, even the one a configuration connected",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "8000008",
+      "status": 404,
+      "calls": [
+        "PUT /accounts/{account_id}/builds/repos/connections",
+        "GET /accounts/{account_id}/builds/repos/{provider_type}/{provider_account_id}/{repo_id}/config_autofill"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "an upsert refuses a GitHub repository that the account's app installation can't reach",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "the autofill can't read an Artifacts repository, and a GitHub repository it can't reach is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12022",
+      "status": 404,
+      "message": "No repo connection associated with that uuid was found for this account",
+      "calls": [
+        "DELETE /accounts/{account_id}/builds/repos/connections/{repo_connection_uuid}"
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1repos~1connections~1%7Brepo_connection_uuid%7D/delete",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "deleting a configuration's connection hides the configuration and its triggers, and deleting the configuration then removes its deploy hooks and cancels its queued build",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12064",
+      "status": 404,
+      "message": "The Cloudflare Artifacts repository was not found or is not accessible",
+      "calls": [
+        "GET /accounts/{account_id}/builds/repos/{provider_type}/{provider_account_id}/{repo_id}/config_autofill"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "the autofill can't read an Artifacts repository, and a GitHub repository it can't reach is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12000",
+      "status": 404,
+      "message": "Not found",
+      "calls": [
+        "GET /accounts/{account_id}/builds/repos/{provider_type}/{provider_account_id}/{repo_id}/config_autofill"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/github.test.ts",
+            "name": "the autofill reads the Wrangler configuration and package scripts of a GitHub branch and directory, and is not found without either",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+            "name": "the autofill can't read an Artifacts repository, and a GitHub repository it can't reach is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "permission",
+      "code": "12006",
+      "status": 401,
+      "message": "Invalid token",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The Builds API acts for a user. It answers this to an account-owned API token, even one with Workers CI Write. Cloudflare's gateway answers a malformed token earlier, with 400 and code 9106.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "permission",
+      "code": "10000",
+      "status": 403,
+      "message": "Authentication error",
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The user-owned token has no Builds permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "limits": []
+}
