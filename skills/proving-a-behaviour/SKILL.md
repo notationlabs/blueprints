@@ -15,6 +15,10 @@ Test uncertain behaviour early when the outcome affects other tests. Batch indep
 
 Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. Start a new run when switching accounts or regions. Use `--force` to retest selected files when external conditions or untracked inputs change.
 
+For a slow or expensive test, consider splitting the provider calls from the assertions with `defineObservation`, as `tests/cloudflare/workers-builds/build/timeout.observation.ts` does. Keep other tests whole. The shape lists the facts to save, so include those that a later assertion is likely to need. Never put provider text, such as log lines or credentials, in a shape's labels.
+
+When only the assertions change and the saved facts can settle them, recheck with `pok test <files> --run <name> --replay`, plus the `--slow` or `--cost` flags of the live run. It makes no provider calls and keeps the date of the observation. Without `--replay`, a missing or outdated observation starts a live run. Get fresh live evidence when a claim needs a fact that the observation lacks, or when the provider may have changed since. An unchanged observation that settles the claim needs no final `--force` run.
+
 Report what the assertions prove and cite the file. Add `--evidence` to print citations. Once a long batch starts, work on independent tasks and use `pok wait <name>` when you need the result.
 
 Only one local test run can use the providers at a time. Add `--queue` to wait for the current run instead of failing, and start the command in the background. `pok wait <name>` also waits for a queued batch. A queued batch refuses to start after another run was interrupted, because the interrupted tests may still be running or may have left fixtures. Check both, then remove the file that the error names. Never remove a lock or an `.interrupted` file just to get past the error.
