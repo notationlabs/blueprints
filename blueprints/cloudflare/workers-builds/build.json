@@ -1,0 +1,3928 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workers-builds/build",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "Workers Builds",
+  "name": "Build",
+  "title": "Workers Builds build",
+  "summary": "One run of a trigger's build and deploy commands for a commit of its repository.",
+  "identity": {
+    "fields": ["account_id", "build_uuid"],
+    "notes": [
+      {
+        "behaviour": "Builds of a Worker's production trigger are in the Worker's list. Builds of a Preview are only in the Preview's list.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+              "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "A build has no delete call. Cloudflare documents that builds and their logs are kept for 90 days after they finish.",
+        "status": "verified",
+        "proof": {
+          "source": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/"
+        }
+      },
+      {
+        "behaviour": "How a build answers once the account has used up its build minutes was not tested.",
+        "status": "unverified",
+        "testBlockedBy": "would-exhaust-account-allowance",
+        "testBlockReason": "A test would use up the account's build minutes for the month."
+      },
+      {
+        "behaviour": "Deleting the Worker build configuration cancels the Worker's unfinished builds and keeps the others listed.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+              "name": "a delete removes the triggers and deploy hooks, cancels a queued build and keeps the builds and the Worker",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/workers-builds/trigger",
+      "name": "Trigger"
+    },
+    {
+      "id": "cloudflare/workers-builds/build-token",
+      "name": "BuildToken"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account.",
+      "type": "string",
+      "role": "input",
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D~1builds/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bexternal_script_id%7D~1builds/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1previews~1%7Bpreview_id%7D~1builds/post"
+          }
+        },
+        {
+          "call": "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1builds~1%7Bbuild_uuid%7D~1retry/post"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D/get"
+          }
+        },
+        {
+          "call": "PUT /accounts/{account_id}/builds/builds/{build_uuid}/cancel",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D~1cancel/put"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/builds/{build_uuid}/logs",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D~1logs/get"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bexternal_script_id%7D~1builds/get"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1previews~1%7Bpreview_id%7D~1builds/get"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/builds",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds/get"
+          }
+        },
+        {
+          "call": "GET /accounts/{account_id}/builds/builds/latest",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1latest/get"
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "build_uuid",
+      "description": "The build's ID, a UUID.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "immutable": {
+        "note": "The same across the build's run and a cancel.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+              "verifiedAt": "2026-12-18"
+            },
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "status",
+      "description": "Where the build is in its run.",
+      "type": "enum",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "values": ["queued", "initializing", "running", "stopped"],
+      "notes": [
+        {
+          "behaviour": "A build goes from `queued` to `initializing`, `running` and `stopped`. A build of the test Worker took about 20 seconds.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Builds wait in `queued` while the account runs as many builds as its plan allows: 1 on Workers Free and 6 on Workers Paid.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "build_outcome",
+      "description": "How the build ended. `null` until it stops.",
+      "type": "enum",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "values": ["success", "fail", "skipped", "cancelled", "terminated"],
+      "notes": [
+        {
+          "behaviour": "`fail` when a command fails or the branch doesn't exist, `cancelled` after a cancel, and `terminated` when the value of the build token is not a token or the build runs too long.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a build whose deploy command fails stops with outcome fail",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a build of a commit has no branch, a build of a branch that doesn't exist fails, and a build needs one of them",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "a build whose build token holds an invalid secret stops with outcome terminated",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/build/timeout.slow.test.ts",
+                "name": "a build is stopped after 30 minutes with outcome terminated, and the cursor of its logs gives the lines that the first page leaves out",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A build is stopped about 30 minutes after it began initializing, with outcome `terminated`. The test account is on Workers Paid. Cloudflare documents a timeout of 20 minutes.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/timeout.slow.test.ts",
+                "name": "a build is stopped after 30 minutes with outcome terminated, and the cursor of its logs gives the lines that the first page leaves out",
+                "verifiedAt": "2026-12-18"
+              }
+            ],
+            "contradicts": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "created_on",
+      "description": "When the build was queued.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "immutable": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "initializing_on",
+      "description": "When the build began initializing. `null` before.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "notes": []
+    },
+    {
+      "name": "running_on",
+      "description": "When the build began running. `null` before.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "notes": []
+    },
+    {
+      "name": "stopped_on",
+      "description": "When the build stopped. `null` before.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "notes": []
+    },
+    {
+      "name": "modified_on",
+      "description": "When the build last changed.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "notes": []
+    },
+    {
+      "name": "preview_url",
+      "description": "The URL of the Worker version that the build uploaded.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": ["GET /accounts/{account_id}/builds/builds/{build_uuid}"],
+      "omittedFromResponseWhen": "The build didn't upload a version with `wrangler versions upload`.",
+      "notes": [
+        {
+          "behaviour": "A build that ran `wrangler versions upload` has it. Builds that ran `wrangler deploy` or `wrangler preview` don't, and neither do lists.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D/get",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a build of a legacy trigger that uploads a version has a preview_url",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+                "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "trigger",
+      "description": "The trigger's current settings, without `build_token_uuid`. `build_trigger_metadata` has the settings that the build ran with.",
+      "type": "object",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "notes": [
+        {
+          "behaviour": "An update of the trigger also changes `trigger` on its earlier builds. Their `build_trigger_metadata` stays the same.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a retry keeps the commit and uses the trigger's current settings, and a cancel stops a running build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Deleting the trigger sets `deleted_on`. Deleting its repository connection sets only `repo_connection.deleted_on`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+                "name": "deleting the production trigger cancels its builds and deletes the configuration, but keeps the builds",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/repo-connection/lifecycle.test.ts",
+                "name": "deleting a configuration's connection hides the configuration and its triggers, and deleting the configuration then removes its deploy hooks and cancels its queued build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "trigger_uuid",
+          "description": "The trigger's ID.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "external_script_id",
+          "description": "The tag of the Worker, or the ID of the Preview.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "trigger_name",
+          "description": "The trigger's name.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "build_token_name",
+          "description": "The build token's name.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "build_command",
+          "description": "The build command.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "deploy_command",
+          "description": "The deploy command.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "root_directory",
+          "description": "The directory of the commands.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "branch_includes",
+          "description": "Branches that start builds.",
+          "type": "list<string>",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "branch_excludes",
+          "description": "Branches that don't start builds.",
+          "type": "list<string>",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "path_includes",
+          "description": "The trigger's `path_includes`.",
+          "type": "list<string>",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "path_excludes",
+          "description": "The trigger's `path_excludes`.",
+          "type": "list<string>",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "build_caching_enabled",
+          "description": "Whether builds reuse cached dependencies and build output.",
+          "type": "boolean",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "created_on",
+          "description": "When the trigger was made.",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "modified_on",
+          "description": "When the trigger last changed.",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "deleted_on",
+          "description": "When the trigger was deleted. `null` when it was not deleted itself, also after its repository connection was deleted.",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "repo_connection",
+          "description": "The repository connection.",
+          "type": "object",
+          "role": "output",
+          "fields": [
+            {
+              "name": "repo_connection_uuid",
+              "description": "The repository connection's ID.",
+              "type": "string",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "provider_type",
+              "description": "The Git provider, such as `github` or `cloudflare_artifacts`.",
+              "type": "string",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "provider_account_id",
+              "description": "The provider's ID of the repository's owner.",
+              "type": "string",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "provider_account_name",
+              "description": "The name of the repository's owner.",
+              "type": "string",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "repo_id",
+              "description": "The provider's ID of the repository.",
+              "type": "string",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "repo_name",
+              "description": "The repository's name.",
+              "type": "string",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "grant_id",
+              "description": "The grant of a `gitlab_internal` or `origin` repository, otherwise `null`.",
+              "type": "string",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "created_on",
+              "description": "When the connection was made.",
+              "type": "timestamp",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "modified_on",
+              "description": "When the connection last changed.",
+              "type": "timestamp",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            },
+            {
+              "name": "deleted_on",
+              "description": "`null` for a connection that exists.",
+              "type": "timestamp",
+              "role": "output",
+              "notes": [],
+              "returnedBy": [
+                "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+                "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+                "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+                "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+                "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+                "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+              ]
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        }
+      ],
+      "references": {
+        "resource": "cloudflare/workers-builds/trigger",
+        "field": "trigger_uuid"
+      }
+    },
+    {
+      "name": "build_trigger_metadata",
+      "description": "What started the build and the settings it ran with.",
+      "type": "object",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "fields": [
+        {
+          "name": "build_trigger_source",
+          "description": "What started the build.",
+          "type": "enum",
+          "role": "output",
+          "values": [
+            "push_event",
+            "pull_request",
+            "manual",
+            "retry",
+            "deploy_hook",
+            "api",
+            "push"
+          ],
+          "notes": [
+            {
+              "behaviour": "Builds recorded `push_event` for a push, `manual` for a build started through the API, `retry` for a retry and `deploy_hook` for a deploy hook. The API model gives `push`, `pull_request`, `manual` and `api`.",
+              "status": "verified",
+              "proof": {
+                "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D/get",
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                    "name": "a push to the production branch starts a build of its commit",
+                    "verifiedAt": "2026-12-18"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                    "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+                    "verifiedAt": "2026-12-18"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                    "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+                    "verifiedAt": "2026-12-18"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers-builds/deploy-hook/lifecycle.test.ts",
+                    "name": "a trigger gives the build that a hook of the same branch started until that build runs, and the build records the hook",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "branch",
+          "description": "The branch. Empty for a build started with a commit.",
+          "type": "string",
+          "role": "output",
+          "notes": [
+            {
+              "behaviour": "A build started with `commit_hash` has an empty `branch`, also after it stops.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                    "name": "a build of a commit has no branch, a build of a branch that doesn't exist fails, and a build needs one of them",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "commit_hash",
+          "description": "The commit. Empty for a build started with a branch.",
+          "type": "string",
+          "role": "output",
+          "notes": [
+            {
+              "behaviour": "A build started with a branch has an empty `commit_hash`, `commit_message` and `author`, also after it stops. A push fills them.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                    "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+                    "verifiedAt": "2026-12-18"
+                  },
+                  {
+                    "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                    "name": "a push to the production branch starts a build of its commit",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "commit_message",
+          "description": "The commit's message.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "author",
+          "description": "The commit's author.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "build_command",
+          "description": "The build command.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "deploy_command",
+          "description": "The deploy command.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "root_directory",
+          "description": "The directory of the commands.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "build_token_uuid",
+          "description": "The build token.",
+          "type": "string",
+          "role": "output",
+          "references": {
+            "resource": "cloudflare/workers-builds/build-token",
+            "field": "build_token_uuid"
+          },
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "build_token_name",
+          "description": "The build token's name.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "environment_variables",
+          "description": "The trigger's variables.",
+          "type": "map<string, json>",
+          "role": "output",
+          "notes": [
+            {
+              "behaviour": "A secret has `null` as its `value`.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                    "name": "a retry keeps the commit and uses the trigger's current settings, and a cancel stops a running build",
+                    "verifiedAt": "2026-12-18"
+                  }
+                ]
+              }
+            }
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "repo_name",
+          "description": "The repository.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "provider_account_name",
+          "description": "The repository's owner.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "provider_type",
+          "description": "The Git provider, such as `cloudflare_artifacts`.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "pull_request",
+      "description": "The pull request of the build, according to the API model.",
+      "type": "object",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "notes": [
+        {
+          "behaviour": "A push to a branch with an open GitHub pull request starts a build with `push_event` as its source and `null` here. Opening the pull request starts no build.",
+          "status": "verified",
+          "proof": {
+            "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D/get",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/github.test.ts",
+                "name": "opening a GitHub pull request starts no build, builds of its branch have no pull_request, closing it keeps the Preview and deleting the branch deletes it",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "pull_request_url",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "created_on",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        },
+        {
+          "name": "closed_on",
+          "type": "timestamp",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "deploy_hook",
+      "description": "The deploy hook that started the build, otherwise `null`.",
+      "type": "object",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "fields": [
+        {
+          "name": "deploy_hook_name",
+          "description": "The hook's name.",
+          "type": "string",
+          "role": "output",
+          "notes": [],
+          "returnedBy": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+      "clientFunction": "createTriggerBuild",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "trigger_uuid",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "branch",
+          "type": "string",
+          "text": "The branch to build, of 1 to 256 characters. The request needs `branch` or `commit_hash`."
+        },
+        {
+          "path": "commit_hash",
+          "type": "string",
+          "text": "The commit to build."
+        },
+        {
+          "path": "seed_repo",
+          "type": "object",
+          "text": "A GitHub or GitLab repository to copy into the repository first, with up to 2 files to change. Not tested."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.build_uuid",
+          "field": "build_uuid"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.build_outcome",
+          "field": "build_outcome",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.initializing_on",
+          "field": "initializing_on",
+          "nullWhen": "The build has not begun initializing."
+        },
+        {
+          "path": "result.running_on",
+          "field": "running_on",
+          "nullWhen": "The build has not begun running."
+        },
+        {
+          "path": "result.stopped_on",
+          "field": "stopped_on",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.trigger.trigger_uuid",
+          "field": "trigger.trigger_uuid"
+        },
+        {
+          "path": "result.trigger.external_script_id",
+          "field": "trigger.external_script_id"
+        },
+        {
+          "path": "result.trigger.trigger_name",
+          "field": "trigger.trigger_name"
+        },
+        {
+          "path": "result.trigger.build_token_name",
+          "field": "trigger.build_token_name"
+        },
+        {
+          "path": "result.trigger.build_command",
+          "field": "trigger.build_command"
+        },
+        {
+          "path": "result.trigger.deploy_command",
+          "field": "trigger.deploy_command"
+        },
+        {
+          "path": "result.trigger.root_directory",
+          "field": "trigger.root_directory"
+        },
+        {
+          "path": "result.trigger.branch_includes",
+          "field": "trigger.branch_includes"
+        },
+        {
+          "path": "result.trigger.branch_excludes",
+          "field": "trigger.branch_excludes"
+        },
+        {
+          "path": "result.trigger.path_includes",
+          "field": "trigger.path_includes"
+        },
+        {
+          "path": "result.trigger.path_excludes",
+          "field": "trigger.path_excludes"
+        },
+        {
+          "path": "result.trigger.build_caching_enabled",
+          "field": "trigger.build_caching_enabled"
+        },
+        {
+          "path": "result.trigger.created_on",
+          "field": "trigger.created_on"
+        },
+        {
+          "path": "result.trigger.modified_on",
+          "field": "trigger.modified_on"
+        },
+        {
+          "path": "result.trigger.deleted_on",
+          "field": "trigger.deleted_on",
+          "nullWhen": "The trigger was not deleted itself."
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_connection_uuid",
+          "field": "trigger.repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_type",
+          "field": "trigger.repo_connection.provider_type"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_id",
+          "field": "trigger.repo_connection.provider_account_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_name",
+          "field": "trigger.repo_connection.provider_account_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_id",
+          "field": "trigger.repo_connection.repo_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_name",
+          "field": "trigger.repo_connection.repo_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.grant_id",
+          "field": "trigger.repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.trigger.repo_connection.created_on",
+          "field": "trigger.repo_connection.created_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.modified_on",
+          "field": "trigger.repo_connection.modified_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.deleted_on",
+          "field": "trigger.repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        },
+        {
+          "path": "result.build_trigger_metadata",
+          "field": "build_trigger_metadata"
+        },
+        {
+          "path": "result.pull_request",
+          "field": "pull_request",
+          "nullWhen": "Every build in the tests."
+        },
+        {
+          "path": "result.deploy_hook",
+          "field": "deploy_hook",
+          "nullWhen": "No deploy hook started the build."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D~1builds/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started through a trigger needs a branch or a commit",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started through an unknown trigger is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "requiresAtLeastOneOf": ["branch", "commit_hash"],
+      "notFound": {
+        "error": {
+          "code": "12019",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "a build started through an unknown trigger is not found",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+      "clientFunction": "createBuild",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "external_script_id",
+          "in": "path",
+          "type": "string",
+          "text": "The Worker's tag."
+        },
+        {
+          "path": "branch",
+          "type": "string",
+          "text": "The branch to build, of 1 to 256 characters. The request needs `branch` or `commit_hash`."
+        },
+        {
+          "path": "commit_hash",
+          "type": "string",
+          "text": "The commit to build."
+        },
+        {
+          "path": "seed_repo",
+          "type": "object",
+          "text": "A GitHub or GitLab repository to copy into the repository first, with up to 2 files to change. Not tested."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.build_uuid",
+          "field": "build_uuid"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.build_outcome",
+          "field": "build_outcome",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.initializing_on",
+          "field": "initializing_on",
+          "nullWhen": "The build has not begun initializing."
+        },
+        {
+          "path": "result.running_on",
+          "field": "running_on",
+          "nullWhen": "The build has not begun running."
+        },
+        {
+          "path": "result.stopped_on",
+          "field": "stopped_on",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.trigger.trigger_uuid",
+          "field": "trigger.trigger_uuid"
+        },
+        {
+          "path": "result.trigger.external_script_id",
+          "field": "trigger.external_script_id"
+        },
+        {
+          "path": "result.trigger.trigger_name",
+          "field": "trigger.trigger_name"
+        },
+        {
+          "path": "result.trigger.build_token_name",
+          "field": "trigger.build_token_name"
+        },
+        {
+          "path": "result.trigger.build_command",
+          "field": "trigger.build_command"
+        },
+        {
+          "path": "result.trigger.deploy_command",
+          "field": "trigger.deploy_command"
+        },
+        {
+          "path": "result.trigger.root_directory",
+          "field": "trigger.root_directory"
+        },
+        {
+          "path": "result.trigger.branch_includes",
+          "field": "trigger.branch_includes"
+        },
+        {
+          "path": "result.trigger.branch_excludes",
+          "field": "trigger.branch_excludes"
+        },
+        {
+          "path": "result.trigger.path_includes",
+          "field": "trigger.path_includes"
+        },
+        {
+          "path": "result.trigger.path_excludes",
+          "field": "trigger.path_excludes"
+        },
+        {
+          "path": "result.trigger.build_caching_enabled",
+          "field": "trigger.build_caching_enabled"
+        },
+        {
+          "path": "result.trigger.created_on",
+          "field": "trigger.created_on"
+        },
+        {
+          "path": "result.trigger.modified_on",
+          "field": "trigger.modified_on"
+        },
+        {
+          "path": "result.trigger.deleted_on",
+          "field": "trigger.deleted_on",
+          "nullWhen": "The trigger was not deleted itself."
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_connection_uuid",
+          "field": "trigger.repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_type",
+          "field": "trigger.repo_connection.provider_type"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_id",
+          "field": "trigger.repo_connection.provider_account_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_name",
+          "field": "trigger.repo_connection.provider_account_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_id",
+          "field": "trigger.repo_connection.repo_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_name",
+          "field": "trigger.repo_connection.repo_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.grant_id",
+          "field": "trigger.repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.trigger.repo_connection.created_on",
+          "field": "trigger.repo_connection.created_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.modified_on",
+          "field": "trigger.repo_connection.modified_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.deleted_on",
+          "field": "trigger.repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        },
+        {
+          "path": "result.build_trigger_metadata",
+          "field": "build_trigger_metadata"
+        },
+        {
+          "path": "result.pull_request",
+          "field": "pull_request",
+          "nullWhen": "Every build in the tests."
+        },
+        {
+          "path": "result.deploy_hook",
+          "field": "deploy_hook",
+          "nullWhen": "No deploy hook started the build."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bexternal_script_id%7D~1builds/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build of a commit has no branch, a build of a branch that doesn't exist fails, and a build needs one of them",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "requiresAtLeastOneOf": ["branch", "commit_hash"],
+      "notFound": {
+        "error": {
+          "code": "12040",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+              "name": "deleting the production trigger cancels its builds and deletes the configuration, but keeps the builds",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The build uses the Worker's production trigger.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+      "clientFunction": "createPreviewBuild",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "preview_id",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "branch",
+          "type": "string",
+          "text": "The branch to build, of 1 to 256 characters. The request needs `branch` or `commit_hash`."
+        },
+        {
+          "path": "commit_hash",
+          "type": "string",
+          "text": "The commit to build."
+        },
+        {
+          "path": "seed_repo",
+          "type": "object",
+          "text": "A GitHub or GitLab repository to copy into the repository first, with up to 2 files to change. Not tested."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.build_uuid",
+          "field": "build_uuid"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.build_outcome",
+          "field": "build_outcome",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.initializing_on",
+          "field": "initializing_on",
+          "nullWhen": "The build has not begun initializing."
+        },
+        {
+          "path": "result.running_on",
+          "field": "running_on",
+          "nullWhen": "The build has not begun running."
+        },
+        {
+          "path": "result.stopped_on",
+          "field": "stopped_on",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.trigger.trigger_uuid",
+          "field": "trigger.trigger_uuid"
+        },
+        {
+          "path": "result.trigger.external_script_id",
+          "field": "trigger.external_script_id"
+        },
+        {
+          "path": "result.trigger.trigger_name",
+          "field": "trigger.trigger_name"
+        },
+        {
+          "path": "result.trigger.build_token_name",
+          "field": "trigger.build_token_name"
+        },
+        {
+          "path": "result.trigger.build_command",
+          "field": "trigger.build_command"
+        },
+        {
+          "path": "result.trigger.deploy_command",
+          "field": "trigger.deploy_command"
+        },
+        {
+          "path": "result.trigger.root_directory",
+          "field": "trigger.root_directory"
+        },
+        {
+          "path": "result.trigger.branch_includes",
+          "field": "trigger.branch_includes"
+        },
+        {
+          "path": "result.trigger.branch_excludes",
+          "field": "trigger.branch_excludes"
+        },
+        {
+          "path": "result.trigger.path_includes",
+          "field": "trigger.path_includes"
+        },
+        {
+          "path": "result.trigger.path_excludes",
+          "field": "trigger.path_excludes"
+        },
+        {
+          "path": "result.trigger.build_caching_enabled",
+          "field": "trigger.build_caching_enabled"
+        },
+        {
+          "path": "result.trigger.created_on",
+          "field": "trigger.created_on"
+        },
+        {
+          "path": "result.trigger.modified_on",
+          "field": "trigger.modified_on"
+        },
+        {
+          "path": "result.trigger.deleted_on",
+          "field": "trigger.deleted_on",
+          "nullWhen": "The trigger was not deleted itself."
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_connection_uuid",
+          "field": "trigger.repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_type",
+          "field": "trigger.repo_connection.provider_type"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_id",
+          "field": "trigger.repo_connection.provider_account_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_name",
+          "field": "trigger.repo_connection.provider_account_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_id",
+          "field": "trigger.repo_connection.repo_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_name",
+          "field": "trigger.repo_connection.repo_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.grant_id",
+          "field": "trigger.repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.trigger.repo_connection.created_on",
+          "field": "trigger.repo_connection.created_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.modified_on",
+          "field": "trigger.repo_connection.modified_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.deleted_on",
+          "field": "trigger.repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        },
+        {
+          "path": "result.build_trigger_metadata",
+          "field": "build_trigger_metadata"
+        },
+        {
+          "path": "result.pull_request",
+          "field": "pull_request",
+          "nullWhen": "Every build in the tests."
+        },
+        {
+          "path": "result.deploy_hook",
+          "field": "deploy_hook",
+          "nullWhen": "No deploy hook started the build."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1previews~1%7Bpreview_id%7D~1builds/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "an update changes a Preview's branch and settings but not to another Preview's branch, and deleting the configuration empties the list and keeps the Previews",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "Preview calls answer not found for an unknown Preview",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "requiresAtLeastOneOf": ["branch", "commit_hash"],
+      "notFound": {
+        "error": {
+          "code": "12043",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+              "name": "Preview calls answer not found for an unknown Preview",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "It builds even when the Preview's `auto_build` is false.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+                "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+      "clientFunction": "retryBuild",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "build_uuid",
+          "in": "path",
+          "field": "build_uuid"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.build_uuid",
+          "field": "build_uuid"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.build_outcome",
+          "field": "build_outcome",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.initializing_on",
+          "field": "initializing_on",
+          "nullWhen": "The build has not begun initializing."
+        },
+        {
+          "path": "result.running_on",
+          "field": "running_on",
+          "nullWhen": "The build has not begun running."
+        },
+        {
+          "path": "result.stopped_on",
+          "field": "stopped_on",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.trigger.trigger_uuid",
+          "field": "trigger.trigger_uuid"
+        },
+        {
+          "path": "result.trigger.external_script_id",
+          "field": "trigger.external_script_id"
+        },
+        {
+          "path": "result.trigger.trigger_name",
+          "field": "trigger.trigger_name"
+        },
+        {
+          "path": "result.trigger.build_token_name",
+          "field": "trigger.build_token_name"
+        },
+        {
+          "path": "result.trigger.build_command",
+          "field": "trigger.build_command"
+        },
+        {
+          "path": "result.trigger.deploy_command",
+          "field": "trigger.deploy_command"
+        },
+        {
+          "path": "result.trigger.root_directory",
+          "field": "trigger.root_directory"
+        },
+        {
+          "path": "result.trigger.branch_includes",
+          "field": "trigger.branch_includes"
+        },
+        {
+          "path": "result.trigger.branch_excludes",
+          "field": "trigger.branch_excludes"
+        },
+        {
+          "path": "result.trigger.path_includes",
+          "field": "trigger.path_includes"
+        },
+        {
+          "path": "result.trigger.path_excludes",
+          "field": "trigger.path_excludes"
+        },
+        {
+          "path": "result.trigger.build_caching_enabled",
+          "field": "trigger.build_caching_enabled"
+        },
+        {
+          "path": "result.trigger.created_on",
+          "field": "trigger.created_on"
+        },
+        {
+          "path": "result.trigger.modified_on",
+          "field": "trigger.modified_on"
+        },
+        {
+          "path": "result.trigger.deleted_on",
+          "field": "trigger.deleted_on",
+          "nullWhen": "The trigger was not deleted itself."
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_connection_uuid",
+          "field": "trigger.repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_type",
+          "field": "trigger.repo_connection.provider_type"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_id",
+          "field": "trigger.repo_connection.provider_account_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_name",
+          "field": "trigger.repo_connection.provider_account_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_id",
+          "field": "trigger.repo_connection.repo_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_name",
+          "field": "trigger.repo_connection.repo_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.grant_id",
+          "field": "trigger.repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.trigger.repo_connection.created_on",
+          "field": "trigger.repo_connection.created_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.modified_on",
+          "field": "trigger.repo_connection.modified_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.deleted_on",
+          "field": "trigger.repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        },
+        {
+          "path": "result.build_trigger_metadata",
+          "field": "build_trigger_metadata"
+        },
+        {
+          "path": "result.pull_request",
+          "field": "pull_request",
+          "nullWhen": "Every build in the tests."
+        },
+        {
+          "path": "result.deploy_hook",
+          "field": "deploy_hook",
+          "nullWhen": "No deploy hook started the build."
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1builds~1%7Bbuild_uuid%7D~1retry/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a retry refuses a running build and an unknown build",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12011",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "a retry refuses a running build and an unknown build",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A retry makes a new build of the same branch and commit, with the trigger's current settings.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a retry keeps the commit and uses the trigger's current settings, and a cancel stops a running build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Under another Worker, the build is not found.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a retry keeps the commit and uses the trigger's current settings, and a cancel stops a running build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A retry of a running build is refused.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a retry refuses a running build and an unknown build",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+      "clientFunction": "getBuild",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "build_uuid",
+          "in": "path",
+          "field": "build_uuid"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.build_uuid",
+          "field": "build_uuid"
+        },
+        {
+          "path": "result.status",
+          "field": "status"
+        },
+        {
+          "path": "result.build_outcome",
+          "field": "build_outcome",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.initializing_on",
+          "field": "initializing_on",
+          "nullWhen": "The build has not begun initializing."
+        },
+        {
+          "path": "result.running_on",
+          "field": "running_on",
+          "nullWhen": "The build has not begun running."
+        },
+        {
+          "path": "result.stopped_on",
+          "field": "stopped_on",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.trigger.trigger_uuid",
+          "field": "trigger.trigger_uuid"
+        },
+        {
+          "path": "result.trigger.external_script_id",
+          "field": "trigger.external_script_id"
+        },
+        {
+          "path": "result.trigger.trigger_name",
+          "field": "trigger.trigger_name"
+        },
+        {
+          "path": "result.trigger.build_token_name",
+          "field": "trigger.build_token_name"
+        },
+        {
+          "path": "result.trigger.build_command",
+          "field": "trigger.build_command"
+        },
+        {
+          "path": "result.trigger.deploy_command",
+          "field": "trigger.deploy_command"
+        },
+        {
+          "path": "result.trigger.root_directory",
+          "field": "trigger.root_directory"
+        },
+        {
+          "path": "result.trigger.branch_includes",
+          "field": "trigger.branch_includes"
+        },
+        {
+          "path": "result.trigger.branch_excludes",
+          "field": "trigger.branch_excludes"
+        },
+        {
+          "path": "result.trigger.path_includes",
+          "field": "trigger.path_includes"
+        },
+        {
+          "path": "result.trigger.path_excludes",
+          "field": "trigger.path_excludes"
+        },
+        {
+          "path": "result.trigger.build_caching_enabled",
+          "field": "trigger.build_caching_enabled"
+        },
+        {
+          "path": "result.trigger.created_on",
+          "field": "trigger.created_on"
+        },
+        {
+          "path": "result.trigger.modified_on",
+          "field": "trigger.modified_on"
+        },
+        {
+          "path": "result.trigger.deleted_on",
+          "field": "trigger.deleted_on",
+          "nullWhen": "The trigger was not deleted itself."
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_connection_uuid",
+          "field": "trigger.repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_type",
+          "field": "trigger.repo_connection.provider_type"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_id",
+          "field": "trigger.repo_connection.provider_account_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.provider_account_name",
+          "field": "trigger.repo_connection.provider_account_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_id",
+          "field": "trigger.repo_connection.repo_id"
+        },
+        {
+          "path": "result.trigger.repo_connection.repo_name",
+          "field": "trigger.repo_connection.repo_name"
+        },
+        {
+          "path": "result.trigger.repo_connection.grant_id",
+          "field": "trigger.repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result.trigger.repo_connection.created_on",
+          "field": "trigger.repo_connection.created_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.modified_on",
+          "field": "trigger.repo_connection.modified_on"
+        },
+        {
+          "path": "result.trigger.repo_connection.deleted_on",
+          "field": "trigger.repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        },
+        {
+          "path": "result.build_trigger_metadata",
+          "field": "build_trigger_metadata"
+        },
+        {
+          "path": "result.pull_request",
+          "field": "pull_request",
+          "nullWhen": "Every build in the tests."
+        },
+        {
+          "path": "result.deploy_hook",
+          "field": "deploy_hook",
+          "nullWhen": "No deploy hook started the build."
+        },
+        {
+          "path": "result.preview_url",
+          "field": "preview_url"
+        }
+      ],
+      "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "the logs give timestamped lines and the phases of the build, and a token without a Builds permission can't read the build or its logs",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12011",
+          "kind": "not found"
+        },
+        "proof": {
+          "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D/get",
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+      "clientFunction": "listBuilds",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "external_script_id",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page, from 1. 1 by default."
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page size, from 1 to 200. 50 by default."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result[].build_uuid",
+          "field": "build_uuid"
+        },
+        {
+          "path": "result[].status",
+          "field": "status"
+        },
+        {
+          "path": "result[].build_outcome",
+          "field": "build_outcome",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].initializing_on",
+          "field": "initializing_on",
+          "nullWhen": "The build has not begun initializing."
+        },
+        {
+          "path": "result[].running_on",
+          "field": "running_on",
+          "nullWhen": "The build has not begun running."
+        },
+        {
+          "path": "result[].stopped_on",
+          "field": "stopped_on",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result[].modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result[].trigger.trigger_uuid",
+          "field": "trigger.trigger_uuid"
+        },
+        {
+          "path": "result[].trigger.external_script_id",
+          "field": "trigger.external_script_id"
+        },
+        {
+          "path": "result[].trigger.trigger_name",
+          "field": "trigger.trigger_name"
+        },
+        {
+          "path": "result[].trigger.build_token_name",
+          "field": "trigger.build_token_name"
+        },
+        {
+          "path": "result[].trigger.build_command",
+          "field": "trigger.build_command"
+        },
+        {
+          "path": "result[].trigger.deploy_command",
+          "field": "trigger.deploy_command"
+        },
+        {
+          "path": "result[].trigger.root_directory",
+          "field": "trigger.root_directory"
+        },
+        {
+          "path": "result[].trigger.branch_includes",
+          "field": "trigger.branch_includes"
+        },
+        {
+          "path": "result[].trigger.branch_excludes",
+          "field": "trigger.branch_excludes"
+        },
+        {
+          "path": "result[].trigger.path_includes",
+          "field": "trigger.path_includes"
+        },
+        {
+          "path": "result[].trigger.path_excludes",
+          "field": "trigger.path_excludes"
+        },
+        {
+          "path": "result[].trigger.build_caching_enabled",
+          "field": "trigger.build_caching_enabled"
+        },
+        {
+          "path": "result[].trigger.created_on",
+          "field": "trigger.created_on"
+        },
+        {
+          "path": "result[].trigger.modified_on",
+          "field": "trigger.modified_on"
+        },
+        {
+          "path": "result[].trigger.deleted_on",
+          "field": "trigger.deleted_on",
+          "nullWhen": "The trigger was not deleted itself."
+        },
+        {
+          "path": "result[].trigger.repo_connection.repo_connection_uuid",
+          "field": "trigger.repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result[].trigger.repo_connection.provider_type",
+          "field": "trigger.repo_connection.provider_type"
+        },
+        {
+          "path": "result[].trigger.repo_connection.provider_account_id",
+          "field": "trigger.repo_connection.provider_account_id"
+        },
+        {
+          "path": "result[].trigger.repo_connection.provider_account_name",
+          "field": "trigger.repo_connection.provider_account_name"
+        },
+        {
+          "path": "result[].trigger.repo_connection.repo_id",
+          "field": "trigger.repo_connection.repo_id"
+        },
+        {
+          "path": "result[].trigger.repo_connection.repo_name",
+          "field": "trigger.repo_connection.repo_name"
+        },
+        {
+          "path": "result[].trigger.repo_connection.grant_id",
+          "field": "trigger.repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result[].trigger.repo_connection.created_on",
+          "field": "trigger.repo_connection.created_on"
+        },
+        {
+          "path": "result[].trigger.repo_connection.modified_on",
+          "field": "trigger.repo_connection.modified_on"
+        },
+        {
+          "path": "result[].trigger.repo_connection.deleted_on",
+          "field": "trigger.repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        },
+        {
+          "path": "result[].build_trigger_metadata",
+          "field": "build_trigger_metadata"
+        },
+        {
+          "path": "result[].pull_request",
+          "field": "pull_request",
+          "nullWhen": "Every build in the tests."
+        },
+        {
+          "path": "result[].deploy_hook",
+          "field": "deploy_hook",
+          "nullWhen": "No deploy hook started the build."
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_pages",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.next_page",
+          "type": "boolean",
+          "text": "Whether a later page has entries. Missing from the API model."
+        }
+      ],
+      "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bexternal_script_id%7D~1builds/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/worker-build-config/lifecycle.test.ts",
+            "name": "a create answers with defaults, makes a production trigger and a repository connection, and starts no build",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "pageParameter": "page",
+      "notFound": {
+        "emptyListAt": "result",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The newest build is first.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+      "clientFunction": "listPreviewBuilds",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "script_tag",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "preview_id",
+          "in": "path",
+          "type": "string"
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page, from 1. 1 by default."
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page size, from 1 to 200. 50 by default."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result[].build_uuid",
+          "field": "build_uuid"
+        },
+        {
+          "path": "result[].status",
+          "field": "status"
+        },
+        {
+          "path": "result[].build_outcome",
+          "field": "build_outcome",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].initializing_on",
+          "field": "initializing_on",
+          "nullWhen": "The build has not begun initializing."
+        },
+        {
+          "path": "result[].running_on",
+          "field": "running_on",
+          "nullWhen": "The build has not begun running."
+        },
+        {
+          "path": "result[].stopped_on",
+          "field": "stopped_on",
+          "nullWhen": "The build has not stopped."
+        },
+        {
+          "path": "result[].modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result[].trigger.trigger_uuid",
+          "field": "trigger.trigger_uuid"
+        },
+        {
+          "path": "result[].trigger.external_script_id",
+          "field": "trigger.external_script_id"
+        },
+        {
+          "path": "result[].trigger.trigger_name",
+          "field": "trigger.trigger_name"
+        },
+        {
+          "path": "result[].trigger.build_token_name",
+          "field": "trigger.build_token_name"
+        },
+        {
+          "path": "result[].trigger.build_command",
+          "field": "trigger.build_command"
+        },
+        {
+          "path": "result[].trigger.deploy_command",
+          "field": "trigger.deploy_command"
+        },
+        {
+          "path": "result[].trigger.root_directory",
+          "field": "trigger.root_directory"
+        },
+        {
+          "path": "result[].trigger.branch_includes",
+          "field": "trigger.branch_includes"
+        },
+        {
+          "path": "result[].trigger.branch_excludes",
+          "field": "trigger.branch_excludes"
+        },
+        {
+          "path": "result[].trigger.path_includes",
+          "field": "trigger.path_includes"
+        },
+        {
+          "path": "result[].trigger.path_excludes",
+          "field": "trigger.path_excludes"
+        },
+        {
+          "path": "result[].trigger.build_caching_enabled",
+          "field": "trigger.build_caching_enabled"
+        },
+        {
+          "path": "result[].trigger.created_on",
+          "field": "trigger.created_on"
+        },
+        {
+          "path": "result[].trigger.modified_on",
+          "field": "trigger.modified_on"
+        },
+        {
+          "path": "result[].trigger.deleted_on",
+          "field": "trigger.deleted_on",
+          "nullWhen": "The trigger was not deleted itself."
+        },
+        {
+          "path": "result[].trigger.repo_connection.repo_connection_uuid",
+          "field": "trigger.repo_connection.repo_connection_uuid"
+        },
+        {
+          "path": "result[].trigger.repo_connection.provider_type",
+          "field": "trigger.repo_connection.provider_type"
+        },
+        {
+          "path": "result[].trigger.repo_connection.provider_account_id",
+          "field": "trigger.repo_connection.provider_account_id"
+        },
+        {
+          "path": "result[].trigger.repo_connection.provider_account_name",
+          "field": "trigger.repo_connection.provider_account_name"
+        },
+        {
+          "path": "result[].trigger.repo_connection.repo_id",
+          "field": "trigger.repo_connection.repo_id"
+        },
+        {
+          "path": "result[].trigger.repo_connection.repo_name",
+          "field": "trigger.repo_connection.repo_name"
+        },
+        {
+          "path": "result[].trigger.repo_connection.grant_id",
+          "field": "trigger.repo_connection.grant_id",
+          "nullWhen": "The repository is not a `gitlab_internal` or `origin` repository."
+        },
+        {
+          "path": "result[].trigger.repo_connection.created_on",
+          "field": "trigger.repo_connection.created_on"
+        },
+        {
+          "path": "result[].trigger.repo_connection.modified_on",
+          "field": "trigger.repo_connection.modified_on"
+        },
+        {
+          "path": "result[].trigger.repo_connection.deleted_on",
+          "field": "trigger.repo_connection.deleted_on",
+          "nullWhen": "The connection exists."
+        },
+        {
+          "path": "result[].build_trigger_metadata",
+          "field": "build_trigger_metadata"
+        },
+        {
+          "path": "result[].pull_request",
+          "field": "pull_request",
+          "nullWhen": "Every build in the tests."
+        },
+        {
+          "path": "result[].deploy_hook",
+          "field": "deploy_hook",
+          "nullWhen": "No deploy hook started the build."
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_pages",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.next_page",
+          "type": "boolean",
+          "text": "Whether a later page has entries. Missing from the API model."
+        }
+      ],
+      "permission": "Workers CI Read or Workers CI Write on the account, in a user-owned token.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1workers~1%7Bscript_tag%7D~1previews~1%7Bpreview_id%7D~1builds/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "a push to another branch makes a Preview with its own trigger and builds, which an update can stop building on push, and turning Previews off empties the list and keeps the Preview",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "Preview calls answer not found for an unknown Preview",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "pageParameter": "page",
+      "notFound": {
+        "error": {
+          "code": "12043",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+              "name": "Preview calls answer not found for an unknown Preview",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/builds",
+      "clientFunction": "getBuildsByVersion",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "version_ids",
+          "in": "query",
+          "type": "list<string>",
+          "commaSeparated": true,
+          "required": true,
+          "text": "Up to 20 Worker version IDs."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.builds",
+          "type": "map<string, object>",
+          "text": "The build that made each version, by version ID. IDs without a build are left out."
+        }
+      ],
+      "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "the version and latest lookups refuse an empty list or more than 20 IDs",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/builds/latest",
+      "clientFunction": "getLatestBuilds",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "external_script_ids",
+          "in": "query",
+          "type": "list<string>",
+          "commaSeparated": true,
+          "required": true,
+          "text": "Up to 20 Worker tags."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.builds",
+          "type": "map<string, object>",
+          "text": "The newest build of each Worker, by tag. Workers without a build are left out."
+        }
+      ],
+      "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1latest/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started for a Worker goes from queued to a successful stop and deploys the Worker",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "the version and latest lookups refuse an empty list or more than 20 IDs",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PUT /accounts/{account_id}/builds/builds/{build_uuid}/cancel",
+      "clientFunction": "cancelBuild",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "build_uuid",
+          "in": "path",
+          "field": "build_uuid"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.build_uuid",
+          "type": "string"
+        },
+        {
+          "path": "result.build_outcome",
+          "type": "enum",
+          "values": ["success", "fail", "skipped", "cancelled", "terminated"],
+          "text": "The build's outcome after the cancel."
+        },
+        {
+          "path": "result.stopped_on",
+          "type": "timestamp"
+        }
+      ],
+      "permission": "Workers CI Write on the account, in a user-owned token. The dashboard calls it Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D~1cancel/put",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a retry keeps the commit and uses the trigger's current settings, and a cancel stops a running build",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notFound": {
+        "error": {
+          "code": "12011",
+          "kind": "not found"
+        },
+        "proof": {
+          "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D~1cancel/put",
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A cancel of a stopped build succeeds and answers with its outcome, also `success`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a cancel stops a queued build and can repeat, and a retry starts a new build of the same branch",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/builds/builds/{build_uuid}/logs",
+      "clientFunction": "getBuildLogs",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "build_uuid",
+          "in": "path",
+          "field": "build_uuid"
+        },
+        {
+          "path": "cursor",
+          "in": "query",
+          "type": "string",
+          "text": "The `cursor` of the previous answer."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.lines",
+          "type": "list<json>",
+          "text": "The log lines, each `[time, text]` with the time in Unix milliseconds."
+        },
+        {
+          "path": "result.cursor",
+          "type": "string",
+          "text": "Where the next request continues."
+        },
+        {
+          "path": "result.truncated",
+          "type": "boolean",
+          "text": "Whether the lines after these need another request with `cursor`."
+        },
+        {
+          "path": "result.events",
+          "type": "list<object>",
+          "text": "The build's phases, such as `initializing`, `cloning`, `installing_tools_and_deps` and `deploying`. Missing from the API model."
+        },
+        {
+          "path": "result.events[].type",
+          "type": "string"
+        },
+        {
+          "path": "result.events[].started_on",
+          "type": "timestamp"
+        },
+        {
+          "path": "result.events[].ended_on",
+          "type": "timestamp"
+        }
+      ],
+      "permission": "Workers CI Read, Workers CI Write or Workers Metadata Read-Only on the account, in a user-owned token. The dashboard calls Workers CI Write Workers Builds Configuration Edit.",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D~1logs/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "the logs give timestamped lines and the phases of the build, and a token without a Builds permission can't read the build or its logs",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "pageParameter": "cursor",
+      "notFound": {
+        "error": {
+          "code": "12011",
+          "kind": "not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+              "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+              "verifiedAt": "2026-12-18"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "After the last line, the cursor gives no lines.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "the logs give timestamped lines and the phases of the build, and a token without a Builds permission can't read the build or its logs",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The first answer can leave out the last lines of a build that ran for 30 minutes, such as the one that says it timed out. Continue with `cursor` until no lines come back.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/timeout.slow.test.ts",
+                "name": "a build is stopped after 30 minutes with outcome terminated, and the cursor of its logs gives the lines that the first page leaves out",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+            "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+            "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A push to the production branch starts a build of the pushed commit.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "a push to the production branch starts a build of its commit",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A deploy hook starts a build too.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/deploy-hook/lifecycle.test.ts",
+                "name": "a trigger gives the build that a hook of the same branch started until that build runs, and the build records the hook",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/builds/builds/{build_uuid}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+            "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "nonLifecycleCalls": [
+    {
+      "call": "PUT /accounts/{account_id}/builds/builds/{build_uuid}/cancel",
+      "description": "Stops a queued or running build."
+    },
+    {
+      "call": "GET /accounts/{account_id}/builds/builds/{build_uuid}/logs",
+      "description": "Reads the build's log."
+    },
+    {
+      "call": "GET /accounts/{account_id}/builds/builds",
+      "description": "Finds the builds that made Worker versions."
+    },
+    {
+      "call": "GET /accounts/{account_id}/builds/builds/latest",
+      "description": "Finds the newest build of Workers."
+    }
+  ],
+  "errors": [
+    {
+      "kind": "invalid input",
+      "code": "12002",
+      "status": 400,
+      "message": "Invalid request body",
+      "calls": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started through a trigger needs a branch or a commit",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build of a commit has no branch, a build of a branch that doesn't exist fails, and a build needs one of them",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "an update changes a Preview's branch and settings but not to another Preview's branch, and deleting the configuration empties the list and keeps the Previews",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12043",
+      "status": 404,
+      "message": "No preview associated with that id was found for this Worker",
+      "calls": [
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "Preview calls answer not found for an unknown Preview",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12011",
+      "status": 404,
+      "message": "No build associated with that uuid was found for this account",
+      "calls": [
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}/logs",
+        "PUT /accounts/{account_id}/builds/builds/{build_uuid}/cancel",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds"
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds~1%7Bbuild_uuid%7D/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "build reads answer not found for an unknown build, and the list of an unknown Worker is empty",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a retry refuses a running build and an unknown build",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "deleting a build token that a trigger uses succeeds, the trigger keeps its ID, and a build can't start",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Starting a build answers with it when the trigger's build token was deleted.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "deleting a build token that a trigger uses succeeds, the trigger keeps its ID, and a build can't start",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "not found",
+      "code": "12019",
+      "status": 404,
+      "message": "No trigger associated with that uuid was found for this account",
+      "calls": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds"
+      ],
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1triggers~1%7Btrigger_uuid%7D~1builds/post",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a build started through an unknown trigger is not found",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "not found",
+      "code": "12040",
+      "status": 404,
+      "message": "No build configuration associated with that script tag was found for this account",
+      "calls": [
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/trigger/lifecycle.test.ts",
+            "name": "deleting the production trigger cancels its builds and deletes the configuration, but keeps the builds",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/workers-builds/preview-build-config/previews.test.ts",
+            "name": "an update changes a Preview's branch and settings but not to another Preview's branch, and deleting the configuration empties the list and keeps the Previews",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "permission",
+      "code": "12004",
+      "status": 403,
+      "message": "Forbidden",
+      "calls": [
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}",
+        "GET /accounts/{account_id}/builds/builds/{build_uuid}/logs"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "the logs give timestamped lines and the phases of the build, and a token without a Builds permission can't read the build or its logs",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The user-owned token has no Builds permission. These calls look for the build first, so such a token gets 404 for an unknown build.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "the logs give timestamped lines and the phases of the build, and a token without a Builds permission can't read the build or its logs",
+                "verifiedAt": "2026-12-18"
+              },
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "invalid input",
+      "code": "12027",
+      "status": 400,
+      "message": "Cannot retry a build that is still running",
+      "calls": [
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "a retry refuses a running build and an unknown build",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "code": "12013",
+      "status": 400,
+      "message": "Invalid query parameter",
+      "calls": [
+        "GET /accounts/{account_id}/builds/builds",
+        "GET /accounts/{account_id}/builds/builds/latest"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "the version and latest lookups refuse an empty list or more than 20 IDs",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "An empty list of IDs, or more than 20, is refused.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+                "name": "the version and latest lookups refuse an empty list or more than 20 IDs",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "permission",
+      "code": "12006",
+      "status": 401,
+      "message": "Invalid token",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The Builds API acts for a user. It answers this to an account-owned API token, even one with Workers CI Write. Cloudflare's gateway answers a malformed token earlier, with 400 and code 9106.",
+          "status": "verified",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/",
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "kind": "permission",
+      "code": "10000",
+      "status": 403,
+      "message": "Authentication error",
+      "calls": [
+        "POST /accounts/{account_id}/builds/triggers/{trigger_uuid}/builds",
+        "POST /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "POST /accounts/{account_id}/builds/workers/{script_tag}/builds/{build_uuid}/retry",
+        "GET /accounts/{account_id}/builds/workers/{external_script_id}/builds",
+        "GET /accounts/{account_id}/builds/workers/{script_tag}/previews/{preview_id}/builds",
+        "GET /accounts/{account_id}/builds/builds",
+        "GET /accounts/{account_id}/builds/builds/latest",
+        "PUT /accounts/{account_id}/builds/builds/{build_uuid}/cancel"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+            "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The user-owned token has no Builds permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-builds/build-token/lifecycle.test.ts",
+                "name": "every Builds call refuses an account-owned token with Workers CI Write, and a user-owned token without a Builds permission",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Build minutes of an account",
+      "max": "3,000 a month on Workers Free. Workers Paid includes 6,000 a month and bills $0.005 for each further minute.",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/"
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "IDs in a lookup",
+      "max": "20",
+      "proof": {
+        "source": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1builds~1builds/get",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/lifecycle.test.ts",
+            "name": "the version and latest lookups refuse an empty list or more than 20 IDs",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "Run time of a build",
+      "max": "30 minutes",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-builds/build/timeout.slow.test.ts",
+            "name": "a build is stopped after 30 minutes with outcome terminated, and the cursor of its logs gives the lines that the first page leaves out",
+            "verifiedAt": "2026-12-18"
+          }
+        ],
+        "contradicts": "https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/"
+      }
+    }
+  ]
+}
