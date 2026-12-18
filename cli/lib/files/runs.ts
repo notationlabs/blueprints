@@ -13,6 +13,8 @@ type Run = {
   pid: number;
   failed: string[];
   passed: Test[];
+  /** The fingerprint of each test file whose last batch passed. */
+  fingerprints?: Record<string, string>;
 };
 
 function file(name: string, dir: string) {
@@ -23,6 +25,11 @@ export function readRun(name: string, dir = runDirectory): Run {
   const target = file(name, dir);
   if (!fs.existsSync(target)) throw new Error("Unknown test run: " + name);
   return readJson(target);
+}
+
+/** Reads a named run, or returns undefined when there is none. */
+export function findRun(name: string, dir = runDirectory): Run | undefined {
+  return fs.existsSync(file(name, dir)) ? readRun(name, dir) : undefined;
 }
 
 // The test lock serialises writers. Atomic replacement also lets a waiter read during a batch.
@@ -45,16 +52,25 @@ export function startBatch(name: string, dir = runDirectory) {
     status: "running",
     passed: previous?.passed ?? [],
     failed: previous?.failed ?? [],
+    fingerprints: previous?.fingerprints ?? {},
   };
   save(current);
+  /**
+   * Records a batch. Its files replace their previous results. A file that
+   * the batch reused keeps its previous evidence and date.
+   */
   return (batch?: {
     files: Map<string, string>;
     passed: Test[];
     success: boolean;
+    /** The fingerprints of the batch's files, from before they ran. */
+    fingerprints?: Map<string, string>;
+    /** Whether the batch reused files. A batch that reused all ran none. */
+    reused?: boolean;
   }) => {
     if (
       !batch ||
-      !batch.files.size ||
+      (!batch.files.size && !(batch.success && batch.reused)) ||
       (!batch.success && ![...batch.files.values()].includes("failed"))
     ) {
       save({ ...current, status: "incomplete" });
@@ -64,6 +80,12 @@ export function startBatch(name: string, dir = runDirectory) {
     const failed = current.failed.filter((f) => !batch.files.has(f));
     for (const [f, status] of batch.files)
       if (status === "failed") failed.push(f);
+    const fingerprints = { ...current.fingerprints };
+    for (const [f, status] of batch.files) {
+      const fingerprint = batch.fingerprints?.get(f);
+      if (status === "passed" && fingerprint) fingerprints[f] = fingerprint;
+      else delete fingerprints[f];
+    }
     save({
       pid: process.pid,
       status: failed.length ? "failed" : "passed",
@@ -72,6 +94,7 @@ export function startBatch(name: string, dir = runDirectory) {
         ...current.passed.filter((t) => !batch.files.has(t.path)),
         ...batch.passed,
       ],
+      fingerprints,
     });
   };
 }
@@ -101,4 +124,19 @@ export async function waitForBatch(
       );
     await sleep(Math.min(1000, left));
   }
+}
+
+/**
+ * Splits test files into those whose evidence a named run can reuse, since
+ * they passed in it and their fingerprints have not changed, and those to run.
+ */
+export function partition(
+  run: Pick<Run, "fingerprints"> | undefined,
+  fingerprints: Map<string, string>,
+) {
+  const reused: string[] = [];
+  const execute: string[] = [];
+  for (const [file, fingerprint] of fingerprints)
+    (run?.fingerprints?.[file] === fingerprint ? reused : execute).push(file);
+  return { reused, execute };
 }
