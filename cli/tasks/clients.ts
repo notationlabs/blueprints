@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import { defineTask } from "@pokit/core";
-import { idFromPath, readBlueprints } from "../lib/files/blueprints.ts";
+import { BANNER, idFromPath, readBlueprints } from "../lib/files/blueprints.ts";
 import { awsPackageErrors } from "../lib/files/packages.ts";
 import {
-  BANNER,
   clients,
   blueprintSource,
   blueprintModulePath,

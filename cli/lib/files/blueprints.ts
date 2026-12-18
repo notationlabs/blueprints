@@ -7,6 +7,10 @@ import { isProviderPackageDir } from "./packages.ts";
 
 const BLUEPRINTS_DIR = "blueprints";
 
+/** The first line of every generated module. */
+export const BANNER =
+  /^\/\/ Generated from .+ by `pok generate`\. Do not edit\.$/;
+
 export type BlueprintFile = { filePath: string; blueprint: Blueprint };
 
 // A provider's directory is its package, such as

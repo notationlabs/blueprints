@@ -4,6 +4,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { parse } from "@babel/parser";
 import * as t from "@babel/types";
+import { transformSync } from "rolldown/utils";
+import { BANNER } from "./blueprints.ts";
 
 /**
  * The files whose changes can change any test's result: the Vitest config
@@ -53,7 +55,8 @@ function aliases(root: string) {
 /**
  * Computes the fingerprints of test files, which change when a file, a file
  * that it imports (transitively), a file that it names in a string literal, a
- * file of {@link CONFIG_FILES}, or the flags change. A test that reads a file
+ * file of {@link CONFIG_FILES}, or the flags change. Generated modules contribute
+ * their executable JavaScript and its dependencies. A test that reads a file
  * whose path it computes, such as each file of a directory, does not change
  * its fingerprint when that file changes.
  */
@@ -61,15 +64,6 @@ export function fingerprinter(root = process.cwd()) {
   const alias = aliases(root);
   const hashes = new Map<string, string>();
   const imports = new Map<string, string[]>();
-
-  const hash = (file: string) => {
-    let digest = hashes.get(file);
-    if (!digest) {
-      digest = createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-      hashes.set(file, digest);
-    }
-    return digest;
-  };
 
   const resolve = (from: string, specifier: string) => {
     const dir = path.dirname(from);
@@ -103,8 +97,14 @@ export function fingerprinter(root = process.cwd()) {
     const cached = imports.get(file);
     if (cached) return cached;
     const found = new Set<string>();
-    if (SOURCE.test(file)) {
-      const source = fs.readFileSync(file, "utf8");
+    const bytes = fs.readFileSync(file);
+    let source = SOURCE.test(file) ? bytes.toString("utf8") : undefined;
+    if (source !== undefined) {
+      if (BANNER.test(source.split("\n", 1)[0]!)) {
+        const result = transformSync(file, source);
+        if (result.errors.length) throw result.errors[0];
+        source = result.code;
+      }
       const ast = parse(source, {
         sourceType: "module",
         plugins: ["typescript", "jsx"],
@@ -137,6 +137,12 @@ export function fingerprinter(root = process.cwd()) {
         }
       });
     }
+    hashes.set(
+      file,
+      createHash("sha256")
+        .update(source ?? bytes)
+        .digest("hex"),
+    );
     const list = [...found];
     imports.set(file, list);
     return list;
@@ -163,7 +169,7 @@ export function fingerprinter(root = process.cwd()) {
     const digest = createHash("sha256");
     digest.update(JSON.stringify(Object.entries(flags).sort()));
     for (const file of [...files].map((f) => relative(root, f)).sort())
-      digest.update(file + "\0" + hash(path.join(root, file)) + "\n");
+      digest.update(file + "\0" + hashes.get(path.join(root, file))! + "\n");
     return digest.digest("hex");
   };
 }

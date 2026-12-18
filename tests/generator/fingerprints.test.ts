@@ -79,3 +79,46 @@ test("a fingerprint changes with the file, its transitive imports, the files it 
   expect(take({ cost: true })).not.toEqual(before);
   expect(take({ cost: false })).toEqual(take({ cost: false }));
 });
+
+test("generated client types do not invalidate live evidence, but executable changes do", ({
+  onTestFinished,
+}) => {
+  const { root, write } = project(onTestFinished);
+  const file = "tests/client.test.ts";
+  const client = "blueprints/cloudflare/builds.ts";
+  const banner =
+    "// Generated from the blueprints of cloudflare/builds by `pok generate`. Do not edit.\n";
+  const fingerprint = () => fingerprinter(root)(file);
+  write(file, 'import "../blueprints/cloudflare/builds.ts";');
+  write("blueprints/cloudflare/types.ts", "export type DateValue = string;");
+  write("blueprints/cloudflare/transport.ts", "export const status = 403;");
+  const body =
+    'import { status } from "./transport.ts"; export function read(): Output { return { status, deleted_on: "date" }; }';
+  write(
+    client,
+    banner +
+      "export type Output = { status: number; deleted_on: string }; " +
+      body,
+  );
+  const initial = fingerprint();
+  write(
+    client,
+    banner +
+      'import type { DateValue } from "./types.ts"; export type Output = { status: number; deleted_on: DateValue | null }; ' +
+      body,
+  );
+  expect(fingerprint()).toBe(initial);
+  write(
+    "blueprints/cloudflare/types.ts",
+    "export type DateValue = string | null;",
+  );
+  expect(fingerprint()).toBe(initial);
+  write("blueprints/cloudflare/transport.ts", "export const status = 404;");
+  expect(fingerprint()).not.toBe(initial);
+  write("blueprints/cloudflare/transport.ts", "export const status = 403;");
+  write(
+    client,
+    banner + "export type Output = unknown; " + body.replace('"date"', "null"),
+  );
+  expect(fingerprint()).not.toBe(initial);
+});

@@ -63,10 +63,6 @@ function awsClientSource(serviceId: string) {
   return formatAs(target, `${banner}\n\n${source}`);
 }
 
-/** The first line of every generated module. */
-export const BANNER =
-  /^\/\/ Generated from .+ by `pok generate`\. Do not edit\.$/;
-
 const capitalise = (name: string) => name[0]!.toUpperCase() + name.slice(1);
 const uncapitalise = (name: string) => name[0]!.toLowerCase() + name.slice(1);
 
