@@ -17,6 +17,8 @@ Use the same run name from the first batch through final verification. `pok test
 
 Report what the assertions prove and cite the file. Add `--evidence` to print citations. Once a long batch starts, work on independent tasks and use `pok wait <name>` when you need the result.
 
+Only one local test run can use the providers at a time. Add `--queue` to wait for the current run instead of failing, and start the command in the background. `pok wait <name>` also waits for a queued batch. A queued batch refuses to start after another run was interrupted, because the interrupted tests may still be running or may have left fixtures. Check both, then remove the file that the error names. Never remove a lock or an `.interrupted` file just to get past the error.
+
 Blueprint authoring includes running end-to-end tests in the configured test account, including fixture writes and billable tests. Warn before incurring charges, minimise costs and respect the user's budget. Proceed without separate approval.
 
 Tag billable tests `cost`, keep their setup inside the gate and run them with `--cost`. Isolate quota exhaustion behind explicit opt-in and check the applied quota first.

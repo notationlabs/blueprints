@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Test } from "../../../schema/index.d.ts";
 import { readJson } from "../../utils/json.ts";
+import { isAlive } from "../../utils/process.ts";
 
 export const runName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/);
 export const runDirectory = "node_modules/.cache/blueprints/runs";
@@ -30,6 +31,34 @@ export function readRun(name: string, dir = runDirectory): Run {
 /** Reads a named run, or returns undefined when there is none. */
 export function findRun(name: string, dir = runDirectory): Run | undefined {
   return fs.existsSync(file(name, dir)) ? readRun(name, dir) : undefined;
+}
+
+// The processes that wait to start a batch of the run.
+function queued(name: string, dir: string) {
+  if (!fs.existsSync(dir)) return [];
+  const prefix = runName.parse(name) + ".";
+  return fs
+    .readdirSync(dir)
+    .filter((entry) => entry.startsWith(prefix) && entry.endsWith(".queued"))
+    .map((entry) => ({
+      pid: Number(entry.slice(prefix.length, -".queued".length)),
+      marker: path.join(dir, entry),
+    }));
+}
+
+/**
+ * Marks a batch as waiting for the test lock, so that `waitForBatch` doesn't
+ * return the result of the batch before it. Returns a function that removes
+ * the mark, to call once the batch has started or stopped waiting.
+ */
+export function queueBatch(name: string, dir = runDirectory) {
+  // A queued batch that was killed started no tests, so its mark can go.
+  for (const { pid, marker } of queued(name, dir))
+    if (!isAlive(pid)) fs.rmSync(marker, { force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const marker = path.join(dir, `${runName.parse(name)}.${process.pid}.queued`);
+  fs.writeFileSync(marker, "", { mode: 0o600 });
+  return () => fs.rmSync(marker, { force: true });
 }
 
 // The test lock serialises writers. Atomic replacement also lets a waiter read during a batch.
@@ -106,16 +135,19 @@ export async function waitForBatch(
 ) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const run = readRun(name, dir);
-    if (run.status !== "running") return run;
-    try {
-      process.kill(run.pid, 0);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ESRCH")
+    // A batch saves its run before it removes its mark, so the marks are read
+    // before the run.
+    const waiting = queued(name, dir);
+    if (waiting.length) {
+      if (!waiting.some(({ pid }) => isAlive(pid)))
+        throw new Error("The queued batch exited before it started.");
+    } else {
+      const run = readRun(name, dir);
+      if (run.status !== "running") return run;
+      if (!isAlive(run.pid))
         throw new Error(
           "Test process exited without a result. Check fixture cleanup.",
         );
-      throw error;
     }
     const left = deadline - Date.now();
     if (left <= 0)

@@ -1,16 +1,17 @@
 import {
   findRun,
   partition,
+  queueBatch,
   runName,
   startBatch,
   runDirectory,
 } from "../lib/files/runs.ts";
 import { fingerprinter } from "../lib/files/fingerprints.ts";
-import { withTestLock } from "../lib/files/test-run.ts";
+import { type LiveTests, withTestLock } from "../lib/files/test-run.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { defineCommand } from "@pokit/core";
+import { CancelError, defineCommand } from "@pokit/core";
 import { z } from "zod";
 import { recordVerifiedAt } from "../lib/writers/verified-at.ts";
 import { evidence, testResults } from "../lib/files/tests.ts";
@@ -62,11 +63,17 @@ export const command = defineCommand({
       description:
         "With --run, run every selected file instead of reusing unchanged passes",
     },
+    queue: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description: "Wait for another test run to finish instead of failing",
+    },
   },
   run: async (r, { context }) => {
     if (context.slow) process.env.SLOW_TESTS = "1";
     if (context.cost) process.env.COST_TESTS = "1";
-    const run = async () => {
+    let dequeue: (() => void) | undefined;
+    const run = async (tests: LiveTests) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-"));
       const report = path.join(dir, "report.json");
       let finish;
@@ -74,6 +81,7 @@ export const command = defineCommand({
         const previous = context.run ? findRun(context.run) : undefined;
         if (context.run) {
           finish = startBatch(context.run);
+          dequeue?.();
           r.reporter.info(
             "Test evidence: " + runDirectory + "/" + context.run + ".json",
           );
@@ -119,11 +127,15 @@ export const command = defineCommand({
         const executes = !reused.length || selected.length > 0;
         let failure: unknown;
         if (executes) {
+          tests.unsettled = true;
           try {
             await r.run(vitestTask, { files: selected, reportPath: report });
           } catch (error) {
             failure = error;
           }
+          // Vitest writes its report after the tests and their cleanup. When it
+          // is interrupted, it can exit without cleanup or outlive this process.
+          tests.unsettled = !fs.existsSync(report);
         }
         // A failing run still records the tests that passed.
         if (finish || context.record || context.evidence) {
@@ -176,6 +188,34 @@ export const command = defineCommand({
         fs.rmSync(dir, { recursive: true, force: true });
       }
     };
-    await withTestLock(run);
+    if (!context.queue) {
+      await withTestLock(run);
+      return;
+    }
+    // pok stops the processes that a command started when it is interrupted,
+    // but not a command that waits.
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    process.on("SIGINT", abort);
+    process.on("SIGTERM", abort);
+    try {
+      if (context.run) dequeue = queueBatch(context.run);
+      await withTestLock(run, {
+        queue: {
+          signal: controller.signal,
+          onWait: ({ pid, cwd }) =>
+            r.reporter.info(
+              `Waiting for the test run of process ${pid} in ${cwd}`,
+            ),
+        },
+      });
+    } catch (error) {
+      if (controller.signal.aborted) throw new CancelError();
+      throw error;
+    } finally {
+      dequeue?.();
+      process.off("SIGINT", abort);
+      process.off("SIGTERM", abort);
+    }
   },
 });

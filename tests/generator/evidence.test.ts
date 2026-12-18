@@ -64,14 +64,17 @@ test("a concurrent run cannot enter and a failing run releases its lock", async 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lock-"));
   try {
     await expect(
-      withTestLock(async () => {
-        await expect(withTestLock(async () => 1, dir)).rejects.toThrow(
-          "Another provider",
-        );
-        throw Error("fixture failed");
-      }, dir),
+      withTestLock(
+        async () => {
+          await expect(withTestLock(async () => 1, { dir })).rejects.toThrow(
+            "Another provider",
+          );
+          throw Error("fixture failed");
+        },
+        { dir },
+      ),
     ).rejects.toThrow("fixture failed");
-    expect(await withTestLock(async () => 2, dir)).toBe(2);
+    expect(await withTestLock(async () => 2, { dir })).toBe(2);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
