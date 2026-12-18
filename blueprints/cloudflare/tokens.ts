@@ -307,6 +307,32 @@ const errors = {
       message: "Missing X-Auth-Email header",
     },
   ],
+  verifyAccountToken: [
+    {
+      kind: "permission",
+      code: "1000",
+      status: 401,
+      message: "Invalid API Token",
+    },
+    {
+      kind: "invalid input",
+      code: "6003",
+      status: 400,
+      message: "Invalid request headers",
+    },
+    {
+      kind: "permission",
+      code: "9109",
+      status: 403,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "permission",
+      code: "9106",
+      status: 403,
+      message: "Missing X-Auth-Email header",
+    },
+  ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
@@ -499,6 +525,17 @@ export type ListPermissionGroupsOutput = Array<{
   is_selectable: boolean;
 }>;
 
+/** The input of the method `verifyAccountToken`. */
+export type VerifyAccountTokenInput = { account_id: string };
+
+/** What the method `verifyAccountToken` returns. */
+export type VerifyAccountTokenOutput = {
+  id: string;
+  status: "active" | "disabled" | "expired";
+  expires_on: string;
+  not_before: string;
+};
+
 /**
  * A client of Cloudflare Tokens. Each method makes one call, as `call` from the
  * package's `transport` module does, and returns the `result` of
@@ -631,5 +668,17 @@ export class Tokens extends CloudflareClient {
       path: { account_id: input.account_id },
       query: { name: input.name, scope: input.scope },
     }),
+  );
+
+  /** `GET /accounts/{account_id}/tokens/verify` */
+  readonly verifyAccountToken = method<
+    VerifyAccountTokenInput,
+    VerifyAccountTokenOutput,
+    Errors<"verifyAccountToken">
+  >(
+    this,
+    "GET /accounts/{account_id}/tokens/verify",
+    errors.verifyAccountToken,
+    (input) => ({ path: { account_id: input.account_id } }),
   );
 }

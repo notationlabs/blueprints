@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/tokens/account-token",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "provider": "Cloudflare",
   "service": "Tokens",
   "name": "AccountToken",
@@ -86,6 +86,9 @@
         },
         {
           "call": "GET /accounts/{account_id}/tokens/permission_groups"
+        },
+        {
+          "call": "GET /accounts/{account_id}/tokens/verify"
         }
       ],
       "setOnCreateBy": ["POST /accounts/{account_id}/tokens"],
@@ -3339,12 +3342,121 @@
           }
         }
       ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/tokens/verify",
+      "clientFunction": "verifyAccountToken",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "type": "string",
+          "text": "The ID of the token that sends the call."
+        },
+        {
+          "path": "result.status",
+          "type": "enum",
+          "values": ["active", "disabled", "expired"],
+          "text": "`active` also for a token before its `not_before`."
+        },
+        {
+          "path": "result.expires_on",
+          "type": "timestamp",
+          "text": "When the token expires."
+        },
+        {
+          "path": "result.not_before",
+          "type": "timestamp",
+          "text": "When the token starts to work."
+        }
+      ],
+      "permission": "None. The token that authenticates the call is the one that is verified.",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+            "name": "verify answers the token that sends it: its id, status, expires_on and not_before, for active, not yet valid, disabled and expired tokens, whose messages say why the token can't be used",
+            "verifiedAt": "2026-12-18"
+          },
+          {
+            "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+            "name": "verify works without any permission on tokens, and also from an address that the token's condition refuses",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The answer describes the token that sends the call. It is 200 also for a token that can't be used: `status` is `disabled` or `expired`, and a token before its `not_before` has `status` `active`. `messages[].code` tells them apart: 10000 for a valid token, 10001 for a disabled or expired one, with 10003 and the time for an expired one, and 10002 for one before its `not_before`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+                "name": "verify answers the token that sends it: its id, status, expires_on and not_before, for active, not yet valid, disabled and expired tokens, whose messages say why the token can't be used",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The call ignores the token's `condition`: it answers 200 from an address that `condition.request_ip` refuses for other calls.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+                "name": "verify works without any permission on tokens, and also from an address that the token's condition refuses",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "operations": [
     {
       "name": "create",
-      "steps": [{ "oneOfCalls": ["POST /accounts/{account_id}/tokens"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["POST /accounts/{account_id}/tokens"]
+        }
+      ],
       "onCreateIfExists": {
         "sameInput": "duplicate",
         "proof": {
@@ -3374,7 +3486,9 @@
     {
       "name": "read",
       "steps": [
-        { "oneOfCalls": ["GET /accounts/{account_id}/tokens/{token_id}"] }
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/tokens/{token_id}"]
+        }
       ],
       "notes": []
     },
@@ -3407,7 +3521,9 @@
     {
       "name": "delete",
       "steps": [
-        { "oneOfCalls": ["DELETE /accounts/{account_id}/tokens/{token_id}"] }
+        {
+          "oneOfCalls": ["DELETE /accounts/{account_id}/tokens/{token_id}"]
+        }
       ],
       "notes": [],
       "readLag": {
@@ -3425,7 +3541,11 @@
     },
     {
       "name": "list",
-      "steps": [{ "oneOfCalls": ["GET /accounts/{account_id}/tokens"] }],
+      "steps": [
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/tokens"]
+        }
+      ],
       "notes": []
     }
   ],
@@ -3433,6 +3553,10 @@
     {
       "call": "GET /accounts/{account_id}/tokens/permission_groups",
       "description": "Lists the permission groups that a token's policies can grant, to find by its name the ID that a policy's `permission_groups[].id` takes."
+    },
+    {
+      "call": "GET /accounts/{account_id}/tokens/verify",
+      "description": "Tells a holder of a token value the token's ID, status and times, without any permission on tokens."
     }
   ],
   "errors": [
@@ -3996,6 +4120,70 @@
                 "path": "tests/cloudflare/tokens/account-token/list-page-size.test.ts",
                 "name": "per_page below 1 or above 1000, such as -1 and 1001, is refused with 400, code 6008, 'Invalid request parameters', for per_page between 1 and 1000",
                 "verifiedAt": "2026-12-09"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "1000",
+      "kind": "permission",
+      "message": "Invalid API Token",
+      "status": 401,
+      "calls": ["GET /accounts/{account_id}/tokens/verify"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+            "name": "verify refuses a deleted token, an unknown value and another account's path with 401, code 1000, and a malformed value with 400, code 6003",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The value is unknown, its token was deleted, or the token belongs to another account than the path names.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+                "name": "verify refuses a deleted token, an unknown value and another account's path with 401, code 1000, and a malformed value with 400, code 6003",
+                "verifiedAt": "2026-12-18"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "6003",
+      "kind": "invalid input",
+      "message": "Invalid request headers",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/tokens/verify"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+            "name": "verify refuses a deleted token, an unknown value and another account's path with 401, code 1000, and a malformed value with 400, code 6003",
+            "verifiedAt": "2026-12-18"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The value does not have the form of a token.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/tokens/account-token/verify.test.ts",
+                "name": "verify refuses a deleted token, an unknown value and another account's path with 401, code 1000, and a malformed value with 400, code 6003",
+                "verifiedAt": "2026-12-18"
               }
             ]
           }
