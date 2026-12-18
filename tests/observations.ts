@@ -2,26 +2,25 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isDeepStrictEqual } from "node:util";
 import type { TestContext } from "vitest";
+import { environmentKey } from "../cli/lib/files/environment.ts";
 import { fingerprinter } from "../cli/lib/files/fingerprints.ts";
 import type { Provenance } from "../cli/lib/files/runs.ts";
-
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+import type { ObservationMeta } from "../cli/lib/files/tests.ts";
+import { isShape, type Shape } from "./shapes.ts";
 
 type Observation<T> = {
   /** `import.meta.url` of the module that defines the observation. */
   module: string;
   /**
-   * What the observation depends on besides code, such as the account. Only a
-   * hash of it is saved.
+   * The environment variables that identify the account, such as
+   * `CLOUDFLARE_ACCOUNT_ID`. Only a hash of their values is saved.
    */
-  inputs: () => Json;
-  /**
-   * Calls the provider and returns its answers, which must survive JSON. Return
-   * whole answers and leave every judgement to the test.
-   */
-  observe: () => Promise<T>;
+  environment: readonly [string, ...string[]];
+  /** The facts to keep of what `observe` returns. The rest is never saved. */
+  shape: Shape<T>;
+  /** Calls the provider and returns its answers. */
+  observe: () => Promise<unknown>;
 };
 
 type Saved = Provenance & { value: unknown };
@@ -29,9 +28,8 @@ type Saved = Provenance & { value: unknown };
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 
-// The newest observation with the key whose value is what was saved.
-function find(dir: string, key: string, after: string) {
-  if (!fs.existsSync(dir)) return;
+function readAll(dir: string) {
+  if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir)
     .filter((entry) => entry.endsWith(".json"))
@@ -41,51 +39,65 @@ function find(dir: string, key: string, after: string) {
       } catch {
         return [];
       }
-    })
-    .filter(
-      (saved) =>
-        saved.key === key &&
-        saved.finishedAt > after &&
-        saved.sha256 === sha256(JSON.stringify(saved.value)),
-    )
-    .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt))
-    .at(-1);
+    });
 }
 
 /**
  * Defines an observation of the provider that a test makes once and can then
  * judge again. Define it in a module of its own, apart from the assertions. In
  * a named run, a later batch reuses the observation until that module, what it
- * imports, the config or the inputs change.
+ * imports, the config or the account changes.
  *
- * The returned function gives the test the observation, live or saved. An
- * observation is saved only if its fixtures were cleaned up, whether or not the
- * assertions passed.
+ * The returned function gives the test the facts that the shape keeps, live or
+ * saved. An observation is saved only if its fixtures were cleaned up, whether
+ * or not the assertions passed. `pok test --replay` never calls `observe`.
  */
 export function defineObservation<T>({
   module,
-  inputs,
+  environment,
+  shape,
   observe,
 }: Observation<T>) {
+  if (!isShape(shape))
+    throw new Error("Make the shape with the functions of tests/shapes.ts.");
   const file = fileURLToPath(module);
   const name = path.relative(process.cwd(), file).split(path.sep).join("/");
 
   return async ({ task, onTestFinished }: TestContext): Promise<T> => {
-    const meta = task.meta as { observations?: Provenance[] };
+    const meta = task.meta as ObservationMeta;
     const cite = (provenance: Provenance) =>
       (meta.observations ??= []).push(provenance);
-    const key = sha256(
-      JSON.stringify([fingerprinter()(file), sha256(JSON.stringify(inputs()))]),
-    );
-    // Set by `pok test --run`.
+    const account = environmentKey(environment);
+    if (!account) {
+      meta.unjudged = true;
+      throw new Error(`Set ${environment.join(", ")} to observe ${name}.`);
+    }
+    const key = sha256(JSON.stringify([fingerprinter()(file), account]));
+    // `pok test --run` sets the directory.
     const root = process.env.BLUEPRINTS_OBSERVATIONS;
     const dir = root && path.join(root, name.replace(/[^\w.-]/g, "_"));
-    const saved =
-      dir && find(dir, key, process.env.BLUEPRINTS_OBSERVE_AFTER ?? "");
+    const all = dir ? readAll(dir) : [];
+    const after = process.env.BLUEPRINTS_OBSERVE_AFTER ?? "";
+    const saved = all
+      .filter(
+        (entry) =>
+          entry.key === key &&
+          entry.finishedAt > after &&
+          entry.sha256 === sha256(JSON.stringify(entry.value)) &&
+          shape.accepts(entry.value),
+      )
+      .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt))
+      .at(-1);
     if (saved) {
       const { value, ...provenance } = saved;
       cite({ ...provenance, reused: true });
       return value as T;
+    }
+    if (process.env.BLUEPRINTS_REPLAY) {
+      meta.unjudged = true;
+      throw new Error(
+        `No saved observation of ${name} fits its current code, config and account. The run has ${all.length} that ${all.length === 1 ? "doesn't" : "don't"} fit.`,
+      );
     }
 
     // Hooks run in reverse order, so these surround the cleanup of the
@@ -95,7 +107,7 @@ export function defineObservation<T>({
     const errors = () => task.result?.errors?.length ?? 0;
     onTestFinished(() => {
       if (!dir || !finished || errors() !== errorsBefore) return;
-      fs.mkdirSync(dir, { recursive: true });
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       const target = path.join(
         dir,
         `${finished.finishedAt.replace(/\W/g, "")}-${finished.sha256.slice(0, 12)}.json`,
@@ -106,22 +118,18 @@ export function defineObservation<T>({
       fs.renameSync(target + ".tmp", target);
     });
     const startedAt = new Date().toISOString();
-    const answer = await observe();
+    // The test judges what is saved on the live path too. An assertion that
+    // needs more than the shape keeps then fails live and not only on replay.
+    const value = shape.record(await observe());
     const finishedAt = new Date().toISOString();
     onTestFinished(() => {
       errorsBefore = errors();
     });
-
-    // The test judges the saved form on the live path too, so that a value
-    // which JSON changes can't pass live and fail later, or the reverse.
-    const text = JSON.stringify(answer);
-    const value = text === undefined ? undefined : JSON.parse(text);
-    if (!isDeepStrictEqual(value, answer))
-      throw new Error(`The observation of ${name} does not survive JSON.`);
     const provenance: Provenance = {
       module: name,
       key,
-      sha256: sha256(text),
+      environment: { names: [...environment], key: account },
+      sha256: sha256(JSON.stringify(value)),
       startedAt,
       finishedAt,
       observedBy: task.name,

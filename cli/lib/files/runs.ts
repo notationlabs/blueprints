@@ -4,6 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Test } from "../../../schema/index.d.ts";
 import { readJson } from "../../utils/json.ts";
+import { environmentKey } from "./environment.ts";
 import { isAlive } from "../../utils/process.ts";
 
 export const runName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/);
@@ -13,8 +14,10 @@ export const runDirectory = "node_modules/.cache/blueprints/runs";
 export type Provenance = {
   /** The module that made the observation. */
   module: string;
-  /** Identifies the code, config and inputs that made the observation. */
+  /** Identifies the code, config and account that made the observation. */
   key: string;
+  /** The variables that identify the account, and the hash of their values. */
+  environment: { names: string[]; key: string };
   /** The hash of the observed value. */
   sha256: string;
   startedAt: string;
@@ -116,11 +119,17 @@ export function startBatch(name: string, dir = runDirectory) {
     observations?: Map<string, Provenance[]>;
     /** Whether the batch reused files. A batch that reused all ran none. */
     reused?: boolean;
+    /**
+     * Whether the batch made no provider calls. It then left no fixtures, so
+     * the run stays usable even if the batch judged no file.
+     */
+    replay?: boolean;
   }) => {
     if (
       !batch ||
-      (!batch.files.size && !(batch.success && batch.reused)) ||
-      (!batch.success && ![...batch.files.values()].includes("failed"))
+      (!batch.replay &&
+        ((!batch.files.size && !(batch.success && batch.reused)) ||
+          (!batch.success && ![...batch.files.values()].includes("failed"))))
     ) {
       save({ ...current, status: "incomplete" });
       return;
@@ -184,16 +193,25 @@ export async function waitForBatch(
 }
 
 /**
- * Splits test files into those whose evidence a named run can reuse, since
- * they passed in it and their fingerprints have not changed, and those to run.
+ * Splits test files into those whose evidence a named run can reuse, and those
+ * to run. A file is reused if it passed in the run, its fingerprint has not
+ * changed, and the observations that it judged are of the current account.
  */
 export function partition(
-  run: Pick<Run, "fingerprints"> | undefined,
+  run: Pick<Run, "fingerprints" | "observations"> | undefined,
   fingerprints: Map<string, string>,
 ) {
   const reused: string[] = [];
   const execute: string[] = [];
-  for (const [file, fingerprint] of fingerprints)
-    (run?.fingerprints?.[file] === fingerprint ? reused : execute).push(file);
+  for (const [file, fingerprint] of fingerprints) {
+    const reusable =
+      run?.fingerprints?.[file] === fingerprint &&
+      (run.observations?.[file] ?? []).every(
+        ({ environment }) =>
+          environment?.key === environmentKey(environment?.names ?? []) &&
+          environment?.key !== undefined,
+      );
+    (reusable ? reused : execute).push(file);
+  }
   return { reused, execute };
 }

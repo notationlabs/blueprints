@@ -63,6 +63,12 @@ export const command = defineCommand({
       description:
         "With --run, run every selected file and observe the provider again instead of reusing evidence",
     },
+    replay: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description:
+        "With --run, only judge saved observations, and fail instead of calling a provider",
+    },
     queue: {
       from: "flag",
       schema: z.boolean().optional(),
@@ -72,6 +78,15 @@ export const command = defineCommand({
   run: async (r, { context }) => {
     if (context.slow) process.env.SLOW_TESTS = "1";
     if (context.cost) process.env.COST_TESTS = "1";
+    const replay = !!context.replay;
+    if (replay && !context.run) throw new Error("--replay needs --run <name>");
+    if (replay && context.force)
+      throw new Error("--replay can't observe again, so it excludes --force");
+    // Only this command's flags decide what the tests may do.
+    delete process.env.BLUEPRINTS_REPLAY;
+    delete process.env.BLUEPRINTS_OBSERVATIONS;
+    delete process.env.BLUEPRINTS_OBSERVE_AFTER;
+    if (replay) process.env.BLUEPRINTS_REPLAY = "1";
     let dequeue: (() => void) | undefined;
     const run = async (tests: LiveTests) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-"));
@@ -79,6 +94,8 @@ export const command = defineCommand({
       let finish;
       try {
         const previous = context.run ? findRun(context.run) : undefined;
+        if (replay && !previous)
+          throw new Error("Unknown test run: " + context.run);
         if (context.run) {
           finish = startBatch(context.run);
           dequeue?.();
@@ -136,7 +153,7 @@ export const command = defineCommand({
         const executes = !reused.length || selected.length > 0;
         let failure: unknown;
         if (executes) {
-          tests.unsettled = true;
+          tests.unsettled = !replay;
           try {
             await r.run(vitestTask, { files: selected, reportPath: report });
           } catch (error) {
@@ -144,19 +161,28 @@ export const command = defineCommand({
           }
           // Vitest writes its report after the tests and their cleanup. When it
           // is interrupted, it can exit without cleanup or outlive this process.
-          tests.unsettled = !fs.existsSync(report);
+          tests.unsettled = !replay && !fs.existsSync(report);
         }
         // A failing run still records the tests that passed.
         if (finish || context.record || context.evidence) {
           if (executes && !fs.existsSync(report))
             throw failure ?? new Error("Missing Vitest report");
-          const { passed, files, observations } = executes
+          const { passed, files, observations, unjudged } = executes
             ? testResults(report)
             : {
                 passed: new Map(),
                 files: new Map<string, string>(),
                 observations: undefined,
+                unjudged: new Set<string>(),
               };
+          // A replay says nothing about these files, so the run keeps what it
+          // had on them.
+          const left = replay ? [...unjudged] : [];
+          for (const file of left) {
+            files.delete(file);
+            passed.delete(file);
+            observations?.delete(file);
+          }
           for (const [file, observed] of observations ?? [])
             for (const { module, reused, finishedAt } of observed)
               r.reporter.info(
@@ -196,13 +222,22 @@ export const command = defineCommand({
               fingerprints,
               observations,
               reused: reused.length > 0,
+              replay,
             });
             finish = undefined;
           }
+          if (left.length)
+            throw new Error(
+              `The replay could not judge these files, and left their evidence as it was:\n${left.map((f) => "  " + f).join("\n")}\nRun them without --replay to observe the provider.`,
+            );
         }
         if (failure) throw failure;
       } finally {
-        finish?.();
+        finish?.(
+          replay
+            ? { files: new Map(), passed: [], success: false, replay }
+            : undefined,
+        );
         fs.rmSync(dir, { recursive: true, force: true });
       }
     };

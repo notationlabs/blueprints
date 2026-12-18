@@ -78,11 +78,18 @@ export function testNames(testPath: string) {
   return new Set(declarations(testPath).map((test) => test.name));
 }
 
+/** What a test that judges observations adds to Vitest's report. */
+export type ObservationMeta = {
+  observations?: Provenance[];
+  /** Whether the test stopped before it could judge an observation. */
+  unjudged?: boolean;
+};
+
 type Assertion = {
   status: string;
   title: string;
   location?: { line: number };
-  meta?: { observations?: Provenance[] };
+  meta?: ObservationMeta;
 };
 
 /**
@@ -92,7 +99,11 @@ type Assertion = {
  */
 export type Passed = Map<string, Map<string, string>>;
 
-/** A table title is verified only when every row passed. A failed hook invalidates the file. */
+/**
+ * Reads Vitest's report. A table title is verified only when every row passed.
+ * A failed hook invalidates the file. `unjudged` has the files that a replay
+ * can't speak for, since a test of theirs had no observation.
+ */
 export function testResults(reportPath: string) {
   const report: {
     testResults: {
@@ -104,6 +115,7 @@ export function testResults(reportPath: string) {
   const files = new Map<string, string>();
   const passed: Passed = new Map();
   const observations = new Map<string, Provenance[]>();
+  const unjudged = new Set<string>();
   const date = today();
   for (const file of report.testResults) {
     const relative = path
@@ -115,6 +127,11 @@ export function testResults(reportPath: string) {
       (row) => row.meta?.observations ?? [],
     );
     if (observed.length) observations.set(relative, observed);
+    if (
+      !observed.length ||
+      file.assertionResults.some((row) => row.meta?.unjudged)
+    )
+      unjudged.add(relative);
     if (file.status !== "passed") continue;
     const tests = declarations(relative);
     const names = new Map<string, string>();
@@ -137,7 +154,7 @@ export function testResults(reportPath: string) {
     }
     if (names.size) passed.set(relative, names);
   }
-  return { passed, files, observations };
+  return { passed, files, observations, unjudged };
 }
 
 export function evidence(passed: Passed) {

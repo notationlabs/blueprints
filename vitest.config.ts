@@ -42,6 +42,7 @@ export default defineConfig({
   test: {
     include: slow ? [SLOW_TESTS] : ["tests/**/*.test.ts"],
     exclude: slow ? [] : [SLOW_TESTS],
+    setupFiles: process.env.BLUEPRINTS_REPLAY ? ["./tests/replay.ts"] : [],
     ...tagOptions,
     // The tests call the providers' APIs and wait for resources to change state.
     testTimeout: 600_000,

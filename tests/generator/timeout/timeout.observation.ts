@@ -1,10 +1,40 @@
 import { defineObservation } from "../../observations.ts";
-import { account, builds, connected, minutes, stopped } from "./helpers.ts";
+import {
+  fields,
+  flag,
+  label,
+  list,
+  number,
+  oneOf,
+  time,
+} from "../../shapes.ts";
+import { builds, connected, minutes, stopped } from "./helpers.ts";
 
 /** A build that runs past its time limit, and every page of its logs. */
 export const timedOutBuild = defineObservation({
   module: import.meta.url,
-  inputs: account,
+  environment: ["CLOUDFLARE_ACCOUNT_ID"],
+  shape: fields({
+    build: fields({
+      build_outcome: oneOf("success", "fail", "terminated"),
+      initializing_on: time(),
+      stopped_on: time(),
+    }),
+    pages: list(
+      fields({
+        truncated: flag(),
+        lines: list(
+          fields({
+            at: number(),
+            text: label({
+              tick: /^tick \d+$/,
+              "timed out": /^Build took too long and was timed out$/,
+            }),
+          }),
+        ),
+      }),
+    ),
+  }),
   async observe() {
     const { script_tag } = await connected();
     const { build_uuid } = await builds.createBuild({
@@ -18,6 +48,12 @@ export const timedOutBuild = defineObservation({
       const { cursor } = pages.at(-1)!;
       pages.push(await builds.getBuildLogs({ build_uuid, cursor }));
     } while (pages.at(-1)!.lines.length > 0);
-    return { build, pages };
+    return {
+      build,
+      pages: pages.map(({ truncated, lines }) => ({
+        truncated,
+        lines: lines.map(([at, text]) => ({ at, text })),
+      })),
+    };
   },
 });

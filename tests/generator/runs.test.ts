@@ -8,6 +8,7 @@ import {
   startBatch,
   waitForBatch,
 } from "../../cli/lib/files/runs.ts";
+import { environmentKey } from "../../cli/lib/files/environment.ts";
 import { reconcile } from "../../cli/lib/reports/evidence.ts";
 import { readBlueprints } from "../../cli/lib/files/blueprints.ts";
 import { listCitations } from "../../cli/lib/queries/citations.ts";
@@ -196,4 +197,55 @@ test("reconciliation requires exact path, title and date and ignores unrelated s
     expect(result.missing).toHaveLength(1);
     expect(result.uncited).toHaveLength(1);
   }
+});
+
+test("a replay that judged no file leaves the run as it was, and the account limits reuse", ({
+  onTestFinished,
+}) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "run-"));
+  onTestFinished(() => {
+    delete process.env.RUNS_TEST_ACCOUNT;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  process.env.RUNS_TEST_ACCOUNT = "one";
+  const names = ["RUNS_TEST_ACCOUNT"];
+  const observation = {
+    module: "tests/a.observation.ts",
+    key: "key",
+    environment: { names, key: environmentKey(names)! },
+    sha256: "hash",
+    startedAt: "2026-12-16T10:00:00.000Z",
+    finishedAt: "2026-12-16T10:31:00.000Z",
+    observedBy: "a",
+    reused: false,
+  };
+  const fingerprints = new Map([[first.path, "1"]]);
+  startBatch(
+    "a",
+    dir,
+  )({
+    files: new Map([[first.path, "passed"]]),
+    passed: [first],
+    success: true,
+    fingerprints,
+    observations: new Map([[first.path, [observation]]]),
+  });
+  const before = readRun("a", dir);
+  startBatch(
+    "a",
+    dir,
+  )({
+    files: new Map(),
+    passed: [],
+    success: false,
+    replay: true,
+  });
+  expect(readRun("a", dir)).toEqual(before);
+
+  const reused = () => partition(before, fingerprints).reused;
+  expect(reused()).toEqual([first.path]);
+  process.env.RUNS_TEST_ACCOUNT = "two";
+  expect(reused()).toEqual([]);
+  delete process.env.RUNS_TEST_ACCOUNT;
+  expect(reused()).toEqual([]);
 });
