@@ -55,13 +55,13 @@ export const command = defineCommand({
       from: "flag",
       schema: z.boolean().optional(),
       description:
-        "Set verifiedAt to today on the citations of tests that passed in this batch",
+        "Set verifiedAt on the citations of tests that passed in this batch to today, or to the date of a reused observation",
     },
     force: {
       from: "flag",
       schema: z.boolean().optional(),
       description:
-        "With --run, run every selected file instead of reusing unchanged passes",
+        "With --run, run every selected file and observe the provider again instead of reusing evidence",
     },
     queue: {
       from: "flag",
@@ -85,6 +85,15 @@ export const command = defineCommand({
           r.reporter.info(
             "Test evidence: " + runDirectory + "/" + context.run + ".json",
           );
+        }
+        if (context.run) {
+          process.env.BLUEPRINTS_OBSERVATIONS = path.resolve(
+            runDirectory,
+            context.run + ".observations",
+          );
+          // Tests of the same batch can still share an observation.
+          if (context.force)
+            process.env.BLUEPRINTS_OBSERVE_AFTER = new Date().toISOString();
         }
         // The tests use the clients, which must match the blueprints.
         await r.run(writeClientsTask());
@@ -141,9 +150,18 @@ export const command = defineCommand({
         if (finish || context.record || context.evidence) {
           if (executes && !fs.existsSync(report))
             throw failure ?? new Error("Missing Vitest report");
-          const { passed, files } = executes
+          const { passed, files, observations } = executes
             ? testResults(report)
-            : { passed: new Map<string, Set<string>>(), files: new Map() };
+            : {
+                passed: new Map(),
+                files: new Map<string, string>(),
+                observations: undefined,
+              };
+          for (const [file, observed] of observations ?? [])
+            for (const { module, reused, finishedAt } of observed)
+              r.reporter.info(
+                `${file} judged ${reused ? "a saved" : "a live"} observation of ${module} from ${finishedAt}`,
+              );
           const citations = evidence(passed);
           // Reused evidence keeps the date of the batch that ran it.
           const kept = new Set(reused);
@@ -164,10 +182,9 @@ export const command = defineCommand({
               JSON.stringify([...reusedCitations, ...citations], null, 2),
             );
           if (context.record) {
-            const { today, updated } = await recordVerifiedAt(passed);
-            for (const { filePath, count } of updated) {
+            for (const { filePath, count } of await recordVerifiedAt(passed)) {
               r.reporter.info(
-                `Updated verifiedAt to ${today} in ${filePath} (${count} citation${count === 1 ? "" : "s"})`,
+                `Updated verifiedAt in ${filePath} (${count} citation${count === 1 ? "" : "s"})`,
               );
             }
           }
@@ -177,6 +194,7 @@ export const command = defineCommand({
               passed: citations,
               success: !failure,
               fingerprints,
+              observations,
               reused: reused.length > 0,
             });
             finish = undefined;

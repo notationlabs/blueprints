@@ -9,6 +9,22 @@ import { isAlive } from "../../utils/process.ts";
 export const runName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/);
 export const runDirectory = "node_modules/.cache/blueprints/runs";
 
+/** Where the provider answers that a test judged came from. */
+export type Provenance = {
+  /** The module that made the observation. */
+  module: string;
+  /** Identifies the code, config and inputs that made the observation. */
+  key: string;
+  /** The hash of the observed value. */
+  sha256: string;
+  startedAt: string;
+  finishedAt: string;
+  /** The name of the test that made the observation. */
+  observedBy: string;
+  /** Whether the test judged a saved observation. */
+  reused: boolean;
+};
+
 type Run = {
   status: "running" | "passed" | "failed" | "incomplete";
   pid: number;
@@ -16,6 +32,8 @@ type Run = {
   passed: Test[];
   /** The fingerprint of each test file whose last batch passed. */
   fingerprints?: Record<string, string>;
+  /** The observations that each test file judged in its last batch. */
+  observations?: Record<string, Provenance[]>;
 };
 
 function file(name: string, dir: string) {
@@ -82,6 +100,7 @@ export function startBatch(name: string, dir = runDirectory) {
     passed: previous?.passed ?? [],
     failed: previous?.failed ?? [],
     fingerprints: previous?.fingerprints ?? {},
+    observations: previous?.observations ?? {},
   };
   save(current);
   /**
@@ -94,6 +113,7 @@ export function startBatch(name: string, dir = runDirectory) {
     success: boolean;
     /** The fingerprints of the batch's files, from before they ran. */
     fingerprints?: Map<string, string>;
+    observations?: Map<string, Provenance[]>;
     /** Whether the batch reused files. A batch that reused all ran none. */
     reused?: boolean;
   }) => {
@@ -110,10 +130,14 @@ export function startBatch(name: string, dir = runDirectory) {
     for (const [f, status] of batch.files)
       if (status === "failed") failed.push(f);
     const fingerprints = { ...current.fingerprints };
+    const observations = { ...current.observations };
     for (const [f, status] of batch.files) {
       const fingerprint = batch.fingerprints?.get(f);
       if (status === "passed" && fingerprint) fingerprints[f] = fingerprint;
       else delete fingerprints[f];
+      const observed = batch.observations?.get(f);
+      if (observed?.length) observations[f] = observed;
+      else delete observations[f];
     }
     save({
       pid: process.pid,
@@ -124,6 +148,7 @@ export function startBatch(name: string, dir = runDirectory) {
         ...batch.passed,
       ],
       fingerprints,
+      observations,
     });
   };
 }

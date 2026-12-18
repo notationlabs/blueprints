@@ -1,0 +1,23 @@
+import { defineObservation } from "../../observations.ts";
+import { account, builds, connected, minutes, stopped } from "./helpers.ts";
+
+/** A build that runs past its time limit, and every page of its logs. */
+export const timedOutBuild = defineObservation({
+  module: import.meta.url,
+  inputs: account,
+  async observe() {
+    const { script_tag } = await connected();
+    const { build_uuid } = await builds.createBuild({
+      script_tag,
+      build_command:
+        "for i in $(seq 1 90); do echo tick $i; sleep 30; done; echo finished",
+    });
+    const build = await stopped(build_uuid, minutes(45));
+    const pages = [await builds.getBuildLogs({ build_uuid })];
+    do {
+      const { cursor } = pages.at(-1)!;
+      pages.push(await builds.getBuildLogs({ build_uuid, cursor }));
+    } while (pages.at(-1)!.lines.length > 0);
+    return { build, pages };
+  },
+});

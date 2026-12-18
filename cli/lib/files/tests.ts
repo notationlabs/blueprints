@@ -4,6 +4,7 @@ import { parse } from "@babel/parser";
 import * as t from "@babel/types";
 import { today } from "../../utils/date.ts";
 import { readJson } from "../../utils/json.ts";
+import type { Provenance } from "./runs.ts";
 
 const TESTS_DIR = "tests";
 
@@ -77,7 +78,19 @@ export function testNames(testPath: string) {
   return new Set(declarations(testPath).map((test) => test.name));
 }
 
-type Assertion = { status: string; title: string; location?: { line: number } };
+type Assertion = {
+  status: string;
+  title: string;
+  location?: { line: number };
+  meta?: { observations?: Provenance[] };
+};
+
+/**
+ * The tests that passed, by file and name, each with the date that its evidence
+ * is from. That is today, or the date of the oldest observation that the test
+ * judged.
+ */
+export type Passed = Map<string, Map<string, string>>;
 
 /** A table title is verified only when every row passed. A failed hook invalidates the file. */
 export function testResults(reportPath: string) {
@@ -89,16 +102,22 @@ export function testResults(reportPath: string) {
     }[];
   } = readJson(reportPath);
   const files = new Map<string, string>();
-  const passed = new Map<string, Set<string>>();
+  const passed: Passed = new Map();
+  const observations = new Map<string, Provenance[]>();
+  const date = today();
   for (const file of report.testResults) {
     const relative = path
       .relative(process.cwd(), file.name)
       .split(path.sep)
       .join("/");
     files.set(relative, file.status);
+    const observed = file.assertionResults.flatMap(
+      (row) => row.meta?.observations ?? [],
+    );
+    if (observed.length) observations.set(relative, observed);
     if (file.status !== "passed") continue;
     const tests = declarations(relative);
-    const names = new Set<string>();
+    const names = new Map<string, string>();
     for (const test of tests) {
       if (tests.filter((other) => other.name === test.name).length !== 1)
         continue;
@@ -108,16 +127,21 @@ export function testResults(reportPath: string) {
         return line !== undefined && line >= test.line && line <= test.end;
       });
       if (matches.length && matches.every((row) => row.status === "passed"))
-        names.add(test.name);
+        names.set(
+          test.name,
+          matches
+            .flatMap((row) => row.meta?.observations ?? [])
+            .map(({ finishedAt }) => finishedAt.slice(0, 10))
+            .reduce((oldest, next) => (next < oldest ? next : oldest), date),
+        );
     }
     if (names.size) passed.set(relative, names);
   }
-  return { passed, files };
+  return { passed, files, observations };
 }
 
-export function evidence(passed: Map<string, Set<string>>) {
-  const verifiedAt = today();
+export function evidence(passed: Passed) {
   return Array.from(passed, ([path, names]) =>
-    Array.from(names, (name) => ({ path, name, verifiedAt })),
+    Array.from(names, ([name, verifiedAt]) => ({ path, name, verifiedAt })),
   ).flat();
 }

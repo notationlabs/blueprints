@@ -1,23 +1,24 @@
-import { today } from "../../utils/date.ts";
 import { readBlueprints, writeBlueprint } from "../files/blueprints.ts";
+import type { Passed } from "../files/tests.ts";
 import { listCitations } from "../queries/citations.ts";
 
 /**
- * Sets `verifiedAt` to today on each citation of a test that passed, and
- * returns the blueprints that changed.
+ * Sets `verifiedAt` on each citation of a test that passed to the date of its
+ * evidence, and returns the blueprints that changed.
  */
-export async function recordVerifiedAt(passed: Map<string, Set<string>>) {
-  const date = today();
+export async function recordVerifiedAt(passed: Passed) {
   const updated: { filePath: string; count: number }[] = [];
   for (const { filePath, blueprint } of readBlueprints()) {
-    const outdated = listCitations(blueprint).filter(
-      ({ test }) =>
-        passed.get(test.path)?.has(test.name) && test.verifiedAt !== date,
-    );
-    if (outdated.length === 0) continue;
-    for (const { test } of outdated) test.verifiedAt = date;
+    let count = 0;
+    for (const { test } of listCitations(blueprint)) {
+      const date = passed.get(test.path)?.get(test.name);
+      if (!date || test.verifiedAt === date) continue;
+      test.verifiedAt = date;
+      count++;
+    }
+    if (count === 0) continue;
     await writeBlueprint(filePath, blueprint);
-    updated.push({ filePath, count: outdated.length });
+    updated.push({ filePath, count });
   }
-  return { today: date, updated };
+  return updated;
 }
