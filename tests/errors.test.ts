@@ -172,6 +172,38 @@ test("an entry with a code or a message wins over an entry with only a status", 
   );
 });
 
+test("an entry with a status and withoutCode matches only an error without a code", () => {
+  const entries: ErrorEntry[] = [
+    { kind: "refused", status: 403, withoutCode: true },
+  ];
+  expect(findErrorEntry(entries, text(403, "<html>"))?.kind).toBe("refused");
+  expect(
+    findErrorEntry(entries, cloudflare(403, 10000, "Forbidden")),
+  ).toBeUndefined();
+  expect(findErrorEntry(entries, text(404, "<html>"))).toBeUndefined();
+
+  const both: ErrorEntry[] = [{ kind: "permission", status: 403 }, ...entries];
+  expect(findErrorEntry(both, text(403, "<html>"))?.kind).toBe("refused");
+  expect(findErrorEntry(both, cloudflare(403, 10000, "Forbidden"))?.kind).toBe(
+    "permission",
+  );
+});
+
+test("a coded 403 on an Artifacts repository isn't taken for a blocked name", () => {
+  const { getRepository } = errorsOf(
+    "blueprints/cloudflare/artifacts/repository.json",
+  );
+  expect(findErrorEntry(getRepository!, text(403, "<html>"))?.kind).toBe(
+    "refused",
+  );
+  expect(
+    findErrorEntry(getRepository!, cloudflare(403, 10003, "Denied"))?.kind,
+  ).toBe("permission");
+  expect(
+    findErrorEntry(getRepository!, cloudflare(403, 10999, "Other")),
+  ).toBeUndefined();
+});
+
 test("an entry with only a status doesn't match an error without a status", () => {
   const entries: ErrorEntry[] = [{ kind: "retry", status: 503 }];
   expect(

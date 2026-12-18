@@ -143,6 +143,8 @@ const appliesTo = (calls: string[] | undefined, call: Call) =>
 const entryOf = (error: SchemaError, message = error.message): ErrorEntry => ({
   kind: error.kind,
   code: error.code,
+  // With a message, the absent code already says that the error has none.
+  ...(error.withoutCode && message === undefined && { withoutCode: true }),
   status: error.status,
   message,
   callMayHaveApplied: error.callMayHaveApplied?.value,
