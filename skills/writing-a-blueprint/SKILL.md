@@ -13,6 +13,8 @@ Verify first-party claims, because they are often wrong. Only trust a third-part
 
 Draft the scope with `pok discover <provider>/<service> [operation]`. Give independently managed resources with their own keys separate blueprints.
 
+During scoping, identify and surface prerequisites for complete verification so they can be arranged while implementation proceeds.
+
 As lead, construct a behavioural oracle that captures everything a blueprint consumer needs to predict the observable behaviour of each resource. A consumer is a developer or tool using the blueprint to understand or interact with the resource.
 
 Ask the council to review the scope and oracle for anything missing, anything that shouldn't be there and anything that's wrong. Keep both current as you discover new information.
