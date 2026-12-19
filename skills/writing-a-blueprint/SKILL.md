@@ -31,6 +31,8 @@ Test consumer-visible behaviour where possible. Reuse existing evidence.
 
 Use one persistent lead for implementation by default. Check prerequisites before provisioning and follow [proving a behaviour](../proving-a-behaviour/SKILL.md) for live evidence.
 
+Use `pok show <blueprint-id>` for a compact view with citations. Append a section name or `--field <path>` to narrow it.
+
 Write `blueprints/<provider>/<service>/<resource>.json` against `schema/index.d.ts`. Record each fact once in its schema property. Reserve notes for facts without a property and disclose assumptions and gaps. A missing property means unknown.
 
 Start at 1.0.0. Bump major for breaking changes to identity, fields or semantics, minor for new facts and patch for clarifications. Formatting alone needs no bump.
