@@ -140,3 +140,28 @@ test("an application of every type can have a CA", async () => {
     expect(ca.aud, type).toBe(app.aud);
   }
 });
+
+test("the list is paged, with 100 CAs on a page by default, through the account and the zone", async () => {
+  const made: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const app = await makeApplication("paging");
+    const ca = await access.createApplicationCa({ account_id, app_id: app.id });
+    made.push(ca.id);
+  }
+  for (const [, route] of bothRoutes) {
+    const { result_info } = await route.listCas(route.scope);
+    expect(result_info).toMatchObject({ page: 1, per_page: 100 });
+    const pages: string[] = [];
+    for (let page = 1; page <= result_info.total_count + 1; page++) {
+      const { result } = await route.listCas({
+        ...route.scope,
+        per_page: 1,
+        page,
+      });
+      expect(result).toHaveLength(page <= result_info.total_count ? 1 : 0);
+      pages.push(...result.map((ca: { id: string }) => ca.id));
+    }
+    expect(new Set(pages).size).toBe(result_info.total_count);
+    expect(pages).toEqual(expect.arrayContaining(made));
+  }
+});

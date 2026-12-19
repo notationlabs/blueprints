@@ -2322,7 +2322,11 @@ export type DeleteZoneApplicationCaInput = { zone_id: string; app_id: string };
 export type DeleteZoneApplicationCaOutput = { id: string };
 
 /** The input of the method `listZoneApplicationCas`. */
-export type ListZoneApplicationCasInput = { zone_id: string };
+export type ListZoneApplicationCasInput = {
+  zone_id: string;
+  page?: number;
+  per_page?: number;
+};
 
 /** What the method `listZoneApplicationCas` returns. */
 export type ListZoneApplicationCasOutput = {
@@ -3150,6 +3154,8 @@ export type GetZoneApplicationPolicyOutput = {
 export type ListZoneApplicationPoliciesInput = {
   zone_id: string;
   app_id: string;
+  page?: number;
+  per_page?: number;
 };
 
 /** What the method `listZoneApplicationPolicies` returns. */
@@ -4724,7 +4730,17 @@ export type GetZoneApplicationOutput = {
 };
 
 /** The input of the method `listZoneApplications`. */
-export type ListZoneApplicationsInput = { zone_id: string };
+export type ListZoneApplicationsInput = {
+  zone_id: string;
+  name?: string;
+  domain?: string;
+  aud?: string;
+  search?: string;
+  exact?: boolean;
+  target_attributes?: string;
+  page?: number;
+  per_page?: number;
+};
 
 /** What the method `listZoneApplications` returns. */
 export type ListZoneApplicationsOutput = {
@@ -6392,7 +6408,10 @@ export class Access extends CloudflareClient {
     this,
     "GET /zones/{zone_id}/access/apps/ca",
     errors.listZoneApplicationCas,
-    (input) => ({ path: { zone_id: input.zone_id } }),
+    (input) => ({
+      path: { zone_id: input.zone_id },
+      query: { page: input.page, per_page: input.per_page },
+    }),
   );
 
   /** `POST /accounts/{account_id}/access/apps/{app_id}/policies` */
@@ -6570,7 +6589,10 @@ export class Access extends CloudflareClient {
     this,
     "GET /zones/{zone_id}/access/apps/{app_id}/policies",
     errors.listZoneApplicationPolicies,
-    (input) => ({ path: { zone_id: input.zone_id, app_id: input.app_id } }),
+    (input) => ({
+      path: { zone_id: input.zone_id, app_id: input.app_id },
+      query: { page: input.page, per_page: input.per_page },
+    }),
   );
 
   /** `PUT /zones/{zone_id}/access/apps/{app_id}/policies/{policy_id}` */
@@ -6938,7 +6960,19 @@ export class Access extends CloudflareClient {
     this,
     "GET /zones/{zone_id}/access/apps",
     errors.listZoneApplications,
-    (input) => ({ path: { zone_id: input.zone_id } }),
+    (input) => ({
+      path: { zone_id: input.zone_id },
+      query: {
+        name: input.name,
+        domain: input.domain,
+        aud: input.aud,
+        search: input.search,
+        exact: input.exact,
+        target_attributes: input.target_attributes,
+        page: input.page,
+        per_page: input.per_page,
+      },
+    }),
   );
 
   /** `PUT /zones/{zone_id}/access/apps/{app_id}` */

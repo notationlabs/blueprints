@@ -214,7 +214,7 @@ test("target_criteria, saas_app, destinations and self_hosted_domains are ignore
   }
 });
 
-test("a name is required for saas, bookmark, mcp and proxy_endpoint, and the other types get a name from Cloudflare", async () => {
+test("a name is required for saas, bookmark, mcp and proxy_endpoint, and without one the other types are named after their domain, and infrastructure has an empty name", async () => {
   await deleteApplications();
   for (const [type, { own }] of Object.entries(stores)) {
     const request = { account_id, type, ...own } as Input;
@@ -225,9 +225,7 @@ test("a name is required for saas, bookmark, mcp and proxy_endpoint, and the oth
     } else {
       const app = await access.createApplication(request);
       track.application(app.id);
-      expect(app.name, type).toBe(
-        type === "infrastructure" ? app.name : app.domain,
-      );
+      expect(app.name, type).toBe(type === "infrastructure" ? "" : app.domain);
     }
   }
 });

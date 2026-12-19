@@ -86,20 +86,28 @@ export async function cleanUp() {
  * Sends a DELETE of a CA, or of an application that has one, until it
  * succeeds. It can fail with code 12055 or 10001, and later succeed.
  */
-export const deleteWithCa = <T>(send: () => Promise<T>): Promise<T> =>
+export const deleteWithCa = <T>(
+  send: () => Promise<T>,
+  ms = 240_000,
+): Promise<T> =>
   until(async () => {
     const r = await settle(send());
     if (r.ok) return { answer: r.body };
     if (!["12055", "10001"].includes(r.error.code!)) throw r.error;
-  }, 300_000).then((r) => r.answer);
+  }, ms).then((r) => r.answer);
 
 const applications = new Set<string>();
 /** Deletes the applications that the tests made so far. */
 export async function deleteApplications() {
   const failures: unknown[] = [];
+  // The applications share the time, so that some is left for other cleanups.
+  const deadline = Date.now() + 240_000;
   for (const app_id of applications) {
     await gone(
-      deleteWithCa(() => access.deleteApplication({ account_id, app_id })),
+      deleteWithCa(
+        () => access.deleteApplication({ account_id, app_id }),
+        deadline - Date.now(),
+      ),
     ).catch((error: unknown) => failures.push(error));
   }
   applications.clear();

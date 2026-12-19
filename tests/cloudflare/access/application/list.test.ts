@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "vitest";
 import {
   access,
   account_id,
+  bothRoutes,
   cleanUp,
   makeApplication,
   refusal,
@@ -12,10 +13,16 @@ import {
 afterAll(cleanUp);
 
 type Query = Omit<Parameters<typeof access.listApplications>[0], "account_id">;
-const list = (query: Query) =>
-  access.listApplications({ account_id, ...query });
+type List = Awaited<ReturnType<typeof access.listApplications>>;
+const eachList = async (
+  check: (list: (query: Query) => Promise<List>) => Promise<void>,
+) => {
+  for (const [, route] of bothRoutes) {
+    await check((query) => route.list({ ...route.scope, ...query }));
+  }
+};
 
-test("name, domain, aud and search match part of the value, and exact matches all of it", async () => {
+test("name, domain, aud and search match part of the value, and exact matches all of it, through the account and the zone", async () => {
   const name = unique("filter");
   const make = (suffix: string) =>
     makeApplication("filter", {
@@ -23,37 +30,41 @@ test("name, domain, aud and search match part of the value, and exact matches al
       domain: `${name}${suffix}.${zoneName}`,
     });
   const [a, b] = [await make("-a"), await make("-b")];
-  const found = async (query: Query) =>
-    (await list(query)).result.map((app) => app.id).sort();
   const both = [a.id, b.id].sort();
-  expect(await found({ name })).toEqual(both);
-  expect(await found({ domain: name })).toEqual(both);
-  expect(await found({ search: name })).toEqual(both);
-  expect(await found({ search: `${name}-b` })).toEqual([b.id]);
-  expect(await found({ aud: a.aud })).toEqual([a.id]);
-  expect(await found({ aud: a.aud!.slice(0, 16) })).toEqual([a.id]);
-  expect(await found({ name, exact: true })).toEqual([]);
-  expect(await found({ name: a.name, exact: true })).toEqual([a.id]);
-  expect(await found({ domain: name, exact: true })).toEqual([]);
-  expect(await found({ domain: b.domain, exact: true })).toEqual([b.id]);
+  await eachList(async (list) => {
+    const found = async (query: Query) =>
+      (await list(query)).result.map((app) => app.id).sort();
+    expect(await found({ name })).toEqual(both);
+    expect(await found({ domain: name })).toEqual(both);
+    expect(await found({ search: name })).toEqual(both);
+    expect(await found({ search: `${name}-b` })).toEqual([b.id]);
+    expect(await found({ aud: a.aud })).toEqual([a.id]);
+    expect(await found({ aud: a.aud!.slice(0, 16) })).toEqual([a.id]);
+    expect(await found({ name, exact: true })).toEqual([]);
+    expect(await found({ name: a.name, exact: true })).toEqual([a.id]);
+    expect(await found({ domain: name, exact: true })).toEqual([]);
+    expect(await found({ domain: b.domain, exact: true })).toEqual([b.id]);
+  });
 });
 
-test("search matches the name, the domain and the aud, and not the id or another member, and target_attributes matches the attribute of a target", async () => {
+test("search matches the name, the domain and the aud, and not the id or another member, through the account and the zone, and target_attributes matches the attribute of a target", async () => {
   const custom_deny_message = unique("message");
   const app = await makeApplication("search", {
     name: unique("name"),
     custom_deny_message,
   });
-  const finds = async (query: Query) =>
-    (await list({ per_page: 1000, ...query })).result.some(
-      (a) => a.id === app.id,
-    );
-  for (const search of [app.name!, app.domain!, app.aud!.slice(8, 40)]) {
-    expect(await finds({ search }), search).toBe(true);
-  }
-  for (const search of [app.id, custom_deny_message]) {
-    expect(await finds({ search }), search).toBe(false);
-  }
+  await eachList(async (list) => {
+    const finds = async (query: Query) =>
+      (await list({ per_page: 1000, ...query })).result.some(
+        (a) => a.id === app.id,
+      );
+    for (const search of [app.name!, app.domain!, app.aud!.slice(8, 40)]) {
+      expect(await finds({ search }), search).toBe(true);
+    }
+    for (const search of [app.id, custom_deny_message]) {
+      expect(await finds({ search }), search).toBe(false);
+    }
+  });
   const target = unique("target");
   const infra = await makeApplication("target", {
     type: "infrastructure",
@@ -65,6 +76,8 @@ test("search matches the name, the domain and the aud, and not the id or another
       },
     ],
   });
+  const list = (query: Query) =>
+    access.listApplications({ account_id, ...query });
   const having = async (target_attributes: string) =>
     (await list({ target_attributes })).result.map((a) => a.id);
   expect(await having(`hostname=${target}`)).toEqual([infra.id]);
@@ -74,32 +87,34 @@ test("search matches the name, the domain and the aud, and not the id or another
   ).toMatchObject({ status: 400, code: 12091 });
 });
 
-test("the list is paged: per_page takes 1 to 1000, and a page past the last is empty", async () => {
+test("the list is paged: per_page takes 1 to 1000, and a page past the last is empty, through the account and the zone", async () => {
   const name = unique("page");
   for (const suffix of ["-a", "-b", "-c"]) {
     await makeApplication("page", { name: name + suffix });
   }
-  const pages = [];
-  for (const page of [1, 2, 3, 4]) {
-    const { result, result_info } = await list({ name, per_page: 1, page });
-    pages.push(...result.map((app) => app.id));
-    expect(result_info).toEqual({
-      page,
-      per_page: 1,
-      count: page < 4 ? 1 : 0,
-      total_count: 3,
-      total_pages: 3,
-    });
-  }
-  expect(new Set(pages).size).toBe(3);
-  expect((await list({ name })).result_info.per_page).toBe(1000);
-  expect((await list({ name, per_page: 1000 })).result).toHaveLength(3);
-  for (const query of [{ per_page: 0 }, { per_page: 1001 }, { page: 0 }]) {
-    expect(await refusal(list(query))).toEqual({
-      status: 400,
-      code: 12091,
-      message: "invalid_url_parameter_value",
-      chain: [],
-    });
-  }
+  await eachList(async (list) => {
+    const pages = [];
+    for (const page of [1, 2, 3, 4]) {
+      const { result, result_info } = await list({ name, per_page: 1, page });
+      pages.push(...result.map((app) => app.id));
+      expect(result_info).toEqual({
+        page,
+        per_page: 1,
+        count: page < 4 ? 1 : 0,
+        total_count: 3,
+        total_pages: 3,
+      });
+    }
+    expect(new Set(pages).size).toBe(3);
+    expect((await list({ name })).result_info.per_page).toBe(1000);
+    expect((await list({ name, per_page: 1000 })).result).toHaveLength(3);
+    for (const query of [{ per_page: 0 }, { per_page: 1001 }, { page: 0 }]) {
+      expect(await refusal(list(query))).toEqual({
+        status: 400,
+        code: 12091,
+        message: "invalid_url_parameter_value",
+        chain: [],
+      });
+    }
+  });
 });

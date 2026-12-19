@@ -267,7 +267,7 @@ test("a PUT changes the type and keeps the id, aud and policies, and drops the m
   }
 });
 
-test("updated_at of an application changes with a PUT and the settings calls, also when they change nothing, and not with the calls on its policies, CA and sessions", async () => {
+test("updated_at of an application changes with a PUT and the settings calls, also when they change nothing, through the account and the zone, and not with the calls on its policies, CA and sessions", async () => {
   const app = await makeApplication("updated");
   const at = { account_id, app_id: app.id };
   const rules = { decision: "allow" as const, include: everyone };
@@ -278,19 +278,21 @@ test("updated_at of an application changes with a PUT and the settings calls, al
     await send();
     return (await access.getApplication(at)).updated_at !== before;
   };
-  const put = () =>
-    access.updateApplication({
-      ...at,
-      name: app.name,
-      type: "self_hosted",
-      domain: app.domain,
-    });
-  for (const send of [
-    put,
-    () => access.updateApplicationSettings(at),
-    () => access.replaceApplicationSettings(at),
-  ]) {
-    expect(await changes(send)).toBe(true);
+  for (const [, route] of bothRoutes) {
+    const here = { ...route.scope, app_id: app.id };
+    for (const send of [
+      () =>
+        route.update({
+          ...here,
+          name: app.name,
+          type: "self_hosted",
+          domain: app.domain,
+        }),
+      () => route.patchSettings(here),
+      () => route.putSettings(here),
+    ]) {
+      expect(await changes(send)).toBe(true);
+    }
   }
   let policy_id = "";
   for (const send of [
@@ -411,7 +413,7 @@ test("one of several concurrent creates of a hostname succeeds, and the others a
   expect(result).toHaveLength(1);
 });
 
-test("the calls that read an application, revoke its sessions, list and create its policies or create its CA take the aud in place of the id, the PUT and settings calls only through the account, and the DELETE calls not", async () => {
+test("the calls that read an application, revoke its sessions, read, list and create its policies, or read and create its CA take the aud in place of the id, the PUT and settings calls only through the account, and the DELETE calls not", async () => {
   const app = await makeApplication("aud");
   for (const [via, route] of bothRoutes) {
     const at = { ...route.scope, app_id: app.aud };
@@ -422,14 +424,16 @@ test("the calls that read an application, revoke its sessions, list and create i
     expect(await route.get(at)).toEqual(
       await access.getApplication({ account_id, app_id: app.id }),
     );
-    const { include, decision } = { include: everyone, decision: "allow" };
+    const rules = { include: everyone, decision: "allow" };
+    const own = await route.createPolicy({ ...at, ...rules });
+    const policy = { ...at, policy_id: own.id };
     const changes = via === "account" ? "ok" : "10405";
     expect({
       revoke: await answer(route.revoke(at)),
       check: await answer(route.check({ ...at, user_id: nobody })),
-      createPolicy: await answer(
-        route.createPolicy({ ...at, include, decision }),
-      ),
+      getPolicy: await answer(route.getPolicy(policy)),
+      updatePolicy: await answer(route.updatePolicy({ ...policy, ...rules })),
+      removePolicy: await answer(route.removePolicy(policy)),
       listPolicies: await answer(route.listPolicies(at)),
       getCa: await answer(route.getCa(at)),
       createCa: await answer(route.createCa(at)),
@@ -449,7 +453,9 @@ test("the calls that read an application, revoke its sessions, list and create i
       revoke: "ok",
       // The application was found, and the user or the CA was not.
       check: "12097",
-      createPolicy: "ok",
+      getPolicy: "ok",
+      updatePolicy: changes,
+      removePolicy: "10405",
       listPolicies: "ok",
       getCa: via === "account" ? "12112" : "ok",
       createCa: via === "account" ? "ok" : "12118",

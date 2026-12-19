@@ -179,3 +179,30 @@ test("every optional member of an application's own policy is returned as sent",
     );
   }
 });
+
+test("the list is paged, with 200 policies on a page by default, through the account and the zone", async () => {
+  const app = await makeApplication("paging");
+  const ids: string[] = [];
+  for (const name of ["a", "b", "c"]) {
+    const at = { account_id, app_id: app.id };
+    ids.push(
+      (await access.createApplicationPolicy({ ...at, name, ...rules })).id,
+    );
+  }
+  for (const [, route] of bothRoutes) {
+    const at = { ...route.scope, app_id: app.id };
+    expect((await route.listPolicies(at)).result_info).toEqual({
+      page: 1,
+      per_page: 200,
+      count: 3,
+      total_count: 3,
+      total_pages: 1,
+    });
+    const pages = [];
+    for (const page of [1, 2, 3, 4]) {
+      const { result } = await route.listPolicies({ ...at, per_page: 1, page });
+      pages.push(...result.map((p: { id: string }) => p.id));
+    }
+    expect(pages).toEqual(ids);
+  }
+});
