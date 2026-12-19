@@ -7,6 +7,7 @@ export default defineConfig({
   entry: "infra/main.ts",
   state: cloudflare.stateStore({
     name: "blueprints-evidence-state",
+    url: "https://blueprints-evidence-state.notation.workers.dev",
     token: new secrets.Dotenv("state-token", {
       config: { path: ".env", key: "NOTATION_STATE_TOKEN" },
     }),
