@@ -1,9 +1,11 @@
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import { afterAll, expect, test } from "vitest";
 import {
   accountId,
   accountResource,
   deleteTokens,
   failure,
+  kvReadPolicy,
   makeToken,
   tokenName,
   tokens,
@@ -55,4 +57,36 @@ test("a create with an expires_on a minute ago gives an expired token that GET r
     include_expired: true,
   });
   expect(result.map((token) => token.id)).toContain(id);
+});
+
+test("a PUT with another member that is refused with code 400 or 1001 changes nothing", async () => {
+  const { id } = await makeToken("refused");
+  const before = await read(id);
+  const good = kvReadPolicy();
+  const nobody = "0".repeat(32);
+  for (const [code, member] of [
+    ["400", { expires_on: "2031-01-01" }],
+    ["400", { status: "x" }],
+    ["400", { policies: [{ ...good, effect: "x" }] }],
+    ["400", { policies: [{ ...good, permission_groups: [] }] }],
+    ["1001", { expires_on: "2020-01-01T00:00:00Z" }],
+    ["1001", { condition: { request_ip: {} } }],
+    ["1001", { condition: { request_ip: { in: ["x"] } } }],
+    ["1001", { policies: [{ ...good, id: nobody }] }],
+    ["1001", { policies: [{ ...good, permission_groups: [{ id: nobody }] }] }],
+    ["1001", { policies: [{ ...good, resources: { odd: "*" } }] }],
+    [
+      "1001",
+      { policies: [{ ...good, resources: { [accountResource]: "x" } }] },
+    ],
+  ] as const) {
+    const error = await failure(
+      call("PUT /accounts/{account_id}/tokens/{token_id}", {
+        path: { account_id: accountId, token_id: id },
+        body: { name: tokenName("applied"), ...member },
+      }),
+    );
+    expect(error, JSON.stringify(member)).toMatchObject({ status: 400, code });
+    expect(await read(id)).toEqual(before);
+  }
 });

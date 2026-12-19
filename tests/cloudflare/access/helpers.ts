@@ -137,7 +137,7 @@ export async function makePolicy(label: string, input: PolicyInput = {}) {
 }
 
 /** The calls on applications through the account, and through the zone. */
-export const routes = {
+export const routesOf = (access: Access) => ({
   account: {
     scope: { account_id },
     create: access.createApplication,
@@ -180,7 +180,8 @@ export const routes = {
     removeCa: access.deleteZoneApplicationCa,
     listCas: access.listZoneApplicationCas,
   },
-};
+});
+export const routes = routesOf(access);
 
 // The calls of the two routes take the same members besides the scope. Their
 // generated types differ, so a test that runs over both routes uses this one.
@@ -253,6 +254,24 @@ export async function until<T>(
     }
     await sleep(1000);
   }
+}
+
+/** The ID of an identity provider of the account. */
+export async function anyIdentityProvider(): Promise<string> {
+  const providers: { id: string }[] = await raw(
+    "GET /accounts/{account_id}/access/identity_providers",
+  );
+  return providers[0]!.id;
+}
+
+/** Creates a tag for applications and returns its name. */
+export async function makeTag(): Promise<string> {
+  const name = unique("tag");
+  await raw("POST /accounts/{account_id}/access/tags", {}, { name });
+  onCleanup(() =>
+    gone(raw("DELETE /accounts/{account_id}/access/tags/{name}", { name })),
+  );
+  return name;
 }
 
 /** Creates an account token with one permission group, for one hour. */

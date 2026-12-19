@@ -2,12 +2,13 @@ import { afterAll, expect, test } from "vitest";
 import {
   access,
   account_id,
+  bothRoutes,
   cleanUp,
   hostname,
   invalid,
   makeApplication,
+  makeTag,
   nobody,
-  onCleanup,
   raw,
   refusal,
   unique,
@@ -17,28 +18,32 @@ afterAll(cleanUp);
 
 type Input = Partial<Parameters<typeof access.createApplication>[0]>;
 
-// Expects that the POST and the PUT refuse `input`, and that the PUT then
-// leaves the application as it was.
+// Expects that the POST and the PUT refuse `input`, through the account and
+// the zone, and that the PUT then leaves the application as it was.
 async function bothRefuse(input: Input, message: string | RegExp) {
-  const domain = hostname("bad");
-  const name = unique("bad");
-  const app = await makeApplication("bad", { domain: hostname("bad") });
-  const request = { account_id, name, type: "self_hosted", domain, ...input };
-  for (const send of [
-    () => access.createApplication(request as never),
-    () => access.updateApplication({ ...request, app_id: app.id } as never),
-  ]) {
-    expect(await refusal(send())).toEqual({
-      ...invalid(""),
-      message:
-        typeof message === "string"
-          ? `invalid_request: ${message}`
-          : expect.stringMatching(message),
-    });
+  const app = await makeApplication("bad");
+  for (const [, route] of bothRoutes) {
+    const request = {
+      ...route.scope,
+      name: unique("bad"),
+      type: "self_hosted",
+      domain: hostname("bad"),
+      ...input,
+    };
+    for (const send of [
+      () => route.create(request),
+      () => route.update({ ...request, app_id: app.id }),
+    ]) {
+      expect(await refusal(send())).toEqual({
+        ...invalid(""),
+        message:
+          typeof message === "string"
+            ? `invalid_request: ${message}`
+            : expect.stringMatching(message),
+      });
+    }
+    expect(await route.get({ ...route.scope, app_id: app.id })).toEqual(app);
   }
-  expect(await access.getApplication({ account_id, app_id: app.id })).toEqual(
-    app,
-  );
 }
 
 test("the POST and the PUT refuse the same invalid members", async () => {
@@ -111,11 +116,9 @@ test("an identity provider, tag, custom page or policy that does not exist is re
 });
 
 test("deleting a tag removes it from the applications that have it", async () => {
-  const name = unique("tag");
-  await raw("POST /accounts/{account_id}/access/tags", {}, { name });
+  const name = await makeTag();
   const remove = () =>
     raw("DELETE /accounts/{account_id}/access/tags/{name}", { name });
-  onCleanup(() => remove().catch(() => {}));
   const app = await makeApplication("tag", { tags: [name] });
   expect(app.tags).toEqual([name]);
   await remove();
@@ -150,6 +153,7 @@ test("an OAuth configuration gets its client registration defaults from Cloudfla
       allowed_uris: ["https://example.com/callback"],
     },
     grant: { access_token_lifetime: "5m", session_duration: "1h" },
+    device_authorization: { enabled: true },
   };
   const updated = await access.updateApplication({
     account_id,
@@ -160,4 +164,14 @@ test("an OAuth configuration gets its client registration defaults from Cloudfla
     oauth_configuration,
   });
   expect(updated.oauth_configuration).toEqual(oauth_configuration);
+});
+
+test("cors_headers can allow every origin, method and header", async () => {
+  const cors_headers = {
+    allow_all_origins: true,
+    allow_all_methods: true,
+    allow_all_headers: true,
+  };
+  const app = await makeApplication("cors", { cors_headers });
+  expect(app.cors_headers).toEqual(cors_headers);
 });

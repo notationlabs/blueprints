@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { expect } from "vitest";
+import { beforeAll, expect } from "vitest";
 import {
   Tokens,
   type CreateUserTokenInput,
@@ -8,13 +8,12 @@ import {
   call,
   CloudflareError,
 } from "../../../../blueprints/cloudflare/transport.ts";
-import { failure } from "../../helpers.ts";
+import { accountId, failure } from "../../helpers.ts";
 import { kvReadPolicy } from "../account-token/helpers.ts";
 
 export { accountId, failure, settle } from "../../helpers.ts";
 export {
   accountResource,
-  kvListStatus,
   kvReadGroup,
   kvReadPolicy,
   pollUntil,
@@ -60,6 +59,31 @@ export const time = (ms: number) =>
 export const hour = 3600_000;
 
 export const unknownId = "0".repeat(32);
+
+// A user can have 50 tokens, and the user of the tests has others.
+beforeAll(async () => {
+  expect((await listAll()).length).toBeLessThan(30);
+});
+
+/**
+ * The status that the list of the account's KV namespaces answers. It accepts
+ * any token that a policy does not deny it to, also one without policies.
+ * Every refused value must get code 10000.
+ */
+export async function kvListStatus(value: string) {
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/storage/kv/namespaces`,
+    { headers: { Authorization: `Bearer ${value}` } },
+  );
+  if (response.status === 401) {
+    const { errors } = await response.json();
+    expect(errors[0]).toMatchObject({
+      code: 10000,
+      message: "Authentication error",
+    });
+  }
+  return response.status;
+}
 
 const created: string[] = [];
 export const track = (id: string) => created.push(id);
@@ -111,6 +135,21 @@ export async function refusal(promise: Promise<unknown>) {
   const { status, code, message } = await failure(promise);
   return { status, code, message };
 }
+
+/**
+ * The refusal of a PUT with `body`. The PUT also changes another member, so
+ * that a read shows whether a refused PUT applies the rest.
+ */
+export const refusedPut = (token_id: string, body: Record<string, unknown>) =>
+  refusal(
+    raw(
+      update,
+      "name" in body
+        ? { expires_on: time(2 * hour), ...body }
+        : { name: tokenName("applied"), ...body },
+      token_id,
+    ),
+  );
 
 export const invalid = (message: string) => ({
   status: 400,

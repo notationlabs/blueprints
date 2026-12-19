@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
 import {
   access,
@@ -82,4 +83,65 @@ test("a converted policy stays when the application that made it is deleted", as
   expect(
     await access.getPolicy({ account_id, policy_id: own.id }),
   ).toMatchObject({ id: own.id, reusable: true, app_count: 0 });
+});
+
+test("make_reusable keeps the optional members and changes updated_at", async () => {
+  const app = await makeApplication("optional");
+  const at = { account_id, app_id: app.id };
+  const optional = {
+    require: [{ ip: { ip: "192.0.2.0/24" } }],
+    session_duration: "30m",
+    purpose_justification_required: true,
+    purpose_justification_prompt: "why",
+    approval_required: true,
+    approval_groups: [
+      { approvals_needed: 1, email_addresses: ["a@example.com"] },
+    ],
+    connection_rules: {
+      rdp: { allowed_clipboard_local_to_remote_formats: ["text"] },
+    },
+  };
+  const { precedence: _, ...own } = await access.createApplicationPolicy({
+    ...at,
+    name: unique("optional"),
+    ...rules,
+    ...optional,
+  });
+  expect(own).toMatchObject(optional);
+  await sleep(1500);
+  await access.makeApplicationPolicyReusable({ ...at, policy_id: own.id });
+  track.policy(own.id);
+  const policy = await access.getPolicy({ account_id, policy_id: own.id });
+  expect(policy).toEqual({
+    ...own,
+    reusable: true,
+    app_count: 1,
+    updated_at: expect.any(String),
+  });
+  expect(policy.updated_at).not.toBe(own.updated_at);
+});
+
+test("updated_at of an application's own policy changes with a PUT of the policy, and not when another policy moves or the application changes", async () => {
+  const app = await makeApplication("updated");
+  const at = { account_id, app_id: app.id };
+  const make = () =>
+    access.createApplicationPolicy({ ...at, name: "own", ...rules });
+  const [first, second] = [await make(), await make()];
+  const own = { ...at, policy_id: first.id };
+  await sleep(1500);
+  await access.updateApplicationPolicy({
+    ...at,
+    policy_id: second.id,
+    precedence: 1,
+    ...rules,
+  });
+  await access.updateApplicationSettings(at);
+  expect(await access.getApplicationPolicy(own)).toMatchObject({
+    precedence: 2,
+    updated_at: first.updated_at,
+  });
+  await access.updateApplicationPolicy({ ...own, ...rules });
+  expect((await access.getApplicationPolicy(own)).updated_at).not.toBe(
+    first.updated_at,
+  );
 });

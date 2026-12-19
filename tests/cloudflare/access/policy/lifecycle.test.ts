@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
 import {
   access,
@@ -158,4 +159,17 @@ test("GET returns an application's own policy with its app_id, and PUT and DELET
   });
   expect(await refusal(access.getPolicyUsage(at))).toEqual(missing);
   expect(await access.getPolicy(at)).toEqual(read);
+});
+
+test("updated_at of a policy changes with a PUT, and not when an application links it or changes", async () => {
+  const policy = await makePolicy("updated");
+  const at = { account_id, policy_id: policy.id };
+  const app = await makeApplication("updated", {
+    policies: [{ id: policy.id }],
+  });
+  await sleep(1500);
+  await access.updateApplicationSettings({ account_id, app_id: app.id });
+  expect((await access.getPolicy(at)).updated_at).toBe(policy.updated_at);
+  await access.updatePolicy({ ...at, decision: "allow", include: everyone });
+  expect((await access.getPolicy(at)).updated_at).not.toBe(policy.updated_at);
 });

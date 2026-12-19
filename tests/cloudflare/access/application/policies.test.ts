@@ -115,6 +115,65 @@ test("an inline policy with the id of one of the application's own policies chan
   }
 });
 
+test("a PUT with the id of an application's own policy replaces the policy, so the optional members that the entry omits are removed, and an entry with only the id keeps them", async () => {
+  const { put } = await fixture("optional");
+  const optional = {
+    session_duration: "30m",
+    purpose_justification_required: true,
+    purpose_justification_prompt: "why",
+    approval_required: true,
+    approval_groups: [
+      { approvals_needed: 1, email_addresses: ["a@example.com"] },
+    ],
+  };
+  const [created] = await put([{ ...inline("own"), ...optional }]);
+  expect(created).toMatchObject(optional);
+  const { id } = created!;
+  const changed = { ...inline("own"), id, ...optional, session_duration: "1h" };
+  expect(await put([changed])).toMatchObject([changed]);
+  expect(await put([{ id }])).toMatchObject([changed]);
+  const [bare] = await put([{ ...inline("own"), id }]);
+  expect(bare!.id).toBe(id);
+  for (const member of Object.keys(optional)) {
+    expect(bare).not.toHaveProperty(member);
+  }
+});
+
+test("the other members of an entry with the id of a reusable policy are ignored", async () => {
+  const { put } = await fixture("ignored");
+  const policy = await makePolicy("ignored");
+  const [entry] = await put([
+    { id: policy.id, name: "changed", decision: "deny", include: everyone },
+  ]);
+  expect(entry).toMatchObject({ name: policy.name, decision: "allow" });
+  expect(
+    await access.getPolicy({ account_id, policy_id: policy.id }),
+  ).toMatchObject({ name: policy.name, decision: "allow" });
+});
+
+test("an inline policy with isolation, a second factor or another account is refused when the account has none", async () => {
+  const { put, current } = await fixture("feature");
+  for (const [member, message] of [
+    [
+      { isolation_required: true },
+      "missing required permission to enable isolation_required",
+    ],
+    [
+      { mfa_config: { mfa_disabled: true } },
+      "organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
+    ],
+    [
+      { policy_resolution_account_id: account_id },
+      "policy_resolution_account_id must reference a trusted account",
+    ],
+  ] as const) {
+    expect(
+      await refusal(put([{ ...inline("own"), ...member }] as never)),
+    ).toEqual(invalid(message));
+  }
+  expect(await current()).toEqual([]);
+});
+
 test("policies without a precedence follow the order of the list, and a precedence that is sent is kept", async () => {
   const { put } = await fixture("order");
   const [a, b] = [await makePolicy("order"), await makePolicy("order")];

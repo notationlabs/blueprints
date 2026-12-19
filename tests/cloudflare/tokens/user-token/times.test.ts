@@ -12,6 +12,7 @@ import {
   raw,
   read,
   refusal,
+  refusedPut,
   time,
   tokenName,
   tokens,
@@ -32,14 +33,16 @@ test("the POST and the PUT refuse an expires_on or not_before that isn't in the 
     ]) {
       for (const send of [
         () =>
-          raw(create, {
-            name: tokenName("form"),
-            policies: [kvReadPolicy()],
-            [member]: value,
-          }),
-        () => raw(update, { [member]: value }, id),
+          refusal(
+            raw(create, {
+              name: tokenName("form"),
+              policies: [kvReadPolicy()],
+              [member]: value,
+            }),
+          ),
+        () => refusedPut(id, { [member]: value }),
       ]) {
-        const error = await refusal(send());
+        const error = await send();
         expect(error).toMatchObject({ status: 400, code: "400" });
         expect(error.message).toContain(
           `${member} must be a valid date/time in the format "2005-12-30T01:02:03Z"`,
@@ -85,7 +88,7 @@ test("a token without the times, or with null, is returned without them, and a P
   }
 });
 
-test("a create with an expires_on in the past gives a token with status expired, which can be read and listed with include_expired when the time is a minute ago, and not when it is 40 days ago, and a PUT refuses such a time with 400, code 1001", async () => {
+test("a create with an expires_on in the past gives a token with status expired, which can be read and listed with include_expired when the time is a minute ago, and not when it is 40 days ago, and a PUT refuses such a time with 400, code 1001, and changes nothing", async () => {
   const recent = await makeToken("recent", { expires_on: time(-60_000) });
   expect(recent.status).toBe("expired");
   expect((await read(recent.id)).status).toBe("expired");
@@ -97,11 +100,12 @@ test("a create with an expires_on in the past gives a token with status expired,
     code: "1003",
   });
   expect((await listAll()).map((t) => t.id)).not.toContain(old.id);
-  const { id, expires_on } = await makeToken("put");
-  expect(await refusal(raw(update, { expires_on: time(-60_000) }, id))).toEqual(
+  const { id } = await makeToken("put");
+  const stored = await read(id);
+  expect(await refusedPut(id, { expires_on: time(-60_000) })).toEqual(
     invalid('Please set "expires_on" to a time in the future'),
   );
-  expect((await read(id)).expires_on).toBe(expires_on);
+  expect(await read(id)).toEqual(stored);
 });
 
 test("after expires_on, the value is refused with 401 within seconds, the GET gives status expired, and the list has the token only with include_expired", async () => {

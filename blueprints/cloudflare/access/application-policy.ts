@@ -29,7 +29,7 @@ export type ApplicationPolicy = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -74,7 +74,7 @@ export type ApplicationPolicy = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -119,7 +119,7 @@ export type ApplicationPolicy = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -161,7 +161,16 @@ export type ApplicationPolicy = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh?: { usernames?: Array<string>; allow_email_alias?: boolean };
+    ssh?: {
+      usernames?: Array<string>;
+      allow_email_alias?: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;

@@ -111,6 +111,13 @@ export type Application = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
+    isolation_required?: boolean;
+    mfa_config?: unknown;
+    policy_resolution_account_id?: string;
     reusable?: boolean;
     uid?: string;
     created_at?: string;
@@ -161,6 +168,18 @@ export type Application = {
     port?: number;
     protocol?: ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app?: {
     auth_type?: ApplicationSaasAppAuthType;

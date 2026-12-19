@@ -12,6 +12,7 @@ import {
   raw,
   read,
   refusal,
+  refusedPut,
   time,
   tokenName,
   update,
@@ -72,7 +73,7 @@ test("the POST and the PUT refuse an entry that isn't a range with a prefix of 8
         }),
       ),
     ).toEqual(invalid(message));
-    expect(await refusal(raw(update, body, id))).toEqual(invalid(message));
+    expect(await refusedPut(id, body)).toEqual(invalid(message));
   }
   expect(await listAll()).toHaveLength(count);
   expect(await read(id)).toEqual(stored);
@@ -89,10 +90,25 @@ test("a value is refused from an address outside in or inside not_in, and empty 
   for (const open of [
     await value({ in: [], not_in: [] }),
     await value({ in: [] }),
+    await value({ not_in: [] }),
   ]) {
     await pollUntil(async () => (await kvListStatus(open)) === 200);
   }
   // Both are older than the open ones, which Cloudflare accepts by now.
   expect(await kvListStatus(outside)).toBe(401);
   expect(await kvListStatus(inside)).toBe(401);
+});
+
+test("request_ip can be sent as request.ip, which is returned as request_ip and restricts the token", async () => {
+  const ranges = { in: ["192.0.2.0/24"] };
+  const dotted = { "request.ip": ranges };
+  const condition = { request_ip: ranges };
+  const made = await makeToken("dotted", { condition: dotted as never });
+  expect(made.condition).toEqual(condition);
+  const open = await makeToken("dotted");
+  await pollUntil(async () => (await kvListStatus(open.value)) === 200);
+  expect(await kvListStatus(made.value)).toBe(401);
+  await raw(update, { condition: dotted }, open.id);
+  expect((await read(open.id)).condition).toEqual(condition);
+  await pollUntil(async () => (await kvListStatus(open.value)) === 401);
 });

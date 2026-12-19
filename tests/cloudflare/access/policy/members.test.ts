@@ -46,7 +46,16 @@ test("every optional member of a policy is returned as sent", async () => {
       { approvals_needed: 1, email_addresses: ["a@example.com"] },
     ],
     connection_rules: {
-      ssh: { usernames: ["root"], allow_email_alias: true },
+      ssh: {
+        usernames: ["root"],
+        allow_email_alias: true,
+        capabilities: {
+          shell: true,
+          exec: false,
+          sftp: true,
+          local_port_forwarding: false,
+        },
+      },
       rdp: {
         allowed_clipboard_local_to_remote_formats: ["text"],
         allowed_clipboard_remote_to_local_formats: ["text"],
@@ -86,6 +95,10 @@ test("the POST and the PUT refuse the same invalid members", async () => {
   await bothRefuse(
     { mfa_config: { allowed_authenticators: ["totp"] } },
     "organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
+  );
+  await bothRefuse(
+    { isolation_required: true },
+    "missing required permission to enable isolation_required",
   );
   for (const id of [account_id, nobody.replaceAll("-", "")]) {
     await bothRefuse(

@@ -4,6 +4,7 @@ import {
   account_id,
   bothRoutes,
   cleanUp,
+  hostname,
   makeApplication,
   nobody,
   refusal,
@@ -121,34 +122,58 @@ test("a PUT of the application keeps its CA", async () => {
   expect(await access.getApplicationCa(at)).toEqual(ca);
 });
 
-test("for some seconds after a CA is created, a DELETE of the CA can fail with 500, code 12055, and a DELETE of the application with 500, code 10001, and both succeed when they are sent again", async () => {
+test("for some seconds after a CA is created, a DELETE of the CA can fail with 500, code 12055, and a DELETE of the application with 500, code 10001, and both succeed when they are sent again, through the account and the zone", async () => {
   // Most of these DELETEs succeed, so each is tried on new applications until
   // one fails.
-  const failsOnce = async (
-    remove: (at: { account_id: string; app_id: string }) => Promise<unknown>,
-    code: string,
-  ) => {
-    for (let tries = 0; tries < 25; tries++) {
-      const app = await makeApplication("fresh");
-      const at = { account_id, app_id: app.id };
-      const ca = await access.createApplicationCa(at);
-      const r = await settle(remove(at));
-      if (r.ok) continue;
-      expect(r.error).toMatchObject({ status: 500, code });
-      // Nothing was deleted.
-      expect(await access.getApplication(at)).toEqual(app);
-      expect(await access.getApplicationCa(at)).toEqual(ca);
-      const created = Date.now();
+  for (const [label, route] of bothRoutes) {
+    for (const [remove, code] of [
+      [route.removeCa, "12055"],
+      [route.remove, "10001"],
+    ] as const) {
       await until(async () => {
-        const again = await settle(remove(at));
-        if (!again.ok) expect(again.error.code).toBe(code);
-        return again.ok;
-      });
-      expect(Date.now() - created).toBeLessThan(60_000);
-      return;
+        const app = await makeApplication(label);
+        const at = { ...route.scope, app_id: app.id };
+        const ca = await route.createCa(at);
+        const r = await settle(remove(at));
+        if (r.ok) return false;
+        expect(r.error).toMatchObject({ status: 500, code });
+        // Nothing was deleted.
+        expect(await route.get(at)).toEqual(app);
+        expect(await route.getCa(at)).toEqual(ca);
+        return until(async () => {
+          const again = await settle(remove(at));
+          if (!again.ok) expect(again.error.code).toBe(code);
+          return again.ok;
+        }, 60_000);
+      }, 300_000);
     }
-    throw new Error(`no DELETE failed with code ${code}`);
-  };
-  await failsOnce(access.deleteApplicationCa, "12055");
-  await failsOnce(access.deleteApplication, "10001");
+  }
+});
+
+test("an application of every type can have a CA", async () => {
+  const target_attributes = { hostname: ["bp-none"] };
+  const ssh = { port: 22, protocol: "SSH" as const, target_attributes };
+  for (const [type, input] of Object.entries({
+    self_hosted: { domain: hostname("ca") },
+    ssh: { domain: hostname("ca") },
+    vnc: { domain: hostname("ca") },
+    rdp: {
+      domain: hostname("ca"),
+      target_criteria: [{ ...ssh, port: 3389, protocol: "RDP" as const }],
+    },
+    mcp: {
+      destinations: [
+        { type: "via_mcp_server_portal" as const, mcp_server_id: "bp-none" },
+      ],
+    },
+    mcp_portal: { domain: hostname("ca") },
+    saas: { saas_app: { auth_type: "saml" as const } },
+    proxy_endpoint: { domain: "bpaccca.proxy.cloudflare-gateway.com" },
+    bookmark: { domain: "https://example.com" },
+    infrastructure: { target_criteria: [ssh] },
+  })) {
+    const app = await makeApplication("ca", { type: type as never, ...input });
+    const ca = await access.createApplicationCa({ account_id, app_id: app.id });
+    expect(ca.aud, type).toBe(app.aud);
+  }
 });

@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
 import {
   deleteTokens,
+  failure,
   kvListStatus,
   kvReadPolicy,
   listAll,
@@ -138,6 +139,16 @@ test("a roll, with {} or without a body, returns a new value that replaces the o
   }
 });
 
+test("a roll of a disabled token keeps it disabled, and the new value is accepted after a PUT of active", async () => {
+  const { id } = await makeToken("rolled");
+  await tokens.updateUserToken({ token_id: id, status: "disabled" });
+  const value = await raw("PUT /user/tokens/{token_id}/value", {}, id);
+  expect((await read(id)).status).toBe("disabled");
+  expect(await kvListStatus(value)).toBe(401);
+  await tokens.updateUserToken({ token_id: id, status: "active" });
+  await accepted(value);
+});
+
 test("a DELETE answers the id, the GET then fails with 404 and the value is refused with 401 within seconds", async () => {
   const { id, value } = await makeToken("delete");
   await accepted(value);
@@ -166,8 +177,17 @@ test("each call on a token that doesn't exist or was deleted fails with 404, cod
     }
   }
   for (const send of calls("zzz")) {
-    const error = await refusal(send());
-    expect(error).toMatchObject({ status: 400, code: "7003" });
+    const error = await failure(send());
+    expect(error).toMatchObject({
+      status: 400,
+      code: "7003",
+      body: {
+        errors: [
+          { code: 7003 },
+          { code: 7000, message: "No route for that URI" },
+        ],
+      },
+    });
     expect(error.message).toMatch(/^Could not route to \/user\/tokens\/zzz/);
   }
 });

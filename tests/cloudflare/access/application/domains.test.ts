@@ -2,11 +2,13 @@ import { afterAll, expect, test } from "vitest";
 import {
   access,
   account_id,
+  bothRoutes,
   cleanUp,
   hostname,
   invalid,
   makeApplication,
   makeWorker,
+  raw,
   refusal,
   unique,
   zoneName,
@@ -119,38 +121,39 @@ test("a hostname outside the account's zones, with a port, in capitals or with t
   );
 });
 
-test("a hostname and path belong to one application: a create for a taken one is refused with 409, code 11010, and a PUT with 409, code 12132, and other paths of the hostname are free", async () => {
+test("a hostname and path belong to one application: a create for a taken one is refused with 409, code 11010, and a PUT with 409, code 12132, through the account and the zone, and other paths of the hostname are free", async () => {
   const domain = hostname("taken");
   const app = await makeApplication("taken", { domain });
-  const conflict = {
-    status: 409,
-    code: 11010,
-    message: "application_already_exists",
-  };
-  expect(await refused({ domain })).toMatchObject(conflict);
   const path = await makeApplication("taken", { domain: `${domain}/a` });
   await makeApplication("taken", { domain: `${domain}/*` });
-  expect(await refused({ domain: `${domain}/a` })).toMatchObject(conflict);
-  // Also in a PUT, which then changes nothing.
-  expect(
-    await refusal(
-      access.updateApplication({
-        account_id,
-        app_id: path.id,
-        name: "changed",
-        type: "self_hosted",
-        domain,
-      }),
-    ),
-  ).toMatchObject({
-    status: 409,
-    code: 12132,
-    message: "conflict: destination belongs to another application",
-  });
-  for (const before of [app, path]) {
+  for (const [, route] of bothRoutes) {
+    const request = {
+      ...route.scope,
+      name: unique("changed"),
+      type: "self_hosted",
+    };
+    for (const taken of [domain, `${domain}/a`]) {
+      expect(
+        await refusal(route.create({ ...request, domain: taken })),
+      ).toMatchObject({
+        status: 409,
+        code: 11010,
+        message: "application_already_exists",
+      });
+    }
+    // Also in a PUT, which then changes nothing.
     expect(
-      await access.getApplication({ account_id, app_id: before.id }),
-    ).toEqual(before);
+      await refusal(route.update({ ...request, app_id: path.id, domain })),
+    ).toMatchObject({
+      status: 409,
+      code: 12132,
+      message: "conflict: destination belongs to another application",
+    });
+    for (const before of [app, path]) {
+      expect(await route.get({ ...route.scope, app_id: before.id })).toEqual(
+        before,
+      );
+    }
   }
 });
 
@@ -165,8 +168,16 @@ test("a destination listed twice is kept once", async () => {
   expect(app.destinations).toEqual([{ type: "public", uri }]);
 });
 
-test("private destinations take a range, port range and protocol, or a hostname, and the application has no domain", async () => {
+test("private destinations take a range, port range, protocol and virtual network, or a hostname, and the application has no domain", async () => {
+  const networks: { id: string }[] = await raw(
+    "GET /accounts/{account_id}/teamnet/virtual_networks",
+  );
   const destinations = [
+    {
+      type: "private" as const,
+      cidr: "10.8.0.0/24",
+      vnet_id: networks[0]!.id,
+    },
     {
       type: "private" as const,
       cidr: "10.9.0.0/24",

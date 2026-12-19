@@ -25,7 +25,16 @@ const full = {
     { approvals_needed: 1, email_addresses: ["a@example.com"] },
   ],
   connection_rules: {
-    ssh: { usernames: ["root"], allow_email_alias: true },
+    ssh: {
+      usernames: ["root"],
+      allow_email_alias: true,
+      capabilities: {
+        shell: true,
+        exec: false,
+        sftp: true,
+        local_port_forwarding: false,
+      },
+    },
     rdp: {
       allowed_clipboard_local_to_remote_formats: ["text"],
       allowed_clipboard_remote_to_local_formats: ["text"],

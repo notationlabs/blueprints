@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { Tokens } from "../../../../blueprints/cloudflare/tokens.ts";
 import {
   accountId,
   accountResource,
@@ -6,13 +7,17 @@ import {
   deleteTokens,
   hour,
   invalid,
+  kvListStatus,
   kvReadGroup,
   kvReadPolicy,
   listAll,
   makeToken,
+  pollUntil,
   raw,
   read,
   refusal,
+  refusedPut,
+  settle,
   time,
   tokenName,
   tokens,
@@ -66,19 +71,19 @@ test("the POST and the PUT refuse a policy that breaks a rule of its members wit
     [[{ ...good, permission_groups: [{ id: "x" }] }], "id must have"],
   ] as const) {
     for (const send of [
-      () => createWith(policies),
-      () => raw(update, { policies }, before.id),
+      () => refusal(createWith(policies)),
+      () => refusedPut(before.id, { policies }),
     ]) {
-      const error = await refusal(send());
+      const error = await send();
       expect(error).toMatchObject({ status: 400, code: "400" });
       expect(error.message).toContain(`  - ${rule}`);
     }
   }
-  for (const send of [
-    () => createWith(undefined),
-    () => raw(update, { policies: null }, before.id),
+  for (const error of [
+    await refusal(createWith(undefined)),
+    await refusedPut(before.id, { policies: null }),
   ]) {
-    expect(await refusal(send())).toMatchObject({ status: 400, code: "400" });
+    expect(error).toMatchObject({ status: 400, code: "400" });
   }
   expect(await listAll()).toHaveLength(count);
   expect(await read(before.id)).toEqual(stored);
@@ -92,20 +97,18 @@ test("the POST and the PUT refuse a policy without permission_groups or with a g
   const group = [{ ...good, permission_groups: [{ id: unknownId }] }];
   const noGroup = invalid(`Permission group "${unknownId}" not found`);
   expect(await refusal(createWith(group))).toEqual(noGroup);
-  expect(await refusal(raw(update, { policies: group }, id))).toEqual(noGroup);
+  expect(await refusedPut(id, { policies: group })).toEqual(noGroup);
   const { permission_groups: _, ...noGroups } = good;
   const missing = invalid(
     'Should specify either "permissions" or "permission_groups" in a policy',
   );
   expect(await refusal(createWith([noGroups]))).toEqual(missing);
-  expect(await refusal(raw(update, { policies: [noGroups] }, id))).toEqual(
-    missing,
-  );
+  expect(await refusedPut(id, { policies: [noGroups] })).toEqual(missing);
   const withId = [{ ...good, id: other }];
   expect(await refusal(createWith(withId))).toEqual(
     invalid("Reusing existing policies is not supported by token creation"),
   );
-  expect(await refusal(raw(update, { policies: withId }, id))).toEqual(
+  expect(await refusedPut(id, { policies: withId })).toEqual(
     invalid(`Policy ${other} does not exist`),
   );
   expect(await read(id)).toEqual(stored);
@@ -156,9 +159,7 @@ test("an account that isn't the user's, a zone that doesn't exist, a key that is
   ] as const) {
     const policies = [zonePolicy(resources)];
     expect(await refusal(createWith(policies))).toEqual(invalid(message));
-    expect(await refusal(raw(update, { policies }, id))).toEqual(
-      invalid(message),
-    );
+    expect(await refusedPut(id, { policies })).toEqual(invalid(message));
   }
   expect(await listAll()).toHaveLength(count);
   expect(await read(id)).toEqual(stored);
@@ -274,4 +275,23 @@ test("a PUT whose policy has an empty map as a resource's value is refused with 
     name,
     modified_on: after.modified_on,
   });
+});
+
+test("a deny policy wins over an allow policy for the same permission and resource, and the denied call is refused with 401, code 10000, while the token is active", async () => {
+  const allow = kvReadPolicy();
+  const control = await makeToken("allow");
+  const { id, value } = await makeToken("deny", {
+    policies: [allow, { ...allow, effect: "deny" }],
+  });
+  const holder = new Tokens({ token: value });
+  await pollUntil(async () => (await settle(holder.verifyUserToken({}))).ok);
+  await pollUntil(async () => (await kvListStatus(control.value)) === 200);
+  expect(await holder.verifyUserToken({})).toMatchObject({
+    id,
+    status: "active",
+  });
+  expect(await kvListStatus(value)).toBe(401);
+  // Without the deny policy, the same value is accepted.
+  await tokens.updateUserToken({ token_id: id, policies: [allow] });
+  await pollUntil(async () => (await kvListStatus(value)) === 200);
 });

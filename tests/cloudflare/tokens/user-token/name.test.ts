@@ -8,6 +8,7 @@ import {
   raw,
   read,
   refusal,
+  refusedPut,
   tokenName,
   tokens,
   update,
@@ -50,7 +51,7 @@ test("a PUT with a name of only whitespace keeps the name", async () => {
   expect((await read(id)).name).toBe(name);
 });
 
-test("a create without a name, or with one that isn't a string of 1 to 120 characters, is refused with 400, code 400, and a PUT refuses null and the other lengths too", async () => {
+test("a create without a name, or with one that isn't a string of 1 to 120 characters, is refused with 400, code 400, and a PUT refuses null and the other names too, and changes nothing", async () => {
   const before = (await listAll()).length;
   for (const [name, rule] of [
     [undefined, "name must be present"],
@@ -66,14 +67,15 @@ test("a create without a name, or with one that isn't a string of 1 to 120 chara
     expect(error.message).toContain(`  - ${rule}`);
   }
   expect(await listAll()).toHaveLength(before);
-  const { id, name } = await makeToken("null");
-  for (const bad of [null, "", "x".repeat(121)]) {
-    expect(await refusal(raw(update, { name: bad }, id))).toMatchObject({
+  const { id } = await makeToken("null");
+  const stored = await read(id);
+  for (const bad of [null, 1, "", "x".repeat(121)]) {
+    expect(await refusedPut(id, { name: bad })).toMatchObject({
       status: 400,
       code: "400",
     });
   }
-  expect((await read(id)).name).toBe(name);
+  expect(await read(id)).toEqual(stored);
 });
 
 test("the message of code 400 lists the rules of the request's own members together, and leaves out those of its policies", async () => {

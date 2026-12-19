@@ -2,13 +2,17 @@ import { afterAll, expect, test } from "vitest";
 import {
   access,
   account_id,
+  anyIdentityProvider,
   cleanUp,
+  deleteApplications,
   everyone,
   hostname,
   invalid,
   makeApplication,
   makePolicy,
+  makeTag,
   refusal,
+  track,
   unique,
 } from "../helpers.ts";
 
@@ -119,6 +123,221 @@ test("each type stores the members that it takes and ignores the others", async 
     expect(await access.getApplication({ account_id, app_id: app.id })).toEqual(
       app,
     );
+  }
+});
+
+test("each type stores the identity providers, tags, preflight bypass and OAuth configuration that it takes and ignores the others", async () => {
+  const sent = {
+    allowed_idps: [await anyIdentityProvider()],
+    auto_redirect_to_identity: true,
+    tags: [await makeTag()],
+    options_preflight_bypass: true,
+    oauth_configuration: { enabled: true },
+  };
+  const {
+    options_preflight_bypass: _,
+    oauth_configuration: __,
+    ...login
+  } = sent;
+  const taken: Partial<Record<Type, Partial<Input>>> = {
+    self_hosted: sent,
+    ssh: sent,
+    vnc: sent,
+    rdp: sent,
+    mcp: sent,
+    mcp_portal: sent,
+    saas: login,
+    proxy_endpoint: login,
+    bookmark: { tags: sent.tags },
+    infrastructure: {},
+  };
+  expect(Object.keys(taken)).toEqual(Object.keys(stores));
+  await deleteApplications();
+  for (const [type, members] of Object.entries(taken)) {
+    const app = await makeApplication(type, {
+      type: type as Type,
+      ...stores[type as Type]!.own,
+      ...sent,
+    });
+    expect(app, type).toMatchObject(members);
+    for (const name of Object.keys(sent)) {
+      if (!(name in members)) expect(app, type).not.toHaveProperty(name);
+    }
+  }
+});
+
+test("target_criteria, saas_app, destinations and self_hosted_domains are ignored by the types that do not take them, except that the types with a login page other than rdp refuse target_criteria", async () => {
+  await deleteApplications();
+  for (const [type, { own }] of Object.entries(stores)) {
+    const make = (input: Partial<Input>) => ({
+      type: type as Type,
+      ...own,
+      ...input,
+    });
+    if (type !== "rdp" && type !== "infrastructure") {
+      const input = make({ target_criteria: [ssh] });
+      if (["saas", "proxy_endpoint", "bookmark"].includes(type)) {
+        const app = await makeApplication(type, input);
+        expect(app, type).not.toHaveProperty("target_criteria");
+        await deleteApplications();
+      } else {
+        expect(await refused(input), type).toEqual(
+          invalid(`target contexts are not available for ${type} applications`),
+        );
+      }
+    }
+    if (type !== "saas") {
+      const app = await makeApplication(type, make({ saas_app: saml }));
+      expect(app, type).not.toHaveProperty("saas_app");
+      await deleteApplications();
+    }
+    const uri = hostname("foreign");
+    const ignores = {
+      destinations: ["saas", "proxy_endpoint", "bookmark", "infrastructure"],
+      self_hosted_domains: [
+        "mcp",
+        "saas",
+        "proxy_endpoint",
+        "bookmark",
+        "infrastructure",
+      ],
+    };
+    for (const [member, value] of [
+      ["destinations", [{ type: "public", uri }]],
+      ["self_hosted_domains", [uri]],
+    ] as const) {
+      if (!ignores[member].includes(type)) continue;
+      const app = await makeApplication(type, make({ [member]: value }));
+      expect(app, `${type} ${member}`).not.toHaveProperty(member);
+      await deleteApplications();
+    }
+  }
+});
+
+test("a name is required for saas, bookmark, mcp and proxy_endpoint, and the other types get a name from Cloudflare", async () => {
+  await deleteApplications();
+  for (const [type, { own }] of Object.entries(stores)) {
+    const request = { account_id, type, ...own } as Input;
+    if (["saas", "bookmark", "mcp", "proxy_endpoint"].includes(type)) {
+      expect(await refusal(access.createApplication(request)), type).toEqual(
+        invalid("name is a required field"),
+      );
+    } else {
+      const app = await access.createApplication(request);
+      track.application(app.id);
+      expect(app.name, type).toBe(
+        type === "infrastructure" ? app.name : app.domain,
+      );
+    }
+  }
+});
+
+test("an application can't become a saas one or stop being one, and a saas application can't change between SAML and OIDC", async () => {
+  const oidc = {
+    auth_type: "oidc" as const,
+    redirect_uris: ["https://example.com/callback"],
+  };
+  const hosted = await makeApplication("fixed");
+  const ofSaml = await makeApplication("fixed", {
+    type: "saas",
+    saas_app: saml,
+  });
+  const ofOidc = await makeApplication("fixed", {
+    type: "saas",
+    saas_app: oidc,
+  });
+  const { client_secret: _, ...readable } = ofOidc.saas_app!;
+  const kind = "app_type cannot be changed to or from saas";
+  const protocol =
+    "saas app authentication type cannot be changed between saml and oidc";
+  for (const [app, change, message] of [
+    [hosted, { type: "saas", saas_app: oidc }, kind],
+    [hosted, { type: "saas", saas_app: saml }, kind],
+    [ofSaml, { type: "self_hosted", domain: hostname("fixed") }, kind],
+    [ofSaml, { type: "saas", saas_app: oidc }, protocol],
+    [ofOidc, { type: "saas", saas_app: saml }, protocol],
+  ] as const) {
+    const at = { account_id, app_id: app.id };
+    expect(
+      await refusal(
+        access.updateApplication({ ...at, name: app.name, ...change } as never),
+      ),
+    ).toEqual(invalid(message));
+    expect(await access.getApplication(at)).toEqual(
+      app === ofOidc ? { ...app, saas_app: readable } : app,
+    );
+  }
+});
+
+test("the other members of an OIDC application are returned as sent, and an unknown grant or scope and a lifetime of seconds are refused", async () => {
+  const base = {
+    auth_type: "oidc" as const,
+    redirect_uris: ["https://example.com/callback"],
+  };
+  const members = {
+    custom_claims: [{ name: "a", scope: "profile", source: { name: "email" } }],
+    group_filter_regex: "^a",
+    allow_pkce_without_client_secret: true,
+    grant_types: ["authorization_code_with_pkce", "hybrid"],
+    hybrid_and_implicit_options: {
+      return_id_token_from_authorization_endpoint: true,
+    },
+  };
+  const app = await makeApplication("oidc", {
+    type: "saas",
+    saas_app: { ...base, ...members } as never,
+  });
+  expect(app.saas_app).toMatchObject(members);
+  for (const [member, message] of [
+    [
+      { grant_types: ["odd"] },
+      "grant_types is invalid, supported grants are 'authorization_code, authorization_code_with_pkce, refresh_tokens, hybrid, implicit'",
+    ],
+    [{ scopes: ["odd"] }, "scopes is invalid, openid is a required scope"],
+    [{ access_token_lifetime: "1s" }, "invalid access token lifetime"],
+  ] as const) {
+    expect(
+      await refused({
+        type: "saas",
+        saas_app: { ...base, ...member } as never,
+      }),
+    ).toEqual(invalid(message));
+  }
+});
+
+test("target_criteria takes target_attributes, or include with require and exclude, and not both", async () => {
+  const port = { port: 22, protocol: "SSH" as const };
+  const rule = {
+    include: { tags: { env: ["a"] } },
+    require: { target_attributes: { hostname: ["b"] } },
+    exclude: { tags: { env: ["c"] } },
+  };
+  const target_criteria = [{ ...port, ...rule }];
+  const app = await makeApplication("criteria", {
+    type: "infrastructure",
+    target_criteria,
+  });
+  expect(app.target_criteria).toEqual(target_criteria);
+  for (const [criteria, reason] of [
+    [
+      {},
+      "target context must have either top-level target_attributes or an include rule",
+    ],
+    [
+      { require: rule.require },
+      "at least one include rule is required when using include, require, or exclude rules",
+    ],
+    [
+      { ...rule, target_attributes: { hostname: ["b"] } },
+      "cannot use both top-level target_attributes and include/require/exclude in the same target context",
+    ],
+  ] as const) {
+    expect(
+      await refused({
+        type: "infrastructure",
+        target_criteria: [{ ...port, ...criteria } as never],
+      }),
+    ).toEqual(invalid("invalid target contexts", [reason]));
   }
 });
 
@@ -321,9 +540,53 @@ test("an infrastructure application takes only its own allow policies with conne
   ).toMatchObject({ status: 400, code: 12130 });
 });
 
-test("a bookmark takes any URL as its domain", async () => {
+test("ssh capabilities that are left out of the object are false, and an object without a true one is refused", async () => {
+  const own = { type: "infrastructure" as const, target_criteria: [ssh] };
+  const policies = (capabilities: object) => [
+    {
+      name: "ssh",
+      decision: "allow" as const,
+      include: [{ email: { email: "a@example.com" } }],
+      connection_rules: { ssh: { usernames: ["root"], capabilities } },
+    },
+  ];
+  const app = await makeApplication("capabilities", {
+    ...own,
+    policies: policies({ shell: true }) as never,
+  });
+  expect(app.policies).toMatchObject([
+    {
+      connection_rules: {
+        ssh: {
+          capabilities: {
+            shell: true,
+            exec: false,
+            sftp: false,
+            local_port_forwarding: false,
+          },
+        },
+      },
+    },
+  ]);
+  for (const none of [{}, { shell: false }]) {
+    expect(
+      await refused({ ...own, policies: policies(none) as never }),
+    ).toEqual(
+      invalid(
+        "ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding",
+      ),
+    );
+  }
+});
+
+test("a bookmark takes any URL as its domain, also one that another application has", async () => {
   const domain = "https://example.com/any?x=1";
   const app = await makeApplication("bookmark", { type: "bookmark", domain });
   expect(app.domain).toBe(domain);
   expect(app).not.toHaveProperty("destinations");
+  const again = await makeApplication("bookmark", { type: "bookmark", domain });
+  expect(again.id).not.toBe(app.id);
+  const hosted = await makeApplication("bookmark");
+  const link = { type: "bookmark" as const, domain: hosted.domain };
+  expect((await makeApplication("bookmark", link)).domain).toBe(hosted.domain);
 });

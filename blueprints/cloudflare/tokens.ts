@@ -470,17 +470,17 @@ const errors = {
     },
     { kind: "not found", code: "1003", status: 404 },
     {
+      kind: "permission",
+      code: "9109",
+      status: 403,
+      callMayHaveApplied: false,
+    },
+    {
       kind: "invalid input",
       code: "7003",
       status: 400,
       message:
         "Could not route to {path}, perhaps your object identifier is invalid?",
-    },
-    {
-      kind: "permission",
-      code: "9109",
-      status: 403,
-      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -491,16 +491,16 @@ const errors = {
   ],
   listUserTokens: [
     {
-      kind: "invalid input",
-      code: "6008",
-      status: 400,
-      message: "Invalid request parameters",
-    },
-    {
       kind: "permission",
       code: "9109",
       status: 403,
       callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "6008",
+      status: 400,
+      message: "Invalid request parameters",
     },
     {
       kind: "permission",
@@ -617,17 +617,17 @@ const errors = {
     },
     { kind: "not found", code: "1003", status: 404 },
     {
+      kind: "permission",
+      code: "9109",
+      status: 403,
+      callMayHaveApplied: false,
+    },
+    {
       kind: "invalid input",
       code: "7003",
       status: 400,
       message:
         "Could not route to {path}, perhaps your object identifier is invalid?",
-    },
-    {
-      kind: "permission",
-      code: "9109",
-      status: 403,
-      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -645,17 +645,17 @@ const errors = {
     },
     { kind: "not found", code: "1003", status: 404 },
     {
+      kind: "permission",
+      code: "9109",
+      status: 403,
+      callMayHaveApplied: false,
+    },
+    {
       kind: "invalid input",
       code: "7003",
       status: 400,
       message:
         "Could not route to {path}, perhaps your object identifier is invalid?",
-    },
-    {
-      kind: "permission",
-      code: "9109",
-      status: 403,
-      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -673,17 +673,17 @@ const errors = {
     },
     { kind: "not found", code: "1003", status: 404 },
     {
+      kind: "permission",
+      code: "9109",
+      status: 403,
+      callMayHaveApplied: false,
+    },
+    {
       kind: "invalid input",
       code: "7003",
       status: 400,
       message:
         "Could not route to {path}, perhaps your object identifier is invalid?",
-    },
-    {
-      kind: "permission",
-      code: "9109",
-      status: 403,
-      callMayHaveApplied: false,
     },
     {
       kind: "permission",
@@ -721,12 +721,6 @@ const errors = {
     },
     {
       kind: "permission",
-      code: "9109",
-      status: 403,
-      callMayHaveApplied: false,
-    },
-    {
-      kind: "permission",
       code: "9106",
       status: 403,
       message: "Missing X-Auth-Email header",
@@ -757,7 +751,7 @@ export type CreateAccountTokenOutput = {
   status: accountToken.AccountTokenStatus;
   issued_on: string;
   modified_on: string;
-  last_used_on: string;
+  last_used_on: string | null;
   not_before?: string;
   expires_on?: string;
   value: string;
@@ -783,7 +777,7 @@ export type GetAccountTokenOutput = {
   status: accountToken.AccountTokenStatus;
   issued_on: string;
   modified_on: string;
-  last_used_on: string;
+  last_used_on: string | null;
   not_before?: string;
   expires_on?: string;
   policies: Array<{
@@ -817,7 +811,7 @@ export type ListAccountTokensOutput = {
     status: accountToken.AccountTokenStatus;
     issued_on: string;
     modified_on: string;
-    last_used_on: string;
+    last_used_on: string | null;
     not_before?: string;
     expires_on?: string;
     policies: Array<{
@@ -866,7 +860,7 @@ export type UpdateAccountTokenOutput = {
   status: accountToken.AccountTokenStatus;
   issued_on: string;
   modified_on: string;
-  last_used_on: string;
+  last_used_on: string | null;
   not_before?: string;
   expires_on?: string;
   policies: Array<{
@@ -955,7 +949,7 @@ export type CreateUserTokenOutput = {
   status: userToken.UserTokenStatus;
   issued_on: string;
   modified_on: string;
-  last_used_on: string;
+  last_used_on: string | null;
   not_before?: string;
   expires_on?: string;
   value: string;
@@ -980,7 +974,7 @@ export type GetUserTokenOutput = {
   status: userToken.UserTokenStatus;
   issued_on: string;
   modified_on: string;
-  last_used_on: string;
+  last_used_on: string | null;
   not_before?: string;
   expires_on?: string;
   policies: Array<{
@@ -1010,7 +1004,7 @@ export type ListUserTokensOutput = {
     status: userToken.UserTokenStatus;
     issued_on: string;
     modified_on: string;
-    last_used_on: string;
+    last_used_on: string | null;
     not_before?: string;
     expires_on?: string;
     policies: Array<{
@@ -1055,7 +1049,7 @@ export type UpdateUserTokenOutput = {
   status: userToken.UserTokenStatus;
   issued_on: string;
   modified_on: string;
-  last_used_on: string;
+  last_used_on: string | null;
   not_before?: string;
   expires_on?: string;
   policies: Array<{

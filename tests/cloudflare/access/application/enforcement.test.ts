@@ -100,14 +100,25 @@ test("Access protects the hostname within seconds of the create and frees it wit
 });
 
 test("an application without policies, or with only policies that do not match, sends a visitor to the login page", async () => {
-  const { app, put } = await protect("denied", []);
-  await until(async () => isLogin(await visit(host)));
-  await until(async () => isLogin(await visit(host, "/", first.headers)));
+  const service = await makePolicy("service", {
+    decision: "non_identity",
+    include: only(first),
+  });
   const deny = await makePolicy("deny", { decision: "deny" });
+  const { put } = await protect("denied", []);
+  const login = async () => isLogin(await visit(host, "/", first.headers));
+  const accepted = async () => (await visit(host, "/", first.headers)).jwt;
+  await until(login);
+  // The token is let in between the two, so that each login page comes from
+  // the change before it.
+  await put({ policies: [{ id: service.id }] });
+  await until(accepted);
   await put({ policies: [{ id: deny.id }] });
-  for (let i = 0; i < 10; i++) {
-    expect(isLogin(await visit(host, "/", first.headers))).toBe(true);
-  }
+  await until(login);
+  await put({ policies: [{ id: service.id }] });
+  await until(accepted);
+  await put({ policies: [] });
+  await until(login);
 });
 
 test("a service token that a non_identity policy includes reaches the origin, with a JWT whose aud is the application's aud", async () => {
@@ -141,6 +152,34 @@ test("a non_identity policy is applied before a deny policy that has a lower pre
   ]);
   await until(async () => (await visit(host, "/", first.headers)).jwt);
   expect((await visit(host, "/", second.headers)).jwt).toBeUndefined();
+});
+
+test("of two policies of the same kind that match, the one with the lowest precedence is applied", async () => {
+  const policy = (label: string, session_duration: string) =>
+    makePolicy(label, {
+      decision: "non_identity",
+      include: only(first),
+      session_duration,
+    });
+  const half = await policy("half", "30m");
+  const whole = await policy("whole", "1h");
+  const { put } = await protect("precedence", [
+    { id: half.id, precedence: 1 },
+    { id: whole.id, precedence: 2 },
+  ]);
+  const lasts = (seconds: number) =>
+    until(async () => {
+      const { jwt } = await visit(host, "/", first.headers);
+      return jwt && jwt.exp - jwt.iat === seconds;
+    });
+  await lasts(30 * 60);
+  await put({
+    policies: [
+      { id: half.id, precedence: 2 },
+      { id: whole.id, precedence: 1 },
+    ],
+  });
+  await lasts(60 * 60);
 });
 
 test("a policy's session_duration replaces the application's in the JWT", async () => {
@@ -257,6 +296,55 @@ test("an application of a path is applied to the path and the paths below it, be
   expect((await visit(host, "/")).jwt).toBeUndefined();
   await access.deleteApplication({ account_id, app_id: path.id });
   await until(async () => (await visit(host, "/open")).jwt === undefined);
+});
+
+test("a * in a domain matches any characters, also a slash, and the application of a longer path or of the whole hostname is applied before the one with the *", async () => {
+  const deny = await makePolicy("deny", { decision: "deny" });
+  const bypass = await makePolicy("bypass", { decision: "bypass" });
+  const [name, ...zone] = host.split(".");
+  // Matches only the hostname of this file.
+  await protect("label", [{ id: deny.id }], {
+    domain: `${name!.slice(0, -1)}*.${zone.join(".")}`,
+  });
+  const open = { policies: [{ id: bypass.id }] };
+  const closed = { policies: [{ id: deny.id }] };
+  const opens = async (paths: Record<string, boolean>) => {
+    for (const [path, isOpen] of Object.entries(paths)) {
+      await until(async () => {
+        const { jwt } = await visit(host, path);
+        return (jwt === null) === isOpen;
+      });
+    }
+  };
+  const part = await makeApplication("part", {
+    domain: `${host}/open*`,
+    ...open,
+  });
+  await makeApplication("part", { domain: `${host}/openly`, ...closed });
+  await opens({
+    "/open": true,
+    "/opened": true,
+    "/open/a/b": true,
+    "/other": false,
+    "/openly": false,
+    "/openly/a": false,
+  });
+  await access.deleteApplication({ account_id, app_id: part.id });
+  await makeApplication("below", { domain: `${host}/open/*`, ...open });
+  await makeApplication("middle", { domain: `${host}/a/*/c`, ...open });
+  await opens({
+    "/open": false,
+    "/opened": false,
+    "/open/": true,
+    "/open/a/b": true,
+    "/a/b/c": true,
+    "/a/b/b/c": true,
+    "/a/b/c/d": true,
+    "/a/b": false,
+  });
+  // The whole hostname, beside the one with the * in its label.
+  await makeApplication("host", { domain: host, ...open });
+  await opens({ "/other": true });
 });
 
 test("an override opens the path that it names and not the paths below it", async () => {

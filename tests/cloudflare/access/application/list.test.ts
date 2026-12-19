@@ -38,6 +38,42 @@ test("name, domain, aud and search match part of the value, and exact matches al
   expect(await found({ domain: b.domain, exact: true })).toEqual([b.id]);
 });
 
+test("search matches the name, the domain and the aud, and not the id or another member, and target_attributes matches the attribute of a target", async () => {
+  const custom_deny_message = unique("message");
+  const app = await makeApplication("search", {
+    name: unique("name"),
+    custom_deny_message,
+  });
+  const finds = async (query: Query) =>
+    (await list({ per_page: 1000, ...query })).result.some(
+      (a) => a.id === app.id,
+    );
+  for (const search of [app.name!, app.domain!, app.aud!.slice(8, 40)]) {
+    expect(await finds({ search }), search).toBe(true);
+  }
+  for (const search of [app.id, custom_deny_message]) {
+    expect(await finds({ search }), search).toBe(false);
+  }
+  const target = unique("target");
+  const infra = await makeApplication("target", {
+    type: "infrastructure",
+    target_criteria: [
+      {
+        port: 22,
+        protocol: "SSH",
+        target_attributes: { hostname: [target] },
+      },
+    ],
+  });
+  const having = async (target_attributes: string) =>
+    (await list({ target_attributes })).result.map((a) => a.id);
+  expect(await having(`hostname=${target}`)).toEqual([infra.id]);
+  expect(await having(`hostname=${target}-other`)).toEqual([]);
+  expect(
+    await refusal(list({ target_attributes: `hostname:${target}` })),
+  ).toMatchObject({ status: 400, code: 12091 });
+});
+
 test("the list is paged: per_page takes 1 to 1000, and a page past the last is empty", async () => {
   const name = unique("page");
   for (const suffix of ["-a", "-b", "-c"]) {

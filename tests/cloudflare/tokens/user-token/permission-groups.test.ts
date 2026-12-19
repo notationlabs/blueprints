@@ -6,7 +6,7 @@ import { accountId, tokens } from "./helpers.ts";
 const list = (query: { name?: string; scope?: string } = {}) =>
   tokens.listUserPermissionGroups(query);
 
-test("the list has every group in one answer, without result_info, each with id, name, description, scopes, category and is_selectable", async () => {
+test("the list has every group in one answer, without result_info, each with id, name, description, scopes, category and is_selectable, which is true for all, and a category that some have as null", async () => {
   const answer = await call(
     "GET /user/tokens/permission_groups",
     { query: { per_page: 5, page: 2 } },
@@ -26,7 +26,9 @@ test("the list has every group in one answer, without result_info, each with id,
       "scopes",
     ]);
     expect(group.id).toMatch(/^[0-9a-f]{32}$/);
+    expect(group.is_selectable).toBe(true);
   }
+  expect(groups.some((group) => group.category === null)).toBe(true);
 });
 
 test("the list has the groups of the account's list, and also groups scoped to the user", async () => {

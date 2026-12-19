@@ -23,6 +23,12 @@ const errors = {
       status: 404,
       message: "access.api.error.unknown_application",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
   ],
   getApplicationCa: [
     {
@@ -36,6 +42,12 @@ const errors = {
       code: "11021",
       status: 404,
       message: "access.api.error.unknown_application",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   deleteApplicationCa: [
@@ -52,6 +64,12 @@ const errors = {
       status: 404,
       message: "access.api.error.unknown_application",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
   ],
   listApplicationCas: [
     {
@@ -63,10 +81,23 @@ const errors = {
   ],
   createZoneApplicationCa: [
     {
+      kind: "already exists",
+      code: "12118",
+      status: 409,
+      message: "access.api.error.app_ca_already_exists",
+      callMayHaveApplied: false,
+    },
+    {
       kind: "not found",
       code: "11021",
       status: 404,
       message: "access.api.error.unknown_application",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   getZoneApplicationCa: [
@@ -81,6 +112,12 @@ const errors = {
       code: "11021",
       status: 404,
       message: "access.api.error.unknown_application",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   deleteZoneApplicationCa: [
@@ -97,8 +134,21 @@ const errors = {
       status: 404,
       message: "access.api.error.unknown_application",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
   ],
-  listZoneApplicationCas: [],
+  listZoneApplicationCas: [
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+  ],
   createApplicationPolicy: [
     {
       kind: "invalid input",
@@ -151,6 +201,14 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       callMayHaveApplied: false,
     },
     {
@@ -178,6 +236,12 @@ const errors = {
       code: "12083",
       status: 404,
       message: "access.api.error.policy_not_found",
+    },
+    {
+      kind: "permission",
+      code: "1010",
+      status: 403,
+      message: "auth.forbidden",
     },
   ],
   listApplicationPolicies: [
@@ -238,6 +302,14 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       callMayHaveApplied: false,
     },
     {
@@ -251,6 +323,12 @@ const errors = {
       code: "12083",
       status: 404,
       message: "access.api.error.policy_not_found",
+    },
+    {
+      kind: "permission",
+      code: "1010",
+      status: 403,
+      message: "auth.forbidden",
     },
   ],
   deleteApplicationPolicy: [
@@ -271,6 +349,12 @@ const errors = {
       code: "12135",
       status: 404,
       message: "access.api.error.not_found",
+    },
+    {
+      kind: "permission",
+      code: "1010",
+      status: 403,
+      message: "auth.forbidden",
     },
   ],
   createZoneApplicationPolicy: [
@@ -325,6 +409,14 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       callMayHaveApplied: false,
     },
     {
@@ -332,6 +424,12 @@ const errors = {
       code: "11021",
       status: 404,
       message: "access.api.error.unknown_application",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   getZoneApplicationPolicy: [
@@ -346,6 +444,12 @@ const errors = {
       code: "12083",
       status: 404,
       message: "access.api.error.policy_not_found",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   listZoneApplicationPolicies: [
@@ -406,6 +510,14 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       callMayHaveApplied: false,
     },
     {
@@ -419,6 +531,12 @@ const errors = {
       code: "12083",
       status: 404,
       message: "access.api.error.policy_not_found",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   deleteZoneApplicationPolicy: [
@@ -440,6 +558,12 @@ const errors = {
       status: 404,
       message: "access.api.error.not_found",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
   ],
   makeApplicationPolicyReusable: [
     {
@@ -449,8 +573,21 @@ const errors = {
       message: "access.api.error.conflict: policy is already reusable",
       callMayHaveApplied: false,
     },
+    {
+      kind: "permission",
+      code: "1010",
+      status: 403,
+      message: "auth.forbidden",
+    },
   ],
   createApplication: [
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message: "access.api.error.invalid_request: name is a required field",
+      callMayHaveApplied: false,
+    },
     {
       kind: "invalid input",
       code: "12130",
@@ -533,6 +670,30 @@ const errors = {
       code: "12130",
       status: 400,
       message:
+        "access.api.error.invalid_request: missing required permission to enable isolation_required",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: policy_resolution_account_id must reference a trusted account",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
         "access.api.error.invalid_request: session_duration is invalid, must be a non-negative duration in the format '24h' or '10h45m'",
       callMayHaveApplied: false,
     },
@@ -603,7 +764,39 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: target contexts are not available for {type} applications",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       message: "access.api.error.invalid_request: saas_app is a required field",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: grant_types is invalid, supported grants are 'authorization_code, authorization_code_with_pkce, refresh_tokens, hybrid, implicit'",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: scopes is invalid, openid is a required scope",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: invalid access token lifetime",
       callMayHaveApplied: false,
     },
     {
@@ -691,8 +884,23 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message: "access.api.error.invalid_request: name is a required field",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       message:
         "access.api.error.invalid_request: app type is missing or invalid",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: app_type cannot be changed to or from saas",
       callMayHaveApplied: false,
     },
     {
@@ -762,6 +970,30 @@ const errors = {
       status: 400,
       message:
         "access.api.error.invalid_request: invalid policy at index {index}",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: missing required permission to enable isolation_required",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: policy_resolution_account_id must reference a trusted account",
       callMayHaveApplied: false,
     },
     {
@@ -839,7 +1071,47 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: target contexts are not available for {type} applications",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       message: "access.api.error.invalid_request: saas_app is a required field",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: saas app authentication type cannot be changed between saml and oidc",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: grant_types is invalid, supported grants are 'authorization_code, authorization_code_with_pkce, refresh_tokens, hybrid, implicit'",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: scopes is invalid, openid is a required scope",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: invalid access token lifetime",
       callMayHaveApplied: false,
     },
     {
@@ -1015,12 +1287,19 @@ const errors = {
     },
     {
       kind: "permission",
-      code: "1010",
+      code: "10000",
       status: 403,
-      message: "auth.forbidden",
+      message: "Authentication error",
     },
   ],
   createZoneApplication: [
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message: "access.api.error.invalid_request: name is a required field",
+      callMayHaveApplied: false,
+    },
     {
       kind: "invalid input",
       code: "12130",
@@ -1103,6 +1382,30 @@ const errors = {
       code: "12130",
       status: 400,
       message:
+        "access.api.error.invalid_request: missing required permission to enable isolation_required",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: policy_resolution_account_id must reference a trusted account",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
         "access.api.error.invalid_request: session_duration is invalid, must be a non-negative duration in the format '24h' or '10h45m'",
       callMayHaveApplied: false,
     },
@@ -1173,7 +1476,39 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: target contexts are not available for {type} applications",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       message: "access.api.error.invalid_request: saas_app is a required field",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: grant_types is invalid, supported grants are 'authorization_code, authorization_code_with_pkce, refresh_tokens, hybrid, implicit'",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: scopes is invalid, openid is a required scope",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: invalid access token lifetime",
       callMayHaveApplied: false,
     },
     {
@@ -1212,6 +1547,13 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "already exists",
+      code: "11010",
+      status: 409,
+      message: "access.api.error.application_already_exists",
       callMayHaveApplied: false,
     },
     {
@@ -1241,14 +1583,36 @@ const errors = {
       message: "Authentication error",
     },
   ],
-  listZoneApplications: [],
+  listZoneApplications: [
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+  ],
   updateZoneApplication: [
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message: "access.api.error.invalid_request: name is a required field",
+      callMayHaveApplied: false,
+    },
     {
       kind: "invalid input",
       code: "12130",
       status: 400,
       message:
         "access.api.error.invalid_request: app type is missing or invalid",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: app_type cannot be changed to or from saas",
       callMayHaveApplied: false,
     },
     {
@@ -1318,6 +1682,30 @@ const errors = {
       status: 400,
       message:
         "access.api.error.invalid_request: invalid policy at index {index}",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: missing required permission to enable isolation_required",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: policy_resolution_account_id must reference a trusted account",
       callMayHaveApplied: false,
     },
     {
@@ -1395,7 +1783,47 @@ const errors = {
       kind: "invalid input",
       code: "12130",
       status: 400,
+      message:
+        "access.api.error.invalid_request: target contexts are not available for {type} applications",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
       message: "access.api.error.invalid_request: saas_app is a required field",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: saas app authentication type cannot be changed between saml and oidc",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: grant_types is invalid, supported grants are 'authorization_code, authorization_code_with_pkce, refresh_tokens, hybrid, implicit'",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: scopes is invalid, openid is a required scope",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: invalid access token lifetime",
       callMayHaveApplied: false,
     },
     {
@@ -1437,6 +1865,14 @@ const errors = {
       callMayHaveApplied: false,
     },
     {
+      kind: "already exists",
+      code: "12132",
+      status: 409,
+      message:
+        "access.api.error.conflict: destination belongs to another application",
+      callMayHaveApplied: false,
+    },
+    {
       kind: "not found",
       code: "11021",
       status: 404,
@@ -1447,6 +1883,12 @@ const errors = {
       code: "10405",
       status: 405,
       message: "Method not allowed for this authentication scheme",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   deleteZoneApplication: [
@@ -1469,6 +1911,12 @@ const errors = {
       message: "access.api.error.internal_server_error",
       callMayHaveApplied: false,
     },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
   ],
   replaceZoneApplicationSettings: [
     {
@@ -1482,6 +1930,12 @@ const errors = {
       code: "10405",
       status: 405,
       message: "Method not allowed for this authentication scheme",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   updateZoneApplicationSettings: [
@@ -1517,6 +1971,12 @@ const errors = {
       status: 404,
       message: "access.api.error.invalid_application_id",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
   ],
   checkZoneApplicationPolicies: [
     {
@@ -1536,6 +1996,12 @@ const errors = {
       code: "12097",
       status: 400,
       message: "access.api.error.invalid_user_id",
+    },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
     },
   ],
   createPolicy: [
@@ -1598,6 +2064,22 @@ const errors = {
       code: "12130",
       status: 400,
       message:
+        "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: missing required permission to enable isolation_required",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
         "access.api.error.invalid_request: organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
       callMayHaveApplied: false,
     },
@@ -1629,6 +2111,12 @@ const errors = {
       status: 404,
       message: "access.api.error.not_found",
     },
+    {
+      kind: "permission",
+      code: "1010",
+      status: 403,
+      message: "auth.forbidden",
+    },
   ],
   listPolicies: [
     {
@@ -1639,6 +2127,14 @@ const errors = {
     },
   ],
   updatePolicy: [
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: policy name must be less than 151 characters",
+      callMayHaveApplied: false,
+    },
     {
       kind: "invalid input",
       code: "12130",
@@ -1690,6 +2186,22 @@ const errors = {
       code: "12130",
       status: 400,
       message:
+        "access.api.error.invalid_request: ssh capabilities must allow at least one of shell, exec, sftp or local_port_forwarding",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
+        "access.api.error.invalid_request: missing required permission to enable isolation_required",
+      callMayHaveApplied: false,
+    },
+    {
+      kind: "invalid input",
+      code: "12130",
+      status: 400,
+      message:
         "access.api.error.invalid_request: organization must have at least one allowed authenticator configured when apps or policies have mfa_config",
       callMayHaveApplied: false,
     },
@@ -1713,6 +2225,12 @@ const errors = {
       status: 404,
       message: "access.api.error.not_found",
     },
+    {
+      kind: "permission",
+      code: "1010",
+      status: 403,
+      message: "auth.forbidden",
+    },
   ],
   deletePolicy: [
     {
@@ -1734,6 +2252,12 @@ const errors = {
       code: "12135",
       status: 404,
       message: "access.api.error.not_found",
+    },
+    {
+      kind: "permission",
+      code: "1010",
+      status: 403,
+      message: "auth.forbidden",
     },
   ],
   getPolicyUsage: [
@@ -1860,7 +2384,7 @@ export type CreateApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -1905,7 +2429,7 @@ export type CreateApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -1950,7 +2474,7 @@ export type CreateApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -1992,7 +2516,16 @@ export type CreateApplicationPolicyInput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh?: { usernames?: Array<string>; allow_email_alias?: boolean };
+    ssh?: {
+      usernames?: Array<string>;
+      allow_email_alias?: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2026,7 +2559,16 @@ export type CreateApplicationPolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2064,7 +2606,16 @@ export type GetApplicationPolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2104,7 +2655,16 @@ export type ListApplicationPoliciesOutput = {
       email_list_uuid?: string;
     }>;
     connection_rules?: {
-      ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+      ssh: {
+        usernames?: Array<string>;
+        allow_email_alias: boolean;
+        capabilities?: {
+          shell?: boolean;
+          exec?: boolean;
+          sftp?: boolean;
+          local_port_forwarding?: boolean;
+        };
+      };
       rdp?: {
         allowed_clipboard_local_to_remote_formats?: Array<string>;
         allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2145,7 +2705,7 @@ export type UpdateApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2190,7 +2750,7 @@ export type UpdateApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2235,7 +2795,7 @@ export type UpdateApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2277,7 +2837,16 @@ export type UpdateApplicationPolicyInput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh?: { usernames?: Array<string>; allow_email_alias?: boolean };
+    ssh?: {
+      usernames?: Array<string>;
+      allow_email_alias?: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2311,7 +2880,16 @@ export type UpdateApplicationPolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2353,7 +2931,7 @@ export type CreateZoneApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2398,7 +2976,7 @@ export type CreateZoneApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2443,7 +3021,7 @@ export type CreateZoneApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2485,7 +3063,16 @@ export type CreateZoneApplicationPolicyInput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh?: { usernames?: Array<string>; allow_email_alias?: boolean };
+    ssh?: {
+      usernames?: Array<string>;
+      allow_email_alias?: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2519,7 +3106,16 @@ export type CreateZoneApplicationPolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2557,7 +3153,16 @@ export type GetZoneApplicationPolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2595,7 +3200,16 @@ export type ListZoneApplicationPoliciesOutput = {
       email_list_uuid?: string;
     }>;
     connection_rules?: {
-      ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+      ssh: {
+        usernames?: Array<string>;
+        allow_email_alias: boolean;
+        capabilities?: {
+          shell?: boolean;
+          exec?: boolean;
+          sftp?: boolean;
+          local_port_forwarding?: boolean;
+        };
+      };
       rdp?: {
         allowed_clipboard_local_to_remote_formats?: Array<string>;
         allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2636,7 +3250,7 @@ export type UpdateZoneApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2681,7 +3295,7 @@ export type UpdateZoneApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2726,7 +3340,7 @@ export type UpdateZoneApplicationPolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -2768,7 +3382,16 @@ export type UpdateZoneApplicationPolicyInput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh?: { usernames?: Array<string>; allow_email_alias?: boolean };
+    ssh?: {
+      usernames?: Array<string>;
+      allow_email_alias?: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2802,7 +3425,16 @@ export type UpdateZoneApplicationPolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -2870,6 +3502,13 @@ export type CreateApplicationInput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
+    isolation_required?: boolean;
+    mfa_config?: unknown;
+    policy_resolution_account_id?: string;
   }>;
   session_duration?: string;
   allowed_idps?: Array<string>;
@@ -2916,6 +3555,18 @@ export type CreateApplicationInput = {
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app?: {
     auth_type?: application.ApplicationSaasAppAuthType;
@@ -2989,6 +3640,10 @@ export type CreateApplicationOutput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
     reusable: boolean;
     uid: string;
     created_at: string;
@@ -3032,11 +3687,24 @@ export type CreateApplicationOutput = {
       allowed_uris?: Array<string>;
     };
     grant?: { access_token_lifetime?: string; session_duration?: string };
+    device_authorization?: { enabled?: boolean };
   };
   target_criteria: Array<{
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app: {
     auth_type: application.ApplicationSaasAppAuthType;
@@ -3053,6 +3721,10 @@ export type CreateApplicationOutput = {
     app_launcher_url?: string;
     access_token_lifetime: string;
     refresh_token_options?: { lifetime?: string };
+    custom_claims?: Array<unknown>;
+    group_filter_regex?: string;
+    allow_pkce_without_client_secret?: boolean;
+    hybrid_and_implicit_options?: unknown;
     client_id: string;
     client_secret: string;
     sso_endpoint: string;
@@ -3103,6 +3775,10 @@ export type GetApplicationOutput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
     reusable: boolean;
     uid: string;
     created_at: string;
@@ -3146,11 +3822,24 @@ export type GetApplicationOutput = {
       allowed_uris?: Array<string>;
     };
     grant?: { access_token_lifetime?: string; session_duration?: string };
+    device_authorization?: { enabled?: boolean };
   };
   target_criteria: Array<{
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app: {
     auth_type: application.ApplicationSaasAppAuthType;
@@ -3167,6 +3856,10 @@ export type GetApplicationOutput = {
     app_launcher_url?: string;
     access_token_lifetime: string;
     refresh_token_options?: { lifetime?: string };
+    custom_claims?: Array<unknown>;
+    group_filter_regex?: string;
+    allow_pkce_without_client_secret?: boolean;
+    hybrid_and_implicit_options?: unknown;
     client_id: string;
     sso_endpoint: string;
     idp_entity_id: string;
@@ -3227,6 +3920,10 @@ export type ListApplicationsOutput = {
       require?: Array<unknown>;
       session_duration?: string;
       connection_rules?: unknown;
+      purpose_justification_required?: boolean;
+      purpose_justification_prompt?: string;
+      approval_required?: boolean;
+      approval_groups?: Array<unknown>;
       reusable: boolean;
       uid: string;
       created_at: string;
@@ -3270,11 +3967,24 @@ export type ListApplicationsOutput = {
         allowed_uris?: Array<string>;
       };
       grant?: { access_token_lifetime?: string; session_duration?: string };
+      device_authorization?: { enabled?: boolean };
     };
     target_criteria: Array<{
       port?: number;
       protocol?: application.ApplicationTargetCriteriaProtocol;
       target_attributes?: Record<string, unknown>;
+      include?: {
+        target_attributes?: Record<string, unknown>;
+        tags?: Record<string, unknown>;
+      };
+      require?: {
+        target_attributes?: Record<string, unknown>;
+        tags?: Record<string, unknown>;
+      };
+      exclude?: {
+        target_attributes?: Record<string, unknown>;
+        tags?: Record<string, unknown>;
+      };
     }>;
     saas_app: {
       auth_type: application.ApplicationSaasAppAuthType;
@@ -3291,6 +4001,10 @@ export type ListApplicationsOutput = {
       app_launcher_url?: string;
       access_token_lifetime: string;
       refresh_token_options?: { lifetime?: string };
+      custom_claims?: Array<unknown>;
+      group_filter_regex?: string;
+      allow_pkce_without_client_secret?: boolean;
+      hybrid_and_implicit_options?: unknown;
       client_id: string;
       sso_endpoint: string;
       idp_entity_id: string;
@@ -3344,6 +4058,13 @@ export type UpdateApplicationInput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
+    isolation_required?: boolean;
+    mfa_config?: unknown;
+    policy_resolution_account_id?: string;
   }>;
   session_duration?: string;
   allowed_idps?: Array<string>;
@@ -3390,6 +4111,18 @@ export type UpdateApplicationInput = {
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app?: {
     auth_type?: application.ApplicationSaasAppAuthType;
@@ -3463,6 +4196,10 @@ export type UpdateApplicationOutput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
     reusable: boolean;
     uid: string;
     created_at: string;
@@ -3506,11 +4243,24 @@ export type UpdateApplicationOutput = {
       allowed_uris?: Array<string>;
     };
     grant?: { access_token_lifetime?: string; session_duration?: string };
+    device_authorization?: { enabled?: boolean };
   };
   target_criteria: Array<{
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app: {
     auth_type: application.ApplicationSaasAppAuthType;
@@ -3527,6 +4277,10 @@ export type UpdateApplicationOutput = {
     app_launcher_url?: string;
     access_token_lifetime: string;
     refresh_token_options?: { lifetime?: string };
+    custom_claims?: Array<unknown>;
+    group_filter_regex?: string;
+    allow_pkce_without_client_secret?: boolean;
+    hybrid_and_implicit_options?: unknown;
     client_id: string;
     sso_endpoint: string;
     idp_entity_id: string;
@@ -3627,6 +4381,13 @@ export type CreateZoneApplicationInput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
+    isolation_required?: boolean;
+    mfa_config?: unknown;
+    policy_resolution_account_id?: string;
   }>;
   session_duration?: string;
   allowed_idps?: Array<string>;
@@ -3673,6 +4434,18 @@ export type CreateZoneApplicationInput = {
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app?: {
     auth_type?: application.ApplicationSaasAppAuthType;
@@ -3746,6 +4519,10 @@ export type CreateZoneApplicationOutput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
     reusable: boolean;
     uid: string;
     created_at: string;
@@ -3789,11 +4566,24 @@ export type CreateZoneApplicationOutput = {
       allowed_uris?: Array<string>;
     };
     grant?: { access_token_lifetime?: string; session_duration?: string };
+    device_authorization?: { enabled?: boolean };
   };
   target_criteria: Array<{
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app: {
     auth_type: application.ApplicationSaasAppAuthType;
@@ -3810,6 +4600,10 @@ export type CreateZoneApplicationOutput = {
     app_launcher_url?: string;
     access_token_lifetime: string;
     refresh_token_options?: { lifetime?: string };
+    custom_claims?: Array<unknown>;
+    group_filter_regex?: string;
+    allow_pkce_without_client_secret?: boolean;
+    hybrid_and_implicit_options?: unknown;
     client_id: string;
     client_secret: string;
     sso_endpoint: string;
@@ -3860,6 +4654,10 @@ export type GetZoneApplicationOutput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
     reusable: boolean;
     uid: string;
     created_at: string;
@@ -3903,11 +4701,24 @@ export type GetZoneApplicationOutput = {
       allowed_uris?: Array<string>;
     };
     grant?: { access_token_lifetime?: string; session_duration?: string };
+    device_authorization?: { enabled?: boolean };
   };
   target_criteria: Array<{
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app: {
     auth_type: application.ApplicationSaasAppAuthType;
@@ -3924,6 +4735,10 @@ export type GetZoneApplicationOutput = {
     app_launcher_url?: string;
     access_token_lifetime: string;
     refresh_token_options?: { lifetime?: string };
+    custom_claims?: Array<unknown>;
+    group_filter_regex?: string;
+    allow_pkce_without_client_secret?: boolean;
+    hybrid_and_implicit_options?: unknown;
     client_id: string;
     sso_endpoint: string;
     idp_entity_id: string;
@@ -3974,6 +4789,10 @@ export type ListZoneApplicationsOutput = {
       require?: Array<unknown>;
       session_duration?: string;
       connection_rules?: unknown;
+      purpose_justification_required?: boolean;
+      purpose_justification_prompt?: string;
+      approval_required?: boolean;
+      approval_groups?: Array<unknown>;
       reusable: boolean;
       uid: string;
       created_at: string;
@@ -4017,11 +4836,24 @@ export type ListZoneApplicationsOutput = {
         allowed_uris?: Array<string>;
       };
       grant?: { access_token_lifetime?: string; session_duration?: string };
+      device_authorization?: { enabled?: boolean };
     };
     target_criteria: Array<{
       port?: number;
       protocol?: application.ApplicationTargetCriteriaProtocol;
       target_attributes?: Record<string, unknown>;
+      include?: {
+        target_attributes?: Record<string, unknown>;
+        tags?: Record<string, unknown>;
+      };
+      require?: {
+        target_attributes?: Record<string, unknown>;
+        tags?: Record<string, unknown>;
+      };
+      exclude?: {
+        target_attributes?: Record<string, unknown>;
+        tags?: Record<string, unknown>;
+      };
     }>;
     saas_app: {
       auth_type: application.ApplicationSaasAppAuthType;
@@ -4038,6 +4870,10 @@ export type ListZoneApplicationsOutput = {
       app_launcher_url?: string;
       access_token_lifetime: string;
       refresh_token_options?: { lifetime?: string };
+      custom_claims?: Array<unknown>;
+      group_filter_regex?: string;
+      allow_pkce_without_client_secret?: boolean;
+      hybrid_and_implicit_options?: unknown;
       client_id: string;
       sso_endpoint: string;
       idp_entity_id: string;
@@ -4091,6 +4927,13 @@ export type UpdateZoneApplicationInput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
+    isolation_required?: boolean;
+    mfa_config?: unknown;
+    policy_resolution_account_id?: string;
   }>;
   session_duration?: string;
   allowed_idps?: Array<string>;
@@ -4137,6 +4980,18 @@ export type UpdateZoneApplicationInput = {
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app?: {
     auth_type?: application.ApplicationSaasAppAuthType;
@@ -4210,6 +5065,10 @@ export type UpdateZoneApplicationOutput = {
     require?: Array<unknown>;
     session_duration?: string;
     connection_rules?: unknown;
+    purpose_justification_required?: boolean;
+    purpose_justification_prompt?: string;
+    approval_required?: boolean;
+    approval_groups?: Array<unknown>;
     reusable: boolean;
     uid: string;
     created_at: string;
@@ -4253,11 +5112,24 @@ export type UpdateZoneApplicationOutput = {
       allowed_uris?: Array<string>;
     };
     grant?: { access_token_lifetime?: string; session_duration?: string };
+    device_authorization?: { enabled?: boolean };
   };
   target_criteria: Array<{
     port?: number;
     protocol?: application.ApplicationTargetCriteriaProtocol;
     target_attributes?: Record<string, unknown>;
+    include?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    require?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
+    exclude?: {
+      target_attributes?: Record<string, unknown>;
+      tags?: Record<string, unknown>;
+    };
   }>;
   saas_app: {
     auth_type: application.ApplicationSaasAppAuthType;
@@ -4274,6 +5146,10 @@ export type UpdateZoneApplicationOutput = {
     app_launcher_url?: string;
     access_token_lifetime: string;
     refresh_token_options?: { lifetime?: string };
+    custom_claims?: Array<unknown>;
+    group_filter_regex?: string;
+    allow_pkce_without_client_secret?: boolean;
+    hybrid_and_implicit_options?: unknown;
     client_id: string;
     sso_endpoint: string;
     idp_entity_id: string;
@@ -4360,7 +5236,7 @@ export type CreatePolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4405,7 +5281,7 @@ export type CreatePolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4450,7 +5326,7 @@ export type CreatePolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4492,7 +5368,16 @@ export type CreatePolicyInput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh?: { usernames?: Array<string>; allow_email_alias?: boolean };
+    ssh?: {
+      usernames?: Array<string>;
+      allow_email_alias?: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -4525,7 +5410,7 @@ export type CreatePolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4570,7 +5455,7 @@ export type CreatePolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4615,7 +5500,7 @@ export type CreatePolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4657,7 +5542,16 @@ export type CreatePolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -4691,7 +5585,7 @@ export type GetPolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4736,7 +5630,7 @@ export type GetPolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4781,7 +5675,7 @@ export type GetPolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -4823,7 +5717,16 @@ export type GetPolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -4863,7 +5766,7 @@ export type ListPoliciesOutput = {
       certificate?: {};
       common_name?: { common_name?: string };
       geo?: { country_code?: string };
-      device_posture?: { integration_uid?: string };
+      device_posture?: { integration_uid?: string; account_id?: string };
       email_domain?: { domain?: string };
       email_list?: { id?: string };
       email?: { email?: string };
@@ -4908,7 +5811,7 @@ export type ListPoliciesOutput = {
       certificate?: {};
       common_name?: { common_name?: string };
       geo?: { country_code?: string };
-      device_posture?: { integration_uid?: string };
+      device_posture?: { integration_uid?: string; account_id?: string };
       email_domain?: { domain?: string };
       email_list?: { id?: string };
       email?: { email?: string };
@@ -4953,7 +5856,7 @@ export type ListPoliciesOutput = {
       certificate?: {};
       common_name?: { common_name?: string };
       geo?: { country_code?: string };
-      device_posture?: { integration_uid?: string };
+      device_posture?: { integration_uid?: string; account_id?: string };
       email_domain?: { domain?: string };
       email_list?: { id?: string };
       email?: { email?: string };
@@ -4995,7 +5898,16 @@ export type ListPoliciesOutput = {
       email_list_uuid?: string;
     }>;
     connection_rules?: {
-      ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+      ssh: {
+        usernames?: Array<string>;
+        allow_email_alias: boolean;
+        capabilities?: {
+          shell?: boolean;
+          exec?: boolean;
+          sftp?: boolean;
+          local_port_forwarding?: boolean;
+        };
+      };
       rdp?: {
         allowed_clipboard_local_to_remote_formats?: Array<string>;
         allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -5035,7 +5947,7 @@ export type UpdatePolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -5080,7 +5992,7 @@ export type UpdatePolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -5125,7 +6037,7 @@ export type UpdatePolicyInput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -5167,7 +6079,16 @@ export type UpdatePolicyInput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh?: { usernames?: Array<string>; allow_email_alias?: boolean };
+    ssh?: {
+      usernames?: Array<string>;
+      allow_email_alias?: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;
@@ -5200,7 +6121,7 @@ export type UpdatePolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -5245,7 +6166,7 @@ export type UpdatePolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -5290,7 +6211,7 @@ export type UpdatePolicyOutput = {
     certificate?: {};
     common_name?: { common_name?: string };
     geo?: { country_code?: string };
-    device_posture?: { integration_uid?: string };
+    device_posture?: { integration_uid?: string; account_id?: string };
     email_domain?: { domain?: string };
     email_list?: { id?: string };
     email?: { email?: string };
@@ -5332,7 +6253,16 @@ export type UpdatePolicyOutput = {
     email_list_uuid?: string;
   }>;
   connection_rules?: {
-    ssh: { usernames?: Array<string>; allow_email_alias: boolean };
+    ssh: {
+      usernames?: Array<string>;
+      allow_email_alias: boolean;
+      capabilities?: {
+        shell?: boolean;
+        exec?: boolean;
+        sftp?: boolean;
+        local_port_forwarding?: boolean;
+      };
+    };
     rdp?: {
       allowed_clipboard_local_to_remote_formats?: Array<string>;
       allowed_clipboard_remote_to_local_formats?: Array<string>;

@@ -4,7 +4,7 @@ import {
   listAll,
   makeToken,
   prefix,
-  refusal,
+  failure,
   tokens,
 } from "./helpers.ts";
 
@@ -65,10 +65,23 @@ test("per_page takes 1 to 1000, 0 means the default of 20, page 0 is page 1, and
 
 test("a per_page below 0 or above 1000, and a negative page, are refused with 400, code 6008", async () => {
   for (const query of [{ per_page: -1 }, { per_page: 1001 }, { page: -1 }]) {
-    expect(await refusal(list(query))).toEqual({
+    const { code, status, message, body } = await failure(list(query));
+    expect({ code, status, message }).toEqual({
       status: 400,
       code: "6008",
       message: "Invalid request parameters",
     });
+    const { errors } = body as { errors: { error_chain: unknown }[] };
+    expect(errors[0]!.error_chain).toMatchObject([
+      "page" in query
+        ? {
+            code: 11001,
+            message: "page variable must be a number greater than 0",
+          }
+        : {
+            code: 11000,
+            message: "per_page variable must be a number between 1 and 1000",
+          },
+    ]);
   }
 });

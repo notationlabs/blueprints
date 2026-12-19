@@ -1,8 +1,10 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
 import type { CloudflareError } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   access,
   account_id,
+  anyIdentityProvider,
   bothRoutes,
   cleanUp,
   everyone,
@@ -10,6 +12,7 @@ import {
   hostname,
   makeApplication,
   makePolicy,
+  makeTag,
   nobody,
   refusal,
   settle,
@@ -189,22 +192,129 @@ test("a PUT or POST without a name names the application after its domain, and a
   expect(unnamed.name).toBe(other);
 });
 
-test("a PUT changes the type and keeps the id and aud", async () => {
-  const domain = hostname("type");
-  const app = await makeApplication("type", {
-    domain,
-    custom_deny_message: "no",
-  });
-  const at = { account_id, app_id: app.id, name: app.name, domain } as const;
-  for (const type of ["ssh", "vnc", "bookmark", "self_hosted"] as const) {
-    const updated = await access.updateApplication({ ...at, type });
-    expect(updated).toMatchObject({ id: app.id, aud: app.aud, type });
-    expect(updated).not.toHaveProperty("custom_deny_message");
-    if (type === "bookmark") expect(updated).not.toHaveProperty("destinations");
-    expect(await access.getApplication({ account_id, app_id: app.id })).toEqual(
+test("a PUT without tags, allowed_idps, options_preflight_bypass and oauth_configuration resets them, through the account and the zone", async () => {
+  const members = {
+    allowed_idps: [await anyIdentityProvider()],
+    auto_redirect_to_identity: true,
+    tags: [await makeTag()],
+    options_preflight_bypass: true,
+    oauth_configuration: { enabled: true },
+  };
+  for (const [label, route] of bothRoutes) {
+    const base = { name: unique(label), type: "self_hosted" as const };
+    const app = await makeApplication(label, { ...base, ...members });
+    expect(app).toMatchObject(members);
+    const updated = await route.update({
+      ...route.scope,
+      ...base,
+      app_id: app.id,
+      domain: app.domain,
+    });
+    expect(updated).toMatchObject({
+      allowed_idps: [],
+      auto_redirect_to_identity: false,
+      tags: [],
+      options_preflight_bypass: false,
+    });
+    expect(updated).not.toHaveProperty("oauth_configuration");
+    expect(await route.get({ ...route.scope, app_id: app.id })).toEqual(
       updated,
     );
   }
+});
+
+test("a PUT changes the type and keeps the id, aud and policies, and drops the members that the new type does not take, though they are sent", async () => {
+  const domain = hostname("type");
+  const reusable = await makePolicy("type");
+  const custom_deny_message = "no";
+  const app = await makeApplication("type", {
+    domain,
+    custom_deny_message,
+    policies: [
+      { id: reusable.id },
+      { name: "own", decision: "allow", include: everyone },
+    ],
+  });
+  const at = { account_id, app_id: app.id };
+  const target_attributes = { hostname: ["bp-none"] };
+  for (const [change, takes] of [
+    [{ type: "ssh", domain }, true],
+    [{ type: "bookmark", domain }, false],
+    [{ type: "vnc", domain }, true],
+    [
+      {
+        type: "infrastructure",
+        target_criteria: [{ port: 22, protocol: "SSH", target_attributes }],
+      },
+      false,
+    ],
+    [{ type: "self_hosted", domain }, true],
+  ] as const) {
+    const updated = await access.updateApplication({
+      ...at,
+      name: app.name,
+      custom_deny_message,
+      ...change,
+    } as never);
+    const { type } = change;
+    expect(updated, type).toMatchObject({ id: app.id, aud: app.aud, type });
+    expect(updated.custom_deny_message, type).toBe(
+      takes ? custom_deny_message : undefined,
+    );
+    if (!takes) expect(updated, type).not.toHaveProperty("destinations");
+    expect(updated.policies, type).toEqual(app.policies);
+    expect(await access.getApplication(at)).toEqual(updated);
+  }
+});
+
+test("updated_at of an application changes with a PUT and the settings calls, also when they change nothing, and not with the calls on its policies, CA and sessions", async () => {
+  const app = await makeApplication("updated");
+  const at = { account_id, app_id: app.id };
+  const rules = { decision: "allow" as const, include: everyone };
+  // The times have a resolution of one second.
+  const changes = async (send: () => Promise<unknown>) => {
+    const before = (await access.getApplication(at)).updated_at;
+    await sleep(1500);
+    await send();
+    return (await access.getApplication(at)).updated_at !== before;
+  };
+  const put = () =>
+    access.updateApplication({
+      ...at,
+      name: app.name,
+      type: "self_hosted",
+      domain: app.domain,
+    });
+  for (const send of [
+    put,
+    () => access.updateApplicationSettings(at),
+    () => access.replaceApplicationSettings(at),
+  ]) {
+    expect(await changes(send)).toBe(true);
+  }
+  let policy_id = "";
+  for (const send of [
+    async () => {
+      const own = { ...at, name: "own", ...rules };
+      policy_id = (await access.createApplicationPolicy(own)).id;
+    },
+    () => access.updateApplicationPolicy({ ...at, policy_id, ...rules }),
+    () => access.deleteApplicationPolicy({ ...at, policy_id }),
+    () => access.createApplicationCa(at),
+    () => access.revokeApplicationTokens(at),
+  ]) {
+    expect(await changes(send)).toBe(false);
+  }
+});
+
+test("two applications can have the same name", async () => {
+  const name = unique("same");
+  const [a, b] = [
+    await makeApplication("same", { name }),
+    await makeApplication("same", { name }),
+  ];
+  expect(b.name).toBe(a.name);
+  expect(b.id).not.toBe(a.id);
 });
 
 test("a DELETE answers 202 with the id, deletes the application's own policies and CA, and keeps the reusable policies, and the hostname can be used again at once", async () => {
@@ -306,11 +416,55 @@ test("one of several concurrent creates of a hostname succeeds, and the others a
   expect(result).toHaveLength(1);
 });
 
-test("GET takes the aud in place of the id", async () => {
+test("the calls that read an application, revoke its sessions, list and create its policies or create its CA take the aud in place of the id, the PUT and settings calls only through the account, and the DELETE calls not", async () => {
   const app = await makeApplication("aud");
-  expect(await access.getApplication({ account_id, app_id: app.aud })).toEqual(
-    app,
-  );
+  for (const [via, route] of bothRoutes) {
+    const at = { ...route.scope, app_id: app.aud };
+    const answer = async (send: Promise<unknown>) => {
+      const r = await settle(send);
+      return r.ok ? "ok" : r.error.code;
+    };
+    expect(await route.get(at)).toEqual(
+      await access.getApplication({ account_id, app_id: app.id }),
+    );
+    const { include, decision } = { include: everyone, decision: "allow" };
+    const changes = via === "account" ? "ok" : "10405";
+    expect({
+      revoke: await answer(route.revoke(at)),
+      check: await answer(route.check({ ...at, user_id: nobody })),
+      createPolicy: await answer(
+        route.createPolicy({ ...at, include, decision }),
+      ),
+      listPolicies: await answer(route.listPolicies(at)),
+      getCa: await answer(route.getCa(at)),
+      createCa: await answer(route.createCa(at)),
+      update: await answer(
+        route.update({
+          ...at,
+          name: app.name,
+          type: "self_hosted",
+          domain: app.domain,
+        }),
+      ),
+      patchSettings: await answer(route.patchSettings(at)),
+      putSettings: await answer(route.putSettings(at)),
+      removeCa: await answer(route.removeCa(at)),
+      remove: await answer(route.remove(at)),
+    }).toEqual({
+      revoke: "ok",
+      // The application was found, and the user or the CA was not.
+      check: "12097",
+      createPolicy: "ok",
+      listPolicies: "ok",
+      getCa: via === "account" ? "12112" : "ok",
+      createCa: via === "account" ? "ok" : "12118",
+      update: changes,
+      patchSettings: changes,
+      putSettings: changes,
+      removeCa: "10405",
+      remove: "10405",
+    });
+  }
 });
 
 test("revoke_tokens answers 202 with a null result, through the account and the zone", async () => {

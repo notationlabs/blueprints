@@ -59,6 +59,7 @@ test("each kind of rule is accepted by both kinds of policy and returned as sent
     { common_name: { common_name: "x" } },
     { geo: { country_code: "GB" } },
     { device_posture: { integration_uid: nobody } },
+    { device_posture: { integration_uid: nobody, account_id } },
     { email_domain: { domain: "example.com" } },
     { email_list: { id: nobody } },
     { email: { email: "a@example.com" } },

@@ -9,8 +9,10 @@ import {
   makeApplication,
   makePolicy,
   makeToken,
-  otherZoneName,
+  nobody,
   raw,
+  type Route,
+  routesOf,
   settle,
   track,
   unique,
@@ -20,36 +22,63 @@ import {
 
 afterAll(cleanUp);
 
-const zoneResource = `com.cloudflare.api.account.zone.${zone_id}`;
-// Every group that grants some of the calls, and the calls of `attempts` that
-// it allows.
-const reads = ["app", "cas"];
-const policyReads = ["applicationPolicies", "usage"];
-const writes = ["create", "update", "settings", "revoke"];
-const policyWrites = ["createPolicy", "createOwn"];
+// The calls on applications and their CA, and the calls on policies, that each
+// kind of permission allows.
+const readApps = ["get", "check", "getCa", "listCas"];
+const writeApps = [
+  ...readApps,
+  "update",
+  "patchSettings",
+  "putSettings",
+  "revoke",
+  "removeCa",
+  "createCa",
+  "create",
+  "remove",
+];
+const readPolicies = [
+  "listPolicies",
+  "getPolicy",
+  "getReusable",
+  "getPolicyUsage",
+];
+const writePolicies = [
+  ...readPolicies,
+  "createPolicy",
+  "updatePolicy",
+  "removePolicy",
+  "makeReusable",
+  "createReusable",
+  "updateReusable",
+  "removeReusable",
+];
 const groups: Record<string, string[]> = {
-  "Access: Apps Read": reads,
+  "Access: Apps Read": readApps,
   "Access: Apps Revoke": ["revoke"],
-  "Access: Apps Write": [...reads, ...writes],
-  "Access: Policies Read": policyReads,
-  "Access: Policies Write": [...policyReads, ...policyWrites],
-  "Access: Apps and Policies Read": [...reads, ...policyReads],
+  "Access: Apps Write": writeApps,
+  "Access: Policies Read": readPolicies,
+  "Access: Policies Write": writePolicies,
+  "Access: Apps and Policies Read": [...readApps, ...readPolicies],
   "Access: Apps and Policies Revoke": ["revoke"],
-  "Access: Apps and Policies Write": [
-    ...reads,
-    ...writes,
-    ...policyReads,
-    ...policyWrites,
-  ],
-  "Zero Trust Read": [...reads, ...policyReads],
-  "Zero Trust Write": [...reads, ...writes, ...policyReads, ...policyWrites],
+  "Access: Apps and Policies Write": [...writeApps, ...writePolicies],
+  "Zero Trust Read": [...readApps, ...readPolicies],
+  "Zero Trust Write": [...writeApps, ...writePolicies],
   "Workers KV Storage Read": [],
 };
+// The only groups that can be granted on a zone.
+const zoneGroups = [
+  "Access: Apps and Policies Read",
+  "Access: Apps and Policies Revoke",
+  "Access: Apps and Policies Write",
+];
 
+const account = "com.cloudflare.api.account";
+const clients = {
+  account: new Map<string, Access>(),
+  zone: new Map(),
+} as Record<"account" | "zone", Map<string, Access>>;
 let app: Awaited<ReturnType<typeof makeApplication>>;
 let policy: Awaited<ReturnType<typeof makePolicy>>;
-let clients: Map<string, Access>;
-let zoneClient: Access;
 
 beforeAll(async () => {
   policy = await makePolicy("target");
@@ -57,50 +86,83 @@ beforeAll(async () => {
   const available: { id: string; name: string; scopes: string[] }[] = await raw(
     "GET /accounts/{account_id}/tokens/permission_groups",
   );
-  const idOf = (name: string, scope: string) =>
-    available.find((g) => g.name === name && g.scopes.includes(scope))!.id;
-  const account = "com.cloudflare.api.account";
-  clients = new Map();
+  const client = async (name: string, scope: string, resource?: string) => {
+    const group = available.find(
+      (g) => g.name === name && g.scopes.includes(scope),
+    )!;
+    return new Access({ token: await makeToken(group.id, resource) });
+  };
   for (const name of Object.keys(groups)) {
-    const token = await makeToken(idOf(name, account));
-    clients.set(name, new Access({ token }));
+    clients.account.set(name, await client(name, account));
   }
-  const token = await makeToken(
-    idOf("Access: Apps and Policies Write", `${account}.zone`),
-    zoneResource,
-  );
-  zoneClient = new Access({ token });
-  // A new token is refused for some seconds after it is created.
-  for (const client of [...clients.values(), zoneClient]) {
-    await until(async () => {
-      const r = await settle(client.listApplications({ account_id }));
-      return r.ok || r.error.status === 403;
-    });
+  for (const name of zoneGroups) {
+    const scope = `${account}.zone`;
+    clients.zone.set(name, await client(name, scope, `${scope}.${zone_id}`));
   }
-  await until(
-    async () =>
-      (await settle(zoneClient.getZoneApplication({ zone_id, app_id: app.id })))
-        .ok,
-  );
+  // The groups that can be granted on a zone are the ones above.
+  expect(
+    available
+      .filter((g) => g.scopes.includes(`${account}.zone`))
+      .map((g) => g.name)
+      .filter((name) => /^Access: (Apps|Policies)|^Zero Trust /.test(name))
+      .sort(),
+  ).toEqual(zoneGroups);
 });
 
-// "ok", or the status and code of the refusal.
-async function answer(promise: Promise<unknown>) {
-  const r = await settle(promise);
-  return r.ok ? "ok" : `${r.error.status} ${r.error.code}`;
-}
+const rules = { decision: "allow" as const, include: everyone };
 
-// What each call answers.
-async function attempts(client: Access) {
-  const at = { account_id, app_id: app.id };
-  const rules = { decision: "allow" as const, include: everyone };
-  const calls = {
-    app: () => client.getApplication(at),
-    cas: () => client.listApplicationCas({ account_id }),
+/**
+ * Sends every call with `client` through one route, on resources that the
+ * tests' own token made for it, and returns the answers: "ok" or the status
+ * and code of the refusal. The calls in `allowed` are sent again while a new
+ * token is refused.
+ */
+async function attempts(
+  client: Access,
+  via: "account" | "zone",
+  allowed: string[],
+) {
+  const target = await makeApplication("target");
+  const at = { account_id, app_id: target.id };
+  const own = await access.createApplicationPolicy({
+    ...at,
+    name: "own",
+    ...rules,
+  });
+  const second = await access.createApplicationPolicy({
+    ...at,
+    name: "second",
+    ...rules,
+  });
+  const route = routesOf(client)[via] as unknown as Route;
+  const here = { ...route.scope, app_id: target.id };
+  const replacement = {
+    name: target.name,
+    type: "self_hosted",
+    domain: target.domain,
+  };
+  const calls: Record<string, () => Promise<unknown>> = {
+    get: () => route.get(here),
+    check: () => route.check({ ...here, user_id: nobody }),
+    listCas: () => route.listCas(route.scope),
+    listPolicies: () => route.listPolicies(here),
+    getPolicy: () => route.getPolicy({ ...here, policy_id: own.id }),
+    update: () => route.update({ ...here, ...replacement }),
+    patchSettings: () => route.patchSettings(here),
+    putSettings: () => route.putSettings(here),
+    revoke: () => route.revoke(here),
+    createPolicy: () => route.createPolicy({ ...here, name: "new", ...rules }),
+    updatePolicy: () =>
+      route.updatePolicy({ ...here, policy_id: own.id, ...rules }),
+    removePolicy: () => route.removePolicy({ ...here, policy_id: second.id }),
+    // The application has no CA yet, which the DELETE accepts.
+    removeCa: () => route.removeCa(here),
+    createCa: () => route.createCa(here),
+    getCa: () => route.getCa(here),
     create: async () => {
       // An application with a policy of its own.
-      const created = await client.createApplication({
-        account_id,
+      const created = await route.create({
+        ...route.scope,
         name: unique("permission"),
         type: "self_hosted",
         domain: hostname("permission"),
@@ -108,59 +170,109 @@ async function attempts(client: Access) {
       });
       track.application(created.id);
     },
-    update: () =>
-      client.updateApplication({
-        ...at,
-        name: app.name,
-        type: "self_hosted",
-        domain: app.domain,
-      }),
-    settings: () => client.updateApplicationSettings(at),
-    revoke: () => client.revokeApplicationTokens(at),
-    applicationPolicies: () => client.listApplicationPolicies(at),
-    usage: () => client.getPolicyUsage({ account_id, policy_id: policy.id }),
-    createPolicy: async () => {
-      const created = await client.createPolicy({
-        account_id,
-        name: unique("permission"),
-        ...rules,
-      });
-      track.policy(created.id);
-    },
-    createOwn: () =>
-      client.createApplicationPolicy({ ...at, name: "own", ...rules }),
   };
+  if (via === "account") {
+    const reusable = await makePolicy("permission");
+    const there = { account_id, policy_id: reusable.id };
+    Object.assign(calls, {
+      getReusable: () => client.getPolicy(there),
+      getPolicyUsage: () => client.getPolicyUsage(there),
+      updateReusable: () => client.updatePolicy({ ...there, ...rules }),
+      removeReusable: () => client.deletePolicy(there),
+      createReusable: async () => {
+        const name = unique("permission");
+        const created = await client.createPolicy({
+          account_id,
+          name,
+          ...rules,
+        });
+        track.policy(created.id);
+      },
+      makeReusable: async () => {
+        await client.makeApplicationPolicyReusable({
+          ...at,
+          policy_id: own.id,
+        });
+        track.policy(own.id);
+      },
+    });
+  }
+  calls.remove = () => route.remove(here);
+
   const answers: Record<string, string> = {};
   for (const [name, send] of Object.entries(calls)) {
-    answers[name] = await answer(send());
+    answers[name] = await until(async () => {
+      const r = await settle(send());
+      if (r.ok) return "ok";
+      const { status, code } = r.error;
+      // A permitted call on a user that does not exist, or on an application
+      // without a CA.
+      if (name === "check" && code === "12097") return "ok";
+      if (name === "getCa" && code === "12112") return "ok";
+      // The CA is new.
+      if (name === "remove" && code === "10001") return false;
+      // Edge locations learn of a new token at different times.
+      if (status === 401) return false;
+      if (status === 403 && allowed.includes(name)) return false;
+      return `${status} ${code}`;
+    }, 60_000);
   }
   return answers;
 }
 
-test("each permission group allows the calls that it names on the account's applications and policies, and the others are refused", async () => {
+// What the calls answer to a token that is allowed only some of them.
+const expected = (
+  answers: Record<string, string>,
+  allowed: string[],
+  via: "account" | "zone",
+) =>
+  Object.fromEntries(
+    Object.keys(answers).map((name) => [
+      name,
+      allowed.includes(name)
+        ? "ok"
+        : via === "zone" || name === "check" || name.includes("Ca")
+          ? "403 10000"
+          : "403 1010",
+    ]),
+  );
+
+test("each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000", async () => {
   for (const [name, allowed] of Object.entries(groups)) {
-    // Edge locations learn of a new token at different times.
-    const answers = await until(async () => {
-      const found = await attempts(clients.get(name)!);
-      return allowed.every((c) => found[c] === "ok") && found;
-    }, 60_000);
-    for (const [attempt, answer] of Object.entries(answers)) {
-      const refused = attempt === "cas" ? "403 10000" : "403 1010";
-      expect(answer, `${name}: ${attempt}`).toBe(
-        allowed.includes(attempt) ? "ok" : refused,
-      );
-    }
+    const client = clients.account.get(name)!;
+    await Promise.all(
+      (["account", "zone"] as const).map(async (via) => {
+        const answers = await attempts(client, via, allowed);
+        expect(Object.keys(answers)).toHaveLength(via === "account" ? 23 : 17);
+        expect(answers, `${name} through the ${via}`).toEqual(
+          expected(answers, allowed, via),
+        );
+      }),
+    );
   }
 });
 
-test("the lists answer every token, with the applications for a group that reads or revokes applications, the policies for one that reads policies, and else nothing", async () => {
+test("a permission group on one zone allows the same calls through the zone, and none through the account", async () => {
+  for (const name of zoneGroups) {
+    const client = clients.zone.get(name)!;
+    const allowed = groups[name]!;
+    const zone = await attempts(client, "zone", allowed);
+    expect(zone, name).toEqual(expected(zone, allowed, "zone"));
+    const through = await attempts(client, "account", []);
+    expect(through, name).toEqual(expected(through, [], "account"));
+    const list = { account_id, per_page: 1000 };
+    expect((await client.listApplications(list)).result, name).toEqual([]);
+  }
+});
+
+test("the account's lists answer every token, with the applications for a group that reads or revokes applications, the policies for one that reads policies, and else nothing, and the zone's list refuses a token that can't read or revoke applications", async () => {
   for (const [name, allowed] of Object.entries(groups)) {
-    const client = clients.get(name)!;
+    const client = clients.account.get(name)!;
     const list = { account_id, per_page: 1000 };
     const apps = (await client.listApplications(list)).result;
     const policies = (await client.listPolicies(list)).result;
-    const readsApps = allowed.includes("app") || name.endsWith("Revoke");
-    const readsPolicies = allowed.includes("usage");
+    const readsApps = allowed.includes("get") || allowed.includes("revoke");
+    const readsPolicies = allowed.includes("getReusable");
     expect(
       [
         apps.some((a) => a.id === app.id),
@@ -170,84 +282,18 @@ test("the lists answer every token, with the applications for a group that reads
     ).toEqual([readsApps, readsPolicies]);
     if (!readsApps) expect(apps).toEqual([]);
     if (!readsPolicies) expect(policies).toEqual([]);
+
+    const r = await settle(client.listZoneApplications({ zone_id }));
+    if (readsApps) {
+      expect(r.ok && r.body.result.some((a) => a.id === app.id)).toBe(true);
+    } else {
+      expect(!r.ok && `${r.error.status} ${r.error.code}`).toBe("403 10000");
+    }
   }
-});
-
-test("a token with the permission on one zone reads and changes the zone's applications through the zone, and is refused the same calls through the account", async () => {
-  const at = { zone_id, app_id: app.id };
-  const refused = {
-    app: "403 1010",
-    cas: "403 10000",
-    create: "403 1010",
-    update: "403 1010",
-    settings: "403 1010",
-    revoke: "403 1010",
-    applicationPolicies: "403 1010",
-    usage: "403 1010",
-    createPolicy: "403 1010",
-    createOwn: "403 1010",
-  };
-  expect(await attempts(zoneClient)).toEqual(refused);
-
-  expect(await zoneClient.getZoneApplication(at)).toMatchObject({
-    id: app.id,
-  });
-  const { result } = await zoneClient.listZoneApplications({ zone_id });
-  expect(result.some((a) => a.id === app.id)).toBe(true);
-  const policies = await zoneClient.listZoneApplicationPolicies(at);
-  expect(policies.result.map((p) => p.id)).toContain(policy.id);
-  const created = await zoneClient.createZoneApplication({
-    zone_id,
-    name: unique("zone"),
-    type: "self_hosted",
-    domain: hostname("zone"),
-  });
-  track.application(created.id);
-  const own = { zone_id, app_id: created.id };
-  expect(
-    await zoneClient.updateZoneApplication({
-      ...own,
-      name: created.name,
-      type: "self_hosted",
-      domain: created.domain,
-      session_duration: "1h",
-    }),
-  ).toMatchObject({ id: created.id, session_duration: "1h" });
-  await zoneClient.updateZoneApplicationSettings(own);
-  await zoneClient.deleteZoneApplication(own);
-  const outside = await makeApplication("outside", {
-    domain: hostname("outside", otherZoneName),
-  });
-  const listed = await zoneClient.listApplications({ account_id });
-  expect(listed.result.some((a) => a.id === outside.id)).toBe(false);
-});
-
-test("a token without an Access permission is refused by the calls on one application", async () => {
-  const client = clients.get("Workers KV Storage Read")!;
-  const at = { account_id, app_id: app.id };
-  const answers = await attempts(client);
-  expect(new Set(Object.values(answers))).toEqual(
-    new Set(["403 1010", "403 10000"]),
-  );
-  expect({
-    remove: await answer(client.deleteApplication(at)),
-    putSettings: await answer(client.replaceApplicationSettings(at)),
-    check: await answer(
-      client.checkApplicationPolicies({ ...at, user_id: "x" }),
-    ),
-  }).toEqual({
-    remove: "403 1010",
-    putSettings: "403 1010",
-    check: "403 10000",
-  });
-  const zone = { zone_id, app_id: app.id };
-  for (const send of [
-    () => client.getZoneApplication(zone),
-    () => client.listZoneApplicationPolicies(zone),
-    () => client.updateZoneApplicationSettings(zone),
-  ]) {
-    const r = await settle<unknown>(send());
-    expect(r.ok ? "ok" : `${r.error.status} ${r.error.code}`).toBe("403 10000");
+  for (const name of zoneGroups) {
+    const { result } = await clients.zone
+      .get(name)!
+      .listZoneApplications({ zone_id });
+    expect(result.some((a) => a.id === app.id)).toBe(true);
   }
-  expect(await access.getApplication(at)).toMatchObject({ id: app.id });
 });
