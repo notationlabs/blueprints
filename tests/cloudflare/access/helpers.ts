@@ -12,7 +12,7 @@ import {
   call,
   CloudflareError,
 } from "../../../blueprints/cloudflare/transport.ts";
-import { accountId, failure } from "../helpers.ts";
+import { accountId, failure, settle } from "../helpers.ts";
 
 export { accountId, errorsOf, failure, settle } from "../helpers.ts";
 
@@ -82,27 +82,25 @@ export async function cleanUp() {
   expect(left.map((r) => r.name)).toEqual([]);
 }
 
-// A DELETE sent right after a CA is created can fail, and then leave a CA and
-// an application that no later DELETE removes.
-let lastCa = 0;
-/** Creates a CA through `create`, and returns the answer. */
-export async function makeCa<T>(create: () => Promise<T>): Promise<T> {
-  const ca = await create();
-  lastCa = Date.now();
-  return ca;
-}
-/** Waits until every CA is old enough to be deleted. */
-export const caSettled = () => sleep(Math.max(0, lastCa + 10_000 - Date.now()));
+/**
+ * Sends a DELETE of a CA, or of an application that has one, until it
+ * succeeds. It can fail with code 12055 or 10001, and later succeed.
+ */
+export const deleteWithCa = <T>(send: () => Promise<T>): Promise<T> =>
+  until(async () => {
+    const r = await settle(send());
+    if (r.ok) return { answer: r.body };
+    if (!["12055", "10001"].includes(r.error.code)) throw r.error;
+  }, 300_000).then((r) => r.answer);
 
 const applications = new Set<string>();
 /** Deletes the applications that the tests made so far. */
 export async function deleteApplications() {
-  if (applications.size) await caSettled();
   const failures: unknown[] = [];
   for (const app_id of applications) {
-    await gone(access.deleteApplication({ account_id, app_id })).catch(
-      (error: unknown) => failures.push(error),
-    );
+    await gone(
+      deleteWithCa(() => access.deleteApplication({ account_id, app_id })),
+    ).catch((error: unknown) => failures.push(error));
   }
   applications.clear();
   expect(failures).toEqual([]);

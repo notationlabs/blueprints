@@ -6,13 +6,12 @@ import {
   account_id,
   anyIdentityProvider,
   bothRoutes,
-  caSettled,
   cleanUp,
+  deleteWithCa,
   everyone,
   failure,
   hostname,
   makeApplication,
-  makeCa,
   makePolicy,
   makeTag,
   nobody,
@@ -301,7 +300,7 @@ test("updated_at of an application changes with a PUT and the settings calls, al
     },
     () => access.updateApplicationPolicy({ ...at, policy_id, ...rules }),
     () => access.deleteApplicationPolicy({ ...at, policy_id }),
-    () => makeCa(() => access.createApplicationCa(at)),
+    () => access.createApplicationCa(at),
     () => access.revokeApplicationTokens(at),
   ]) {
     expect(await changes(send)).toBe(false);
@@ -333,10 +332,11 @@ test("a DELETE answers 202 with the id, deletes the application's own policies a
       decision: "allow",
       include: everyone,
     });
-    const ca = await makeCa(() => access.createApplicationCa(at));
+    const ca = await access.createApplicationCa(at);
 
-    await caSettled();
-    const removed = await route.remove({ ...route.scope, app_id: app.id });
+    const removed = await deleteWithCa(() =>
+      route.remove({ ...route.scope, app_id: app.id }),
+    );
     expect(removed).toEqual({ id: app.id });
     expect(await refusal(access.getApplication(at))).toMatchObject({
       status: 404,
@@ -432,7 +432,7 @@ test("the calls that read an application, revoke its sessions, list and create i
       ),
       listPolicies: await answer(route.listPolicies(at)),
       getCa: await answer(route.getCa(at)),
-      createCa: await answer(makeCa(() => route.createCa(at))),
+      createCa: await answer(route.createCa(at)),
       update: await answer(
         route.update({
           ...at,

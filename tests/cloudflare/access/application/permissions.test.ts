@@ -7,7 +7,6 @@ import {
   everyone,
   hostname,
   makeApplication,
-  makeCa,
   makePolicy,
   makeToken,
   nobody,
@@ -158,7 +157,7 @@ async function attempts(
     removePolicy: () => route.removePolicy({ ...here, policy_id: second.id }),
     // The application has no CA yet, which the DELETE accepts.
     removeCa: () => route.removeCa(here),
-    createCa: () => makeCa(() => route.createCa(here)),
+    createCa: () => route.createCa(here),
     getCa: () => route.getCa(here),
     create: async () => {
       // An application with a policy of its own.

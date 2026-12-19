@@ -3,11 +3,10 @@ import {
   access,
   account_id,
   bothRoutes,
-  caSettled,
   cleanUp,
+  deleteWithCa,
   hostname,
   makeApplication,
-  makeCa,
   nobody,
   refusal,
 } from "../helpers.ts";
@@ -24,9 +23,7 @@ const none = {
 test("a create makes a key for the application's aud, and the GET and the list return the same CA, through the account and the zone", async () => {
   for (const [label, route] of bothRoutes) {
     const app = await makeApplication(label);
-    const created = await makeCa(() =>
-      route.createCa({ ...route.scope, app_id: app.id }),
-    );
+    const created = await route.createCa({ ...route.scope, app_id: app.id });
     expect(created).toEqual({
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
       aud: app.aud,
@@ -45,9 +42,7 @@ test("a create makes a key for the application's aud, and the GET and the list r
 
 test("a second create is refused with 409, code 12118, and leaves the CA as it was", async () => {
   const app = await makeApplication("again");
-  const ca = await makeCa(() =>
-    access.createApplicationCa({ account_id, app_id: app.id }),
-  );
+  const ca = await access.createApplicationCa({ account_id, app_id: app.id });
   for (const [, route] of bothRoutes) {
     const at = { ...route.scope, app_id: app.id };
     expect(await refusal(route.createCa(at))).toMatchObject({
@@ -63,12 +58,13 @@ test("a DELETE answers 202 with the id, and with an empty id when there is no CA
   for (const [label, route] of bothRoutes) {
     const app = await makeApplication(label);
     const at = { ...route.scope, app_id: app.id };
-    const first = await makeCa(() => route.createCa(at));
-    await caSettled();
-    expect(await route.removeCa(at)).toEqual({ id: first.id });
+    const first = await route.createCa(at);
+    expect(await deleteWithCa(() => route.removeCa(at))).toEqual({
+      id: first.id,
+    });
     expect(await refusal(route.getCa(at))).toEqual(none);
     expect(await route.removeCa(at)).toEqual({ id: "" });
-    const second = await makeCa(() => route.createCa(at));
+    const second = await route.createCa(at);
     expect(second.id).not.toBe(first.id);
     expect(second.public_key).not.toBe(first.public_key);
     expect(second.aud).toBe(first.aud);
@@ -93,9 +89,8 @@ test("GET fails with 404, code 12112, for an application without a CA, and each 
 test("deleting the application deletes its CA", async () => {
   const app = await makeApplication("deleted");
   const at = { account_id, app_id: app.id };
-  const ca = await makeCa(() => access.createApplicationCa(at));
-  await caSettled();
-  await access.deleteApplication(at);
+  const ca = await access.createApplicationCa(at);
+  await deleteWithCa(() => access.deleteApplication(at));
   const { result } = await access.listApplicationCas({
     account_id,
     per_page: 1000,
@@ -107,7 +102,7 @@ test("deleting the application deletes its CA", async () => {
 test("a PUT of the application keeps its CA", async () => {
   const app = await makeApplication("put");
   const at = { account_id, app_id: app.id };
-  const ca = await makeCa(() => access.createApplicationCa(at));
+  const ca = await access.createApplicationCa(at);
   await access.updateApplication({
     ...at,
     name: app.name,
@@ -141,9 +136,7 @@ test("an application of every type can have a CA", async () => {
     infrastructure: { target_criteria: [ssh] },
   })) {
     const app = await makeApplication("ca", { type: type as never, ...input });
-    const ca = await makeCa(() =>
-      access.createApplicationCa({ account_id, app_id: app.id }),
-    );
+    const ca = await access.createApplicationCa({ account_id, app_id: app.id });
     expect(ca.aud, type).toBe(app.aud);
   }
 });
