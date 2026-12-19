@@ -22,7 +22,7 @@ import {
 } from "../../cli/lib/teardown/resources.ts";
 import { tearDown } from "../../cli/lib/teardown/teardown.ts";
 import {
-  evidenceCache,
+  testCache,
   fakeIdentity,
   NOT_OFFLINE,
   project,
@@ -446,7 +446,7 @@ const FILE = "tests/cloudflare/kv/crash.test.ts";
 /** A repo with a test that makes a namespace and doesn't finish. */
 async function crashing() {
   const copy = project();
-  const cache = await evidenceCache();
+  const cache = await testCache();
   fakeIdentity(copy);
   const namespaces = new Map<string, string>();
   const state = { refuse: false, removed: [] as string[] };

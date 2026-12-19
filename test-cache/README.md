@@ -1,4 +1,4 @@
-# Evidence cache
+# Blueprints Test Cache
 
 Shares the results of `pok test --run` between worktrees and machines. A test file that passed in one of them doesn't have to call the provider again in the others. It also has a lock, so that two machines don't run live tests against the same provider account at once.
 
@@ -56,8 +56,8 @@ Saved observations, error messages and provider responses stay on the machine. T
 Add both variables to the `.env` file of each worktree:
 
 ```sh
-BLUEPRINTS_EVIDENCE_URL=https://<the Worker's workers.dev URL>
-BLUEPRINTS_EVIDENCE_TOKEN=<the token>
+BLUEPRINTS_CACHE_URL=https://<the Worker's workers.dev URL>
+BLUEPRINTS_CACHE_TOKEN=<the token>
 ```
 
 The token is in 1Password, in the field `BLUEPRINTS_CACHE_TOKEN` of the item `Blueprints Infra`, in the vault `secrets-notation-testing`. `pok test` doesn't read it from there, since every run would then ask for approval.
@@ -69,7 +69,7 @@ Anyone with the token can read and add evidence, and release locks. Without thes
 The app has its own lockfile. If it shared the lockfile of the repo, a change to the app's dependencies would change the fingerprint of every test.
 
 ```sh
-cd evidence-cache
+cd test-cache
 pnpm install
 pnpm typecheck
 pnpm test       # compiles the app and runs its Worker locally

@@ -7,7 +7,7 @@ import {
   acquireResponse,
   type Holder,
   holdResponse,
-} from "../../../evidence-cache/shared/protocol.ts";
+} from "../../../test-cache/shared/protocol.ts";
 import type { Accounts, Provider } from "./account.ts";
 import { type CacheClient, reason } from "./cache-client.ts";
 import { userCacheDirectory } from "./outbox.ts";

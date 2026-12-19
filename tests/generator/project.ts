@@ -34,7 +34,7 @@ export function project() {
   onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const entry of [
     "cli",
-    "evidence-cache/shared",
+    "test-cache/shared",
     "core",
     "schema",
     "blueprints/cloudflare/package.json",
@@ -216,7 +216,7 @@ export const CACHE_TOKEN = "cache-token-of-the-test";
 export type Body = { scope: string; results?: any[]; files?: any[] };
 
 /** A cache that answers lookups with `answer` and keeps what it is sent. */
-export async function evidenceCache() {
+export async function testCache() {
   const state = {
     requests: [] as { path: string; token?: string; body: Body }[],
     answer: { passes: {}, failures: {} } as object,
@@ -255,8 +255,8 @@ export async function evidenceCache() {
     lookups: () => sent("/v1/lookup"),
     paths: () => state.requests.map(({ path }) => path),
     env: {
-      BLUEPRINTS_EVIDENCE_URL: url,
-      BLUEPRINTS_EVIDENCE_TOKEN: CACHE_TOKEN,
+      BLUEPRINTS_CACHE_URL: url,
+      BLUEPRINTS_CACHE_TOKEN: CACHE_TOKEN,
     },
   };
 }

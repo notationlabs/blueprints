@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { TIMEOUT_MS } from "../../../evidence-cache/shared/protocol.ts";
+import { TIMEOUT_MS } from "../../../test-cache/shared/protocol.ts";
 
 /** The cache refused a request, so sending it again can't succeed. */
 export class Refused extends Error {}
@@ -11,7 +11,7 @@ function origin(text: string) {
     url.protocol !== "https:" &&
     !["127.0.0.1", "localhost"].includes(url.hostname)
   )
-    throw new Error("BLUEPRINTS_EVIDENCE_URL must start with https://");
+    throw new Error("BLUEPRINTS_CACHE_URL must start with https://");
   return url.origin;
 }
 
@@ -22,17 +22,17 @@ export type CacheClient = <T>(
 ) => Promise<T>;
 
 /**
- * Connects to the cache that BLUEPRINTS_EVIDENCE_URL names, or returns undefined
+ * Connects to the cache that BLUEPRINTS_CACHE_URL names, or returns undefined
  * when it isn't set.
  */
 export function cacheClient(
-  url = process.env.BLUEPRINTS_EVIDENCE_URL,
-  token = process.env.BLUEPRINTS_EVIDENCE_TOKEN,
+  url = process.env.BLUEPRINTS_CACHE_URL,
+  token = process.env.BLUEPRINTS_CACHE_TOKEN,
 ): CacheClient | undefined {
   if (!url) return;
   if (!token)
     throw new Error(
-      "Set BLUEPRINTS_EVIDENCE_TOKEN, or unset BLUEPRINTS_EVIDENCE_URL.",
+      "Set BLUEPRINTS_CACHE_TOKEN, or unset BLUEPRINTS_CACHE_URL.",
     );
   const base = origin(url);
   return async (path, body, schema) => {

@@ -9,7 +9,7 @@ import {
   startBatch,
   waitForBatch,
 } from "../../cli/lib/files/runs.ts";
-import { LIFETIME_MS } from "../../evidence-cache/shared/protocol.ts";
+import { LIFETIME_MS } from "../../test-cache/shared/protocol.ts";
 import { localAccount } from "../../cli/lib/files/account.ts";
 import { environmentKey } from "../../cli/lib/files/environment.ts";
 import { reconcile } from "../../cli/lib/reports/evidence.ts";

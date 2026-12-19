@@ -4,10 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Test } from "../../../schema/index.d.ts";
 import { readJson } from "../../utils/json.ts";
-import {
-  isExpired,
-  type Times,
-} from "../../../evidence-cache/shared/protocol.ts";
+import { isExpired, type Times } from "../../../test-cache/shared/protocol.ts";
 import { localAccount } from "./account.ts";
 import type { ClientParts } from "./client-parts.ts";
 import { environmentKey } from "./environment.ts";

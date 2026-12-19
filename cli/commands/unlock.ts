@@ -1,6 +1,6 @@
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import { holdResponse } from "../../evidence-cache/shared/protocol.ts";
+import { holdResponse } from "../../test-cache/shared/protocol.ts";
 import { cacheClient } from "../lib/files/cache-client.ts";
 import { lockedAccount } from "../lib/providers/identity.ts";
 
@@ -24,7 +24,7 @@ export const command = defineCommand({
     if (!provider || others.length)
       throw new Error("Expected aws or cloudflare");
     const post = cacheClient();
-    if (!post) throw new Error("Set BLUEPRINTS_EVIDENCE_URL");
+    if (!post) throw new Error("Set BLUEPRINTS_CACHE_URL");
     const account = await lockedAccount(provider);
     if (!account) throw new Error(`Can't confirm the ${provider} account`);
     const { held } = await post(

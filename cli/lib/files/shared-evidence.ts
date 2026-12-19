@@ -4,7 +4,7 @@ import {
   lookupResponse,
   MAX_FILES,
   type Times,
-} from "../../../evidence-cache/shared/protocol.ts";
+} from "../../../test-cache/shared/protocol.ts";
 import { confirmedAccount } from "../providers/identity.ts";
 import { localAccount, type Provider, targetKey } from "./account.ts";
 import { type CacheClient, reason, Refused } from "./cache-client.ts";
@@ -102,9 +102,7 @@ export function sharedEvidence(
       } catch (error) {
         if (!(error instanceof Refused || error instanceof z.ZodError))
           throw error;
-        warn(
-          `The shared evidence cache refused some results: ${reason(error)}`,
-        );
+        warn(`The shared test cache refused some results: ${reason(error)}`);
       }
       remove();
     }
@@ -147,7 +145,7 @@ export function sharedEvidence(
       before = current;
       for (const provider of missing)
         warn(
-          `Can't confirm the ${provider} account, so its tests don't use the shared evidence cache.`,
+          `Can't confirm the ${provider} account, so its tests don't use the shared test cache.`,
         );
       try {
         // A failure that is still unsent may cancel what the cache has.
@@ -177,7 +175,7 @@ export function sharedEvidence(
         }
       } catch (error) {
         warn(
-          `Can't read the shared evidence cache, so only this run's evidence is used: ${reason(error)}`,
+          `Can't read the shared test cache, so only this run's evidence is used: ${reason(error)}`,
         );
         // Part of the answers could show a pass without its newer failure.
         return { passes: new Map(), failures: new Map() };
@@ -204,7 +202,7 @@ export function sharedEvidence(
         await flush();
       } catch (error) {
         warn(
-          `Can't reach the shared evidence cache. A later batch will send the results: ${reason(error)}`,
+          `Can't reach the shared test cache. A later batch will send the results: ${reason(error)}`,
         );
       }
     },

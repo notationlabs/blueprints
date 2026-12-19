@@ -3,11 +3,10 @@ import * as cloudflare from "@notation/cloudflare/services";
 import { defineConfig } from "@notation/core/config";
 
 export default defineConfig({
-  app: "blueprints-evidence",
+  app: "blueprints-test-cache",
   entry: "infra/main.ts",
   state: cloudflare.stateStore({
-    name: "blueprints-evidence-state",
-    url: "https://blueprints-evidence-state.notation.workers.dev",
+    name: "blueprints-test-cache-state",
     // In the item "Blueprints Infra" of the vault secrets-notation-testing.
     token: new sources.Field("state-token", {
       config: {

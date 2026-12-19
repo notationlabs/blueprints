@@ -1,9 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import {
-  isExpired,
-  LIFETIME_MS,
-} from "../../../evidence-cache/shared/protocol.ts";
+import { isExpired, LIFETIME_MS } from "../../../test-cache/shared/protocol.ts";
 import { localAccount } from "../files/account.ts";
 import type { ClientParts } from "../files/client-parts.ts";
 import { type Inputs, inputReader } from "../files/fingerprints.ts";

@@ -15,7 +15,7 @@ Test uncertain behaviour early when the outcome affects other tests. Batch indep
 
 Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. A pass is reused for up to a year, and only in the same account, region and test setup.
 
-When `BLUEPRINTS_EVIDENCE_URL` is set, `--run` also reuses passes from other worktrees and machines, and shares its own results with them. If a file fails in any of them, its older passes are no longer reused. Failures without `--run` aren't shared. If the cache can't be read, the batch warns and uses the evidence of its own run. `--replay` doesn't use the cache. See `evidence-cache/README.md`.
+When `BLUEPRINTS_CACHE_URL` is set, `--run` also reuses passes from other worktrees and machines, and shares its own results with them. If a file fails in any of them, its older passes are no longer reused. Failures without `--run` aren't shared. If the cache can't be read, the batch warns and uses the evidence of its own run. `--replay` doesn't use the cache. See `test-cache/README.md`.
 
 Before a long batch, add `--plan` to the command to see which files would run and why, without running or changing anything. With the shared cache, it only asks the provider which account the credentials are of. Add `--details` to explain each file. A change to shared test helpers or a generated client can rerun a whole service, so finish review fixes and offline checks first. Start reviews while the batch runs instead of waiting for it.
 

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
-import { LIFETIME_MS } from "../../evidence-cache/shared/protocol.ts";
+import { LIFETIME_MS } from "../../test-cache/shared/protocol.ts";
 import {
   OPTIONAL_CREDENTIALS,
   TARGET_VARIABLES,
@@ -15,7 +15,7 @@ import { partition, type Run } from "../../cli/lib/files/runs.ts";
 import {
   type Body,
   CACHE_TOKEN,
-  evidenceCache,
+  testCache,
   fakeIdentity,
   project,
   SECRET,
@@ -27,7 +27,7 @@ const DAY_MS = 86_400_000;
 /** A repo with a provider test that fails when the environment has FAIL. */
 async function setup() {
   const copy = project();
-  const server = await evidenceCache();
+  const server = await testCache();
   fs.mkdirSync(path.dirname(copy.at(FILE)), { recursive: true });
   fs.writeFileSync(
     copy.at(FILE),
@@ -120,7 +120,7 @@ test("a pass is shared without secrets, and another run reuses it until it is ca
 
 test("tests run while the cache can't be reached, and a later batch sends their results", async () => {
   const { run, state, recorded, unsent, paths } = await setup();
-  const down = { BLUEPRINTS_EVIDENCE_URL: "http://127.0.0.1:1" };
+  const down = { BLUEPRINTS_CACHE_URL: "http://127.0.0.1:1" };
   // The lock can't be taken either, which a person has to allow.
   const refused = await run("one", down);
   expect(refused).toMatchObject({ passes: false, events: [] });
@@ -133,7 +133,7 @@ test("tests run while the cache can't be reached, and a later batch sends their 
     passes: true,
     events: ["request"],
   });
-  expect(second.output).toContain("Can't read the shared evidence cache");
+  expect(second.output).toContain("Can't read the shared test cache");
   // The run's own evidence still counts, and a batch without tests to run needs
   // no lock.
   expect(await run("one", down)).toMatchObject({ passes: true, events: [] });

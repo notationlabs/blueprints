@@ -7,7 +7,7 @@ import {
   isExpired,
   result,
   type Times,
-} from "../../../evidence-cache/shared/protocol.ts";
+} from "../../../test-cache/shared/protocol.ts";
 
 /** A result with the times of this machine's clock in place of ages. */
 export type Unsent =

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestContext } from "vitest";
-import { isExpired } from "../evidence-cache/shared/protocol.ts";
+import { isExpired } from "../test-cache/shared/protocol.ts";
 import { environmentKey } from "../cli/lib/files/environment.ts";
 import { fingerprinter } from "../cli/lib/files/fingerprints.ts";
 import type { Provenance } from "../cli/lib/files/runs.ts";

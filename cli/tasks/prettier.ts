@@ -6,7 +6,7 @@ const FORMATTED_PATHS = [
   "blueprints",
   "services",
   "cli",
-  "evidence-cache",
+  "test-cache",
   "tests",
   "pok.config.ts",
 ];
