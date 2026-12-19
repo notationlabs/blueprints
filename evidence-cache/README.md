@@ -1,0 +1,63 @@
+# Evidence cache
+
+Shares the results of `pok test --run` between worktrees and machines. A test file that passed in one of them doesn't have to call the provider again in the others.
+
+It is a [Notation](https://notation.dev) app with a Cloudflare Worker and a Durable Object. Each provider account and region has its own Durable Object instance.
+
+## When a pass is reused
+
+A batch reuses a pass from the cache when all of these are the same as when the file passed:
+
+- **The code.** The fingerprint covers the test file, what it imports, the config and the lockfile.
+- **The account and region.** Before a batch, the CLI asks AWS STS for the account, or checks the token of `CLOUDFLARE_ACCOUNT_ID`. If that fails, the tests of that provider don't use the cache.
+- **The test setup.** This is the test zones and the other variables in `cli/lib/files/account.ts`.
+
+A pass expires 30 days after the provider was observed (`LIFETIME_MS` in `shared/protocol.ts`). This also applies to the evidence that a run keeps on disk.
+
+A failure cancels every older pass of the same test file in the same account and region, including passes of other versions of the code. Before each batch, the CLI also asks for failures of the files that its own run could reuse. `pok coverage --run` reads only the run on disk, so run `pok test --run` first.
+
+## Without a connection
+
+A batch never fails because of the cache. It warns, and reuses only the evidence of its own run. Until the machine is online again, it can't see failures from other machines.
+
+Results that can't be sent wait in `~/.cache/notation-blueprints/outbox`, outside the worktree. The next `pok test --run` on the machine sends them before it reads the cache. Results are sent with their age and not a time of day, so the clocks of the machines can differ.
+
+If the account can't be confirmed before or after a batch, its results aren't shared, as it isn't known which account they are of.
+
+## What is uploaded
+
+| Field           | Content                                                                                     |
+| :-------------- | :------------------------------------------------------------------------------------------ |
+| `scope`         | A SHA-256 hash of the account, region and test setup                                        |
+| `path`          | The path of the test file                                                                   |
+| `fingerprint`   | A SHA-256 hash of the code                                                                  |
+| `status`, `age` | Whether the file passed, and how long ago                                                   |
+| `tests`         | The titles of the tests that passed, as written in the source, and their `verifiedAt` dates |
+
+Saved observations, error messages and provider responses stay on the machine. The Worker refuses a request that has any other field.
+
+## Set up a machine
+
+Add both variables to the `.env` file of each worktree:
+
+```sh
+BLUEPRINTS_EVIDENCE_URL=https://<the Worker's workers.dev URL>
+BLUEPRINTS_EVIDENCE_TOKEN=<the token>
+```
+
+Anyone with the token can read and add evidence.
+
+## Develop and deploy
+
+The app has its own lockfile. If it shared the lockfile of the repo, a change to the app's dependencies would change the fingerprint of every test.
+
+```sh
+cd evidence-cache
+pnpm install
+pnpm typecheck
+pnpm test       # compiles the app and runs its Worker locally
+```
+
+For the first deploy, generate a token with `openssl rand -hex 32` and save it as `BLUEPRINTS_EVIDENCE_TOKEN` in the `.env` file at the root of the repo. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell, then run `pnpm run deploy`. The deploy generates `NOTATION_STATE_TOKEN` in `evidence-cache/.env` and adds the URL of the state store to `notation.config.ts`.
+
+Commit the URL, and save both tokens in 1Password. Git ignores both `.env` files, so deleting the worktree deletes them. Without the state token, the app can't be updated.

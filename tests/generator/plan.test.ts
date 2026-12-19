@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
+import { localAccount } from "../../cli/lib/files/account.ts";
 import { clientParts } from "../../cli/lib/files/client-parts.ts";
 import { type Inputs, inputReader } from "../../cli/lib/files/fingerprints.ts";
 import { readRun, startBatch } from "../../cli/lib/files/runs.ts";
@@ -83,6 +84,17 @@ export const routes = { zone: { list: access.listZoneApplications } };`,
     success: true,
     fingerprints: new Map(
       [...inputs].map(([file, { fingerprint }]) => [file, fingerprint]),
+    ),
+    results: new Map(
+      FILES.map((file) => [
+        file,
+        {
+          status: "passed",
+          account: localAccount(file),
+          judged: Date.now(),
+          observed: Date.now(),
+        },
+      ]),
     ),
     inputs,
     calls: new Map([

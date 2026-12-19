@@ -3,11 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { test, expect } from "vitest";
 import {
+  type FileResult,
   partition,
   readRun,
   startBatch,
   waitForBatch,
 } from "../../cli/lib/files/runs.ts";
+import { LIFETIME_MS } from "../../evidence-cache/shared/protocol.ts";
+import { localAccount } from "../../cli/lib/files/account.ts";
 import { environmentKey } from "../../cli/lib/files/environment.ts";
 import { reconcile } from "../../cli/lib/reports/evidence.ts";
 import { readBlueprints } from "../../cli/lib/files/blueprints.ts";
@@ -23,6 +26,13 @@ const second = {
   path: "tests/aws/example/b/second.test.ts",
   name: "b",
 };
+
+const result = (path: string, time = Date.now()): FileResult => ({
+  status: "passed",
+  account: localAccount(path),
+  judged: time,
+  observed: time,
+});
 
 test("a file's latest batch replaces old evidence, including on failure", async ({
   onTestFinished,
@@ -96,6 +106,11 @@ test("a run reuses only unchanged passing files and keeps their evidence", ({
       [first.path, "1"],
       [second.path, "2"],
       [third.path, "3"],
+    ]),
+    results: new Map([
+      [first.path, result(first.path)],
+      [second.path, result(second.path)],
+      [third.path, { ...result(third.path), status: "failed" }],
     ]),
   });
   const run = readRun("reuse", dir);
@@ -230,6 +245,7 @@ test("a replay that judged no file leaves the run as it was, and the account lim
     success: true,
     fingerprints,
     observations: new Map([[first.path, [observation]]]),
+    results: new Map([[first.path, result(first.path)]]),
   });
   const before = readRun("a", dir);
   startBatch(
@@ -249,4 +265,48 @@ test("a replay that judged no file leaves the run as it was, and the account lim
   expect(reused()).toEqual([]);
   delete process.env.RUNS_TEST_ACCOUNT;
   expect(reused()).toEqual([]);
+});
+
+test("a pass is reused only in the same account and region, and until it is old", ({
+  onTestFinished,
+}) => {
+  const set = (name: string, value: string | undefined) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+  const names = ["AWS_PROFILE", "AWS_REGION", "CLOUDFLARE_ACCOUNT_ID"];
+  const saved = names.map((name) => [name, process.env[name]] as const);
+  onTestFinished(() => saved.forEach(([name, value]) => set(name, value)));
+  for (const name of names) set(name, "one");
+
+  const kv = "tests/cloudflare/kv/a.test.ts";
+  const fingerprints = new Map([
+    [first.path, "1"],
+    [kv, "2"],
+  ]);
+  const run = (time?: number) => ({
+    fingerprints: Object.fromEntries(fingerprints),
+    results: {
+      [first.path]: result(first.path, time),
+      [kv]: result(kv, time),
+    },
+  });
+  const original = run();
+  const reused = (of: Parameters<typeof partition>[0] = original) =>
+    partition(of, fingerprints).reused;
+  expect(reused()).toEqual([first.path, kv]);
+  set("AWS_REGION", "two");
+  expect(reused()).toEqual([kv]);
+  set("AWS_REGION", "one");
+  set("AWS_PROFILE", "two");
+  expect(reused()).toEqual([kv]);
+  set("AWS_PROFILE", "one");
+  set("CLOUDFLARE_ACCOUNT_ID", "two");
+  expect(reused()).toEqual([]);
+
+  set("CLOUDFLARE_ACCOUNT_ID", "one");
+  expect(reused(run(Date.now() - LIFETIME_MS + 60_000))).toHaveLength(2);
+  expect(reused(run(Date.now() - LIFETIME_MS))).toEqual([]);
+  // A run of an earlier version doesn't say which account it was of.
+  expect(reused({ ...original, results: undefined })).toEqual([]);
 });

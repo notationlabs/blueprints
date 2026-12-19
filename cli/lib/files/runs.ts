@@ -4,6 +4,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Test } from "../../../schema/index.d.ts";
 import { readJson } from "../../utils/json.ts";
+import {
+  isExpired,
+  type Times,
+} from "../../../evidence-cache/shared/protocol.ts";
+import { localAccount } from "./account.ts";
 import type { ClientParts } from "./client-parts.ts";
 import { environmentKey } from "./environment.ts";
 import type { Inputs } from "./fingerprints.ts";
@@ -30,6 +35,15 @@ export type Provenance = {
   reused: boolean;
 };
 
+/** The last result of a test file. */
+export type FileResult = Times & {
+  status: "passed" | "failed";
+  /** The {@link localAccount} that the file ran against. */
+  account?: string;
+  /** Whether the result is of another run, from the shared cache. */
+  shared?: boolean;
+};
+
 export type Run = {
   status: "running" | "passed" | "failed" | "incomplete";
   pid: number;
@@ -37,6 +51,8 @@ export type Run = {
   passed: Test[];
   /** The fingerprint of each test file whose last batch passed. */
   fingerprints?: Record<string, string>;
+  /** When and against which account each test file last ran. */
+  results?: Record<string, FileResult>;
   /** The observations that each test file judged in its last batch. */
   observations?: Record<string, Provenance[]>;
   /** The inputs behind each fingerprint, to explain why a file runs again. */
@@ -119,6 +135,7 @@ export function startBatch(name: string, dir = runDirectory) {
     passed: previous?.passed ?? [],
     failed: previous?.failed ?? [],
     fingerprints: previous?.fingerprints ?? {},
+    results: previous?.results ?? {},
     observations: previous?.observations ?? {},
     inputs: previous?.inputs ?? {},
     clients: previous?.clients ?? {},
@@ -136,6 +153,10 @@ export function startBatch(name: string, dir = runDirectory) {
     success: boolean;
     /** The fingerprints of the batch's files, from before they ran. */
     fingerprints?: Map<string, string>;
+    /** When the batch's files were judged, and against which account. */
+    results?: Map<string, FileResult>;
+    /** The run with the shared evidence that the batch reused. */
+    adopted?: Run;
     observations?: Map<string, Provenance[]>;
     /** The inputs that the fingerprints are of. */
     inputs?: Map<string, Inputs>;
@@ -160,19 +181,24 @@ export function startBatch(name: string, dir = runDirectory) {
       save({ ...current, status: "incomplete" });
       return;
     }
+    const base = { ...current, ...batch.adopted };
     // A failed hook invalidates even a previous pass of the same file.
-    const failed = current.failed.filter((f) => !batch.files.has(f));
+    const failed = base.failed.filter((f) => !batch.files.has(f));
     for (const [f, status] of batch.files)
       if (status === "failed") failed.push(f);
-    const fingerprints = { ...current.fingerprints };
-    const observations = { ...current.observations };
-    const inputs = { ...current.inputs };
-    const calls = { ...current.calls };
-    const clients = { ...current.clients };
+    const fingerprints = { ...base.fingerprints };
+    const observations = { ...base.observations };
+    const results = { ...base.results };
+    const inputs = { ...base.inputs };
+    const calls = { ...base.calls };
+    const clients = { ...base.clients };
     for (const [f, status] of batch.files) {
       const fingerprint = batch.fingerprints?.get(f);
       if (status === "passed" && fingerprint) fingerprints[f] = fingerprint;
       else delete fingerprints[f];
+      const result = batch.results?.get(f);
+      if (result) results[f] = result;
+      else delete results[f];
       const observed = batch.observations?.get(f);
       if (observed?.length) observations[f] = observed;
       else delete observations[f];
@@ -207,10 +233,11 @@ export function startBatch(name: string, dir = runDirectory) {
       status: failed.length ? "failed" : "passed",
       failed,
       passed: [
-        ...current.passed.filter((t) => !batch.files.has(t.path)),
+        ...base.passed.filter((t) => !batch.files.has(t.path)),
         ...batch.passed,
       ],
       fingerprints,
+      results,
       observations,
       inputs,
       clients,
@@ -259,23 +286,38 @@ export const sameAccount = (observations: Provenance[] = []) =>
   );
 
 /**
+ * Whether a run's evidence can stand for running the file now. The file must
+ * have passed with the same fingerprint against the same account, which the
+ * observations that it judged must be of too, and the pass must not be old.
+ */
+export function isReusable(
+  run: Pick<Run, "fingerprints" | "observations" | "results"> | undefined,
+  file: string,
+  fingerprint: string,
+) {
+  const result = run?.results?.[file];
+  return (
+    run?.fingerprints?.[file] === fingerprint &&
+    result?.status === "passed" &&
+    result.account === localAccount(file) &&
+    !isExpired(result, Date.now()) &&
+    sameAccount(run.observations?.[file])
+  );
+}
+
+/**
  * Splits test files into those whose evidence a named run can reuse, and those
- * to run. A file is reused if it passed in the run, its fingerprint has not
- * changed, the observations that it judged are of the current account, and it
- * isn't in `forced`.
+ * to run. A file is reused if it {@link isReusable} and isn't in `forced`.
  */
 export function partition(
-  run: Pick<Run, "fingerprints" | "observations"> | undefined,
+  run: Pick<Run, "fingerprints" | "observations" | "results"> | undefined,
   fingerprints: Map<string, string>,
   forced: ReadonlySet<string> = new Set(),
 ) {
   const reused: string[] = [];
   const execute: string[] = [];
   for (const [file, fingerprint] of fingerprints) {
-    const reusable =
-      !forced.has(file) &&
-      run?.fingerprints?.[file] === fingerprint &&
-      sameAccount(run.observations?.[file]);
+    const reusable = !forced.has(file) && isReusable(run, file, fingerprint);
     (reusable ? reused : execute).push(file);
   }
   return { reused, execute };

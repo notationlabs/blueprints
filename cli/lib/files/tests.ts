@@ -103,6 +103,8 @@ export type Passed = Map<string, Map<string, string>>;
  * Reads Vitest's report. A table title is verified only when every row passed.
  * A failed hook invalidates the file. `unjudged` has the files that a replay
  * can't speak for, since a test of theirs had no observation.
+ * `failedObservations` has the failed files whose failed tests all judged an
+ * observation, so that judging it again could pass.
  */
 export function testResults(reportPath: string) {
   const report: {
@@ -116,6 +118,7 @@ export function testResults(reportPath: string) {
   const passed: Passed = new Map();
   const observations = new Map<string, Provenance[]>();
   const unjudged = new Set<string>();
+  const failedObservations = new Set<string>();
   const date = today();
   for (const file of report.testResults) {
     const relative = path
@@ -132,6 +135,14 @@ export function testResults(reportPath: string) {
       file.assertionResults.some((row) => row.meta?.unjudged)
     )
       unjudged.add(relative);
+    const failures = file.assertionResults.filter(
+      (row) => row.status === "failed",
+    );
+    if (
+      failures.length &&
+      failures.every(({ meta }) => meta?.observations?.length && !meta.unjudged)
+    )
+      failedObservations.add(relative);
     if (file.status !== "passed") continue;
     const tests = declarations(relative);
     const names = new Map<string, string>();
@@ -154,7 +165,7 @@ export function testResults(reportPath: string) {
     }
     if (names.size) passed.set(relative, names);
   }
-  return { passed, files, observations, unjudged };
+  return { passed, files, observations, unjudged, failedObservations };
 }
 
 export function evidence(passed: Passed) {

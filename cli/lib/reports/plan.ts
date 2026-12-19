@@ -1,5 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import {
+  isExpired,
+  LIFETIME_MS,
+} from "../../../evidence-cache/shared/protocol.ts";
+import { localAccount } from "../files/account.ts";
 import type { ClientParts } from "../files/client-parts.ts";
 import { type Inputs, inputReader } from "../files/fingerprints.ts";
 import { partition, type Run, sameAccount } from "../files/runs.ts";
@@ -24,6 +29,8 @@ export type FilePlan = {
    * may infer it from them.
    */
   reused: boolean;
+  /** Whether the reused pass is of another run, from the shared cache. */
+  shared?: boolean;
   /** Why the file runs, with at least one cause. Empty when it is reused. */
   causes: Cause[];
   /** The client methods that its last pass called, when all are known. */
@@ -35,6 +42,7 @@ export type FilePlan = {
   skippable: boolean;
 };
 
+const day = (time: number) => new Date(time).toISOString().slice(0, 10);
 const unique = <T>(items: T[]) => [...new Set(items)];
 const plural = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -125,12 +133,24 @@ export function planBatch(
   );
   return [...inputs].map(([file, now]): FilePlan => {
     const calls = run?.calls?.[file];
+    const result = run?.results?.[file];
     if (reused.has(file))
-      return { file, reused: true, causes: [], calls, skippable: false };
+      return {
+        file,
+        reused: true,
+        shared: result?.shared,
+        causes: [],
+        calls,
+        skippable: false,
+      };
     const causes: Cause[] = [];
     if (forced.has(file)) causes.push({ text: "forced" });
     else if (run?.failed.includes(file))
       causes.push({ text: "it failed in its last batch" });
+    else if (result?.status === "failed" && result.shared)
+      causes.push({
+        text: `it failed in another run on ${day(result.judged)}, after its last pass here`,
+      });
     else if (!run?.fingerprints?.[file])
       causes.push({ text: "the run has no reusable pass of it" });
     else {
@@ -138,6 +158,20 @@ export function planBatch(
         causes.push(...inputCauses(file, run, now));
       if (!sameAccount(run.observations?.[file]))
         causes.push({ text: "its observation is of another account" });
+      if (!result)
+        causes.push({
+          text: "the run doesn't say when it passed, or against which account",
+        });
+      else {
+        if (result.account !== localAccount(file))
+          causes.push({
+            text: "it passed against another account, region or test setup",
+          });
+        if (isExpired(result, Date.now()))
+          causes.push({
+            text: `its pass is more than ${LIFETIME_MS / 86_400_000} days old`,
+          });
+      }
     }
     // Such as a flag that is false now and was absent before, which changes
     // the fingerprint but is no difference to name.
@@ -174,6 +208,7 @@ export function groupByCause(files: FilePlan[]) {
 export function planSummary(name: string, plan: FilePlan[]) {
   const execute = plan.filter(({ reused }) => !reused);
   const reused = plan.length - execute.length;
+  const shared = plan.filter(({ shared }) => shared).length;
   const skippable = execute.filter(({ skippable }) => skippable).length;
   return [
     `${name}: ${plural(execute.length, "file")} to run, ${reused} reused${reused ? " (unchanged since they passed)" : ""}`,
@@ -181,6 +216,9 @@ export function planSummary(name: string, plan: FilePlan[]) {
       ({ why, files }) =>
         `  ${files.length === 1 ? files[0] : `${files.length} files`}: ${why}`,
     ),
+    ...(shared
+      ? [`  ${shared} of the reused files passed in another run.`]
+      : []),
     ...(skippable
       ? [
           `  Method-level reuse would skip ${skippable} of them. It is only reported for now, so they still run.`,
@@ -192,7 +230,7 @@ export function planSummary(name: string, plan: FilePlan[]) {
 /** Lists every file with all of its causes. */
 export function planDetails(run: Run | undefined, plan: FilePlan[]) {
   return plan
-    .flatMap(({ file, reused, causes, calls, skippable }) => {
+    .flatMap(({ file, reused, shared, causes, calls, skippable }) => {
       if (reused) {
         const dates = unique(
           (run?.passed ?? [])
@@ -200,7 +238,7 @@ export function planDetails(run: Run | undefined, plan: FilePlan[]) {
             .map((test) => test.verifiedAt),
         ).sort();
         return [
-          `reuse ${file} (unchanged since it passed${dates.length ? `, verified ${dates.join(", ")}` : ""})`,
+          `reuse ${file} (unchanged since it passed${dates.length ? `, verified ${dates.join(", ")}` : ""}${shared ? ", in another run" : ""})`,
         ];
       }
       return [
@@ -250,11 +288,18 @@ export function outdated(run: Run, files: string[]): FilePlan[] {
     );
   }
   // The account only matters for a new batch, and may not be set here.
+  const results = Object.fromEntries(
+    Object.entries(run.results ?? {}).map(([file, result]) => [
+      file,
+      { ...result, account: localAccount(file) },
+    ]),
+  );
   return [
     ...gone,
-    ...planBatch({ ...run, failed: [], observations: {} }, inputs).filter(
-      ({ reused }) => !reused,
-    ),
+    ...planBatch(
+      { ...run, failed: [], observations: {}, results },
+      inputs,
+    ).filter(({ reused }) => !reused),
   ];
 }
 

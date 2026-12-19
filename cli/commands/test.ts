@@ -1,13 +1,22 @@
 import {
+  type FileResult,
   findRun,
+  type Provenance,
   queueBatch,
   type Run,
   runName,
   startBatch,
   runDirectory,
 } from "../lib/files/runs.ts";
+import { localAccount, providerOf } from "../lib/files/account.ts";
 import { readCalls } from "../lib/files/calls.ts";
 import { type Inputs, inputReader } from "../lib/files/fingerprints.ts";
+import type { Unsent } from "../lib/files/outbox.ts";
+import {
+  adopt,
+  type Found,
+  sharedEvidence,
+} from "../lib/files/shared-evidence.ts";
 import { type LiveTests, withTestLock } from "../lib/files/test-run.ts";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,7 +24,7 @@ import path from "node:path";
 import { CancelError, defineCommand } from "@pokit/core";
 import { z } from "zod";
 import { recordVerifiedAt } from "../lib/writers/verified-at.ts";
-import { evidence, testResults } from "../lib/files/tests.ts";
+import { evidence, type Passed, testResults } from "../lib/files/tests.ts";
 import {
   planBatch,
   planDetails,
@@ -43,6 +52,37 @@ function changedSince(inputs: Map<string, Inputs>) {
       }
     })
     .map(([file]) => file);
+}
+
+/** Says when the files of a batch that started at `started` were judged. */
+function judge(
+  files: Map<string, string>,
+  observations: Map<string, Provenance[]> | undefined,
+  failedObservations: ReadonlySet<string>,
+  started: number,
+) {
+  const now = Date.now();
+  return new Map(
+    [...files].map(([file, status]): [string, FileResult] => {
+      const passed = status === "passed";
+      const observed = (observations?.get(file) ?? []).map((o) =>
+        Date.parse(o.startedAt),
+      );
+      return [
+        file,
+        {
+          status: passed ? "passed" : "failed",
+          account: localAccount(file),
+          judged: passed ? started : now,
+          observed: passed
+            ? Math.min(started, ...observed)
+            : failedObservations.has(file)
+              ? Math.min(...observed)
+              : now,
+        },
+      ];
+    }),
+  );
 }
 
 export const command = defineCommand({
@@ -150,15 +190,30 @@ export const command = defineCommand({
       const files = onlyForced ? named : listed;
       return { files, forced: new Set(context.force ? files : named) };
     };
+    // A replay makes no network calls.
+    const cache =
+      context.run && !replay
+        ? sharedEvidence((message) => r.reporter.warn(message))
+        : undefined;
     /** Reads the files' inputs and chooses which to run. */
-    const choose = (
+    const choose = async (
       { files, forced }: Awaited<ReturnType<typeof select>>,
       previous: Run | undefined,
       generated?: Map<string, string>,
     ) => {
       const read = inputReader(process.cwd(), generated);
       const inputs = new Map(files.map((file) => [file, read(file, flags)]));
-      return { inputs, plan: planBatch(previous, inputs, forced) };
+      const found: Found = (await cache?.find(inputs)) ?? {
+        passes: new Map(),
+        failures: new Map(),
+      };
+      const adopted = adopt(previous, inputs, found);
+      return {
+        inputs,
+        adopted,
+        failures: found.failures,
+        plan: planBatch(adopted, inputs, forced),
+      };
     };
     const explain = (
       previous: Run | undefined,
@@ -185,8 +240,12 @@ export const command = defineCommand({
           throw new Error(
             `Can't generate these modules:\n${[...failed].map(([file, why]) => `  - ${file}: ${why}`).join("\n")}`,
           );
-        const { plan } = choose(await select(dir), previous, generated);
-        explain(previous, plan);
+        const { plan, adopted } = await choose(
+          await select(dir),
+          previous,
+          generated,
+        );
+        explain(adopted, plan);
         if (previous?.status === "running")
           r.reporter.warn(
             `A batch of ${context.run} is running, or stopped without a result. The plan can change when it finishes.`,
@@ -237,7 +296,7 @@ export const command = defineCommand({
             context.run + ".observations",
           );
           // Tests of the same batch can still share an observation.
-          if (context.force || context.forceFile.length)
+          if (context.force)
             process.env.BLUEPRINTS_OBSERVE_AFTER = new Date().toISOString();
           process.env.BLUEPRINTS_CALLS = callsDir;
           fs.mkdirSync(callsDir);
@@ -247,17 +306,27 @@ export const command = defineCommand({
         // Read before the tests run, so that a named run can reuse the files
         // that pass, and so that a file that changes meanwhile isn't evidence.
         let inputs: Map<string, Inputs> | undefined;
+        let adopted = previous;
         let reused: string[] = [];
         let skippable: string[] = [];
         let selected = context.files;
         if (selection) {
-          const choice = choose(selection, previous);
+          const choice = await choose(selection, previous);
           inputs = choice.inputs;
+          adopted = choice.adopted;
           const { plan } = choice;
-          if (context.forceFile.length && !context.force)
-            process.env.BLUEPRINTS_OBSERVE_AFTER_FILES = JSON.stringify([
-              ...selection.forced,
-            ]);
+          const iso = (time: number) => new Date(time).toISOString();
+          process.env.BLUEPRINTS_OBSERVE_AFTER_FILES = JSON.stringify({
+            ...Object.fromEntries(
+              [...choice.failures].map(([f, { observed }]) => [
+                f,
+                iso(observed),
+              ]),
+            ),
+            ...Object.fromEntries(
+              [...selection.forced].map((f) => [f, iso(Date.now())]),
+            ),
+          });
           const execute = plan.filter(({ reused }) => !reused);
           reused = plan.filter(({ reused }) => reused).map(({ file }) => file);
           skippable = execute
@@ -266,11 +335,12 @@ export const command = defineCommand({
           // With no files listed, Vitest reports that the filters match none.
           if (context.run && inputs.size) {
             selected = execute.map(({ file }) => file);
-            explain(previous, plan);
+            explain(adopted, plan);
           }
         }
         const executes = !reused.length || selected.length > 0;
         let failure: unknown;
+        const started = Date.now();
         if (executes) {
           tests.unsettled = !replay;
           try {
@@ -295,14 +365,16 @@ export const command = defineCommand({
         if (finish || context.record || context.evidence) {
           if (executes && !fs.existsSync(report))
             throw failure ?? new Error("Missing Vitest report");
-          const { passed, files, observations, unjudged } = executes
-            ? testResults(report)
-            : {
-                passed: new Map(),
-                files: new Map<string, string>(),
-                observations: undefined,
-                unjudged: new Set<string>(),
-              };
+          const { passed, files, observations, unjudged, failedObservations } =
+            executes
+              ? testResults(report)
+              : {
+                  passed: new Map(),
+                  files: new Map<string, string>(),
+                  observations: undefined,
+                  unjudged: new Set<string>(),
+                  failedObservations: new Set<string>(),
+                };
           // A replay says nothing about these files, so the run keeps what it
           // had on them.
           const left = replay ? [...unjudged] : [];
@@ -320,7 +392,7 @@ export const command = defineCommand({
           const citations = evidence(passed);
           // Reused evidence keeps the date of the batch that ran it.
           const kept = new Set(reused.filter((file) => !changed.has(file)));
-          const reusedCitations = (previous?.passed ?? []).filter((test) =>
+          const reusedCitations = (adopted?.passed ?? []).filter((test) =>
             kept.has(test.path),
           );
           if (context.run) {
@@ -337,14 +409,30 @@ export const command = defineCommand({
               JSON.stringify([...reusedCitations, ...citations], null, 2),
             );
           if (context.record) {
-            for (const { filePath, count } of await recordVerifiedAt(passed)) {
+            // The batch that ran a file of another run may have recorded its
+            // date in another worktree only.
+            const shared = reusedCitations.filter(
+              ({ path }) => adopted?.results?.[path]?.shared,
+            );
+            const dated: Passed = new Map(passed);
+            for (const { path, name, verifiedAt } of shared)
+              dated.set(path, new Map(dated.get(path)).set(name, verifiedAt));
+            for (const { filePath, count } of await recordVerifiedAt(dated)) {
               r.reporter.info(
                 `Updated verifiedAt in ${filePath} (${count} citation${count === 1 ? "" : "s"})`,
               );
             }
           }
           if (finish) {
+            const results = judge(
+              files,
+              observations,
+              failedObservations,
+              started,
+            );
             finish({
+              adopted,
+              results,
               files,
               passed: citations,
               success: !failure,
@@ -361,6 +449,24 @@ export const command = defineCommand({
               replay,
             });
             finish = undefined;
+            await cache?.record(
+              [...results].flatMap(([path, result]): Unsent[] => {
+                const { status, judged, observed } = result;
+                if (!providerOf(path)) return [];
+                const times = { judged, observed };
+                if (status === "failed") return [{ status, path, times }];
+                const fingerprint = inputs?.get(path)?.fingerprint;
+                const tests = Array.from(
+                  passed.get(path) ?? [],
+                  ([name, verifiedAt]) => ({ name, verifiedAt }),
+                );
+                // A pass without citations, such as of skipped tests, shows
+                // nothing.
+                return fingerprint && tests.length
+                  ? [{ status, path, fingerprint, times, tests }]
+                  : [];
+              }),
+            );
           }
           const missed = skippable.filter((f) => files.get(f) === "failed");
           if (missed.length)

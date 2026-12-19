@@ -17,7 +17,10 @@ export const OTHER = "tests/generator/timeout/timeout.other.test.ts";
 export const HELPERS = "tests/generator/timeout/helpers.ts";
 export const BLUEPRINT = "blueprints/cloudflare/kv/namespace.json";
 export const SECRET = "cfut_Zx81hunter2SECRET";
-export const EARLIER = "2026-12-16";
+/** A day on which evidence can still be reused today. */
+export const EARLIER = new Date(Date.now() - 3 * 86_400_000)
+  .toISOString()
+  .slice(0, 10);
 
 /** A copy of the case study whose files a test can edit between batches. */
 export function project() {
@@ -25,6 +28,7 @@ export function project() {
   onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const entry of [
     "cli",
+    "evidence-cache/shared",
     "core",
     "schema",
     "blueprints/cloudflare/package.json",
@@ -113,6 +117,7 @@ export default defineConfig({ commandsDir: "./cli/commands", appName: "copy" });
         HOME: process.env.HOME,
         // Keeps the copy's lock apart from the lock of real live tests.
         TMPDIR: at("tmp"),
+        XDG_CACHE_HOME: at("tmp/cache"),
         NO_COLOR: "1",
         FAKE_PROVIDER: provider,
         CLOUDFLARE_ACCOUNT_ID: "account-one",
@@ -142,6 +147,7 @@ export default defineConfig({ commandsDir: "./cli/commands", appName: "copy" });
   const age = () => {
     const file = observations().at(-1)!;
     const saved = readJson(file);
+    saved.startedAt = EARLIER + "T10:00:00.000Z";
     saved.finishedAt = EARLIER + "T10:31:00.000Z";
     fs.writeFileSync(file, JSON.stringify(saved));
   };

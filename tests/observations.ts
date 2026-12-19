@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { TestContext } from "vitest";
+import { isExpired } from "../evidence-cache/shared/protocol.ts";
 import { environmentKey } from "../cli/lib/files/environment.ts";
 import { fingerprinter } from "../cli/lib/files/fingerprints.ts";
 import type { Provenance } from "../cli/lib/files/runs.ts";
@@ -77,21 +78,29 @@ export function defineObservation<T>({
     const root = process.env.BLUEPRINTS_OBSERVATIONS;
     const dir = root && path.join(root, name.replace(/[^\w.-]/g, "_"));
     const all = dir ? readAll(dir) : [];
-    // `pok test --force-file` observes again for the forced files only.
-    const forced = process.env.BLUEPRINTS_OBSERVE_AFTER_FILES;
+    // `pok test` observes again for a file that is forced, or that has failed
+    // since the observation.
+    const perFile = process.env.BLUEPRINTS_OBSERVE_AFTER_FILES;
     const testFile = path
       .relative(process.cwd(), task.file.filepath)
       .split(path.sep)
       .join("/");
-    const after =
-      !forced || JSON.parse(forced).includes(testFile)
-        ? (process.env.BLUEPRINTS_OBSERVE_AFTER ?? "")
-        : "";
+    const after = [
+      process.env.BLUEPRINTS_OBSERVE_AFTER ?? "",
+      (perFile && JSON.parse(perFile)[testFile]) || "",
+    ].reduce((a, b) => (a > b ? a : b));
     const saved = all
       .filter(
         (entry) =>
           entry.key === key &&
           entry.finishedAt > after &&
+          // A pass of an old observation couldn't be reused. A replay only asks
+          // whether the assertions fit it.
+          (!!process.env.BLUEPRINTS_REPLAY ||
+            !isExpired(
+              { observed: Date.parse(entry.startedAt) },
+              Date.now(),
+            )) &&
           entry.sha256 === sha256(JSON.stringify(entry.value)) &&
           shape.accepts(entry.value),
       )
