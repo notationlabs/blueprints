@@ -12,7 +12,7 @@ A batch reuses a pass from the cache when all of these are the same as when the 
 - **The account and region.** Before a batch, the CLI asks AWS STS for the account, or checks the token of `CLOUDFLARE_ACCOUNT_ID`. If that fails, the tests of that provider don't use the cache. The evidence of a test that calls both providers, such as one of a CloudFront alias, depends on both accounts.
 - **The test setup.** This is the test zones and the other variables in `cli/lib/files/account.ts`.
 
-A pass expires 30 days after the provider was observed (`LIFETIME_MS` in `shared/protocol.ts`). This also applies to the evidence that a run keeps on disk.
+A pass expires 365 days after the provider was observed (`LIFETIME_MS` in `shared/protocol.ts`). This also applies to the evidence that a run keeps on disk.
 
 A failure cancels every older pass of the same test file in the same account and region, including passes of other versions of the code. Before each batch, the CLI also asks for failures of the files that its own run could reuse. `pok coverage --run` reads only the run on disk, so run `pok test --run` first.
 

@@ -13,7 +13,7 @@ Identify which API calls will take longest to verify, including waits for downst
 
 Test uncertain behaviour early when the outcome affects other tests. Batch independent files in one `pok test` run. A failed file yields no citations, so isolate rare cases and waits over ten minutes in `.slow.test.ts` files and run them with `--slow`.
 
-Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. A pass is reused only for 30 days, and only in the same account, region and test setup.
+Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. A pass is reused for up to a year, and only in the same account, region and test setup.
 
 When `BLUEPRINTS_EVIDENCE_URL` is set, `--run` also reuses passes from other worktrees and machines, and shares its own results with them. If a file fails in any of them, its older passes are no longer reused. Failures without `--run` aren't shared. If the cache can't be read, the batch warns and uses the evidence of its own run. `--replay` doesn't use the cache. See `evidence-cache/README.md`.
 

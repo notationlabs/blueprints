@@ -4,7 +4,7 @@ import { z } from "zod";
  * How long a pass can be reused after the provider was observed. Providers
  * change without notice, so an old pass doesn't show what they do now.
  */
-export const LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+export const LIFETIME_MS = 365 * 24 * 60 * 60 * 1000;
 
 /** The most files that a request can name. */
 export const MAX_FILES = 200;
