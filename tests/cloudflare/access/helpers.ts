@@ -90,7 +90,7 @@ export const deleteWithCa = <T>(send: () => Promise<T>): Promise<T> =>
   until(async () => {
     const r = await settle(send());
     if (r.ok) return { answer: r.body };
-    if (!["12055", "10001"].includes(r.error.code)) throw r.error;
+    if (!["12055", "10001"].includes(r.error.code!)) throw r.error;
   }, 300_000).then((r) => r.answer);
 
 const applications = new Set<string>();
