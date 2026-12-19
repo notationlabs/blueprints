@@ -7,12 +7,17 @@ import {
   method,
   pagedMethod,
 } from "./client.ts";
+import type * as dnssec from "./dns/dnssec.ts";
 import type * as record from "./dns/record.ts";
 import type * as zoneDnsSettings from "./dns/zone-dns-settings.ts";
 
 // The errors that the blueprints list for each call. A method looks up
 // the error that its call throws in them.
 const errors = {
+  getDnssec: [],
+  updateDnssec: [],
+  deleteDnssec: [],
+  listZoneSigningKeys: [],
   createRecord: [
     {
       kind: "invalid input",
@@ -283,6 +288,22 @@ const errors = {
   ],
   exportRecords: [],
   getRecordUsage: [],
+  scanRecords: [],
+  listScannedRecords: [],
+  reviewScannedRecords: [
+    {
+      kind: "not found",
+      code: "81044",
+      status: 404,
+      message: "Record ID {id} does not exist.",
+    },
+    {
+      kind: "invalid input",
+      code: "9207",
+      status: 400,
+      message: "Request body is invalid.",
+    },
+  ],
   getDnsSettings: [],
   updateDnsSettings: [
     {
@@ -296,6 +317,72 @@ const errors = {
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
+
+/** The input of the method `getDnssec`. */
+export type GetDnssecInput = { zone_id: string };
+
+/** What the method `getDnssec` returns. */
+export type GetDnssecOutput = {
+  status: dnssec.DnssecStatus;
+  algorithm: string | null;
+  digest: string | null;
+  digest_algorithm: string | null;
+  digest_type: string | null;
+  ds: string | null;
+  flags: number | null;
+  key_tag: number | null;
+  key_type: string | null;
+  public_key: string | null;
+  modified_on?: string;
+  dnssec_multi_signer?: boolean;
+  dnssec_presigned?: boolean;
+  dnssec_use_nsec3?: boolean;
+};
+
+/** The input of the method `updateDnssec`. */
+export type UpdateDnssecInput = {
+  zone_id: string;
+  status?: dnssec.DnssecStatus;
+  dnssec_multi_signer?: boolean;
+  dnssec_presigned?: boolean;
+  dnssec_use_nsec3?: boolean;
+};
+
+/** What the method `updateDnssec` returns. */
+export type UpdateDnssecOutput = {
+  status: dnssec.DnssecStatus;
+  algorithm: string | null;
+  digest: string | null;
+  digest_algorithm: string | null;
+  digest_type: string | null;
+  ds: string | null;
+  flags: number | null;
+  key_tag: number | null;
+  key_type: string | null;
+  public_key: string | null;
+  modified_on?: string;
+  dnssec_multi_signer?: boolean;
+  dnssec_presigned?: boolean;
+  dnssec_use_nsec3?: boolean;
+};
+
+/** The input of the method `deleteDnssec`. */
+export type DeleteDnssecInput = { zone_id: string };
+
+/** What the method `deleteDnssec` returns. */
+export type DeleteDnssecOutput = string;
+
+/** The input of the method `listZoneSigningKeys`. */
+export type ListZoneSigningKeysInput = { zone_id: string };
+
+/** What the method `listZoneSigningKeys` returns. */
+export type ListZoneSigningKeysOutput = Array<{
+  Name: string;
+  Tag: "active" | "publish" | "external" | "retired" | "revoked" | "removed";
+  Location: string;
+  DNSKEY: Record<string, unknown>;
+  SigningKey: { pubkey: string; kek: string; privkey: string };
+}>;
 
 /** The input of the method `createRecord`. */
 export type CreateRecordInput = {
@@ -983,6 +1070,40 @@ export type GetRecordUsageOutput = {
   record_quota: number | null;
 };
 
+/** The input of the method `scanRecords`. */
+export type ScanRecordsInput = { zone_id: string };
+
+/** What the method `scanRecords` returns. */
+export type ScanRecordsOutput = unknown;
+
+/** The input of the method `listScannedRecords`. */
+export type ListScannedRecordsInput = { zone_id: string };
+
+/** What the method `listScannedRecords` returns. */
+export type ListScannedRecordsOutput = {
+  result: Array<unknown>;
+  result_info: { count: number; total_count: number };
+};
+
+/** The input of the method `reviewScannedRecords`. */
+export type ReviewScannedRecordsInput =
+  | {
+      zone_id: string;
+      accepts: Array<unknown>;
+      rejects?: Array<{ id?: string }>;
+    }
+  | {
+      zone_id: string;
+      accepts?: Array<unknown>;
+      rejects: Array<{ id?: string }>;
+    };
+
+/** What the method `reviewScannedRecords` returns. */
+export type ReviewScannedRecordsOutput = {
+  accepts: Array<unknown>;
+  rejects: Array<unknown>;
+};
+
 /** The input of the method `getDnsSettings`. */
 export type GetDnsSettingsInput = { zone_id: string };
 
@@ -1074,6 +1195,51 @@ export type UpdateDnsSettingsOutput = {
  * that function's error as it is.
  */
 export class DNS extends CloudflareClient {
+  /** `GET /zones/{zone_id}/dnssec` */
+  readonly getDnssec = method<
+    GetDnssecInput,
+    GetDnssecOutput,
+    Errors<"getDnssec">
+  >(this, "GET /zones/{zone_id}/dnssec", errors.getDnssec, (input) => ({
+    path: { zone_id: input.zone_id },
+  }));
+
+  /** `PATCH /zones/{zone_id}/dnssec` */
+  readonly updateDnssec = method<
+    UpdateDnssecInput,
+    UpdateDnssecOutput,
+    Errors<"updateDnssec">
+  >(this, "PATCH /zones/{zone_id}/dnssec", errors.updateDnssec, (input) => ({
+    path: { zone_id: input.zone_id },
+    body: {
+      status: input.status,
+      dnssec_multi_signer: input.dnssec_multi_signer,
+      dnssec_presigned: input.dnssec_presigned,
+      dnssec_use_nsec3: input.dnssec_use_nsec3,
+    },
+  }));
+
+  /** `DELETE /zones/{zone_id}/dnssec` */
+  readonly deleteDnssec = method<
+    DeleteDnssecInput,
+    DeleteDnssecOutput,
+    Errors<"deleteDnssec">
+  >(this, "DELETE /zones/{zone_id}/dnssec", errors.deleteDnssec, (input) => ({
+    path: { zone_id: input.zone_id },
+  }));
+
+  /** `GET /zones/{zone_id}/dnssec/zsk` */
+  readonly listZoneSigningKeys = method<
+    ListZoneSigningKeysInput,
+    ListZoneSigningKeysOutput,
+    Errors<"listZoneSigningKeys">
+  >(
+    this,
+    "GET /zones/{zone_id}/dnssec/zsk",
+    errors.listZoneSigningKeys,
+    (input) => ({ path: { zone_id: input.zone_id } }),
+  );
+
   /** `POST /zones/{zone_id}/dns_records` */
   readonly createRecord = method<
     CreateRecordInput,
@@ -1284,6 +1450,45 @@ export class DNS extends CloudflareClient {
     "GET /zones/{zone_id}/dns_records/usage",
     errors.getRecordUsage,
     (input) => ({ path: { zone_id: input.zone_id } }),
+  );
+
+  /** `POST /zones/{zone_id}/dns_records/scan/trigger` */
+  readonly scanRecords = method<
+    ScanRecordsInput,
+    ScanRecordsOutput,
+    Errors<"scanRecords">
+  >(
+    this,
+    "POST /zones/{zone_id}/dns_records/scan/trigger",
+    errors.scanRecords,
+    (input) => ({ path: { zone_id: input.zone_id } }),
+  );
+
+  /** `GET /zones/{zone_id}/dns_records/scan/review` */
+  readonly listScannedRecords = pagedMethod<
+    ListScannedRecordsInput,
+    ListScannedRecordsOutput,
+    Errors<"listScannedRecords">
+  >(
+    this,
+    "GET /zones/{zone_id}/dns_records/scan/review",
+    errors.listScannedRecords,
+    (input) => ({ path: { zone_id: input.zone_id } }),
+  );
+
+  /** `POST /zones/{zone_id}/dns_records/scan/review` */
+  readonly reviewScannedRecords = method<
+    ReviewScannedRecordsInput,
+    ReviewScannedRecordsOutput,
+    Errors<"reviewScannedRecords">
+  >(
+    this,
+    "POST /zones/{zone_id}/dns_records/scan/review",
+    errors.reviewScannedRecords,
+    (input) => ({
+      path: { zone_id: input.zone_id },
+      body: { accepts: input.accepts, rejects: input.rejects },
+    }),
   );
 
   /** `GET /zones/{zone_id}/dns_settings` */

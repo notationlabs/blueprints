@@ -93,6 +93,18 @@ const errors = {
       message: "Origin '{domain_id}' not found.",
     },
   ],
+  createRoute: [],
+  getRoute: [
+    {
+      kind: "not found",
+      code: "10007",
+      status: 404,
+      message: "This Worker does not exist on your account.",
+    },
+  ],
+  listRoutes: [],
+  replaceRoute: [],
+  deleteRoute: [],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
@@ -179,6 +191,57 @@ export type DeleteCustomDomainInput = { account_id: string; domain_id: string };
 
 /** What the method `deleteCustomDomain` returns. */
 export type DeleteCustomDomainOutput = unknown;
+
+/** The input of the method `createRoute`. */
+export type CreateRouteInput = {
+  zone_id: string;
+  pattern?: string;
+  script?: string;
+};
+
+/** What the method `createRoute` returns. */
+export type CreateRouteOutput = {
+  id: string;
+  pattern?: string;
+  script?: string;
+};
+
+/** The input of the method `getRoute`. */
+export type GetRouteInput = { zone_id: string; route_id: string };
+
+/** What the method `getRoute` returns. */
+export type GetRouteOutput = { id: string; pattern?: string; script?: string };
+
+/** The input of the method `listRoutes`. */
+export type ListRoutesInput = { zone_id: string };
+
+/** What the method `listRoutes` returns. */
+export type ListRoutesOutput = Array<{
+  id: string;
+  pattern?: string;
+  script?: string;
+}>;
+
+/** The input of the method `replaceRoute`. */
+export type ReplaceRouteInput = {
+  zone_id: string;
+  route_id: string;
+  pattern?: string;
+  script?: string;
+};
+
+/** What the method `replaceRoute` returns. */
+export type ReplaceRouteOutput = {
+  id: string;
+  pattern?: string;
+  script?: string;
+};
+
+/** The input of the method `deleteRoute`. */
+export type DeleteRouteInput = { zone_id: string; route_id: string };
+
+/** What the method `deleteRoute` returns. */
+export type DeleteRouteOutput = { id: string };
 
 /**
  * A client of Cloudflare Workers Routing. Each method makes one call, as `call` from the
@@ -269,5 +332,67 @@ export class WorkersRouting extends CloudflareClient {
     (input) => ({
       path: { account_id: input.account_id, domain_id: input.domain_id },
     }),
+  );
+
+  /** `POST /zones/{zone_id}/workers/routes` */
+  readonly createRoute = method<
+    CreateRouteInput,
+    CreateRouteOutput,
+    Errors<"createRoute">
+  >(
+    this,
+    "POST /zones/{zone_id}/workers/routes",
+    errors.createRoute,
+    (input) => ({
+      path: { zone_id: input.zone_id },
+      body: { pattern: input.pattern, script: input.script },
+    }),
+  );
+
+  /** `GET /zones/{zone_id}/workers/routes/{route_id}` */
+  readonly getRoute = method<GetRouteInput, GetRouteOutput, Errors<"getRoute">>(
+    this,
+    "GET /zones/{zone_id}/workers/routes/{route_id}",
+    errors.getRoute,
+    (input) => ({ path: { zone_id: input.zone_id, route_id: input.route_id } }),
+  );
+
+  /** `GET /zones/{zone_id}/workers/routes` */
+  readonly listRoutes = method<
+    ListRoutesInput,
+    ListRoutesOutput,
+    Errors<"listRoutes">
+  >(
+    this,
+    "GET /zones/{zone_id}/workers/routes",
+    errors.listRoutes,
+    (input) => ({ path: { zone_id: input.zone_id } }),
+  );
+
+  /** `PUT /zones/{zone_id}/workers/routes/{route_id}` */
+  readonly replaceRoute = method<
+    ReplaceRouteInput,
+    ReplaceRouteOutput,
+    Errors<"replaceRoute">
+  >(
+    this,
+    "PUT /zones/{zone_id}/workers/routes/{route_id}",
+    errors.replaceRoute,
+    (input) => ({
+      path: { zone_id: input.zone_id, route_id: input.route_id },
+      body: { pattern: input.pattern, script: input.script },
+    }),
+  );
+
+  /** `DELETE /zones/{zone_id}/workers/routes/{route_id}` */
+  readonly deleteRoute = method<
+    DeleteRouteInput,
+    DeleteRouteOutput,
+    Errors<"deleteRoute">
+  >(
+    this,
+    "DELETE /zones/{zone_id}/workers/routes/{route_id}",
+    errors.deleteRoute,
+    (input) => ({ path: { zone_id: input.zone_id, route_id: input.route_id } }),
   );
 }
