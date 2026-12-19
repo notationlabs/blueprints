@@ -29,19 +29,17 @@ export function reconcile(
   const expected = new Set(
     blueprints.flatMap((bp) => listCitations(bp).map(({ test }) => key(test))),
   );
-  const actual = new Set(
-    passed
-      .filter(
-        (t) =>
-          services.some((service) =>
-            t.path.startsWith("tests/" + service + "/"),
-          ) || expected.has(key(t)),
-      )
-      .map(key),
+  const relevant = passed.filter(
+    (t) =>
+      services.some((service) => t.path.startsWith("tests/" + service + "/")) ||
+      expected.has(key(t)),
   );
+  const actual = new Set(relevant.map(key));
   return {
     matched: expected.intersection(actual).size,
     missing: [...expected.difference(actual)],
     uncited: [...actual.difference(expected)],
+    /** The test files behind the passes that were compared. */
+    relevant: [...new Set(relevant.map((t) => t.path))],
   };
 }

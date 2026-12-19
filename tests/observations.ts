@@ -77,7 +77,16 @@ export function defineObservation<T>({
     const root = process.env.BLUEPRINTS_OBSERVATIONS;
     const dir = root && path.join(root, name.replace(/[^\w.-]/g, "_"));
     const all = dir ? readAll(dir) : [];
-    const after = process.env.BLUEPRINTS_OBSERVE_AFTER ?? "";
+    // `pok test --force-file` observes again for the forced files only.
+    const forced = process.env.BLUEPRINTS_OBSERVE_AFTER_FILES;
+    const testFile = path
+      .relative(process.cwd(), task.file.filepath)
+      .split(path.sep)
+      .join("/");
+    const after =
+      !forced || JSON.parse(forced).includes(testFile)
+        ? (process.env.BLUEPRINTS_OBSERVE_AFTER ?? "")
+        : "";
     const saved = all
       .filter(
         (entry) =>
