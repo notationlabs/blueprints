@@ -194,3 +194,23 @@ test("empty Cloudflare responses never establish access", async () => {
     { operation: operations[0], status: "unconfirmed" },
   ]);
 });
+
+test("a path that ends in $ takes one route and leaves its descendants to other services", () => {
+  const routes = {
+    "/zones": { get: {}, post: {} },
+    "/zones/{zone_id}": { delete: {} },
+    "/zones/{zone_id}/dns_records": { get: {} },
+  };
+  expect(
+    cloudflareScope("cloudflare/example", routes, [
+      "/zones$",
+      "/zones/{zone_id}$",
+    ]).operations,
+  ).toEqual(["GET /zones", "POST /zones", "DELETE /zones/{zone_id}"]);
+  expect(() =>
+    cloudflareScope("cloudflare/example", routes, ["/zones$", "/zones"]),
+  ).toThrow(/Overlapping/);
+  expect(() =>
+    cloudflareScope("cloudflare/example", routes, ["/zon$"]),
+  ).toThrow(/Unknown/);
+});
