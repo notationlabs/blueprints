@@ -43,9 +43,17 @@ export interface CallRequest {
   /**
    * Query string parameters. Array values repeat the parameter for each element
    * (for example, `scopes=a&scopes=b`), unless the parameter name is listed in
-   * `commaSeparated`. Empty arrays are omitted from the query string.
+   * `commaSeparated`. Empty arrays are omitted from the query string. Each
+   * member of an object is a parameter of its own, whose name is joined with a
+   * dot (for example, `name.contains=a`).
    */
-  query?: Record<string, Scalar | readonly Scalar[] | undefined>;
+  query?: Record<
+    string,
+    | Scalar
+    | readonly Scalar[]
+    | Readonly<Record<string, Scalar | undefined>>
+    | undefined
+  >;
   /**
    * Names of array parameters in `query` to join with commas into a single
    * parameter (for example, `scopes=a,b`). Elements in these arrays must not
@@ -374,6 +382,15 @@ function url(name: string, request: CallRequest, options: CallOptions) {
   for (const [param, value] of Object.entries(request.query ?? {})) {
     if (value === undefined) continue;
     const key = encodeURIComponent(param);
+    if (typeof value === "object" && !Array.isArray(value)) {
+      for (const [member, item] of Object.entries(value)) {
+        if (item === undefined) continue;
+        query.push(
+          `${key}.${encodeURIComponent(member)}=${encodeURIComponent(String(item))}`,
+        );
+      }
+      continue;
+    }
     const items = (Array.isArray(value) ? value : [value]).map(String);
     if (!Array.isArray(value) || !request.commaSeparated?.includes(param)) {
       for (const item of items) {
