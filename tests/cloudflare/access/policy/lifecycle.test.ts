@@ -11,6 +11,7 @@ import {
   nobody,
   refusal,
   unique,
+  withStatus,
 } from "../helpers.ts";
 
 afterAll(cleanUp);
@@ -120,7 +121,10 @@ test("a policy that an application uses can't be deleted: 409, code 12132, until
 test("a DELETE answers 202 with the id", async () => {
   const { id } = await makePolicy("delete");
   const at = { account_id, policy_id: id };
-  expect(await access.deletePolicy(at)).toEqual({ id });
+  expect(await withStatus(() => access.deletePolicy(at))).toEqual({
+    status: 202,
+    result: { id },
+  });
   expect(await refusal(access.getPolicy(at))).toEqual(missing);
   const { result } = await access.listPolicies({ account_id, per_page: 1000 });
   expect(result.map((p) => p.id)).not.toContain(id);

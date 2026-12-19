@@ -19,6 +19,7 @@ import {
   settle,
   track,
   unique,
+  withStatus,
   zoneName,
 } from "../helpers.ts";
 
@@ -337,9 +338,9 @@ test("a DELETE answers 202 with the id, deletes the application's own policies a
     const ca = await access.createApplicationCa(at);
 
     const removed = await deleteWithCa(() =>
-      route.remove({ ...route.scope, app_id: app.id }),
+      withStatus(() => route.remove({ ...route.scope, app_id: app.id })),
     );
-    expect(removed).toEqual({ id: app.id });
+    expect(removed).toEqual({ status: 202, result: { id: app.id } });
     expect(await refusal(access.getApplication(at))).toMatchObject({
       status: 404,
       code: 11021,
@@ -471,7 +472,11 @@ test("the calls that read an application, revoke its sessions, read, list and cr
 test("revoke_tokens answers 202 with a null result, through the account and the zone", async () => {
   const app = await makeApplication("revoke");
   for (const [, route] of bothRoutes) {
-    expect(await route.revoke({ ...route.scope, app_id: app.id })).toBeNull();
+    const at = { ...route.scope, app_id: app.id };
+    expect(await withStatus(() => route.revoke(at))).toEqual({
+      status: 202,
+      result: null,
+    });
   }
 });
 

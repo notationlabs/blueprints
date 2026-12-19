@@ -6280,7 +6280,7 @@ export type GetPolicyUsageInput = {
 export type GetPolicyUsageOutput = {
   result: {
     apps: Array<{ id: string; name: string }>;
-    cross_account: Array<unknown>;
+    cross_account: Array<{ account_tag: string; app_count: number }>;
   };
   result_info: {
     page: number;

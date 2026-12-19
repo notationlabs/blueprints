@@ -1,13 +1,14 @@
 import { afterAll, expect, test } from "vitest";
 import {
-  hostname,
   access,
   account_id,
   bothRoutes,
   cleanUp,
+  hostname,
   makeApplication,
   refusal,
   unique,
+  until,
   zoneName,
 } from "../helpers.ts";
 
@@ -81,12 +82,21 @@ test("target_attributes finds the applications for a target in the account's lis
       },
     ],
   });
+  const target_attributes = `hostname=${target}`;
+  // The filter finds a new application after a moment.
+  await until(async () => {
+    const found = await access.listApplications({
+      account_id,
+      target_attributes,
+    });
+    return found.result.length > 0;
+  });
   for (const [via, route] of bothRoutes) {
     const list = (query: Query) => route.list({ ...route.scope, ...query });
     const having = async (query: Query) =>
       (await list(query)).result.map((a: { id: string }) => a.id);
     expect(await having({ name: app.name })).toEqual([app.id]);
-    expect(await having({ target_attributes: `hostname=${target}` })).toEqual(
+    expect(await having({ target_attributes })).toEqual(
       via === "account" ? [app.id] : [],
     );
     const other = `hostname=${target}-other`;

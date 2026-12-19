@@ -27,13 +27,19 @@ if (!token) {
 }
 export const tokens = new Tokens({ token });
 
-/** A call with members that the client doesn't take. */
+const created: string[] = [];
+export const track = (id: string) => created.push(id);
+
+/**
+ * A call with members that the client doesn't take. A token that it creates
+ * is tracked, also when the test expects a refusal.
+ */
 export const raw = async (
   operation: string,
   body?: unknown,
   token_id?: string,
-) =>
-  (
+) => {
+  const result = (
     await call(
       operation,
       {
@@ -43,6 +49,9 @@ export const raw = async (
       { token },
     )
   )?.result as any;
+  if (operation === create && result?.id) track(result.id);
+  return result;
+};
 
 export const create = "POST /user/tokens";
 export const update = "PUT /user/tokens/{token_id}";
@@ -85,9 +94,6 @@ export async function kvListStatus(value: string) {
   return response.status;
 }
 
-const created: string[] = [];
-export const track = (id: string) => created.push(id);
-
 /**
  * Creates a token that expires in an hour, with the KV read policy, and any
  * other members of `input`.
@@ -113,21 +119,39 @@ export const listAll = async () =>
   (await tokens.listUserTokens({ per_page: 1000, include_expired: true }))
     .result;
 
-/** Deletes the tokens of this file, then fails if one is left. */
+/** Deletes a token, which may already be gone. */
+export const remove = (token_id: string) =>
+  tokens.deleteUserToken({ token_id }).catch((error: unknown) => {
+    if (!(error instanceof CloudflareError) || error.status !== 404) {
+      throw error;
+    }
+  });
+
+/**
+ * Deletes the tokens of this file, then fails if one is left. It tries every
+ * token, also when the list or another delete fails.
+ */
 export async function deleteTokens() {
-  const ids = created.splice(0);
-  const named = (await listAll()).filter((t) => t.name?.startsWith(prefix));
-  for (const token_id of new Set([...ids, ...named.map((t) => t.id)])) {
-    await tokens.deleteUserToken({ token_id }).catch((error: unknown) => {
-      if (!(error instanceof CloudflareError) || error.status !== 404) {
-        throw error;
-      }
-    });
-  }
-  const left = (await listAll()).filter(
-    (t) => ids.includes(t.id) || t.name?.startsWith(prefix),
+  const ids = new Set(created.splice(0));
+  const failures: unknown[] = [];
+  const attempt = (promise: Promise<unknown>) =>
+    promise.catch((error: unknown) => failures.push(error));
+  const ours = async () =>
+    (await listAll()).filter(
+      (t) => ids.has(t.id) || t.name?.startsWith(prefix),
+    );
+  for (const id of ids) await attempt(remove(id));
+  await attempt(
+    ours().then(async (left) => {
+      for (const { id } of left) await attempt(remove(id));
+    }),
   );
-  expect(left.map((t) => t.name)).toEqual([]);
+  await attempt(
+    ours().then((left) => expect(left.map((t) => t.name)).toEqual([])),
+  );
+  if (failures.length > 0) {
+    throw new AggregateError(failures, "the cleanup of the tokens failed");
+  }
 }
 
 /** The status, code and message of the refusal. */

@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from "vitest";
 import { Tokens } from "../../../../blueprints/cloudflare/tokens.ts";
 import {
-  call,
   CloudflarePermissionError,
+  exchange,
+  type Envelope,
 } from "../../../../blueprints/cloudflare/transport.ts";
 import { expectError } from "../../../helpers.ts";
 import {
@@ -34,13 +35,23 @@ async function verifyUntil(token: string, status: string) {
   return last!;
 }
 
-// The client returns the result alone.
-const messages = async (token: string) =>
-  (await call(
+// The client returns the result alone, without the status and the messages.
+async function messages(token: string) {
+  const { status, bytes } = await exchange(
     "GET /accounts/{account_id}/tokens/verify",
     { path: { account_id: accountId } },
     { token },
-  ))!.messages;
+  );
+  expect(status).toBe(200);
+  const { messages } = JSON.parse(new TextDecoder().decode(bytes)) as Envelope;
+  return messages.map(({ code, message }) => ({ code, message }));
+}
+
+/** The message of an expired token, with the time that it expired. */
+const expiredAt = (expires_on: string) => ({
+  code: 10003,
+  message: `This API Token was expired at ${expires_on.replace("T", " ").replace("Z", "+00")}`,
+});
 
 const time = (ms: number) =>
   new Date(Date.now() + ms).toISOString().replace(/\.\d+Z$/, "Z");
@@ -80,9 +91,9 @@ test("verify answers the token that sends it: its id, status, expires_on and not
     status: "expired",
     expires_on: soon,
   });
-  expect(await messages(short.value)).toMatchObject([
-    { code: 10001 },
-    { code: 10003 },
+  expect(await messages(short.value)).toEqual([
+    { code: 10001, message: "This API Token was expired" },
+    expiredAt(soon),
   ]);
 
   await tokens.updateAccountToken({

@@ -229,7 +229,7 @@ test("a create with an empty list makes a token without policies, and a PUT with
   expect((await read(id)).policies).toEqual(policies);
 });
 
-test("the POST returns the policies in the order sent and the GET in reverse order, and a permission group sent twice is kept once", async () => {
+test("the POST returns the policies in the order sent, and the GET and the list in reverse order, and a permission group sent twice is kept once", async () => {
   const twice = {
     ...kvReadPolicy(),
     permission_groups: [{ id: kvReadGroup }, { id: kvReadGroup }],
@@ -239,7 +239,10 @@ test("the POST returns the policies in the order sent and the GET in reverse ord
   expect(
     policies.map((p) => p.permission_groups!.map((group) => group.id)),
   ).toEqual([[kvReadGroup], [zoneReadGroup]]);
-  expect((await read(id)).policies).toEqual([...policies].reverse());
+  const reversed = [...policies].reverse();
+  expect((await read(id)).policies).toEqual(reversed);
+  const listed = (await listAll()).find((token) => token.id === id)!;
+  expect(listed.policies).toEqual(reversed);
 });
 
 test("a PUT's policies replace those of the token: one with the id of a policy changes it, one without an id is new, and one left out is removed", async () => {

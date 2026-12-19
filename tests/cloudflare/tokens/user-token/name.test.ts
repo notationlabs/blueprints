@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "vitest";
 import {
   create,
   deleteTokens,
+  hour,
   kvReadPolicy,
   listAll,
   makeToken,
@@ -9,6 +10,7 @@ import {
   read,
   refusal,
   refusedPut,
+  time,
   tokenName,
   tokens,
   update,
@@ -60,7 +62,7 @@ test("a create without a name, or with one that isn't a string of 1 to 120 chara
     ["x".repeat(121), "name must have a length between 1 and 120"],
   ]) {
     const error = await refusal(
-      raw(create, { name, policies: [kvReadPolicy()] }),
+      raw(create, { name, expires_on: time(hour), policies: [kvReadPolicy()] }),
     );
     expect(error).toMatchObject({ status: 400, code: "400" });
     expect(error.message).toMatch(/^- (These|All of the required) rules must/);

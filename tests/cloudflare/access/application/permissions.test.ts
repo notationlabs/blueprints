@@ -126,7 +126,7 @@ async function attempts(
   const at = { account_id, app_id: target.id };
   const own = await access.createApplicationPolicy({
     ...at,
-    name: "own",
+    name: unique("own"),
     ...rules,
   });
   const second = await access.createApplicationPolicy({
@@ -189,11 +189,12 @@ async function attempts(
         track.policy(created.id);
       },
       makeReusable: async () => {
+        // First, since the policy can be reusable though the call fails.
+        track.policy(own.id);
         await client.makeApplicationPolicyReusable({
           ...at,
           policy_id: own.id,
         });
-        track.policy(own.id);
       },
     });
   }
@@ -240,7 +241,9 @@ const expected = (
 test("each permission group on the account allows the calls that it names, through the account and the zone, and the others are refused with 403, code 1010 or 10000", async () => {
   for (const [name, allowed] of Object.entries(groups)) {
     const client = clients.account.get(name)!;
-    await Promise.all(
+    // Both settle before a failure is thrown, so that neither creates
+    // resources during the cleanup.
+    const results = await Promise.allSettled(
       (["account", "zone"] as const).map(async (via) => {
         const answers = await attempts(client, via, allowed);
         expect(Object.keys(answers)).toHaveLength(via === "account" ? 23 : 17);
@@ -249,6 +252,9 @@ test("each permission group on the account allows the calls that it names, throu
         );
       }),
     );
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+    }
   }
 });
 

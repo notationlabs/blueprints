@@ -121,7 +121,10 @@ test("a roll, with {} or without a body, returns a new value that replaces the o
   const { value, ...before } = await makeToken("roll");
   await accepted(value);
   let old = value;
+  let modified = Date.parse(before.modified_on!);
   for (const body of [{}, undefined]) {
+    // modified_on has whole seconds.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
     const next: string = await raw(
       "PUT /user/tokens/{token_id}/value",
       body,
@@ -130,11 +133,14 @@ test("a roll, with {} or without a body, returns a new value that replaces the o
     expect(/^cfut_.{48}$/.test(next) && next !== old).toBe(true);
     await accepted(next);
     await refused(old);
-    expect(await read(before.id)).toEqual({
+    const after = await read(before.id);
+    expect(after).toEqual({
       ...before,
       token_suffix: next.slice(-4),
       modified_on: expect.any(String),
     });
+    expect(Date.parse(after.modified_on!)).toBeGreaterThan(modified);
+    modified = Date.parse(after.modified_on!);
     old = next;
   }
 });

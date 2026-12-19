@@ -13,10 +13,10 @@ import {
   raw,
   read,
   refusal,
+  remove,
   time,
   tokenName,
   hour,
-  track,
 } from "./helpers.ts";
 import { Tokens } from "../../../../blueprints/cloudflare/tokens.ts";
 
@@ -31,29 +31,33 @@ test("a created token is returned with its value by the POST, and read at once b
     name,
     expires_on: undefined,
   });
-  expect(/^cfut_.{48}$/.test(value)).toBe(true);
-  expect(stored).toEqual({
-    id: expect.stringMatching(id),
-    name,
-    status: "active",
-    issued_on: expect.stringMatching(timestamp),
-    modified_on: stored.issued_on,
-    last_used_on: null,
-    policies: [
-      {
-        id: expect.stringMatching(id),
-        effect: "allow",
-        resources: { [accountResource]: "*" },
-        permission_groups: [
-          { id: kvReadGroup, name: "Workers KV Storage Read" },
-        ],
-      },
-    ],
-    token_prefix: "cfut",
-    token_suffix: value.slice(-4),
-  });
-  expect(await read(stored.id)).toEqual(stored);
-  expect(await listAll()).toContainEqual(stored);
+  try {
+    expect(/^cfut_.{48}$/.test(value)).toBe(true);
+    expect(stored).toEqual({
+      id: expect.stringMatching(id),
+      name,
+      status: "active",
+      issued_on: expect.stringMatching(timestamp),
+      modified_on: stored.issued_on,
+      last_used_on: null,
+      policies: [
+        {
+          id: expect.stringMatching(id),
+          effect: "allow",
+          resources: { [accountResource]: "*" },
+          permission_groups: [
+            { id: kvReadGroup, name: "Workers KV Storage Read" },
+          ],
+        },
+      ],
+      token_prefix: "cfut",
+      token_suffix: value.slice(-4),
+    });
+    expect(await read(stored.id)).toEqual(stored);
+    expect(await listAll()).toContainEqual(stored);
+  } finally {
+    await remove(stored.id);
+  }
 });
 
 test("a new value is accepted within seconds, and until then refused with 401", async () => {
@@ -76,7 +80,6 @@ test("status and unknown members of a create are ignored", async () => {
     status: "disabled",
     bogus: 1,
   });
-  track(token.id);
   expect(token.status).toBe("active");
   expect(token).not.toHaveProperty("bogus");
 });

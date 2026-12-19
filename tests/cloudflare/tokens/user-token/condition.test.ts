@@ -52,16 +52,38 @@ test("a condition of {} is none, a PUT's condition replaces the whole one, and {
   expect(await put(null)).not.toHaveProperty("condition");
 });
 
-test("the POST and the PUT refuse an entry that isn't a range with a prefix of 8 bits or more, and a request_ip without in or not_in, with 400, code 1001, and change nothing", async () => {
+test("the POST and the PUT accept a prefix of 8 bits in in and not_in, for IPv4 and IPv6", async () => {
+  const { id } = await makeToken("eight");
+  for (const list of ["in", "not_in"]) {
+    for (const range of ["10.0.0.0/8", "2000::/8"]) {
+      const condition = { request_ip: { [list]: [range] } };
+      const made = await makeToken("eight", { condition });
+      expect(made.condition).toEqual(condition);
+      await raw(update, { condition }, id);
+      expect((await read(id)).condition).toEqual(condition);
+    }
+  }
+});
+
+test("the POST and the PUT refuse an entry that isn't a range with a prefix of 8 bits or more, naming the first one in the list, and a request_ip without in or not_in, with 400, code 1001, and change nothing", async () => {
   const { id } = await makeToken("bad");
   const stored = await read(id);
   const count = (await listAll()).length;
   for (const [request_ip, message] of [
-    [{ in: ["192.0.2.1", "x"] }, 'invalid CIDR: "192.0.2.1"'],
-    [{ not_in: ["0.0.0.0/0"] }, 'invalid CIDR: "0.0.0.0/0"'],
-    [{ in: ["::/0"] }, 'invalid CIDR: "::/0"'],
+    ...(["in", "not_in"] as const).flatMap((list) =>
+      [
+        ["192.0.2.1", "x"],
+        ["10.0.0.0/7", "2000::/7"],
+        ["2000::/7", "10.0.0.0/7"],
+        ["0.0.0.0/0"],
+        ["::/0"],
+      ].map(
+        (ranges) =>
+          [{ [list]: ranges }, `invalid CIDR: "${ranges[0]}"`] as const,
+      ),
+    ),
     [{}, 'invalid "request_ip" expression found in condition'],
-  ] as const) {
+  ] as [object, string][]) {
     const body = { condition: { request_ip } };
     expect(
       await refusal(

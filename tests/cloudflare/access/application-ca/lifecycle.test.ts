@@ -9,6 +9,7 @@ import {
   makeApplication,
   nobody,
   refusal,
+  withStatus,
 } from "../helpers.ts";
 
 afterAll(cleanUp);
@@ -59,11 +60,14 @@ test("a DELETE answers 202 with the id, and with an empty id when there is no CA
     const app = await makeApplication(label);
     const at = { ...route.scope, app_id: app.id };
     const first = await route.createCa(at);
-    expect(await deleteWithCa(() => route.removeCa(at))).toEqual({
-      id: first.id,
-    });
+    expect(
+      await deleteWithCa(() => withStatus(() => route.removeCa(at))),
+    ).toEqual({ status: 202, result: { id: first.id } });
     expect(await refusal(route.getCa(at))).toEqual(none);
-    expect(await route.removeCa(at)).toEqual({ id: "" });
+    expect(await withStatus(() => route.removeCa(at))).toEqual({
+      status: 202,
+      result: { id: "" },
+    });
     const second = await route.createCa(at);
     expect(second.id).not.toBe(first.id);
     expect(second.public_key).not.toBe(first.public_key);

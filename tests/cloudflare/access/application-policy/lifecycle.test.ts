@@ -9,6 +9,7 @@ import {
   makeApplication,
   nobody,
   refusal,
+  withStatus,
 } from "../helpers.ts";
 
 afterAll(cleanUp);
@@ -113,7 +114,10 @@ test("a DELETE answers 202 with the id and the application no longer has the pol
     const at = { ...route.scope, app_id: app.id };
     const { id } = await route.createPolicy({ ...at, name: "own", ...rules });
     const own = { ...at, policy_id: id };
-    expect(await route.removePolicy(own)).toEqual({ id });
+    expect(await withStatus(() => route.removePolicy(own))).toEqual({
+      status: 202,
+      result: { id },
+    });
     expect((await refusal(route.getPolicy(own))).status).toBe(404);
     expect((await route.listPolicies(at)).result).toEqual([]);
     expect((await route.get(at)).policies).toEqual([]);

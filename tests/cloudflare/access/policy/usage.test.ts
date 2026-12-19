@@ -15,7 +15,7 @@ test("usage and app_count follow the applications that use the policy, with pagi
   const at = { account_id, policy_id: policy.id };
   const count = async () => (await access.getPolicy(at)).app_count;
   const none = await access.getPolicyUsage(at);
-  expect(none.result.apps ?? []).toEqual([]);
+  expect(none.result).toEqual({ apps: [], cross_account: [] });
   expect(await count()).toBe(0);
 
   const name = unique("usage");
@@ -23,7 +23,10 @@ test("usage and app_count follow the applications that use the policy, with pagi
   const b = await makeApplication("usage", { name: name + "-b", ...link });
   const a = await makeApplication("usage", { name: name + "-a", ...link });
   const entries = [a, b].map((app) => ({ id: app.id, name: app.name }));
-  expect((await access.getPolicyUsage(at)).result.apps).toMatchObject(entries);
+  expect((await access.getPolicyUsage(at)).result).toEqual({
+    apps: entries,
+    cross_account: [],
+  });
   expect(await count()).toBe(2);
   for (const page of [1, 2]) {
     const answer = await access.getPolicyUsage({ ...at, per_page: 1, page });

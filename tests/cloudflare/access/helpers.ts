@@ -223,6 +223,24 @@ export async function raw(
   return answer?.result as any;
 }
 
+/** The result of a call, with the HTTP status, which the client leaves out. */
+export async function withStatus<T>(send: () => Promise<T>) {
+  const { fetch } = globalThis;
+  let status: number | undefined;
+  const recorded = async (...request: Parameters<typeof fetch>) => {
+    const response = await fetch(...request);
+    status = response.status;
+    return response;
+  };
+  globalThis.fetch = recorded as typeof fetch;
+  try {
+    const result = await send();
+    return { status, result };
+  } finally {
+    globalThis.fetch = fetch;
+  }
+}
+
 /** The code and message of the refusal, and the messages of its chain. */
 export async function refusal(promise: Promise<unknown>) {
   const error = await failure(promise);

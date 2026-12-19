@@ -13,6 +13,7 @@ import {
   read,
   refusal,
   refusedPut,
+  remove,
   time,
   tokenName,
   tokens,
@@ -36,6 +37,7 @@ test("the POST and the PUT refuse an expires_on or not_before that isn't in the 
           refusal(
             raw(create, {
               name: tokenName("form"),
+              expires_on: time(hour),
               policies: [kvReadPolicy()],
               [member]: value,
             }),
@@ -70,21 +72,25 @@ test("a token without the times, or with null, is returned without them, and a P
   const times = { expires_on: time(hour), not_before: time(-hour) };
   const none = { expires_on: null, not_before: null };
   const created = await makeToken("none", none as never);
-  for (const member of Object.keys(times)) {
-    expect(created).not.toHaveProperty(member);
-  }
-  for (const empty of [null, ""]) {
-    const updated = await raw(update, times, created.id);
-    expect(updated).toMatchObject(times);
-    const cleared = await raw(
-      update,
-      { expires_on: empty, not_before: empty },
-      created.id,
-    );
-    expect(await read(created.id)).toEqual(cleared);
+  try {
     for (const member of Object.keys(times)) {
-      expect(cleared).not.toHaveProperty(member);
+      expect(created).not.toHaveProperty(member);
     }
+    for (const empty of [null, ""]) {
+      const updated = await raw(update, times, created.id);
+      expect(updated).toMatchObject(times);
+      const cleared = await raw(
+        update,
+        { expires_on: empty, not_before: empty },
+        created.id,
+      );
+      expect(await read(created.id)).toEqual(cleared);
+      for (const member of Object.keys(times)) {
+        expect(cleared).not.toHaveProperty(member);
+      }
+    }
+  } finally {
+    await remove(created.id);
   }
 });
 

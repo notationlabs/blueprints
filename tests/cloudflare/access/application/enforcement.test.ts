@@ -237,9 +237,18 @@ test("a match of exclude, or a miss of require, stops a policy from matching", a
   await until(refused(second));
 });
 
-test("a bypass policy opens the hostname within seconds of a change to the reusable policy", async () => {
+test("a change to a reusable policy reaches each application that uses it within seconds, and bypass opens the hostname", async () => {
   const policy = await makePolicy("bypass", { decision: "deny" });
-  const { app } = await protect("bypass", [{ id: policy.id }]);
+  const policies = [{ id: policy.id }];
+  const paths = ["/one", "/two"];
+  for (const path of paths) {
+    await makeApplication("bypass", { domain: host + path, policies });
+  }
+  const all = (jwt: null | undefined) => async () => {
+    const visits = await Promise.all(paths.map((path) => visit(host, path)));
+    return visits.every((v) => v.jwt === jwt);
+  };
+  await until(all(undefined));
   const started = Date.now();
   await access.updatePolicy({
     account_id,
@@ -248,7 +257,7 @@ test("a bypass policy opens the hostname within seconds of a change to the reusa
     decision: "bypass",
     include: everyone,
   });
-  await until(async () => (await visit(host)).jwt === null);
+  await until(all(null));
   expect(Date.now() - started).toBeLessThan(60_000);
 });
 
