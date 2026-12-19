@@ -123,17 +123,17 @@ test("the zone's calls reach the self_hosted, ssh, vnc and mcp_portal applicatio
       result.map((a) => a.id),
       type,
     ).toEqual(reached ? [app.id] : []);
-    const get = access.getZoneApplication({ zone_id, app_id: app.id });
-    const create = access.createZoneApplication({ zone_id, ...input() });
+    const get = () => access.getZoneApplication({ zone_id, app_id: app.id });
+    const create = () => access.createZoneApplication({ zone_id, ...input() });
     if (reached) {
-      expect(await get, type).toEqual(app);
-      track.application((await create).id);
+      expect(await get(), type).toEqual(app);
+      track.application((await create()).id);
     } else {
-      expect(await refusal(get), type).toMatchObject({
+      expect(await refusal(get()), type).toMatchObject({
         status: 404,
         code: 11021,
       });
-      expect(await refusal(create), type).toMatchObject({
+      expect(await refusal(create()), type).toMatchObject({
         status: 400,
         code: 12130,
       });

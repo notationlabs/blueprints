@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from "vitest";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   access,
   account_id,
@@ -8,6 +9,7 @@ import {
   makeApplication,
   refusal,
   unique,
+  zone_id,
   until,
   zoneName,
 } from "../helpers.ts";
@@ -84,20 +86,28 @@ test("target_attributes finds the applications for a target in the account's lis
   });
   // In the zone's list, though it has no target.
   await makeApplication("target");
-  for (const [via, route] of bothRoutes) {
-    const having = async (target_attributes: string) =>
-      (await route.list({ ...route.scope, target_attributes })).result.map(
-        (a: { id: string }) => a.id,
-      );
+  // The zone's client doesn't have the parameter.
+  const lists = {
+    account: "GET /accounts/{account_id}/access/apps",
+    zone: "GET /zones/{zone_id}/access/apps",
+  };
+  for (const [via, operation] of Object.entries(lists)) {
+    const having = async (target_attributes: string) => {
+      const answer = await call(operation, {
+        path: via === "account" ? { account_id } : { zone_id },
+        query: { target_attributes },
+      });
+      return (answer!.result as { id: string }[]).map((a) => a.id);
+    };
     if (via === "account") {
       // The filter finds a new application after a moment.
       await until(async () => (await having(`hostname=${target}`)).length > 0);
     }
-    expect(await having(`hostname=${target}`)).toEqual(
+    expect(await having(`hostname=${target}`), via).toEqual(
       via === "account" ? [app.id] : [],
     );
-    expect(await having(`hostname=${target}-other`)).toEqual([]);
-    expect(await refusal(having(`hostname:${target}`))).toMatchObject({
+    expect(await having(`hostname=${target}-other`), via).toEqual([]);
+    expect(await refusal(having(`hostname:${target}`)), via).toMatchObject({
       status: 400,
       code: 12091,
     });
