@@ -1564,6 +1564,12 @@ const errors = {
   ],
   listZoneApplications: [
     {
+      kind: "invalid input",
+      code: "12091",
+      status: 400,
+      message: "access.api.error.invalid_url_parameter_value",
+    },
+    {
       kind: "permission",
       code: "10000",
       status: 403,

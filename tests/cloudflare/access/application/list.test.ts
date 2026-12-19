@@ -1,5 +1,8 @@
 import { afterAll, expect, test } from "vitest";
-import { call } from "../../../../blueprints/cloudflare/transport.ts";
+import {
+  call,
+  CloudflareInvalidInputError,
+} from "../../../../blueprints/cloudflare/transport.ts";
 import {
   access,
   account_id,
@@ -136,7 +139,9 @@ test("the list is paged: per_page takes 1 to 1000, and a page past the last is e
     expect((await list({ name })).result_info.per_page).toBe(1000);
     expect((await list({ name, per_page: 1000 })).result).toHaveLength(3);
     for (const query of [{ per_page: 0 }, { per_page: 1001 }, { page: 0 }]) {
-      expect(await refusal(list(query))).toEqual({
+      const refused = list(query);
+      await expect(refused).rejects.toBeInstanceOf(CloudflareInvalidInputError);
+      expect(await refusal(refused)).toEqual({
         status: 400,
         code: 12091,
         message: "invalid_url_parameter_value",
