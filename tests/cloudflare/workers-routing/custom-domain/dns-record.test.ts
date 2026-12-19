@@ -1,4 +1,6 @@
+import { Resolver } from "node:dns/promises";
 import { afterAll, expect, test } from "vitest";
+import { call } from "../../../../blueprints/cloudflare/transport.ts";
 import {
   account_id,
   changeRecord,
@@ -11,6 +13,7 @@ import {
   makeWorker,
   onCleanup,
   routing,
+  zoneId,
 } from "../helpers.ts";
 
 afterAll(cleanUp);
@@ -101,7 +104,7 @@ test("an attach keeps the TXT, MX and other AAAA records of the host name", asyn
   ]);
 });
 
-test("a host name that has its own proxied AAAA record with 100:: is refused, unless override_existing_dns_record takes the record over, and the DELETE then deletes it", async () => {
+test("a host name that has its own AAAA record with 100:: is refused, unless override_existing_dns_record takes the record over, and the DELETE then deletes it", async () => {
   const service = await makeWorker("adopt");
   const hostname = host("adopt");
   const body = {
@@ -129,4 +132,35 @@ test("a host name that has its own proxied AAAA record with 100:: is refused, un
   ]);
   await routing.deleteCustomDomain({ account_id, domain_id: id });
   expect(await listRecords(hostname)).toEqual([]);
+  }
+});
+
+test("the host name's own AAAA record leaves the DNS answers while the domain is attached", async () => {
+  const service = await makeWorker("hidden");
+  const hostname = host("hidden");
+  const control = host("control");
+  const own = "2001:db8::1";
+  for (const name of [hostname, control]) {
+    const made = (await createRecord({ type: "AAAA", name, content: own }))
+      ?.result as { id: string };
+    onCleanup(() => deleteRecord(made.id));
+  }
+  const zone = await call(
+    "GET /zones/{zone_id}",
+    { path: { zone_id: zoneId } },
+    {},
+  );
+  const { name_servers } = zone!.result as { name_servers: string[] };
+  const server = new Resolver();
+  // Asks the zone's own server, because other resolvers keep old answers.
+  server.setServers(await server.resolve4(name_servers[0]!));
+  const own6 = async (name: string) =>
+    (await server.resolve6(name).catch(() => [])).map((ip) => ip === own);
+  const wait = { timeout: 120_000, interval: 2_000 };
+  for (const name of [hostname, control])
+    await expect.poll(() => own6(name), wait).toEqual([true]);
+  await routing.putCustomDomain({ account_id, hostname, service });
+  await expect.poll(() => own6(hostname), wait).toContain(false);
+  expect(await own6(hostname)).not.toContain(true);
+  expect(await own6(control)).toEqual([true]);
 });

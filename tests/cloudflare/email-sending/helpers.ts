@@ -70,7 +70,13 @@ export async function removeDomain({
 }) {
   // A domain deleted before its records exist leaves them locked in the zone.
   // A test may have deleted the DMARC record, so this waits for the others.
-  for (let i = 0; i < 60; i++) {
+  const exists = await email
+    .getSendingDomain({ zone_id, subdomain_id: tag })
+    .then(
+      () => true,
+      () => false,
+    );
+  for (let i = 0; exists && i < 60; i++) {
     const made = await listRecords(name);
     if (made.filter(({ meta }) => meta.read_only).length >= 5) break;
     await sleep(1_000);
