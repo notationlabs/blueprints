@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "vitest";
 import {
+  hostname,
   access,
   account_id,
   bothRoutes,
@@ -47,7 +48,7 @@ test("name, domain, aud and search match part of the value, and exact matches al
   });
 });
 
-test("search matches the name, the domain and the aud, and not the id or another member, through the account and the zone, and target_attributes matches the attribute of a target", async () => {
+test("search matches the name, the domain and the aud, and not the id or another member, through the account and the zone", async () => {
   const custom_deny_message = unique("message");
   const app = await makeApplication("search", {
     name: unique("name"),
@@ -65,26 +66,35 @@ test("search matches the name, the domain and the aud, and not the id or another
       expect(await finds({ search }), search).toBe(false);
     }
   });
+});
+
+test("target_attributes finds the applications for a target in the account's list, and no application in the zone's list", async () => {
   const target = unique("target");
-  const infra = await makeApplication("target", {
-    type: "infrastructure",
+  const app = await makeApplication("target", {
+    type: "rdp",
+    domain: hostname("target"),
     target_criteria: [
       {
-        port: 22,
-        protocol: "SSH",
+        port: 3389,
+        protocol: "RDP",
         target_attributes: { hostname: [target] },
       },
     ],
   });
-  const list = (query: Query) =>
-    access.listApplications({ account_id, ...query });
-  const having = async (target_attributes: string) =>
-    (await list({ target_attributes })).result.map((a) => a.id);
-  expect(await having(`hostname=${target}`)).toEqual([infra.id]);
-  expect(await having(`hostname=${target}-other`)).toEqual([]);
-  expect(
-    await refusal(list({ target_attributes: `hostname:${target}` })),
-  ).toMatchObject({ status: 400, code: 12091 });
+  for (const [via, route] of bothRoutes) {
+    const list = (query: Query) => route.list({ ...route.scope, ...query });
+    const having = async (query: Query) =>
+      (await list(query)).result.map((a: { id: string }) => a.id);
+    expect(await having({ name: app.name })).toEqual([app.id]);
+    expect(await having({ target_attributes: `hostname=${target}` })).toEqual(
+      via === "account" ? [app.id] : [],
+    );
+    const other = `hostname=${target}-other`;
+    expect(await having({ target_attributes: other })).toEqual([]);
+    expect(
+      await refusal(list({ target_attributes: `hostname:${target}` })),
+    ).toMatchObject({ status: 400, code: 12091 });
+  }
 });
 
 test("the list is paged: per_page takes 1 to 1000, and a page past the last is empty, through the account and the zone", async () => {

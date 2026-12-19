@@ -4737,7 +4737,6 @@ export type ListZoneApplicationsInput = {
   aud?: string;
   search?: string;
   exact?: boolean;
-  target_attributes?: string;
   page?: number;
   per_page?: number;
 };
@@ -6968,7 +6967,6 @@ export class Access extends CloudflareClient {
         aud: input.aud,
         search: input.search,
         exact: input.exact,
-        target_attributes: input.target_attributes,
         page: input.page,
         per_page: input.per_page,
       },

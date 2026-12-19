@@ -180,29 +180,44 @@ test("every optional member of an application's own policy is returned as sent",
   }
 });
 
-test("the list is paged, with 200 policies on a page by default, through the account and the zone", async () => {
+test("the list is paged, with 200 policies on a page by default, and each page is in the order of precedence but the pages are not, through the account and the zone", async () => {
   const app = await makeApplication("paging");
-  const ids: string[] = [];
-  for (const name of ["a", "b", "c"]) {
-    const at = { account_id, app_id: app.id };
-    ids.push(
-      (await access.createApplicationPolicy({ ...at, name, ...rules })).id,
-    );
+  // Enough for the pages not to be in order by chance.
+  const order = [2, 6, 1, 9, 4, 7];
+  for (const precedence of order) {
+    await access.createApplicationPolicy({
+      account_id,
+      app_id: app.id,
+      precedence,
+      ...rules,
+    });
   }
+  const sorted = order.toSorted((a, b) => a - b);
   for (const [, route] of bothRoutes) {
     const at = { ...route.scope, app_id: app.id };
+    const page = async (query: object = {}): Promise<number[]> =>
+      (await route.listPolicies({ ...at, ...query })).result.map(
+        (p: { precedence: number }) => p.precedence,
+      );
     expect((await route.listPolicies(at)).result_info).toEqual({
       page: 1,
       per_page: 200,
-      count: 3,
-      total_count: 3,
+      count: 6,
+      total_count: 6,
       total_pages: 1,
     });
-    const pages = [];
-    for (const page of [1, 2, 3, 4]) {
-      const { result } = await route.listPolicies({ ...at, per_page: 1, page });
-      pages.push(...result.map((p: { id: string }) => p.id));
+    expect(await page()).toEqual(sorted);
+    for (const per_page of [1, 2]) {
+      const pages: number[][] = [];
+      for (let n = 1; n <= 6 / per_page; n++) {
+        const entries = await page({ per_page, page: n });
+        expect(entries).toEqual(entries.toSorted((a, b) => a - b));
+        pages.push(entries);
+      }
+      const all = pages.flat();
+      expect(all.toSorted((a, b) => a - b)).toEqual(sorted);
+      if (per_page === 1) expect(all).not.toEqual(sorted);
     }
-    expect(pages).toEqual(ids);
+    expect(await page({ per_page: 1, page: 7 })).toEqual([]);
   }
 });
