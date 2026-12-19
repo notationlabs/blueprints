@@ -131,17 +131,21 @@ function textMessage(status: number, text: string) {
 }
 
 // The code and message of an answer that failed. The answer can be any JSON,
-// so each part of the first entry of its `errors` is checked.
+// so each part of the first entry of its `errors` is checked. Access names the
+// message of a permission refusal `error`.
 function answerOf(status: number, body: unknown) {
   const errors =
     typeof body === "object" && body !== null
       ? (body as { errors?: unknown }).errors
       : undefined;
   const first: unknown = Array.isArray(errors) ? errors[0] : undefined;
-  const { code, message } =
-    typeof first === "object" && first !== null
-      ? (first as Record<string, unknown>)
-      : {};
+  const {
+    code,
+    error,
+    message = error,
+  } = typeof first === "object" && first !== null
+    ? (first as Record<string, unknown>)
+    : {};
   if (typeof message === "string") {
     return { code: code == null ? undefined : String(code), message };
   }
