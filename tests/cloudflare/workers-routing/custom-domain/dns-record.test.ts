@@ -106,32 +106,33 @@ test("an attach keeps the TXT, MX and other AAAA records of the host name", asyn
 
 test("a host name that has its own AAAA record with 100:: is refused, unless override_existing_dns_record takes the record over, and the DELETE then deletes it", async () => {
   const service = await makeWorker("adopt");
-  const hostname = host("adopt");
-  const body = {
-    type: "AAAA",
-    name: hostname,
-    content: "100::",
-    proxied: true,
-  };
-  const own = (await createRecord(body))?.result as { id: string };
-  onCleanup(() => deleteRecord(own.id));
-  const at = { account_id, hostname, service };
-  expect(await failure(routing.putCustomDomain(at))).toMatchObject({
-    status: 409,
-    code: "100117",
-  });
-  const { id } = await routing.putCustomDomain({
-    ...at,
-    override_existing_dns_record: true,
-  });
-  expect(await listRecords(hostname)).toEqual([
-    expect.objectContaining({
-      id: own.id,
-      meta: { origin_worker_id: id, read_only: true },
-    }),
-  ]);
-  await routing.deleteCustomDomain({ account_id, domain_id: id });
-  expect(await listRecords(hostname)).toEqual([]);
+  for (const proxied of [true, false]) {
+    const hostname = host("adopt");
+    const body = {
+      type: "AAAA",
+      name: hostname,
+      content: "100::",
+      proxied,
+    };
+    const own = (await createRecord(body))?.result as { id: string };
+    onCleanup(() => deleteRecord(own.id));
+    const at = { account_id, hostname, service };
+    expect(await failure(routing.putCustomDomain(at))).toMatchObject({
+      status: 409,
+      code: "100117",
+    });
+    const { id } = await routing.putCustomDomain({
+      ...at,
+      override_existing_dns_record: true,
+    });
+    expect(await listRecords(hostname)).toEqual([
+      expect.objectContaining({
+        id: own.id,
+        meta: { origin_worker_id: id, read_only: true },
+      }),
+    ]);
+    await routing.deleteCustomDomain({ account_id, domain_id: id });
+    expect(await listRecords(hostname)).toEqual([]);
   }
 });
 
