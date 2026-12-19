@@ -1,0 +1,1689 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/email-sending/suppression",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "Email Sending",
+  "name": "Suppression",
+  "title": "Email Sending suppression",
+  "summary": "An address that the account's email isn't sent to, from any of its domains or from one of them.",
+  "identity": {
+    "fields": ["account_id", "id"],
+    "lookups": [
+      {
+        "fields": ["account_id", "email", "scope.type", "scope.value"],
+        "via": "list",
+        "unique": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "an address can be suppressed for the account and for a sending domain, whose name is stored in lower case without its last dot",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a create of an address that is suppressed in the same scope keeps the id and the expiry, and replaces the note that it sends",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    ],
+    "reuseDelay": {
+      "seconds": 0,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+            "name": "a DELETE removes the suppression, a second DELETE and a GET are refused, and a new create gives another id",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    "notes": []
+  },
+  "referencedResources": [],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account that the suppression belongs to. It is a path parameter of every call.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "notes": []
+    },
+    {
+      "name": "id",
+      "description": "The suppression's identifier.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "GET /accounts/{account_id}/email/sending/suppressions",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A suppression that is deleted and created again has another id.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+                "name": "a DELETE removes the suppression, a second DELETE and a GET are refused, and a new create gives another id",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "email",
+      "description": "The address that gets no email.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "GET /accounts/{account_id}/email/sending/suppressions",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /accounts/{account_id}/email/sending/suppressions",
+          "error": {
+            "code": "invalid_type",
+            "kind": "invalid input",
+            "message": "{reason}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a value that isn't an email address",
+          "calls": ["POST /accounts/{account_id}/email/sending/suppressions"],
+          "error": {
+            "code": "invalid_string",
+            "kind": "invalid input",
+            "message": "Invalid email"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The address is stored in lower case.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+                "name": "an address can be suppressed for the account and for a sending domain, whose name is stored in lower case without its last dot",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "scope",
+      "description": "Which sending domains the suppression covers.",
+      "type": "object",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "returnedBy": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "GET /accounts/{account_id}/email/sending/suppressions",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "createOnly": true,
+      "readWhenNeverSet": {
+        "value": "{\"type\":\"account\"}",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a create without a scope covers the account, and the GET returns it with its defaults",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "any scope, in a PATCH",
+          "error": {
+            "code": "scope_immutable",
+            "kind": "refused",
+            "message": "scope cannot be changed; delete and recreate the suppression"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                "name": "a PATCH with a scope, or with neither an expiry nor a note, is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "type",
+          "description": "`account` covers every sending domain of the account, and `sending_domain` covers one.",
+          "type": "enum",
+          "values": ["account", "sending_domain"],
+          "role": "input",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/email/sending/suppressions",
+            "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/email/sending/suppressions",
+            "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+            "GET /accounts/{account_id}/email/sending/suppressions",
+            "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+          ],
+          "requiredBy": [
+            {
+              "call": "POST /accounts/{account_id}/email/sending/suppressions",
+              "error": {
+                "code": "invalid_union_discriminator",
+                "kind": "invalid input",
+                "message": "Invalid discriminator value. Expected 'account' | 'sending_domain'"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                    "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            },
+            {
+              "call": "POST /accounts/{account_id}/email/sending/suppressions/bulk",
+              "error": {
+                "code": "invalid_union_discriminator",
+                "kind": "invalid input",
+                "message": "Invalid discriminator value. Expected 'account' | 'sending_domain'"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+                    "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ],
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "another value",
+              "calls": [
+                "POST /accounts/{account_id}/email/sending/suppressions"
+              ],
+              "error": {
+                "code": "invalid_union_discriminator",
+                "kind": "invalid input",
+                "message": "Invalid discriminator value. Expected 'account' | 'sending_domain'"
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                    "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "value",
+          "description": "The sending domain: the domain of the envelope's sender.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": [
+            "POST /accounts/{account_id}/email/sending/suppressions",
+            "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+          ],
+          "returnedBy": [
+            "POST /accounts/{account_id}/email/sending/suppressions",
+            "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+            "GET /accounts/{account_id}/email/sending/suppressions",
+            "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+          ],
+          "requiredWhen": {
+            "field": "scope.type",
+            "is": ["sending_domain"],
+            "error": {
+              "code": "invalid_type",
+              "kind": "invalid input",
+              "message": "{reason}"
+            },
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                  "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          },
+          "notes": [
+            {
+              "behaviour": "The domain is stored in lower case without its last dot. It doesn't have to be a sending domain of the account.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+                    "name": "an address can be suppressed for the account and for a sending domain, whose name is stored in lower case without its last dot",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "note",
+      "description": "A comment.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "constraints": "At most 1000 characters.",
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "clearedBy": [
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "clearRequest": {
+        "value": "\"\"",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a PATCH changes what it sends and keeps the rest, and clears the note with an empty string and the expiry with null",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a note of more than 1000 characters",
+          "calls": [
+            "POST /accounts/{account_id}/email/sending/suppressions",
+            "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+          ],
+          "error": {
+            "code": "too_big",
+            "kind": "invalid input",
+            "message": "{reason}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+                "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a create without a scope covers the account, and the GET returns it with its defaults",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The list leaves the note out.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/list.test.ts",
+                "name": "the list filters by address, user name, scope and reason, leaves out the note, and returns pages by cursor",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A create of an address that is suppressed in the same scope replaces the note when it sends one, and keeps it when it doesn't.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+                "name": "a create of an address that is suppressed in the same scope keeps the id and the expiry, and replaces the note that it sends",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "expires_at",
+      "description": "When the suppression ends, as an RFC 3339 time.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "returnedBy": [
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "GET /accounts/{account_id}/email/sending/suppressions",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "updatedBy": [
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "clearedBy": [
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "clearRequest": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a PATCH changes what it sends and keeps the rest, and clears the note with an empty string and the expiry with null",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "ignoredOnUpdateBy": {
+        "calls": ["POST /accounts/{account_id}/email/sending/suppressions"],
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a create of an address that is suppressed in the same scope keeps the id and the expiry, and replaces the note that it sends",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a time in the past",
+          "calls": [
+            "POST /accounts/{account_id}/email/sending/suppressions",
+            "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+          ],
+          "error": {
+            "code": "custom",
+            "kind": "invalid input",
+            "message": "expires_at must be in the future"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+                "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+                "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "null",
+        "note": "The suppression doesn't end.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a create without a scope covers the account, and the GET returns it with its defaults",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A suppression is deleted when it expires. A GET of it then fails with 404.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+                "name": "a suppression that has expired is gone, and the address can be suppressed again",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A bulk import of an address that is suppressed in the same scope replaces the expiry, and clears it when the item has none. It keeps a note that the item leaves out.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+                "name": "a bulk import creates and updates suppressions, drops repeated items and reports invalid ones, and an item without an expiry clears it",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reason",
+      "description": "Why the address is suppressed. A suppression that a caller makes has `manual`.",
+      "type": "enum",
+      "role": "output",
+      "returnedBy": [
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "GET /accounts/{account_id}/email/sending/suppressions",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "values": ["manual", "complaint", "hard_bounce", "soft_bounce", "policy"],
+      "notes": []
+    },
+    {
+      "name": "read_only",
+      "description": "Whether Cloudflare refuses changes to the suppression.",
+      "type": "boolean",
+      "role": "output",
+      "returnedBy": [
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "GET /accounts/{account_id}/email/sending/suppressions",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "What a PATCH or a DELETE of a read-only suppression returns isn't known. None was available.",
+          "status": "unverified",
+          "testBlockedBy": "provider-error-not-reproducible",
+          "testBlockReason": "Only Cloudflare makes them."
+        }
+      ]
+    },
+    {
+      "name": "created_at",
+      "description": "When the suppression was created.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "GET /accounts/{account_id}/email/sending/suppressions",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "notes": []
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /accounts/{account_id}/email/sending/suppressions",
+      "clientFunction": "createSuppression",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "email",
+          "field": "email"
+        },
+        {
+          "path": "scope",
+          "field": "scope"
+        },
+        {
+          "path": "note",
+          "field": "note"
+        },
+        {
+          "path": "expires_at",
+          "field": "expires_at"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.scope.type",
+          "field": "scope.type"
+        },
+        {
+          "path": "result.scope.value",
+          "field": "scope.value"
+        }
+      ],
+      "permission": "Email Sending Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/suppressions/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+            "name": "a create without a scope covers the account, and the GET returns it with its defaults",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+            "name": "an address can be suppressed for the account and for a sending domain, whose name is stored in lower case without its last dot",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+      "clientFunction": "getSuppression",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "suppression_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.email",
+          "field": "email"
+        },
+        {
+          "path": "result.expires_at",
+          "field": "expires_at",
+          "nullWhen": "The suppression doesn't end."
+        },
+        {
+          "path": "result.reason",
+          "field": "reason"
+        },
+        {
+          "path": "result.read_only",
+          "field": "read_only"
+        },
+        {
+          "path": "result.created_at",
+          "field": "created_at"
+        },
+        {
+          "path": "result.scope.type",
+          "field": "scope.type"
+        },
+        {
+          "path": "result.scope.value",
+          "field": "scope.value"
+        },
+        {
+          "path": "result.note",
+          "field": "note",
+          "nullWhen": "The suppression has no note."
+        }
+      ],
+      "notFound": {
+        "error": {
+          "kind": "not found",
+          "message": "Suppression not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+              "name": "every call on an unknown id is refused",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a DELETE removes the suppression, a second DELETE and a GET are refused, and a new create gives another id",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "Email Sending Write or Email Sending Read",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/suppressions/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+            "name": "a create without a scope covers the account, and the GET returns it with its defaults",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/email/sending/suppressions",
+      "clientFunction": "listSuppressions",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "email",
+          "in": "query",
+          "type": "string",
+          "text": "A whole address."
+        },
+        {
+          "path": "search",
+          "in": "query",
+          "type": "string",
+          "text": "A whole address, or the part before the `@` with the `@`, which matches it in every domain."
+        },
+        {
+          "path": "reason",
+          "in": "query",
+          "type": "enum",
+          "text": "The value of `reason`.",
+          "values": [
+            "manual",
+            "complaint",
+            "hard_bounce",
+            "soft_bounce",
+            "policy"
+          ]
+        },
+        {
+          "path": "scope_type",
+          "in": "query",
+          "type": "enum",
+          "text": "The value of `scope.type`.",
+          "values": ["account", "sending_domain"]
+        },
+        {
+          "path": "scope_value",
+          "in": "query",
+          "type": "string",
+          "text": "The value of `scope.value`. It needs the `scope_type` `sending_domain`."
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page size, from 1 to 1000. 100 by default."
+        },
+        {
+          "path": "cursor",
+          "in": "query",
+          "type": "string",
+          "text": "The `next_cursor` of the page before."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "list<object>"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].email",
+          "field": "email"
+        },
+        {
+          "path": "result[].expires_at",
+          "field": "expires_at",
+          "nullWhen": "The suppression doesn't end."
+        },
+        {
+          "path": "result[].reason",
+          "field": "reason"
+        },
+        {
+          "path": "result[].read_only",
+          "field": "read_only"
+        },
+        {
+          "path": "result[].created_at",
+          "field": "created_at"
+        },
+        {
+          "path": "result[].scope.type",
+          "field": "scope.type"
+        },
+        {
+          "path": "result[].scope.value",
+          "field": "scope.value"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.next_cursor",
+          "type": "string",
+          "nullWhen": "The page is the last."
+        }
+      ],
+      "pageParameter": "cursor",
+      "notFound": {
+        "emptyListAt": "result",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/list.test.ts",
+              "name": "the list filters by address, user name, scope and reason, leaves out the note, and returns pages by cursor",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "Email Sending Write or Email Sending Read",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/suppressions/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/list.test.ts",
+            "name": "the list filters by address, user name, scope and reason, leaves out the note, and returns pages by cursor",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "A page can have fewer entries than `per_page` before the last page. The last page is the one whose `next_cursor` is null.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/suppressions/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+      "clientFunction": "updateSuppression",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "suppression_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "note",
+          "field": "note"
+        },
+        {
+          "path": "expires_at",
+          "field": "expires_at"
+        }
+      ],
+      "requiresAtLeastOneOf": ["note", "expires_at"],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.email",
+          "field": "email"
+        },
+        {
+          "path": "result.expires_at",
+          "field": "expires_at",
+          "nullWhen": "The suppression doesn't end."
+        },
+        {
+          "path": "result.reason",
+          "field": "reason"
+        },
+        {
+          "path": "result.read_only",
+          "field": "read_only"
+        },
+        {
+          "path": "result.created_at",
+          "field": "created_at"
+        },
+        {
+          "path": "result.scope.type",
+          "field": "scope.type"
+        },
+        {
+          "path": "result.scope.value",
+          "field": "scope.value"
+        },
+        {
+          "path": "result.note",
+          "field": "note",
+          "nullWhen": "The suppression has no note."
+        }
+      ],
+      "onOmittedFields": "kept",
+      "notFound": {
+        "error": {
+          "kind": "not found",
+          "message": "Suppression not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+              "name": "every call on an unknown id is refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "Email Sending Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/suppressions/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+            "name": "a PATCH changes what it sends and keeps the rest, and clears the note with an empty string and the expiry with null",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a PATCH with a scope, or with neither an expiry nor a note, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+      "clientFunction": "deleteSuppression",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "suppression_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.scope.type",
+          "field": "scope.type"
+        },
+        {
+          "path": "result.scope.value",
+          "field": "scope.value"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "kind": "not found",
+          "message": "Suppression not found"
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+              "name": "every call on an unknown id is refused",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a DELETE removes the suppression, a second DELETE and a GET are refused, and a new create gives another id",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "Email Sending Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/suppressions/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+            "name": "a DELETE removes the suppression, a second DELETE and a GET are refused, and a new create gives another id",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /accounts/{account_id}/email/sending/suppressions/bulk",
+      "clientFunction": "importSuppressions",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "items",
+          "type": "list<object>",
+          "required": true,
+          "text": "The suppressions to create or update, at most 1000."
+        },
+        {
+          "path": "items[].email",
+          "field": "email"
+        },
+        {
+          "path": "items[].scope",
+          "field": "scope"
+        },
+        {
+          "path": "items[].note",
+          "field": "note"
+        },
+        {
+          "path": "items[].expires_at",
+          "field": "expires_at"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.total",
+          "type": "integer",
+          "text": "How many items were sent."
+        },
+        {
+          "path": "result.processed",
+          "type": "integer",
+          "text": "How many suppressions were created or updated."
+        },
+        {
+          "path": "result.deduplicated",
+          "type": "integer",
+          "text": "How many items repeat the address and the scope of an earlier one. They aren't in `items`."
+        },
+        {
+          "path": "result.invalid",
+          "type": "integer",
+          "text": "How many items have an invalid address or domain."
+        },
+        {
+          "path": "result.skipped",
+          "type": "integer",
+          "text": "How many items name a suppression that Cloudflare manages."
+        },
+        {
+          "path": "result.errors",
+          "type": "integer",
+          "text": "How many items failed for another reason."
+        },
+        {
+          "path": "result.items",
+          "type": "list<object>"
+        },
+        {
+          "path": "result.items[].index",
+          "type": "integer",
+          "text": "The item's place in the request, from 0."
+        },
+        {
+          "path": "result.items[].status",
+          "type": "enum",
+          "values": ["processed", "invalid", "error", "skipped"]
+        },
+        {
+          "path": "result.items[].email",
+          "field": "email"
+        },
+        {
+          "path": "result.items[].id",
+          "field": "id"
+        },
+        {
+          "path": "result.items[].error",
+          "type": "string",
+          "omittedFromResponseWhen": "The item was processed."
+        },
+        {
+          "path": "result.items[].scope.type",
+          "field": "scope.type"
+        },
+        {
+          "path": "result.items[].scope.value",
+          "field": "scope.value"
+        }
+      ],
+      "permission": "Email Sending Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/suppressions/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+            "name": "a bulk import creates and updates suppressions, drops repeated items and reports invalid ones, and an item without an expiry clears it",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "An item with a malformed address is reported in `items`, and the call succeeds, even when every address is malformed. The call fails, and no item is imported, when an item has an expiry in the past, a null or too long note, or a scope without a type.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+                "name": "a bulk import creates and updates suppressions, drops repeated items and reports invalid ones, and an item without an expiry clears it",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+                "name": "a bulk import of which every address is malformed succeeds and reports each as invalid",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+                "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /accounts/{account_id}/email/sending/suppressions",
+            "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+          ]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a create of an address that is suppressed in the same scope keeps the id and the expiry, and replaces the note that it sends",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/lifecycle.test.ts",
+              "name": "a create without a scope covers the account, and the GET returns it with its defaults",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/email/sending/suppressions"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "errors": [
+    {
+      "kind": "not found",
+      "message": "Suppression not found",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}",
+        "DELETE /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "every call on an unknown id is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "withoutCode": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+              "name": "every call on an unknown id is refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "invalid_type",
+      "kind": "invalid input",
+      "message": "{reason}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+            "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "invalid_string",
+      "kind": "invalid input",
+      "message": "Invalid email",
+      "status": 400,
+      "calls": ["POST /accounts/{account_id}/email/sending/suppressions"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "custom",
+      "kind": "invalid input",
+      "message": "expires_at must be in the future",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+            "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "too_big",
+      "kind": "invalid input",
+      "message": "{reason}",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk",
+        "GET /accounts/{account_id}/email/sending/suppressions"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+            "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/email-sending/suppression/list.test.ts",
+            "name": "a scope_value without its scope_type, a page size over 1000 and an unknown cursor are refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "invalid_union_discriminator",
+      "kind": "invalid input",
+      "message": "Invalid discriminator value. Expected 'account' | 'sending_domain'",
+      "status": 400,
+      "calls": [
+        "POST /accounts/{account_id}/email/sending/suppressions",
+        "POST /accounts/{account_id}/email/sending/suppressions/bulk"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a create without a valid address, with a past expiry, a long note or an incomplete scope is refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/email-sending/suppression/bulk.test.ts",
+            "name": "a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "scope_immutable",
+      "kind": "refused",
+      "message": "scope cannot be changed; delete and recreate the suppression",
+      "status": 400,
+      "calls": [
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a PATCH with a scope, or with neither an expiry nor a note, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "reason": "The scope is fixed when the suppression is created."
+    },
+    {
+      "kind": "invalid input",
+      "message": "Supply at least one of expires_at or note",
+      "status": 400,
+      "calls": [
+        "PATCH /accounts/{account_id}/email/sending/suppressions/{suppression_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+            "name": "a PATCH with a scope, or with neither an expiry nor a note, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "withoutCode": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/validation.test.ts",
+              "name": "a PATCH with a scope, or with neither an expiry nor a note, is refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "scope_value_requires_type",
+      "kind": "invalid input",
+      "message": "scope_value requires scope_type=sending_domain",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/email/sending/suppressions"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/list.test.ts",
+            "name": "a scope_value without its scope_type, a page size over 1000 and an unknown cursor are refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "invalid input",
+      "message": "Invalid cursor",
+      "status": 400,
+      "calls": ["GET /accounts/{account_id}/email/sending/suppressions"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/suppression/list.test.ts",
+            "name": "a scope_value without its scope_type, a page size over 1000 and an unknown cursor are refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "withoutCode": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/email-sending/suppression/list.test.ts",
+              "name": "a scope_value without its scope_type, a page size over 1000 and an unknown cursor are refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "limits": [
+    {
+      "scope": "call",
+      "measure": "Items in one bulk import",
+      "max": "1000",
+      "proof": {
+        "source": "https://developers.cloudflare.com/email-service/platform/limits/"
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Bulk imports of one account",
+      "max": "10 a minute",
+      "proof": {
+        "source": "https://developers.cloudflare.com/email-service/platform/limits/"
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import { fetchJsonCached } from "../../utils/http.ts";
 export const Model = z.strictObject({
   /** The URL of an OpenAPI document. */
   openapi: z.url(),
-  /** Each path includes its descendants. A trailing slash excludes the parent route. */
+  /** Each path includes its descendants. A trailing slash excludes the parent route, and a trailing `$` the descendants. */
   paths: z.array(z.string()).min(1),
 });
 
@@ -31,6 +31,7 @@ export async function operations({
 }
 
 export function matchesRoute(route: string, prefix: string) {
+  if (prefix.endsWith("$")) return route === prefix.slice(0, -1);
   return (
     route === prefix ||
     route.startsWith(prefix.endsWith("/") ? prefix : prefix + "/")

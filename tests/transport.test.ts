@@ -159,6 +159,19 @@ test("a list in the query repeats its parameter for each entry, and an empty lis
   ]);
 });
 
+test("each member of an object in the query is sent as a parameter of its own, and an omitted one isn't sent", async () => {
+  const fetch = vi.fn(async () => new Response('{"success":true}'));
+  vi.stubGlobal("fetch", fetch);
+  await call(
+    "GET /s",
+    { query: { name: { exact: "a&b", contains: undefined }, none: {} } },
+    { token: "t" },
+  );
+  expect(fetch.mock.calls.map((c) => (c as unknown[])[0])).toEqual([
+    "https://api.cloudflare.com/client/v4/s?name.exact=a%26b",
+  ]);
+});
+
 test("a list that commaSeparated names is sent as one comma-separated value, and an empty one sends nothing", async () => {
   const fetch = vi.fn(async () => new Response('{"success":true}'));
   vi.stubGlobal("fetch", fetch);

@@ -1,0 +1,6016 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/dns/record",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "DNS",
+  "name": "Record",
+  "title": "DNS record",
+  "summary": "A DNS record of a Cloudflare zone, which Cloudflare answers with its content or, when proxied, with its own addresses.",
+  "identity": {
+    "fields": ["zone_id", "id"],
+    "lookups": [
+      {
+        "fields": ["zone_id", "name", "type", "content", "priority"],
+        "via": "list",
+        "unique": true,
+        "mutable": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+              "name": "a record with the type, name and content of another is refused, even with another TTL",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+              "name": "MX, URI and SRV records of the same name and content coexist when their priorities differ",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/dns/record/list.test.ts",
+              "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    ],
+    "reuseDelay": {
+      "seconds": 0,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "a batch deletes, patches, puts and posts in that order, and can change a record twice",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/zones/zone",
+      "name": "Zone"
+    },
+    {
+      "id": "cloudflare/workers-routing/custom-domain",
+      "name": "CustomDomain"
+    }
+  ],
+  "fields": [
+    {
+      "name": "zone_id",
+      "description": "The record's zone. It is a path parameter of every call.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "createOnly": true,
+      "references": {
+        "resource": "cloudflare/zones/zone",
+        "field": "id"
+      },
+      "notes": []
+    },
+    {
+      "name": "id",
+      "description": "The record's identifier.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "immutable": {
+        "note": "The calls that the tests make between the reads: PATCH and PUT, with changes of the name, the type and the content.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a PATCH and a PUT can change the type, and the response says that this is deprecated",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "type",
+      "description": "The record's type.",
+      "type": "enum",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "values": [
+        "A",
+        "AAAA",
+        "CAA",
+        "CERT",
+        "CNAME",
+        "DNSKEY",
+        "DS",
+        "HTTPS",
+        "LOC",
+        "MX",
+        "NAPTR",
+        "NS",
+        "OPENPGPKEY",
+        "PTR",
+        "SMIMEA",
+        "SRV",
+        "SSHFP",
+        "SVCB",
+        "TLSA",
+        "TXT",
+        "URI"
+      ],
+      "requiredBy": [
+        {
+          "call": "POST /zones/{zone_id}/dns_records",
+          "error": {
+            "code": "9002",
+            "kind": "invalid input",
+            "message": "DNS record type \"{type}\" is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/data.test.ts",
+                "name": "a structured type is refused without its data, and data wins over content",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "call": "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+          "error": {
+            "code": "9002",
+            "kind": "invalid input",
+            "message": "DNS record type \"{type}\" is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+                "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "another type",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9002",
+            "kind": "invalid input",
+            "message": "DNS record type \"{type}\" is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/data.test.ts",
+                "name": "a structured type is refused without its data, and data wins over content",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A PATCH or a PUT can change the type. The response then has a message that says that this is deprecated.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+                "name": "a PATCH and a PUT can change the type, and the response says that this is deprecated",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "name",
+      "description": "The whole name, with the zone.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "constraints": "At most 255 characters, with at most 63 in each label. `*` as the first label makes a wildcard.",
+      "requiredBy": [
+        {
+          "call": "POST /zones/{zone_id}/dns_records",
+          "error": {
+            "code": "9000",
+            "kind": "invalid input",
+            "message": "DNS name is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/names.test.ts",
+                "name": "a missing name, a label over 63 characters and a space are refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "call": "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+          "error": {
+            "code": "9000",
+            "kind": "invalid input",
+            "message": "DNS name is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+                "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a name with a label of more than 63 characters, or with a space",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9000",
+            "kind": "invalid input",
+            "message": "DNS name is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/names.test.ts",
+                "name": "a missing name, a label over 63 characters and a space are refused",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A name without the zone's name at its end gets it. So a name in another zone isn't refused: `a.example.com` becomes `a.example.com.{zone}`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/names.test.ts",
+                "name": "a name is stored whole, in lower case and Punycode, and a name outside the zone is put below it",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The name is stored in lower case and in Punycode, without a dot at its end. A list or a later read has to look for the stored name.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/names.test.ts",
+                "name": "a name is stored whole, in lower case and Punycode, and a name outside the zone is put below it",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "content",
+      "description": "The record's value, such as an IP address or a host name. Cloudflare builds it from `data` for a type that has `data`.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "requiredWhen": {
+        "field": "type",
+        "is": ["A", "AAAA", "CNAME", "MX", "NS", "OPENPGPKEY", "PTR", "TXT"],
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/content.test.ts",
+              "name": "a record without content is refused with the error of its type",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "in an A record, a value that isn't an IPv4 address",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9005",
+            "kind": "invalid input",
+            "message": "Content for A record must be a valid IPv4 address."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/content.test.ts",
+                "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "an empty TXT record",
+          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "error": {
+            "code": "9007",
+            "kind": "invalid input",
+            "message": "Content for {type} record is invalid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/content.test.ts",
+                "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "a TXT record of more than 4096 bytes in the wire format, which has another byte for every 255 characters: 4081 characters without quotes",
+          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "error": {
+            "code": "9015",
+            "kind": "invalid input",
+            "message": "Record content exceeds the allowed length of 4096 wire format bytes."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/content.test.ts",
+                "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "in a CNAME record, its own name",
+          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "error": {
+            "code": "9039",
+            "kind": "invalid input",
+            "message": "CNAME content cannot reference itself."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/content.test.ts",
+                "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "in a proxied A record, a private address such as `10.0.0.1`",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9003",
+            "kind": "invalid input",
+            "message": "Target {content} is not allowed for a proxied record."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/proxied.test.ts",
+                "name": "only A, AAAA and CNAME records with a public target can be proxied",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A host name is stored in lower case without a dot at its end, and an IPv6 address in its short form.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/content.test.ts",
+                "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A TXT record is stored as it is sent, with quotes or without them. A text sent without quotes is read back without them.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/content.test.ts",
+                "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A PATCH of a TXT record with an empty string doesn't change the content.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH of a TXT record with an empty content is ignored",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "data",
+      "description": "The parts of a record of a structured type.",
+      "type": "object",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "requiredWhen": {
+        "field": "type",
+        "is": [
+          "CAA",
+          "CERT",
+          "DNSKEY",
+          "DS",
+          "HTTPS",
+          "LOC",
+          "NAPTR",
+          "SMIMEA",
+          "SRV",
+          "SSHFP",
+          "SVCB",
+          "TLSA",
+          "URI"
+        ],
+        "error": {
+          "code": "9101",
+          "kind": "invalid input",
+          "message": "{member} is a required data field."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/data.test.ts",
+              "name": "a structured type is refused without its data, and data wins over content",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "fields": [
+        {
+          "name": "flags",
+          "description": "The record's flags: a number in a CAA or DNSKEY record, and a string in a NAPTR record. For CAA, DNSKEY and NAPTR records.",
+          "type": "json",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "tag",
+          "description": "The property, such as `issue`, `issuewild` or `iodef`. For CAA records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "Another tag is accepted.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/data.test.ts",
+                    "name": "a structured type is refused without its data, and data wins over content",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "value",
+          "description": "The property's value, or the service parameters, such as `alpn=\"h3,h2\"`. For CAA, HTTPS and SVCB records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "priority",
+          "description": "The priority. Lower is preferred. For SRV, HTTPS and SVCB records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 65535.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "weight",
+          "description": "The weight among records of the same priority. For SRV and URI records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 65535.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "port",
+          "description": "The service's port. For SRV records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 65535.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "target",
+          "description": "The host name, or the URI of a URI record. For SRV, URI, HTTPS and SVCB records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "algorithm",
+          "description": "The algorithm's number. For CERT, DNSKEY, DS and SSHFP records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 255.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "certificate",
+          "description": "The certificate, in Base64 for CERT and in hexadecimal for the others. For CERT, SMIMEA and TLSA records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "key_tag",
+          "description": "The key's tag. For CERT and DS records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 65535.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "type",
+          "description": "The certificate's or the fingerprint's type. For CERT and SSHFP records.",
+          "type": "integer",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "protocol",
+          "description": "The protocol, which is 3. For DNSKEY records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 255.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "public_key",
+          "description": "The public key, in Base64. For DNSKEY records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "digest",
+          "description": "The key's digest, in hexadecimal. For DS records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "It is stored in upper case.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/data.test.ts",
+                    "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "digest_type",
+          "description": "The digest's algorithm. For DS records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 255.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "fingerprint",
+          "description": "The key's fingerprint, in hexadecimal. For SSHFP records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "It is stored in upper case.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/data.test.ts",
+                    "name": "each structured type takes data and returns it with the content built from it",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "usage",
+          "description": "How the certificate is used. For SMIMEA and TLSA records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 255.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "selector",
+          "description": "What part of the certificate is matched. For SMIMEA and TLSA records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 255.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "matching_type",
+          "description": "How the certificate is matched. For SMIMEA and TLSA records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 255.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "order",
+          "description": "The order in which records are used. For NAPTR records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 65535.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "preference",
+          "description": "The preference among records of the same order. For NAPTR records.",
+          "type": "integer",
+          "role": "input",
+          "constraints": "From 0 to 65535.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "service",
+          "description": "The service. For NAPTR records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "regex",
+          "description": "The substitution. For NAPTR records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "replacement",
+          "description": "The replacement name. For NAPTR records.",
+          "type": "string",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "It is stored with a dot at its end.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/data.test.ts",
+                    "name": "each structured type takes data and returns it with the content built from it",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "lat_degrees",
+          "description": "Degrees of latitude. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 90.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "lat_minutes",
+          "description": "Minutes of latitude. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 59.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "lat_seconds",
+          "description": "Seconds of latitude. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 59.999.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "long_degrees",
+          "description": "Degrees of longitude. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 180.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "long_minutes",
+          "description": "Minutes of longitude. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 59.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "long_seconds",
+          "description": "Seconds of longitude. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 59.999.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "altitude",
+          "description": "Altitude in metres. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From -100000 to 42849672.95.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "size",
+          "description": "Size in metres. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 90000000.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "precision_horz",
+          "description": "Horizontal precision in metres. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 90000000.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "precision_vert",
+          "description": "Vertical precision in metres. For LOC records.",
+          "type": "number",
+          "role": "input",
+          "constraints": "From 0 to 90000000.",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": []
+        },
+        {
+          "name": "lat_direction",
+          "description": "North or south. For LOC records.",
+          "type": "enum",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": [],
+          "values": ["N", "S"]
+        },
+        {
+          "name": "long_direction",
+          "description": "East or west. For LOC records.",
+          "type": "enum",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "updatedBy": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": [],
+          "values": ["E", "W"]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "Cloudflare builds the `content` of a CAA record from `data`, and ignores the `content` that a request sends. Other structured types weren't tested with both.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/data.test.ts",
+                "name": "a structured type is refused without its data, and data wins over content",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A PATCH of a CAA record can change some members of `data`, and keeps those that it omits. A PUT needs them all. Other types weren't tested.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An A record ignores `data`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/data.test.ts",
+                "name": "an A record ignores data",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A DNSKEY record that is accepted wasn't tested.",
+          "status": "unverified",
+          "testBlockedBy": "shared-account",
+          "testBlockReason": "It has to be at the zone's apex, which others use. The test needs a zone of its own."
+        }
+      ]
+    },
+    {
+      "name": "priority",
+      "description": "The priority of an MX or URI record. Lower is preferred.",
+      "type": "integer",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "constraints": "From 0 to 65535.",
+      "requiredWhen": {
+        "field": "type",
+        "is": ["MX", "URI"],
+        "error": {
+          "code": "9100",
+          "kind": "invalid input",
+          "message": "priority is a required field."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/content.test.ts",
+              "name": "MX and URI records need a priority, and an A record ignores it",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "An A record ignores it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/content.test.ts",
+                "name": "MX and URI records need a priority, and an A record ignores it",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "An SRV record returns its `data.priority` here too.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/data.test.ts",
+                "name": "each structured type takes data and returns it with the content built from it",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ttl",
+      "description": "How long resolvers keep the record, in seconds. 1 means automatic.",
+      "type": "integer",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "constraints": "1, or from 60 to 86400. The docs give 30 as the least value on an Enterprise zone.",
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "from 2 to 59, or more than 86400",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9021",
+            "kind": "invalid input",
+            "message": "TTL must be between 60 and 86400 seconds, or 1 for Automatic."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/ttl.test.ts",
+                "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "1",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "0 is stored as 1.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/ttl.test.ts",
+                "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A proxied record has the TTL 1, and ignores the one that is sent. When it stops being proxied it keeps 1, and doesn't return to an earlier TTL.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/proxied.test.ts",
+                "name": "a proxied record has the TTL 1 whatever it sends, and keeps it when it stops being proxied",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "proxied",
+      "description": "Whether Cloudflare answers with its own addresses and passes the traffic on to the record's target.",
+      "type": "boolean",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "`true`, in a record that isn't an A, AAAA or CNAME record",
+          "calls": ["POST /zones/{zone_id}/dns_records"],
+          "error": {
+            "code": "9004",
+            "kind": "invalid input",
+            "message": "This record type cannot be proxied."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/proxied.test.ts",
+                "name": "only A, AAAA and CNAME records with a public target can be proxied",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "false",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "proxiable",
+      "description": "Whether the record can be proxied.",
+      "type": "boolean",
+      "role": "output",
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "notes": []
+    },
+    {
+      "name": "comment",
+      "description": "A comment. It isn't in DNS answers.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "constraints": "At most 100 graphic characters on a Free zone, and 500 on other plans.",
+      "clearedBy": ["PATCH /zones/{zone_id}/dns_records/{dns_record_id}"],
+      "clearRequest": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "more than 100 characters, on a Free zone",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9313",
+            "kind": "invalid input",
+            "message": "DNS record comment exceeds the maximum length of 100 characters."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "a comment with a line break",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9311",
+            "kind": "invalid input",
+            "message": "DNS record comment must only contain graphic characters."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "null",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "comment_modified_on",
+      "description": "When the comment was last changed.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "readWhenNeverSet": {
+        "omitted": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "It is returned only while the record has a comment.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "tags",
+      "description": "Tags of the form `name:value`. They aren't in DNS answers.",
+      "type": "list<string>",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "constraints": "At most 20, with at most 32 characters in the name and 100 in the value. A Free zone has none.",
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "any tag, on a Free zone",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9300",
+            "kind": "quota",
+            "message": "DNS record has {count} tags, exceeding the quota of {quota}."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "[]",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "settings",
+      "description": "Settings that only some plans have.",
+      "type": "object",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "readWhenNeverSet": {
+        "value": "{}",
+        "note": "A CNAME record has `flatten_cname` false.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/dns/record/content.test.ts",
+              "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "fields": [
+        {
+          "name": "ipv4_only",
+          "description": "Whether a proxied record has only A answers.",
+          "type": "boolean",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "acceptedWhen": {
+            "field": "type",
+            "is": ["A", "AAAA", "CNAME"],
+            "proof": {
+              "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "`true`, on a Free zone",
+              "calls": [
+                "POST /zones/{zone_id}/dns_records",
+                "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+                "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+              ],
+              "error": {
+                "code": "9227",
+                "kind": "refused",
+                "message": "The IPv4 Only and IPv6 Only settings are not available to this zone."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                    "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+                    "verifiedAt": "2026-12-19"
+                  },
+                  {
+                    "path": "tests/cloudflare/dns/record/updates.test.ts",
+                    "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "ipv6_only",
+          "description": "Whether a proxied record has only AAAA answers.",
+          "type": "boolean",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "acceptedWhen": {
+            "field": "type",
+            "is": ["A", "AAAA", "CNAME"],
+            "proof": {
+              "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "`true`, on a Free zone",
+              "calls": ["POST /zones/{zone_id}/dns_records"],
+              "error": {
+                "code": "9227",
+                "kind": "refused",
+                "message": "The IPv4 Only and IPv6 Only settings are not available to this zone."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                    "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": []
+        },
+        {
+          "name": "flatten_cname",
+          "description": "Whether a CNAME record is answered with the addresses of its target.",
+          "type": "boolean",
+          "role": "input",
+          "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+          "acceptedWhen": {
+            "field": "type",
+            "is": ["CNAME"],
+            "proof": {
+              "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+            }
+          },
+          "rejectedInputs": [
+            {
+              "valueOrPattern": "`true`, on a Free zone",
+              "calls": ["POST /zones/{zone_id}/dns_records"],
+              "error": {
+                "code": "9226",
+                "kind": "refused",
+                "message": "CNAME flattening is not available to this zone."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                    "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ],
+          "notes": [],
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "private_routing",
+      "description": "Whether the traffic of a proxied record reaches its target over a private network.",
+      "type": "boolean",
+      "role": "input",
+      "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
+      "updatedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "acceptedWhen": {
+        "field": "type",
+        "is": ["A", "AAAA"],
+        "proof": {
+          "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+        }
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "`true`, on an account without the feature",
+          "calls": [
+            "POST /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "error": {
+            "code": "9231",
+            "kind": "refused",
+            "message": "Private routing is not available to this account."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/attributes.test.ts",
+                "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/updates.test.ts",
+                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "meta",
+      "description": "Facts about the record.",
+      "type": "object",
+      "role": "output",
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "fields": [
+        {
+          "name": "read_only",
+          "description": "Whether another Cloudflare product manages the record. The DNS API then refuses to change or delete it.",
+          "type": "boolean",
+          "role": "output",
+          "missingFromApiModel": true,
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "blocksCalls": {
+            "values": ["true"],
+            "calls": [
+              "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+              "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+              "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
+              "POST /zones/{zone_id}/dns_records/batch"
+            ],
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/dns/record/managed.test.ts",
+                  "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
+                  "verifiedAt": "2026-12-19"
+                },
+                {
+                  "path": "tests/cloudflare/dns/record/managed.test.ts",
+                  "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          },
+          "notes": [
+            {
+              "behaviour": "The record of a Workers custom domain and the records of a sending domain, other than its DMARC record, have it.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/managed.test.ts",
+                    "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
+                    "verifiedAt": "2026-12-19"
+                  },
+                  {
+                    "path": "tests/cloudflare/dns/record/managed.test.ts",
+                    "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "origin_worker_id",
+          "description": "The id of the Workers custom domain that the record belongs to.",
+          "type": "string",
+          "role": "output",
+          "missingFromApiModel": true,
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "references": {
+            "resource": "cloudflare/workers-routing/custom-domain",
+            "field": "id"
+          },
+          "notes": [
+            {
+              "behaviour": "Only the record of a custom domain has it.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/managed.test.ts",
+                    "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "email_routing",
+          "description": "Whether the record belongs to a sending domain or to Email Routing.",
+          "type": "boolean",
+          "role": "output",
+          "missingFromApiModel": true,
+          "returnedBy": [
+            "POST /zones/{zone_id}/dns_records",
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+          ],
+          "notes": [
+            {
+              "behaviour": "Only such a record has it.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/managed.test.ts",
+                    "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "shadowed_by",
+          "description": "The ids of the NS records that hide the record from DNS answers.",
+          "type": "list<string>",
+          "role": "output",
+          "returnedBy": [
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records"
+          ],
+          "notes": [
+            {
+              "behaviour": "It is returned only for a request with `include_shadow_metadata`.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/cloudflare/dns/record/list.test.ts",
+                    "name": "a record below an NS record is listed as shadowed by it",
+                    "verifiedAt": "2026-12-19"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "shadowed_records_count",
+          "description": "How many records an NS record hides.",
+          "type": "integer",
+          "role": "output",
+          "returnedBy": [
+            "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+            "GET /zones/{zone_id}/dns_records"
+          ],
+          "notes": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "created_on",
+      "description": "When the record was created.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "notes": []
+    },
+    {
+      "name": "modified_on",
+      "description": "When the record was last changed.",
+      "type": "timestamp",
+      "role": "output",
+      "returnedBy": [
+        "POST /zones/{zone_id}/dns_records",
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "changedBy": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "notes": [
+        {
+          "behaviour": "A PATCH that changes nothing keeps it.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+                "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "POST /zones/{zone_id}/dns_records",
+      "clientFunction": "createRecord",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "type",
+          "field": "type"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "content",
+          "field": "content"
+        },
+        {
+          "path": "data",
+          "field": "data"
+        },
+        {
+          "path": "priority",
+          "field": "priority"
+        },
+        {
+          "path": "ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "comment",
+          "field": "comment"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "settings",
+          "field": "settings"
+        },
+        {
+          "path": "private_routing",
+          "field": "private_routing"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.type",
+          "field": "type"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.content",
+          "field": "content"
+        },
+        {
+          "path": "result.priority",
+          "field": "priority"
+        },
+        {
+          "path": "result.ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "result.proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "result.proxiable",
+          "field": "proxiable"
+        },
+        {
+          "path": "result.comment",
+          "field": "comment",
+          "nullWhen": "The record has no comment."
+        },
+        {
+          "path": "result.comment_modified_on",
+          "field": "comment_modified_on"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.data.flags",
+          "field": "data.flags"
+        },
+        {
+          "path": "result.data.tag",
+          "field": "data.tag"
+        },
+        {
+          "path": "result.data.value",
+          "field": "data.value"
+        },
+        {
+          "path": "result.data.priority",
+          "field": "data.priority"
+        },
+        {
+          "path": "result.data.weight",
+          "field": "data.weight"
+        },
+        {
+          "path": "result.data.port",
+          "field": "data.port"
+        },
+        {
+          "path": "result.data.target",
+          "field": "data.target"
+        },
+        {
+          "path": "result.data.algorithm",
+          "field": "data.algorithm"
+        },
+        {
+          "path": "result.data.certificate",
+          "field": "data.certificate"
+        },
+        {
+          "path": "result.data.key_tag",
+          "field": "data.key_tag"
+        },
+        {
+          "path": "result.data.type",
+          "field": "data.type"
+        },
+        {
+          "path": "result.data.protocol",
+          "field": "data.protocol"
+        },
+        {
+          "path": "result.data.public_key",
+          "field": "data.public_key"
+        },
+        {
+          "path": "result.data.digest",
+          "field": "data.digest"
+        },
+        {
+          "path": "result.data.digest_type",
+          "field": "data.digest_type"
+        },
+        {
+          "path": "result.data.fingerprint",
+          "field": "data.fingerprint"
+        },
+        {
+          "path": "result.data.usage",
+          "field": "data.usage"
+        },
+        {
+          "path": "result.data.selector",
+          "field": "data.selector"
+        },
+        {
+          "path": "result.data.matching_type",
+          "field": "data.matching_type"
+        },
+        {
+          "path": "result.data.order",
+          "field": "data.order"
+        },
+        {
+          "path": "result.data.preference",
+          "field": "data.preference"
+        },
+        {
+          "path": "result.data.service",
+          "field": "data.service"
+        },
+        {
+          "path": "result.data.regex",
+          "field": "data.regex"
+        },
+        {
+          "path": "result.data.replacement",
+          "field": "data.replacement"
+        },
+        {
+          "path": "result.data.lat_degrees",
+          "field": "data.lat_degrees"
+        },
+        {
+          "path": "result.data.lat_minutes",
+          "field": "data.lat_minutes"
+        },
+        {
+          "path": "result.data.lat_seconds",
+          "field": "data.lat_seconds"
+        },
+        {
+          "path": "result.data.long_degrees",
+          "field": "data.long_degrees"
+        },
+        {
+          "path": "result.data.long_minutes",
+          "field": "data.long_minutes"
+        },
+        {
+          "path": "result.data.long_seconds",
+          "field": "data.long_seconds"
+        },
+        {
+          "path": "result.data.altitude",
+          "field": "data.altitude"
+        },
+        {
+          "path": "result.data.size",
+          "field": "data.size"
+        },
+        {
+          "path": "result.data.precision_horz",
+          "field": "data.precision_horz"
+        },
+        {
+          "path": "result.data.precision_vert",
+          "field": "data.precision_vert"
+        },
+        {
+          "path": "result.data.lat_direction",
+          "field": "data.lat_direction"
+        },
+        {
+          "path": "result.data.long_direction",
+          "field": "data.long_direction"
+        },
+        {
+          "path": "result.settings.flatten_cname",
+          "field": "settings.flatten_cname"
+        },
+        {
+          "path": "result.meta.read_only",
+          "field": "meta.read_only"
+        },
+        {
+          "path": "result.meta.origin_worker_id",
+          "field": "meta.origin_worker_id"
+        },
+        {
+          "path": "result.meta.email_routing",
+          "field": "meta.email_routing"
+        },
+        {
+          "path": "result.meta.shadowed_by",
+          "field": "meta.shadowed_by"
+        },
+        {
+          "path": "result.meta.shadowed_records_count",
+          "field": "meta.shadowed_records_count"
+        }
+      ],
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/data.test.ts",
+            "name": "each structured type takes data and returns it with the content built from it",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+      "clientFunction": "getRecord",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "dns_record_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "include_shadow_metadata",
+          "in": "query",
+          "type": "boolean",
+          "text": "Whether `meta` says which NS records hide a record."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.type",
+          "field": "type"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.content",
+          "field": "content"
+        },
+        {
+          "path": "result.priority",
+          "field": "priority"
+        },
+        {
+          "path": "result.ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "result.proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "result.proxiable",
+          "field": "proxiable"
+        },
+        {
+          "path": "result.comment",
+          "field": "comment",
+          "nullWhen": "The record has no comment."
+        },
+        {
+          "path": "result.comment_modified_on",
+          "field": "comment_modified_on"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.data.flags",
+          "field": "data.flags"
+        },
+        {
+          "path": "result.data.tag",
+          "field": "data.tag"
+        },
+        {
+          "path": "result.data.value",
+          "field": "data.value"
+        },
+        {
+          "path": "result.data.priority",
+          "field": "data.priority"
+        },
+        {
+          "path": "result.data.weight",
+          "field": "data.weight"
+        },
+        {
+          "path": "result.data.port",
+          "field": "data.port"
+        },
+        {
+          "path": "result.data.target",
+          "field": "data.target"
+        },
+        {
+          "path": "result.data.algorithm",
+          "field": "data.algorithm"
+        },
+        {
+          "path": "result.data.certificate",
+          "field": "data.certificate"
+        },
+        {
+          "path": "result.data.key_tag",
+          "field": "data.key_tag"
+        },
+        {
+          "path": "result.data.type",
+          "field": "data.type"
+        },
+        {
+          "path": "result.data.protocol",
+          "field": "data.protocol"
+        },
+        {
+          "path": "result.data.public_key",
+          "field": "data.public_key"
+        },
+        {
+          "path": "result.data.digest",
+          "field": "data.digest"
+        },
+        {
+          "path": "result.data.digest_type",
+          "field": "data.digest_type"
+        },
+        {
+          "path": "result.data.fingerprint",
+          "field": "data.fingerprint"
+        },
+        {
+          "path": "result.data.usage",
+          "field": "data.usage"
+        },
+        {
+          "path": "result.data.selector",
+          "field": "data.selector"
+        },
+        {
+          "path": "result.data.matching_type",
+          "field": "data.matching_type"
+        },
+        {
+          "path": "result.data.order",
+          "field": "data.order"
+        },
+        {
+          "path": "result.data.preference",
+          "field": "data.preference"
+        },
+        {
+          "path": "result.data.service",
+          "field": "data.service"
+        },
+        {
+          "path": "result.data.regex",
+          "field": "data.regex"
+        },
+        {
+          "path": "result.data.replacement",
+          "field": "data.replacement"
+        },
+        {
+          "path": "result.data.lat_degrees",
+          "field": "data.lat_degrees"
+        },
+        {
+          "path": "result.data.lat_minutes",
+          "field": "data.lat_minutes"
+        },
+        {
+          "path": "result.data.lat_seconds",
+          "field": "data.lat_seconds"
+        },
+        {
+          "path": "result.data.long_degrees",
+          "field": "data.long_degrees"
+        },
+        {
+          "path": "result.data.long_minutes",
+          "field": "data.long_minutes"
+        },
+        {
+          "path": "result.data.long_seconds",
+          "field": "data.long_seconds"
+        },
+        {
+          "path": "result.data.altitude",
+          "field": "data.altitude"
+        },
+        {
+          "path": "result.data.size",
+          "field": "data.size"
+        },
+        {
+          "path": "result.data.precision_horz",
+          "field": "data.precision_horz"
+        },
+        {
+          "path": "result.data.precision_vert",
+          "field": "data.precision_vert"
+        },
+        {
+          "path": "result.data.lat_direction",
+          "field": "data.lat_direction"
+        },
+        {
+          "path": "result.data.long_direction",
+          "field": "data.long_direction"
+        },
+        {
+          "path": "result.settings.flatten_cname",
+          "field": "settings.flatten_cname"
+        },
+        {
+          "path": "result.meta.read_only",
+          "field": "meta.read_only"
+        },
+        {
+          "path": "result.meta.origin_worker_id",
+          "field": "meta.origin_worker_id"
+        },
+        {
+          "path": "result.meta.email_routing",
+          "field": "meta.email_routing"
+        },
+        {
+          "path": "result.meta.shadowed_by",
+          "field": "meta.shadowed_by"
+        },
+        {
+          "path": "result.meta.shadowed_records_count",
+          "field": "meta.shadowed_records_count"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "81044",
+          "kind": "not found",
+          "message": "Record does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a DELETE returns the id, and every later call on the id is refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "DNS Read or DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /zones/{zone_id}/dns_records",
+      "clientFunction": "listRecords",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "type",
+          "in": "query",
+          "type": "enum",
+          "text": "The record's type.",
+          "values": [
+            "A",
+            "AAAA",
+            "CAA",
+            "CERT",
+            "CNAME",
+            "DNSKEY",
+            "DS",
+            "HTTPS",
+            "LOC",
+            "MX",
+            "NAPTR",
+            "NS",
+            "OPENPGPKEY",
+            "PTR",
+            "SMIMEA",
+            "SRV",
+            "SSHFP",
+            "SVCB",
+            "TLSA",
+            "TXT",
+            "URI"
+          ]
+        },
+        {
+          "path": "proxied",
+          "in": "query",
+          "type": "boolean",
+          "text": "The value of `proxied`."
+        },
+        {
+          "path": "name",
+          "in": "query",
+          "type": "object",
+          "text": "Filters by the name. Each member is a query parameter of its own, such as `name.exact`. Upper and lower case are the same."
+        },
+        {
+          "path": "name.exact",
+          "in": "query",
+          "type": "string",
+          "text": "The whole value."
+        },
+        {
+          "path": "name.contains",
+          "in": "query",
+          "type": "string",
+          "text": "A part of the value."
+        },
+        {
+          "path": "name.startswith",
+          "in": "query",
+          "type": "string",
+          "text": "The start of the value."
+        },
+        {
+          "path": "name.endswith",
+          "in": "query",
+          "type": "string",
+          "text": "The end of the value."
+        },
+        {
+          "path": "content",
+          "in": "query",
+          "type": "object",
+          "text": "Filters by the content. Each member is a query parameter of its own, such as `content.exact`. Upper and lower case are the same."
+        },
+        {
+          "path": "content.exact",
+          "in": "query",
+          "type": "string",
+          "text": "The whole value."
+        },
+        {
+          "path": "content.contains",
+          "in": "query",
+          "type": "string",
+          "text": "A part of the value."
+        },
+        {
+          "path": "content.startswith",
+          "in": "query",
+          "type": "string",
+          "text": "The start of the value."
+        },
+        {
+          "path": "content.endswith",
+          "in": "query",
+          "type": "string",
+          "text": "The end of the value."
+        },
+        {
+          "path": "comment",
+          "in": "query",
+          "type": "object",
+          "text": "Filters by the comment. Each member is a query parameter of its own, such as `comment.exact`. Upper and lower case are the same."
+        },
+        {
+          "path": "comment.exact",
+          "in": "query",
+          "type": "string",
+          "text": "The whole value."
+        },
+        {
+          "path": "comment.contains",
+          "in": "query",
+          "type": "string",
+          "text": "A part of the value."
+        },
+        {
+          "path": "comment.startswith",
+          "in": "query",
+          "type": "string",
+          "text": "The start of the value."
+        },
+        {
+          "path": "comment.endswith",
+          "in": "query",
+          "type": "string",
+          "text": "The end of the value."
+        },
+        {
+          "path": "comment.present",
+          "in": "query",
+          "type": "string",
+          "text": "With any value, only records that have a comment."
+        },
+        {
+          "path": "comment.absent",
+          "in": "query",
+          "type": "string",
+          "text": "With any value, only records without a comment."
+        },
+        {
+          "path": "tag",
+          "in": "query",
+          "type": "string",
+          "text": "A tag's name, or `name:value`."
+        },
+        {
+          "path": "match",
+          "in": "query",
+          "type": "enum",
+          "text": "Whether a record has to match all of the filters or any of them. `all` by default.",
+          "values": ["any", "all"]
+        },
+        {
+          "path": "tag_match",
+          "in": "query",
+          "type": "enum",
+          "text": "The same for the tag filters.",
+          "values": ["any", "all"]
+        },
+        {
+          "path": "search",
+          "in": "query",
+          "type": "string",
+          "text": "Looks in several members at once. Cloudflare doesn't say how, and may change it."
+        },
+        {
+          "path": "include_shadow_metadata",
+          "in": "query",
+          "type": "boolean",
+          "text": "Whether `meta` says which NS records hide a record."
+        },
+        {
+          "path": "shadowed_by_name",
+          "in": "query",
+          "type": "string",
+          "text": "Only records hidden by the NS records of this name. It needs `include_shadow_metadata`."
+        },
+        {
+          "path": "shadowing_name",
+          "in": "query",
+          "type": "string",
+          "text": "Only the NS records that hide this name."
+        },
+        {
+          "path": "order",
+          "in": "query",
+          "type": "enum",
+          "text": "The member to sort by. `type` by default.",
+          "values": [
+            "type",
+            "name",
+            "content",
+            "ttl",
+            "proxied",
+            "created_on",
+            "modified_on"
+          ]
+        },
+        {
+          "path": "direction",
+          "in": "query",
+          "type": "enum",
+          "text": "`asc` by default.",
+          "values": ["asc", "desc"]
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page number, from 1. It can't be used with `cursor`."
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page size, from 1 to 5000000. 100 by default."
+        },
+        {
+          "path": "cursor",
+          "in": "query",
+          "type": "string",
+          "text": "An empty value for the first page, then `result_info.cursor` of the page before, with the same filters and order."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "list<object>"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].type",
+          "field": "type"
+        },
+        {
+          "path": "result[].name",
+          "field": "name"
+        },
+        {
+          "path": "result[].content",
+          "field": "content"
+        },
+        {
+          "path": "result[].priority",
+          "field": "priority"
+        },
+        {
+          "path": "result[].ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "result[].proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "result[].proxiable",
+          "field": "proxiable"
+        },
+        {
+          "path": "result[].comment",
+          "field": "comment",
+          "nullWhen": "The record has no comment."
+        },
+        {
+          "path": "result[].comment_modified_on",
+          "field": "comment_modified_on"
+        },
+        {
+          "path": "result[].tags",
+          "field": "tags"
+        },
+        {
+          "path": "result[].created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result[].modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result[].data.flags",
+          "field": "data.flags"
+        },
+        {
+          "path": "result[].data.tag",
+          "field": "data.tag"
+        },
+        {
+          "path": "result[].data.value",
+          "field": "data.value"
+        },
+        {
+          "path": "result[].data.priority",
+          "field": "data.priority"
+        },
+        {
+          "path": "result[].data.weight",
+          "field": "data.weight"
+        },
+        {
+          "path": "result[].data.port",
+          "field": "data.port"
+        },
+        {
+          "path": "result[].data.target",
+          "field": "data.target"
+        },
+        {
+          "path": "result[].data.algorithm",
+          "field": "data.algorithm"
+        },
+        {
+          "path": "result[].data.certificate",
+          "field": "data.certificate"
+        },
+        {
+          "path": "result[].data.key_tag",
+          "field": "data.key_tag"
+        },
+        {
+          "path": "result[].data.type",
+          "field": "data.type"
+        },
+        {
+          "path": "result[].data.protocol",
+          "field": "data.protocol"
+        },
+        {
+          "path": "result[].data.public_key",
+          "field": "data.public_key"
+        },
+        {
+          "path": "result[].data.digest",
+          "field": "data.digest"
+        },
+        {
+          "path": "result[].data.digest_type",
+          "field": "data.digest_type"
+        },
+        {
+          "path": "result[].data.fingerprint",
+          "field": "data.fingerprint"
+        },
+        {
+          "path": "result[].data.usage",
+          "field": "data.usage"
+        },
+        {
+          "path": "result[].data.selector",
+          "field": "data.selector"
+        },
+        {
+          "path": "result[].data.matching_type",
+          "field": "data.matching_type"
+        },
+        {
+          "path": "result[].data.order",
+          "field": "data.order"
+        },
+        {
+          "path": "result[].data.preference",
+          "field": "data.preference"
+        },
+        {
+          "path": "result[].data.service",
+          "field": "data.service"
+        },
+        {
+          "path": "result[].data.regex",
+          "field": "data.regex"
+        },
+        {
+          "path": "result[].data.replacement",
+          "field": "data.replacement"
+        },
+        {
+          "path": "result[].data.lat_degrees",
+          "field": "data.lat_degrees"
+        },
+        {
+          "path": "result[].data.lat_minutes",
+          "field": "data.lat_minutes"
+        },
+        {
+          "path": "result[].data.lat_seconds",
+          "field": "data.lat_seconds"
+        },
+        {
+          "path": "result[].data.long_degrees",
+          "field": "data.long_degrees"
+        },
+        {
+          "path": "result[].data.long_minutes",
+          "field": "data.long_minutes"
+        },
+        {
+          "path": "result[].data.long_seconds",
+          "field": "data.long_seconds"
+        },
+        {
+          "path": "result[].data.altitude",
+          "field": "data.altitude"
+        },
+        {
+          "path": "result[].data.size",
+          "field": "data.size"
+        },
+        {
+          "path": "result[].data.precision_horz",
+          "field": "data.precision_horz"
+        },
+        {
+          "path": "result[].data.precision_vert",
+          "field": "data.precision_vert"
+        },
+        {
+          "path": "result[].data.lat_direction",
+          "field": "data.lat_direction"
+        },
+        {
+          "path": "result[].data.long_direction",
+          "field": "data.long_direction"
+        },
+        {
+          "path": "result[].settings.flatten_cname",
+          "field": "settings.flatten_cname"
+        },
+        {
+          "path": "result[].meta.read_only",
+          "field": "meta.read_only"
+        },
+        {
+          "path": "result[].meta.origin_worker_id",
+          "field": "meta.origin_worker_id"
+        },
+        {
+          "path": "result[].meta.email_routing",
+          "field": "meta.email_routing"
+        },
+        {
+          "path": "result[].meta.shadowed_by",
+          "field": "meta.shadowed_by"
+        },
+        {
+          "path": "result[].meta.shadowed_records_count",
+          "field": "meta.shadowed_records_count"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer",
+          "omittedFromResponseWhen": "The request has a `cursor`."
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer",
+          "omittedFromResponseWhen": "The request has a `cursor`."
+        },
+        {
+          "path": "result_info.total_pages",
+          "type": "integer",
+          "omittedFromResponseWhen": "The request has a `cursor`."
+        },
+        {
+          "path": "result_info.cursor",
+          "type": "string",
+          "omittedFromResponseWhen": "The request has no `cursor`, or the page is the last."
+        }
+      ],
+      "pageParameter": "cursor",
+      "notFound": {
+        "emptyListAt": "result",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/list.test.ts",
+              "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "DNS Read or DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "offset pages count every record, and a page past the end is empty",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "a record below an NS record is listed as shadowed by it",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The SOA record and the NS records of Cloudflare's name servers at the zone's apex aren't in the list.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/import-export.test.ts",
+                "name": "an export gives a zone file of the matching records, with the SOA and NS records unless it leaves them out",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "To read every page with `cursor`, send an empty `cursor` first. A request without it uses page numbers and returns no `result_info.cursor`, so a caller that waits for a cursor would stop after the first page.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/list.test.ts",
+                "name": "offset pages count every record, and a page past the end is empty",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/list.test.ts",
+                "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+      "clientFunction": "updateRecord",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "dns_record_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "type",
+          "field": "type"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "content",
+          "field": "content"
+        },
+        {
+          "path": "data",
+          "field": "data"
+        },
+        {
+          "path": "priority",
+          "field": "priority"
+        },
+        {
+          "path": "ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "comment",
+          "field": "comment"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "settings",
+          "field": "settings"
+        },
+        {
+          "path": "private_routing",
+          "field": "private_routing"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.type",
+          "field": "type"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.content",
+          "field": "content"
+        },
+        {
+          "path": "result.priority",
+          "field": "priority"
+        },
+        {
+          "path": "result.ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "result.proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "result.proxiable",
+          "field": "proxiable"
+        },
+        {
+          "path": "result.comment",
+          "field": "comment",
+          "nullWhen": "The record has no comment."
+        },
+        {
+          "path": "result.comment_modified_on",
+          "field": "comment_modified_on"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.data.flags",
+          "field": "data.flags"
+        },
+        {
+          "path": "result.data.tag",
+          "field": "data.tag"
+        },
+        {
+          "path": "result.data.value",
+          "field": "data.value"
+        },
+        {
+          "path": "result.data.priority",
+          "field": "data.priority"
+        },
+        {
+          "path": "result.data.weight",
+          "field": "data.weight"
+        },
+        {
+          "path": "result.data.port",
+          "field": "data.port"
+        },
+        {
+          "path": "result.data.target",
+          "field": "data.target"
+        },
+        {
+          "path": "result.data.algorithm",
+          "field": "data.algorithm"
+        },
+        {
+          "path": "result.data.certificate",
+          "field": "data.certificate"
+        },
+        {
+          "path": "result.data.key_tag",
+          "field": "data.key_tag"
+        },
+        {
+          "path": "result.data.type",
+          "field": "data.type"
+        },
+        {
+          "path": "result.data.protocol",
+          "field": "data.protocol"
+        },
+        {
+          "path": "result.data.public_key",
+          "field": "data.public_key"
+        },
+        {
+          "path": "result.data.digest",
+          "field": "data.digest"
+        },
+        {
+          "path": "result.data.digest_type",
+          "field": "data.digest_type"
+        },
+        {
+          "path": "result.data.fingerprint",
+          "field": "data.fingerprint"
+        },
+        {
+          "path": "result.data.usage",
+          "field": "data.usage"
+        },
+        {
+          "path": "result.data.selector",
+          "field": "data.selector"
+        },
+        {
+          "path": "result.data.matching_type",
+          "field": "data.matching_type"
+        },
+        {
+          "path": "result.data.order",
+          "field": "data.order"
+        },
+        {
+          "path": "result.data.preference",
+          "field": "data.preference"
+        },
+        {
+          "path": "result.data.service",
+          "field": "data.service"
+        },
+        {
+          "path": "result.data.regex",
+          "field": "data.regex"
+        },
+        {
+          "path": "result.data.replacement",
+          "field": "data.replacement"
+        },
+        {
+          "path": "result.data.lat_degrees",
+          "field": "data.lat_degrees"
+        },
+        {
+          "path": "result.data.lat_minutes",
+          "field": "data.lat_minutes"
+        },
+        {
+          "path": "result.data.lat_seconds",
+          "field": "data.lat_seconds"
+        },
+        {
+          "path": "result.data.long_degrees",
+          "field": "data.long_degrees"
+        },
+        {
+          "path": "result.data.long_minutes",
+          "field": "data.long_minutes"
+        },
+        {
+          "path": "result.data.long_seconds",
+          "field": "data.long_seconds"
+        },
+        {
+          "path": "result.data.altitude",
+          "field": "data.altitude"
+        },
+        {
+          "path": "result.data.size",
+          "field": "data.size"
+        },
+        {
+          "path": "result.data.precision_horz",
+          "field": "data.precision_horz"
+        },
+        {
+          "path": "result.data.precision_vert",
+          "field": "data.precision_vert"
+        },
+        {
+          "path": "result.data.lat_direction",
+          "field": "data.lat_direction"
+        },
+        {
+          "path": "result.data.long_direction",
+          "field": "data.long_direction"
+        },
+        {
+          "path": "result.settings.flatten_cname",
+          "field": "settings.flatten_cname"
+        },
+        {
+          "path": "result.meta.read_only",
+          "field": "meta.read_only"
+        },
+        {
+          "path": "result.meta.origin_worker_id",
+          "field": "meta.origin_worker_id"
+        },
+        {
+          "path": "result.meta.email_routing",
+          "field": "meta.email_routing"
+        },
+        {
+          "path": "result.meta.shadowed_by",
+          "field": "meta.shadowed_by"
+        },
+        {
+          "path": "result.meta.shadowed_records_count",
+          "field": "meta.shadowed_records_count"
+        }
+      ],
+      "onOmittedFields": "kept",
+      "notFound": {
+        "error": {
+          "code": "81044",
+          "kind": "not found",
+          "message": "Record does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a DELETE returns the id, and every later call on the id is refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+      "clientFunction": "replaceRecord",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "dns_record_id",
+          "in": "path",
+          "field": "id"
+        },
+        {
+          "path": "type",
+          "field": "type"
+        },
+        {
+          "path": "name",
+          "field": "name"
+        },
+        {
+          "path": "content",
+          "field": "content"
+        },
+        {
+          "path": "data",
+          "field": "data"
+        },
+        {
+          "path": "priority",
+          "field": "priority"
+        },
+        {
+          "path": "ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "comment",
+          "field": "comment"
+        },
+        {
+          "path": "tags",
+          "field": "tags"
+        },
+        {
+          "path": "settings",
+          "field": "settings"
+        },
+        {
+          "path": "private_routing",
+          "field": "private_routing"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.type",
+          "field": "type"
+        },
+        {
+          "path": "result.name",
+          "field": "name"
+        },
+        {
+          "path": "result.content",
+          "field": "content"
+        },
+        {
+          "path": "result.priority",
+          "field": "priority"
+        },
+        {
+          "path": "result.ttl",
+          "field": "ttl"
+        },
+        {
+          "path": "result.proxied",
+          "field": "proxied"
+        },
+        {
+          "path": "result.proxiable",
+          "field": "proxiable"
+        },
+        {
+          "path": "result.comment",
+          "field": "comment",
+          "nullWhen": "The record has no comment."
+        },
+        {
+          "path": "result.comment_modified_on",
+          "field": "comment_modified_on"
+        },
+        {
+          "path": "result.tags",
+          "field": "tags"
+        },
+        {
+          "path": "result.created_on",
+          "field": "created_on"
+        },
+        {
+          "path": "result.modified_on",
+          "field": "modified_on"
+        },
+        {
+          "path": "result.data.flags",
+          "field": "data.flags"
+        },
+        {
+          "path": "result.data.tag",
+          "field": "data.tag"
+        },
+        {
+          "path": "result.data.value",
+          "field": "data.value"
+        },
+        {
+          "path": "result.data.priority",
+          "field": "data.priority"
+        },
+        {
+          "path": "result.data.weight",
+          "field": "data.weight"
+        },
+        {
+          "path": "result.data.port",
+          "field": "data.port"
+        },
+        {
+          "path": "result.data.target",
+          "field": "data.target"
+        },
+        {
+          "path": "result.data.algorithm",
+          "field": "data.algorithm"
+        },
+        {
+          "path": "result.data.certificate",
+          "field": "data.certificate"
+        },
+        {
+          "path": "result.data.key_tag",
+          "field": "data.key_tag"
+        },
+        {
+          "path": "result.data.type",
+          "field": "data.type"
+        },
+        {
+          "path": "result.data.protocol",
+          "field": "data.protocol"
+        },
+        {
+          "path": "result.data.public_key",
+          "field": "data.public_key"
+        },
+        {
+          "path": "result.data.digest",
+          "field": "data.digest"
+        },
+        {
+          "path": "result.data.digest_type",
+          "field": "data.digest_type"
+        },
+        {
+          "path": "result.data.fingerprint",
+          "field": "data.fingerprint"
+        },
+        {
+          "path": "result.data.usage",
+          "field": "data.usage"
+        },
+        {
+          "path": "result.data.selector",
+          "field": "data.selector"
+        },
+        {
+          "path": "result.data.matching_type",
+          "field": "data.matching_type"
+        },
+        {
+          "path": "result.data.order",
+          "field": "data.order"
+        },
+        {
+          "path": "result.data.preference",
+          "field": "data.preference"
+        },
+        {
+          "path": "result.data.service",
+          "field": "data.service"
+        },
+        {
+          "path": "result.data.regex",
+          "field": "data.regex"
+        },
+        {
+          "path": "result.data.replacement",
+          "field": "data.replacement"
+        },
+        {
+          "path": "result.data.lat_degrees",
+          "field": "data.lat_degrees"
+        },
+        {
+          "path": "result.data.lat_minutes",
+          "field": "data.lat_minutes"
+        },
+        {
+          "path": "result.data.lat_seconds",
+          "field": "data.lat_seconds"
+        },
+        {
+          "path": "result.data.long_degrees",
+          "field": "data.long_degrees"
+        },
+        {
+          "path": "result.data.long_minutes",
+          "field": "data.long_minutes"
+        },
+        {
+          "path": "result.data.long_seconds",
+          "field": "data.long_seconds"
+        },
+        {
+          "path": "result.data.altitude",
+          "field": "data.altitude"
+        },
+        {
+          "path": "result.data.size",
+          "field": "data.size"
+        },
+        {
+          "path": "result.data.precision_horz",
+          "field": "data.precision_horz"
+        },
+        {
+          "path": "result.data.precision_vert",
+          "field": "data.precision_vert"
+        },
+        {
+          "path": "result.data.lat_direction",
+          "field": "data.lat_direction"
+        },
+        {
+          "path": "result.data.long_direction",
+          "field": "data.long_direction"
+        },
+        {
+          "path": "result.settings.flatten_cname",
+          "field": "settings.flatten_cname"
+        },
+        {
+          "path": "result.meta.read_only",
+          "field": "meta.read_only"
+        },
+        {
+          "path": "result.meta.origin_worker_id",
+          "field": "meta.origin_worker_id"
+        },
+        {
+          "path": "result.meta.email_routing",
+          "field": "meta.email_routing"
+        },
+        {
+          "path": "result.meta.shadowed_by",
+          "field": "meta.shadowed_by"
+        },
+        {
+          "path": "result.meta.shadowed_records_count",
+          "field": "meta.shadowed_records_count"
+        }
+      ],
+      "onOmittedFields": "removed",
+      "notFound": {
+        "error": {
+          "code": "81044",
+          "kind": "not found",
+          "message": "Record does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a DELETE returns the id, and every later call on the id is refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
+      "clientFunction": "deleteRecord",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "dns_record_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "81044",
+          "kind": "not found",
+          "message": "Record does not exist."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a DELETE returns the id, and every later call on the id is refused",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a DELETE returns the id, and every later call on the id is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /zones/{zone_id}/dns_records/batch",
+      "clientFunction": "batchRecords",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "deletes",
+          "type": "list<object>",
+          "text": "The records to delete."
+        },
+        {
+          "path": "deletes[].id",
+          "type": "string",
+          "required": true,
+          "text": "A record's id."
+        },
+        {
+          "path": "patches",
+          "type": "list<json>",
+          "text": "Changes that keep the members they omit: each has a record's `id` and the members that a PATCH takes."
+        },
+        {
+          "path": "puts",
+          "type": "list<json>",
+          "text": "Changes that replace the whole record: each has a record's `id` and the members that a PUT takes."
+        },
+        {
+          "path": "posts",
+          "type": "list<json>",
+          "text": "The records to create, as a POST takes them."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.deletes",
+          "type": "list<json>",
+          "text": "The records after the change. A deleted record is as it was.",
+          "nullWhen": "The request has no `deletes`."
+        },
+        {
+          "path": "result.patches",
+          "type": "list<json>",
+          "text": "The records after the change. A deleted record is as it was.",
+          "nullWhen": "The request has no `patches`."
+        },
+        {
+          "path": "result.puts",
+          "type": "list<json>",
+          "text": "The records after the change. A deleted record is as it was.",
+          "nullWhen": "The request has no `puts`."
+        },
+        {
+          "path": "result.posts",
+          "type": "list<json>",
+          "text": "The records after the change. A deleted record is as it was.",
+          "nullWhen": "The request has no `posts`."
+        }
+      ],
+      "requiresAtLeastOneOf": ["deletes", "patches", "puts", "posts"],
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "a batch deletes, patches, puts and posts in that order, and can change a record twice",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "a batch with only deletes, patches, puts or posts is accepted",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "a batch with one refused change changes nothing",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "an empty batch, and one that deletes an unknown record, are refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The changes are made in the order deletes, patches, puts, posts, whatever their order in the request. All of them are made or none.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/batch.test.ts",
+                "name": "a batch deletes, patches, puts and posts in that order, and can change a record twice",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/dns/record/batch.test.ts",
+                "name": "a batch with one refused change changes nothing",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "DNS answers don't change all at once.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/dns/manage-dns-records/how-to/batch-record-changes/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /zones/{zone_id}/dns_records/import",
+      "clientFunction": "importRecords",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "file",
+          "in": "part",
+          "type": "binary",
+          "required": true,
+          "text": "A BIND zone file, at most 32 MiB."
+        },
+        {
+          "path": "proxied",
+          "in": "part",
+          "type": "string",
+          "text": "`true` to proxy the records that can be. `false` by default."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.recs_added",
+          "type": "integer",
+          "text": "How many records were added."
+        },
+        {
+          "path": "result.total_records_parsed",
+          "type": "integer",
+          "text": "How many records the file has."
+        },
+        {
+          "path": "result.recs_added_by_type",
+          "type": "map<string, integer>",
+          "text": "The number of records added of each type. The API model leaves it out."
+        }
+      ],
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/import-export.test.ts",
+            "name": "an import adds the records of a zone file with their comments, skips identical ones and reports them",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/import-export.test.ts",
+            "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "A record that exists is skipped. `messages` then has an entry with code 81058 for it, and the call still succeeds.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/import-export.test.ts",
+                "name": "an import adds the records of a zone file with their comments, skips identical ones and reports them",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /zones/{zone_id}/dns_records/export",
+      "clientFunction": "exportRecords",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "type",
+          "in": "query",
+          "type": "enum",
+          "text": "The record's type.",
+          "values": [
+            "A",
+            "AAAA",
+            "CAA",
+            "CERT",
+            "CNAME",
+            "DNSKEY",
+            "DS",
+            "HTTPS",
+            "LOC",
+            "MX",
+            "NAPTR",
+            "NS",
+            "OPENPGPKEY",
+            "PTR",
+            "SMIMEA",
+            "SRV",
+            "SSHFP",
+            "SVCB",
+            "TLSA",
+            "TXT",
+            "URI"
+          ]
+        },
+        {
+          "path": "proxied",
+          "in": "query",
+          "type": "boolean",
+          "text": "The value of `proxied`."
+        },
+        {
+          "path": "name",
+          "in": "query",
+          "type": "object",
+          "text": "Filters by the name. Each member is a query parameter of its own, such as `name.exact`. Upper and lower case are the same."
+        },
+        {
+          "path": "name.exact",
+          "in": "query",
+          "type": "string",
+          "text": "The whole value."
+        },
+        {
+          "path": "name.contains",
+          "in": "query",
+          "type": "string",
+          "text": "A part of the value."
+        },
+        {
+          "path": "name.startswith",
+          "in": "query",
+          "type": "string",
+          "text": "The start of the value."
+        },
+        {
+          "path": "name.endswith",
+          "in": "query",
+          "type": "string",
+          "text": "The end of the value."
+        },
+        {
+          "path": "content",
+          "in": "query",
+          "type": "object",
+          "text": "Filters by the content. Each member is a query parameter of its own, such as `content.exact`. Upper and lower case are the same."
+        },
+        {
+          "path": "content.exact",
+          "in": "query",
+          "type": "string",
+          "text": "The whole value."
+        },
+        {
+          "path": "content.contains",
+          "in": "query",
+          "type": "string",
+          "text": "A part of the value."
+        },
+        {
+          "path": "content.startswith",
+          "in": "query",
+          "type": "string",
+          "text": "The start of the value."
+        },
+        {
+          "path": "content.endswith",
+          "in": "query",
+          "type": "string",
+          "text": "The end of the value."
+        },
+        {
+          "path": "comment",
+          "in": "query",
+          "type": "object",
+          "text": "Filters by the comment. Each member is a query parameter of its own, such as `comment.exact`. Upper and lower case are the same."
+        },
+        {
+          "path": "comment.exact",
+          "in": "query",
+          "type": "string",
+          "text": "The whole value."
+        },
+        {
+          "path": "comment.contains",
+          "in": "query",
+          "type": "string",
+          "text": "A part of the value."
+        },
+        {
+          "path": "comment.startswith",
+          "in": "query",
+          "type": "string",
+          "text": "The start of the value."
+        },
+        {
+          "path": "comment.endswith",
+          "in": "query",
+          "type": "string",
+          "text": "The end of the value."
+        },
+        {
+          "path": "comment.present",
+          "in": "query",
+          "type": "string",
+          "text": "With any value, only records that have a comment."
+        },
+        {
+          "path": "comment.absent",
+          "in": "query",
+          "type": "string",
+          "text": "With any value, only records without a comment."
+        },
+        {
+          "path": "tag",
+          "in": "query",
+          "type": "string",
+          "text": "A tag's name, or `name:value`."
+        },
+        {
+          "path": "match",
+          "in": "query",
+          "type": "enum",
+          "text": "Whether a record has to match all of the filters or any of them. `all` by default.",
+          "values": ["any", "all"]
+        },
+        {
+          "path": "tag_match",
+          "in": "query",
+          "type": "enum",
+          "text": "The same for the tag filters.",
+          "values": ["any", "all"]
+        },
+        {
+          "path": "search",
+          "in": "query",
+          "type": "string",
+          "text": "Looks in several members at once. Cloudflare doesn't say how, and may change it."
+        },
+        {
+          "path": "include_generated_records",
+          "in": "query",
+          "type": "boolean",
+          "text": "Whether the file has the SOA record and the NS records of Cloudflare's name servers. `true` by default."
+        }
+      ],
+      "returns": [
+        {
+          "path": "$",
+          "type": "binary",
+          "text": "The zone file, as text."
+        }
+      ],
+      "permission": "DNS Read or DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/import-export.test.ts",
+            "name": "an export gives a zone file of the matching records, with the SOA and NS records unless it leaves them out",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Each A, AAAA and CNAME record has the comment `cf_tags=cf-proxied:` with `true` or `false`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/import-export.test.ts",
+                "name": "an export gives a zone file of the matching records, with the SOA and NS records unless it leaves them out",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /zones/{zone_id}/dns_records/usage",
+      "clientFunction": "getRecordUsage",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.record_usage",
+          "type": "integer",
+          "text": "How many records the zone has."
+        },
+        {
+          "path": "result.record_quota",
+          "type": "integer",
+          "text": "How many it can have.",
+          "nullWhen": "The account has the quota, and not the zone."
+        }
+      ],
+      "permission": "Zone DNS Settings Write or Zone DNS Settings Read or DNS Read or DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "the usage counts the zone's records against its quota",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /zones/{zone_id}/dns_records/scan/trigger",
+      "clientFunction": "scanRecords",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        }
+      ],
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/scan_trigger/"
+      },
+      "notes": [
+        {
+          "behaviour": "Cloudflare looks up common names of the domain at its current DNS provider, and returns before the scan ends.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/scan_trigger/"
+          }
+        },
+        {
+          "behaviour": "What a scan finds and how long it takes wasn't tested.",
+          "status": "unverified",
+          "testBlockedBy": "shared-account",
+          "testBlockReason": "The scan would add records to review to a zone that others use. The test needs a zone of its own."
+        }
+      ]
+    },
+    {
+      "name": "GET /zones/{zone_id}/dns_records/scan/review",
+      "clientFunction": "listScannedRecords",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "list<json>",
+          "text": "The records that the scan found and nobody reviewed. They have the members of a record."
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        }
+      ],
+      "permission": "DNS Read or DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/scan.test.ts",
+            "name": "the list of scanned records gives the records that wait for a review, and their number",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "POST /zones/{zone_id}/dns_records/scan/review",
+      "clientFunction": "reviewScannedRecords",
+      "sends": [
+        {
+          "path": "zone_id",
+          "in": "path",
+          "field": "zone_id"
+        },
+        {
+          "path": "accepts",
+          "type": "list<json>",
+          "text": "The records to add to the zone, as the list returns them."
+        },
+        {
+          "path": "rejects",
+          "type": "list<object>",
+          "text": "The records to drop."
+        },
+        {
+          "path": "rejects[].id",
+          "type": "string",
+          "text": "A scanned record's id."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.accepts",
+          "type": "list<json>",
+          "text": "The records that were added."
+        },
+        {
+          "path": "result.rejects",
+          "type": "list<json>",
+          "text": "The records that were dropped."
+        }
+      ],
+      "permission": "DNS Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/scan.test.ts",
+            "name": "a review without a record, or of an unknown one, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "A request with neither `accepts` nor `rejects`, or with both empty, is refused.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/scan.test.ts",
+                "name": "a review without a record, or of an unknown one, is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A review that accepts or drops a record wasn't tested.",
+          "status": "unverified",
+          "testBlockedBy": "shared-account",
+          "testBlockReason": "It needs a scan, which would add records to review to a zone that others use."
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "POST /zones/{zone_id}/dns_records",
+            "POST /zones/{zone_id}/dns_records/batch"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "DNS answers have a new record, or a change of one, some seconds after the call returns. The test allows two minutes.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/serving.test.ts",
+                "name": "the zone's name server answers with a new record, and with its changed content, within two minutes",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Cloudflare's docs say that an NS record can't share its name with a record of another type. The API accepts an A record at the name of an NS record.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+                "name": "an NS record can share its name with an A record",
+                "verifiedAt": "2026-12-19"
+              }
+            ],
+            "contradicts": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/create/"
+          }
+        },
+        {
+          "behaviour": "A Workers custom domain's record refuses an A record of its name, but not a TXT record.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/record/managed.test.ts",
+                "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "refused",
+        "differentInput": "duplicate",
+        "error": {
+          "code": "81058",
+          "kind": "already exists",
+          "message": "An identical record already exists."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+              "name": "a record with the type, name and content of another is refused, even with another TTL",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+              "name": "MX, URI and SRV records of the same name and content coexist when their priorities differ",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/dns/record/content.test.ts",
+              "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /zones/{zone_id}/dns_records/{dns_record_id}"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /zones/{zone_id}/dns_records"]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/zone.test.ts",
+                "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+            "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+            "POST /zones/{zone_id}/dns_records/batch"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
+            "POST /zones/{zone_id}/dns_records/batch"
+          ]
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "nonLifecycleCalls": [
+    {
+      "call": "POST /zones/{zone_id}/dns_records/import",
+      "description": "Adds the records of a zone file."
+    },
+    {
+      "call": "GET /zones/{zone_id}/dns_records/export",
+      "description": "Writes the zone's records to a zone file."
+    },
+    {
+      "call": "POST /zones/{zone_id}/dns_records/scan/trigger",
+      "description": "Looks for the domain's records at its current DNS provider."
+    },
+    {
+      "call": "GET /zones/{zone_id}/dns_records/scan/review",
+      "description": "Lists the records that a scan found."
+    },
+    {
+      "call": "POST /zones/{zone_id}/dns_records/scan/review",
+      "description": "Adds or drops records that a scan found."
+    },
+    {
+      "call": "GET /zones/{zone_id}/dns_records/usage",
+      "description": "Counts the zone's records against its quota."
+    }
+  ],
+  "errors": [
+    {
+      "code": "81044",
+      "kind": "not found",
+      "message": "Record does not exist.",
+      "status": 404,
+      "calls": [
+        "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "DELETE /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a DELETE returns the id, and every later call on the id is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "81044",
+      "kind": "not found",
+      "message": "Record ID {id} does not exist.",
+      "status": 404,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records/batch",
+        "POST /zones/{zone_id}/dns_records/scan/review"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "an empty batch, and one that deletes an unknown record, are refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/scan.test.ts",
+            "name": "a review without a record, or of an unknown one, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9000",
+      "kind": "invalid input",
+      "message": "DNS name is invalid.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/names.test.ts",
+            "name": "a missing name, a label over 63 characters and a space are refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9002",
+      "kind": "invalid input",
+      "message": "DNS record type \"{type}\" is invalid.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "GET /zones/{zone_id}/dns_records"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/data.test.ts",
+            "name": "a structured type is refused without its data, and data wins over content",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "81058",
+      "kind": "already exists",
+      "message": "An identical record already exists.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+            "name": "a record with the type, name and content of another is refused, even with another TTL",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "an update that would make a record identical to another, or a CNAME beside an A record, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "81058",
+      "kind": "already exists",
+      "message": "failed to {method} record with name {name} and type {type}. The error was: An identical record already exists.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records/batch"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "a batch with one refused change changes nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/batch.test.ts",
+              "name": "a batch with one refused change changes nothing",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "81053",
+      "kind": "already exists",
+      "message": "An A, AAAA, or CNAME record with that host already exists. For more details, refer to <{url}>.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+            "name": "a CNAME record can't share its name with an A, AAAA or CNAME record",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "an update that would make a record identical to another, or a CNAME beside an A record, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "81054",
+      "kind": "already exists",
+      "message": "A CNAME record with that host already exists. For more details, refer to <{url}>.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+            "name": "a CNAME record can't share its name with an A, AAAA or CNAME record",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "1043",
+      "kind": "refused",
+      "status": 400,
+      "calls": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
+        "POST /zones/{zone_id}/dns_records/batch"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/managed.test.ts",
+            "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "reason": "The record belongs to a Workers custom domain."
+    },
+    {
+      "code": "1046",
+      "kind": "refused",
+      "status": 400,
+      "calls": [
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
+        "POST /zones/{zone_id}/dns_records/batch"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/managed.test.ts",
+            "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "reason": "The record belongs to a sending domain."
+    },
+    {
+      "code": "81062",
+      "kind": "already exists",
+      "message": "A DNS record managed by Workers already exists on that host.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/managed.test.ts",
+            "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9021",
+      "kind": "invalid input",
+      "message": "TTL must be between 60 and 86400 seconds, or 1 for Automatic.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/ttl.test.ts",
+            "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9004",
+      "kind": "invalid input",
+      "message": "This record type cannot be proxied.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/proxied.test.ts",
+            "name": "only A, AAAA and CNAME records with a public target can be proxied",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9003",
+      "kind": "invalid input",
+      "message": "Target {content} is not allowed for a proxied record.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/proxied.test.ts",
+            "name": "only A, AAAA and CNAME records with a public target can be proxied",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9005",
+      "kind": "invalid input",
+      "message": "Content for A record must be a valid IPv4 address.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "a record without content is refused with the error of its type",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9006",
+      "kind": "invalid input",
+      "message": "Content for AAAA record must be a valid IPv6 address.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "a record without content is refused with the error of its type",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9009",
+      "kind": "invalid input",
+      "message": "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "a record without content is refused with the error of its type",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9007",
+      "kind": "invalid input",
+      "message": "Content for {type} record is invalid.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "a record without content is refused with the error of its type",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9015",
+      "kind": "invalid input",
+      "message": "Record content exceeds the allowed length of 4096 wire format bytes.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9039",
+      "kind": "invalid input",
+      "message": "CNAME content cannot reference itself.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9100",
+      "kind": "invalid input",
+      "message": "priority is a required field.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/content.test.ts",
+            "name": "MX and URI records need a priority, and an A record ignores it",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9101",
+      "kind": "invalid input",
+      "message": "{member} is a required data field.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/data.test.ts",
+            "name": "a structured type is refused without its data, and data wins over content",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9210",
+      "kind": "refused",
+      "message": "DS record must have a corresponding NS record at {name}.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/data.test.ts",
+            "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "reason": "DNS needs the NS record for the DS record to have a meaning."
+    },
+    {
+      "code": "9222",
+      "kind": "invalid input",
+      "message": "DNSKEY records must appear at a zone apex.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/data.test.ts",
+            "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9313",
+      "kind": "invalid input",
+      "message": "DNS record comment exceeds the maximum length of 100 characters.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/attributes.test.ts",
+            "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9311",
+      "kind": "invalid input",
+      "message": "DNS record comment must only contain graphic characters.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/attributes.test.ts",
+            "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9300",
+      "kind": "quota",
+      "message": "DNS record has {count} tags, exceeding the quota of {quota}.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/attributes.test.ts",
+            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9227",
+      "kind": "refused",
+      "message": "The IPv4 Only and IPv6 Only settings are not available to this zone.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/attributes.test.ts",
+            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "reason": "The zone's plan doesn't have the setting."
+    },
+    {
+      "code": "9226",
+      "kind": "refused",
+      "message": "CNAME flattening is not available to this zone.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/attributes.test.ts",
+            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "reason": "The zone's plan doesn't have the setting."
+    },
+    {
+      "code": "9231",
+      "kind": "refused",
+      "message": "Private routing is not available to this account.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records",
+        "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/attributes.test.ts",
+            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/updates.test.ts",
+            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "reason": "The account doesn't have the feature."
+    },
+    {
+      "code": "9241",
+      "kind": "invalid input",
+      "message": "Supply either cursor or a nonempty prev_cursor once, without page.",
+      "status": 400,
+      "calls": ["GET /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9240",
+      "kind": "invalid input",
+      "message": "Cursor does not match the account, zone, filters, or ordering.",
+      "status": 400,
+      "calls": ["GET /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9238",
+      "kind": "invalid input",
+      "message": "Invalid cursor. Start a new traversal with an empty cursor parameter.",
+      "status": 400,
+      "calls": ["GET /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9205",
+      "kind": "invalid input",
+      "message": "per_page must be a number between 1 and 5000000.",
+      "status": 400,
+      "calls": ["GET /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "offset pages count every record, and a page past the end is empty",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9236",
+      "kind": "invalid input",
+      "message": "shadowed_by_name requires include_shadow_metadata=true.",
+      "status": 400,
+      "calls": ["GET /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "a record below an NS record is listed as shadowed by it",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9207",
+      "kind": "invalid input",
+      "message": "Request body is invalid.",
+      "status": 400,
+      "calls": [
+        "POST /zones/{zone_id}/dns_records/batch",
+        "POST /zones/{zone_id}/dns_records/scan/review"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "an empty batch, and one that deletes an unknown record, are refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/dns/record/scan.test.ts",
+            "name": "a review without a record, or of an unknown one, is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "1057",
+      "kind": "quota",
+      "message": "batch size surpasses max batch size of {max}",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records/batch"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "a batch of 200 changes is accepted, and one of 201 is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "9209",
+      "kind": "invalid input",
+      "message": "Error while parsing zone file: {reason}",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records/import"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/import-export.test.ts",
+            "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/dns/record/import-export.test.ts",
+              "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "9225",
+      "kind": "invalid input",
+      "message": "Failed to read zone file; submitted form must contain a part named 'file'.",
+      "status": 400,
+      "calls": ["POST /zones/{zone_id}/dns_records/import"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/import-export.test.ts",
+            "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "status": 403,
+      "calls": ["GET /zones/{zone_id}/dns_records"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/zone.test.ts",
+            "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    }
+  ],
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Records of a Free zone",
+      "max": "1000 in the test zone. `GET /zones/{zone_id}/dns_records/usage` returns the quota of each zone.",
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/list.test.ts",
+            "name": "the usage counts the zone's records against its quota",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Changes in one batch",
+      "max": "200 on a Free zone, and 3500 on other plans",
+      "proof": {
+        "source": "https://developers.cloudflare.com/dns/manage-dns-records/how-to/batch-record-changes/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/record/batch.test.ts",
+            "name": "a batch of 200 changes is accepted, and one of 201 is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "scope": "call",
+      "measure": "Size of an imported zone file",
+      "max": "32 MiB",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/import/"
+      }
+    }
+  ]
+}
