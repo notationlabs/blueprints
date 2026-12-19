@@ -1,4 +1,5 @@
 import { readRun, runName } from "../lib/files/runs.ts";
+import { groupByCause, outdated } from "../lib/reports/plan.ts";
 import { readService } from "../lib/files/services.ts";
 import { fetchJsonCached } from "../utils/http.ts";
 import type { Document } from "../lib/providers/openapi.ts";
@@ -102,7 +103,7 @@ export const command = defineCommand({
           "Test run " + context.run + " is " + result.status,
           ...result.failed,
         );
-      const { matched, missing, uncited } = reconcile(
+      const { matched, missing, uncited, relevant } = reconcile(
         selected,
         result.passed,
         reports.map((r) => r.id),
@@ -113,6 +114,10 @@ export const command = defineCommand({
       issues.push(
         ...missing.map((k) => "No matching pass: " + k),
         ...uncited.map((k) => "Uncited pass: " + k),
+        ...groupByCause(outdated(result, relevant)).map(
+          ({ why, files }) =>
+            `Outdated pass, ${why}:\n${files.map((f) => "  " + f).join("\n")}`,
+        ),
       );
     }
     if (issues.length) throw new Error(issues.join("\n"));

@@ -182,6 +182,7 @@ test("reconciliation requires exact path, title and date and ignores unrelated s
     matched,
     missing: [],
     uncited: [],
+    relevant: expect.any(Array),
   });
   for (const change of [
     { verifiedAt: "2000-01-01" },

@@ -1,12 +1,13 @@
 import {
   findRun,
-  partition,
   queueBatch,
+  type Run,
   runName,
   startBatch,
   runDirectory,
 } from "../lib/files/runs.ts";
-import { fingerprinter } from "../lib/files/fingerprints.ts";
+import { readCalls } from "../lib/files/calls.ts";
+import { type Inputs, inputReader } from "../lib/files/fingerprints.ts";
 import { type LiveTests, withTestLock } from "../lib/files/test-run.ts";
 import fs from "node:fs";
 import os from "node:os";
@@ -15,12 +16,34 @@ import { CancelError, defineCommand } from "@pokit/core";
 import { z } from "zod";
 import { recordVerifiedAt } from "../lib/writers/verified-at.ts";
 import { evidence, testResults } from "../lib/files/tests.ts";
+import {
+  planBatch,
+  planDetails,
+  planSummary,
+  resolveFiles,
+} from "../lib/reports/plan.ts";
+import { clients } from "../lib/writers/clients.ts";
 import { writeClientsTask } from "../tasks/clients.ts";
 import { vitestListTask, vitestTask } from "../tasks/vitest.ts";
 import { readJson } from "../utils/json.ts";
 
 const plural = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+// The files whose inputs on disk are no longer those of `inputs`.
+function changedSince(inputs: Map<string, Inputs>) {
+  const read = inputReader();
+  return [...inputs]
+    .filter(([file, { flags, fingerprint }]) => {
+      try {
+        return read(file, flags).fingerprint !== fingerprint;
+      } catch {
+        // Such as a file that was deleted, or is half edited.
+        return true;
+      }
+    })
+    .map(([file]) => file);
+}
 
 export const command = defineCommand({
   label: "Run tests against the providers' APIs",
@@ -63,6 +86,23 @@ export const command = defineCommand({
       description:
         "With --run, run every selected file and observe the provider again instead of reusing evidence",
     },
+    forceFile: {
+      from: "flag",
+      schema: z.array(z.string()).default([]),
+      description:
+        "With --run, also run this file if it could be reused. Give its path or a unique part of it. Can be repeated",
+    },
+    plan: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description:
+        "With --run, show which files would run and why, without running or changing anything",
+    },
+    details: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description: "With --run, explain the choice for each file",
+    },
     replay: {
       from: "flag",
       schema: z.boolean().optional(),
@@ -82,20 +122,108 @@ export const command = defineCommand({
     if (replay && !context.run) throw new Error("--replay needs --run <name>");
     if (replay && context.force)
       throw new Error("--replay can't observe again, so it excludes --force");
+    for (const flag of ["plan", "details"] as const)
+      if (context[flag] && !context.run)
+        throw new Error(`--${flag} needs --run <name>`);
+    if (context.forceFile.length && !context.run)
+      throw new Error("--force-file needs --run <name>");
+    if (replay && context.forceFile.length)
+      throw new Error(
+        "--replay can't run a file again, so it excludes --force-file",
+      );
+
+    const flags = { slow: !!context.slow, cost: !!context.cost };
+    // Without other files, only the forced files are selected.
+    const onlyForced = !context.files.length && context.forceFile.length > 0;
+    /** Lists the selected files, and those that --force-file names. */
+    const select = async (dir: string) => {
+      const list = path.join(dir, "list.json");
+      await r.run(vitestListTask, {
+        files: onlyForced ? context.forceFile : context.files,
+        reportPath: list,
+      });
+      const found: { file: string }[] = readJson(list);
+      const listed = found.map(({ file }) =>
+        path.relative(process.cwd(), file).split(path.sep).join("/"),
+      );
+      const named = resolveFiles(context.forceFile, listed);
+      const files = onlyForced ? named : listed;
+      return { files, forced: new Set(context.force ? files : named) };
+    };
+    /** Reads the files' inputs and chooses which to run. */
+    const choose = (
+      { files, forced }: Awaited<ReturnType<typeof select>>,
+      previous: Run | undefined,
+      generated?: Map<string, string>,
+    ) => {
+      const read = inputReader(process.cwd(), generated);
+      const inputs = new Map(files.map((file) => [file, read(file, flags)]));
+      return { inputs, plan: planBatch(previous, inputs, forced) };
+    };
+    const explain = (
+      previous: Run | undefined,
+      plan: ReturnType<typeof planBatch>,
+    ) => {
+      r.reporter.info(planSummary(context.run!, plan));
+      r.reporter.info(
+        context.details
+          ? planDetails(previous, plan)
+          : "Use --details to explain each file.",
+      );
+    };
+
+    if (context.plan) {
+      const previous = findRun(context.run!);
+      if (replay && !previous)
+        throw new Error("Unknown test run: " + context.run);
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-"));
+      try {
+        // Another batch may be using the clients on disk, so they stay as
+        // they are.
+        const { generated, failed } = await clients();
+        if (failed.size)
+          throw new Error(
+            `Can't generate these modules:\n${[...failed].map(([file, why]) => `  - ${file}: ${why}`).join("\n")}`,
+          );
+        const { plan } = choose(await select(dir), previous, generated);
+        explain(previous, plan);
+        if (previous?.status === "running")
+          r.reporter.warn(
+            `A batch of ${context.run} is running, or stopped without a result. The plan can change when it finishes.`,
+          );
+        if (previous?.status === "incomplete")
+          r.reporter.warn(
+            `${context.run} is incomplete, so no batch can start. Check fixture cleanup and start a fresh run.`,
+          );
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+      return;
+    }
+
     // Only this command's flags decide what the tests may do.
     delete process.env.BLUEPRINTS_REPLAY;
     delete process.env.BLUEPRINTS_OBSERVATIONS;
     delete process.env.BLUEPRINTS_OBSERVE_AFTER;
+    delete process.env.BLUEPRINTS_OBSERVE_AFTER_FILES;
+    delete process.env.BLUEPRINTS_CALLS;
     if (replay) process.env.BLUEPRINTS_REPLAY = "1";
     let dequeue: (() => void) | undefined;
     const run = async (tests: LiveTests) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-"));
       const report = path.join(dir, "report.json");
+      const callsDir = path.join(dir, "calls");
       let finish;
       try {
         const previous = context.run ? findRun(context.run) : undefined;
         if (replay && !previous)
           throw new Error("Unknown test run: " + context.run);
+        // Before the batch starts, so that a wrong --force-file doesn't leave
+        // the run incomplete.
+        const selection =
+          context.run || context.record || context.evidence
+            ? await select(dir)
+            : undefined;
         if (context.run) {
           finish = startBatch(context.run);
           dequeue?.();
@@ -109,46 +237,37 @@ export const command = defineCommand({
             context.run + ".observations",
           );
           // Tests of the same batch can still share an observation.
-          if (context.force)
+          if (context.force || context.forceFile.length)
             process.env.BLUEPRINTS_OBSERVE_AFTER = new Date().toISOString();
+          process.env.BLUEPRINTS_CALLS = callsDir;
+          fs.mkdirSync(callsDir);
         }
         // The tests use the clients, which must match the blueprints.
         await r.run(writeClientsTask());
-        // A named run fingerprints its files, from before they run, so that a
-        // later batch can reuse those that pass.
-        let fingerprints: Map<string, string> | undefined;
+        // Read before the tests run, so that a named run can reuse the files
+        // that pass, and so that a file that changes meanwhile isn't evidence.
+        let inputs: Map<string, Inputs> | undefined;
         let reused: string[] = [];
+        let skippable: string[] = [];
         let selected = context.files;
-        if (context.run) {
-          const list = path.join(dir, "list.json");
-          await r.run(vitestListTask, {
-            files: context.files,
-            reportPath: list,
-          });
-          const fingerprint = fingerprinter();
-          const flags = { slow: !!context.slow, cost: !!context.cost };
-          const listed: { file: string }[] = readJson(list);
-          fingerprints = new Map(
-            listed.map(({ file }) => {
-              const relative = path
-                .relative(process.cwd(), file)
-                .split(path.sep)
-                .join("/");
-              return [relative, fingerprint(relative, flags)];
-            }),
-          );
-          const split = partition(
-            context.force ? undefined : previous,
-            fingerprints,
-          );
-          reused = split.reused;
+        if (selection) {
+          const choice = choose(selection, previous);
+          inputs = choice.inputs;
+          const { plan } = choice;
+          if (context.forceFile.length && !context.force)
+            process.env.BLUEPRINTS_OBSERVE_AFTER_FILES = JSON.stringify([
+              ...selection.forced,
+            ]);
+          const execute = plan.filter(({ reused }) => !reused);
+          reused = plan.filter(({ reused }) => reused).map(({ file }) => file);
+          skippable = execute
+            .filter(({ skippable }) => skippable)
+            .map(({ file }) => file);
           // With no files listed, Vitest reports that the filters match none.
-          if (fingerprints.size) selected = split.execute;
-          if (reused.length)
-            r.reporter.info(
-              `Reusing ${plural(reused.length, "unchanged passing file")} from ${context.run}:\n` +
-                reused.map((f) => "  " + f).join("\n"),
-            );
+          if (context.run && inputs.size) {
+            selected = execute.map(({ file }) => file);
+            explain(previous, plan);
+          }
         }
         const executes = !reused.length || selected.length > 0;
         let failure: unknown;
@@ -163,6 +282,15 @@ export const command = defineCommand({
           // is interrupted, it can exit without cleanup or outlive this process.
           tests.unsettled = !replay && !fs.existsSync(report);
         }
+        // Vitest loads each file when its turn comes, so a file that changed
+        // since its inputs were read may have run with either version. Its
+        // pass is then evidence of neither.
+        const changed = new Set(inputs && changedSince(inputs));
+        for (const file of changed) inputs!.delete(file);
+        if (changed.size)
+          r.reporter.warn(
+            `The inputs of these files changed during the batch, so it gives no evidence of them. Run them again:\n${[...changed].map((f) => "  " + f).join("\n")}`,
+          );
         // A failing run still records the tests that passed.
         if (finish || context.record || context.evidence) {
           if (executes && !fs.existsSync(report))
@@ -183,6 +311,7 @@ export const command = defineCommand({
             passed.delete(file);
             observations?.delete(file);
           }
+          for (const file of changed) passed.delete(file);
           for (const [file, observed] of observations ?? [])
             for (const { module, reused, finishedAt } of observed)
               r.reporter.info(
@@ -190,7 +319,7 @@ export const command = defineCommand({
               );
           const citations = evidence(passed);
           // Reused evidence keeps the date of the batch that ran it.
-          const kept = new Set(reused);
+          const kept = new Set(reused.filter((file) => !changed.has(file)));
           const reusedCitations = (previous?.passed ?? []).filter((test) =>
             kept.has(test.path),
           );
@@ -219,13 +348,25 @@ export const command = defineCommand({
               files,
               passed: citations,
               success: !failure,
-              fingerprints,
+              fingerprints:
+                inputs &&
+                new Map(
+                  [...inputs].map(([f, { fingerprint }]) => [f, fingerprint]),
+                ),
+              inputs,
+              calls: readCalls(callsDir),
+              skippable,
               observations,
               reused: reused.length > 0,
               replay,
             });
             finish = undefined;
           }
+          const missed = skippable.filter((f) => files.get(f) === "failed");
+          if (missed.length)
+            r.reporter.warn(
+              `Method-level reuse would have skipped these files, which failed. Check whether the code change caused it:\n${missed.map((f) => "  " + f).join("\n")}`,
+            );
           if (left.length)
             throw new Error(
               `The replay could not judge these files, and left their evidence as it was:\n${left.map((f) => "  " + f).join("\n")}\nRun them without --replay to observe the provider.`,

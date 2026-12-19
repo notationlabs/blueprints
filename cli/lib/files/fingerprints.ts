@@ -6,6 +6,7 @@ import { parse } from "@babel/parser";
 import * as t from "@babel/types";
 import { transformSync } from "rolldown/utils";
 import { BANNER } from "./blueprints.ts";
+import { type ClientParts, clientParts } from "./client-parts.ts";
 
 /**
  * The files whose changes can change any test's result: the Vitest config
@@ -52,18 +53,37 @@ function aliases(root: string) {
   );
 }
 
+/** What the result of a test file depends on, besides the provider. */
+export type Inputs = {
+  fingerprint: string;
+  flags: Record<string, boolean>;
+  /** The hash of each file, by its path in the repo. */
+  files: Record<string, string>;
+  /** The parts of the generated clients among the files, by their hash. */
+  clients: Record<string, ClientParts>;
+};
+
 /**
- * Computes the fingerprints of test files, which change when a file, a file
+ * Reads the inputs of test files. Their fingerprints change when a file, a file
  * that it imports (transitively), a file that it names in a string literal, a
  * file of {@link CONFIG_FILES}, or the flags change. Generated modules contribute
  * their executable JavaScript and its dependencies. A test that reads a file
  * whose path it computes, such as each file of a directory, does not change
  * its fingerprint when that file changes.
+ *
+ * `generated` has the sources, by path, of the modules that `pok generate`
+ * would write. They are read in place of the files on disk.
  */
-export function fingerprinter(root = process.cwd()) {
+export function inputReader(
+  root = process.cwd(),
+  generated: ReadonlyMap<string, string> = new Map(),
+) {
+  const exists = (file: string) =>
+    generated.has(relative(root, file)) || isFile(file);
   const alias = aliases(root);
   const hashes = new Map<string, string>();
   const imports = new Map<string, string[]>();
+  const clients = new Map<string, ClientParts>();
 
   const resolve = (from: string, specifier: string) => {
     const dir = path.dirname(from);
@@ -90,17 +110,18 @@ export function fingerprinter(root = process.cwd()) {
       base.replace(/\.js$/, ".ts"),
       ...EXTENSIONS.map((ext) => path.join(base, "index" + ext)),
     ];
-    return candidates.find(isFile);
+    return candidates.find(exists);
   };
 
   const dependencies = (file: string) => {
     const cached = imports.get(file);
     if (cached) return cached;
     const found = new Set<string>();
-    const bytes = fs.readFileSync(file);
-    let source = SOURCE.test(file) ? bytes.toString("utf8") : undefined;
+    const bytes = generated.get(relative(root, file)) ?? fs.readFileSync(file);
+    let source = SOURCE.test(file) ? bytes.toString() : undefined;
     if (source !== undefined) {
-      if (BANNER.test(source.split("\n", 1)[0]!)) {
+      const isGenerated = BANNER.test(source.split("\n", 1)[0]!);
+      if (isGenerated) {
         const result = transformSync(file, source);
         if (result.errors.length) throw result.errors[0];
         source = result.code;
@@ -109,6 +130,8 @@ export function fingerprinter(root = process.cwd()) {
         sourceType: "module",
         plugins: ["typescript", "jsx"],
       });
+      const parts = isGenerated ? clientParts(source, ast) : undefined;
+      if (parts) clients.set(file, parts);
       const add = (specifier: string) => {
         const target = resolve(file, specifier);
         if (target) found.add(target);
@@ -132,7 +155,7 @@ export function fingerprinter(root = process.cwd()) {
             path.resolve(root, node.value),
             path.resolve(path.dirname(file), node.value),
           ])
-            if (candidate.startsWith(root + path.sep) && isFile(candidate))
+            if (candidate.startsWith(root + path.sep) && exists(candidate))
               found.add(candidate);
         }
       });
@@ -164,12 +187,33 @@ export function fingerprinter(root = process.cwd()) {
     isFile,
   );
 
-  return (testPath: string, flags: Record<string, boolean> = {}) => {
-    const files = closure([path.resolve(root, testPath), ...config]);
+  return (testPath: string, flags: Record<string, boolean> = {}): Inputs => {
+    const closed = closure([path.resolve(root, testPath), ...config]);
+    const files: Inputs["files"] = {};
+    const parts: Inputs["clients"] = {};
+    for (const file of [...closed].map((f) => relative(root, f)).sort()) {
+      const absolute = path.join(root, file);
+      const hash = hashes.get(absolute)!;
+      files[file] = hash;
+      const client = clients.get(absolute);
+      if (client) parts[hash] = client;
+    }
     const digest = createHash("sha256");
     digest.update(JSON.stringify(Object.entries(flags).sort()));
-    for (const file of [...files].map((f) => relative(root, f)).sort())
-      digest.update(file + "\0" + hashes.get(path.join(root, file))! + "\n");
-    return digest.digest("hex");
+    for (const [file, hash] of Object.entries(files))
+      digest.update(file + "\0" + hash + "\n");
+    return {
+      fingerprint: digest.digest("hex"),
+      flags,
+      files,
+      clients: parts,
+    };
   };
+}
+
+/** Reads only the fingerprints of test files, as {@link inputReader} does. */
+export function fingerprinter(root = process.cwd()) {
+  const inputs = inputReader(root);
+  return (testPath: string, flags?: Record<string, boolean>) =>
+    inputs(testPath, flags).fingerprint;
 }

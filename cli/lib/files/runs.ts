@@ -4,7 +4,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import type { Test } from "../../../schema/index.d.ts";
 import { readJson } from "../../utils/json.ts";
+import type { ClientParts } from "./client-parts.ts";
 import { environmentKey } from "./environment.ts";
+import type { Inputs } from "./fingerprints.ts";
 import { isAlive } from "../../utils/process.ts";
 
 export const runName = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/);
@@ -28,7 +30,7 @@ export type Provenance = {
   reused: boolean;
 };
 
-type Run = {
+export type Run = {
   status: "running" | "passed" | "failed" | "incomplete";
   pid: number;
   failed: string[];
@@ -37,6 +39,20 @@ type Run = {
   fingerprints?: Record<string, string>;
   /** The observations that each test file judged in its last batch. */
   observations?: Record<string, Provenance[]>;
+  /** The inputs behind each fingerprint, to explain why a file runs again. */
+  inputs?: Record<string, Pick<Inputs, "flags" | "files">>;
+  /** The parts of the generated clients among the inputs, by their hash. */
+  clients?: Record<string, ClientParts>;
+  /**
+   * The client methods that each file called in its last passing batch. A file
+   * whose calls aren't all known is absent.
+   */
+  calls?: Record<string, string[]>;
+  /**
+   * How method-level reuse would have done so far. It is only reported, so the
+   * files that it would skip still run.
+   */
+  trial?: { skipped: number; failed: { file: string; at: string }[] };
 };
 
 function file(name: string, dir: string) {
@@ -104,6 +120,10 @@ export function startBatch(name: string, dir = runDirectory) {
     failed: previous?.failed ?? [],
     fingerprints: previous?.fingerprints ?? {},
     observations: previous?.observations ?? {},
+    inputs: previous?.inputs ?? {},
+    clients: previous?.clients ?? {},
+    calls: previous?.calls ?? {},
+    trial: previous?.trial ?? { skipped: 0, failed: [] },
   };
   save(current);
   /**
@@ -117,6 +137,12 @@ export function startBatch(name: string, dir = runDirectory) {
     /** The fingerprints of the batch's files, from before they ran. */
     fingerprints?: Map<string, string>;
     observations?: Map<string, Provenance[]>;
+    /** The inputs that the fingerprints are of. */
+    inputs?: Map<string, Inputs>;
+    /** The client methods that the batch's files called, where known. */
+    calls?: Map<string, string[]>;
+    /** The batch's files that method-level reuse would have skipped. */
+    skippable?: string[];
     /** Whether the batch reused files. A batch that reused all ran none. */
     reused?: boolean;
     /**
@@ -140,6 +166,9 @@ export function startBatch(name: string, dir = runDirectory) {
       if (status === "failed") failed.push(f);
     const fingerprints = { ...current.fingerprints };
     const observations = { ...current.observations };
+    const inputs = { ...current.inputs };
+    const calls = { ...current.calls };
+    const clients = { ...current.clients };
     for (const [f, status] of batch.files) {
       const fingerprint = batch.fingerprints?.get(f);
       if (status === "passed" && fingerprint) fingerprints[f] = fingerprint;
@@ -147,7 +176,32 @@ export function startBatch(name: string, dir = runDirectory) {
       const observed = batch.observations?.get(f);
       if (observed?.length) observations[f] = observed;
       else delete observations[f];
+      const input = batch.inputs?.get(f);
+      if (fingerprints[f] && input) {
+        inputs[f] = { flags: input.flags, files: input.files };
+        Object.assign(clients, input.clients);
+      } else delete inputs[f];
+      const called = batch.calls?.get(f);
+      // A saved observation stands for calls that this batch didn't make.
+      if (inputs[f] && called && !observed?.some((o) => o.reused))
+        calls[f] = called;
+      else delete calls[f];
     }
+    const used = new Set(
+      Object.values(inputs).flatMap(({ files }) => Object.values(files)),
+    );
+    for (const hash of Object.keys(clients))
+      if (!used.has(hash)) delete clients[hash];
+    const ran = (batch.skippable ?? []).filter((f) => batch.files.has(f));
+    const trial = {
+      skipped: current.trial!.skipped + ran.length,
+      failed: [
+        ...current.trial!.failed,
+        ...ran
+          .filter((f) => batch.files.get(f) === "failed")
+          .map((f) => ({ file: f, at: new Date().toISOString() })),
+      ],
+    };
     save({
       pid: process.pid,
       status: failed.length ? "failed" : "passed",
@@ -158,6 +212,10 @@ export function startBatch(name: string, dir = runDirectory) {
       ],
       fingerprints,
       observations,
+      inputs,
+      clients,
+      calls,
+      trial,
     });
   };
 }
@@ -192,25 +250,32 @@ export async function waitForBatch(
   }
 }
 
+/** Whether the observations that a file judged are of the current account. */
+export const sameAccount = (observations: Provenance[] = []) =>
+  observations.every(
+    ({ environment }) =>
+      environment?.key === environmentKey(environment?.names ?? []) &&
+      environment?.key !== undefined,
+  );
+
 /**
  * Splits test files into those whose evidence a named run can reuse, and those
  * to run. A file is reused if it passed in the run, its fingerprint has not
- * changed, and the observations that it judged are of the current account.
+ * changed, the observations that it judged are of the current account, and it
+ * isn't in `forced`.
  */
 export function partition(
   run: Pick<Run, "fingerprints" | "observations"> | undefined,
   fingerprints: Map<string, string>,
+  forced: ReadonlySet<string> = new Set(),
 ) {
   const reused: string[] = [];
   const execute: string[] = [];
   for (const [file, fingerprint] of fingerprints) {
     const reusable =
+      !forced.has(file) &&
       run?.fingerprints?.[file] === fingerprint &&
-      (run.observations?.[file] ?? []).every(
-        ({ environment }) =>
-          environment?.key === environmentKey(environment?.names ?? []) &&
-          environment?.key !== undefined,
-      );
+      sameAccount(run.observations?.[file]);
     (reusable ? reused : execute).push(file);
   }
   return { reused, execute };
