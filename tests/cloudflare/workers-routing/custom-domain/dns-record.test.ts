@@ -1,0 +1,73 @@
+import { afterAll, expect, test } from "vitest";
+import {
+  account_id,
+  changeRecord,
+  cleanUp,
+  createRecord,
+  deleteRecord,
+  failure,
+  host,
+  listRecords,
+  makeWorker,
+  onCleanup,
+  routing,
+} from "../helpers.ts";
+
+afterAll(cleanUp);
+
+test("an attach adds a proxied read-only AAAA record, which the DNS API can't change, delete or join, and the DELETE removes it", async () => {
+  const service = await makeWorker("record");
+  const hostname = host("record");
+  const { id } = await routing.putCustomDomain({
+    account_id,
+    hostname,
+    service,
+  });
+  const before = await listRecords(hostname);
+  expect(before).toEqual([
+    expect.objectContaining({
+      type: "AAAA",
+      content: "100::",
+      proxied: true,
+      meta: { origin_worker_id: id, read_only: true },
+    }),
+  ]);
+  const record = before[0]!.id;
+  const readOnly = { status: 400, code: "1043" };
+  expect(
+    await failure(changeRecord(record, { content: "100::2" })),
+  ).toMatchObject(readOnly);
+  expect(await failure(deleteRecord(record))).toMatchObject(readOnly);
+  expect(
+    await failure(
+      createRecord({ type: "A", name: hostname, content: "192.0.2.1" }),
+    ),
+  ).toMatchObject({ status: 400, code: "81062" });
+  expect(await listRecords(hostname)).toEqual(before);
+  await routing.deleteCustomDomain({ account_id, domain_id: id });
+  expect(await listRecords(hostname)).toEqual([]);
+});
+
+test("a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays", async () => {
+  const service = await makeWorker("existing");
+  const hostname = host("existing");
+  const made = (
+    await createRecord({ type: "A", name: hostname, content: "192.0.2.1" })
+  )?.result as { id: string };
+  onCleanup(() => deleteRecord(made.id));
+  const at = { account_id, hostname, service };
+  for (const body of [at, { ...at, override_existing_dns_record: true }])
+    expect(await failure(routing.putCustomDomain(body as never))).toMatchObject(
+      {
+        status: 409,
+        code: "100117",
+        matched: { kind: "already exists" },
+      },
+    );
+  expect(await listRecords(hostname)).toEqual([
+    expect.objectContaining({ id: made.id, content: "192.0.2.1" }),
+  ]);
+  expect(
+    (await routing.listCustomDomains({ account_id, hostname })).result,
+  ).toEqual([]);
+});

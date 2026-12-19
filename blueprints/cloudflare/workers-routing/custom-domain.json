@@ -1,0 +1,1482 @@
+{
+  "$schema": "../../../schema/blueprint.schema.json",
+  "id": "cloudflare/workers-routing/custom-domain",
+  "version": "1.0.0",
+  "provider": "Cloudflare",
+  "service": "Workers Routing",
+  "name": "CustomDomain",
+  "title": "Workers custom domain",
+  "summary": "A host name of one of the account's zones that sends its requests to a Worker. Cloudflare manages its DNS record and certificate.",
+  "identity": {
+    "fields": ["account_id", "id"],
+    "lookups": [
+      {
+        "fields": ["account_id", "hostname"],
+        "via": "list",
+        "unique": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/list.test.ts",
+              "name": "the list filters by hostname, service, zone and flags, and returns pages",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "a PUT for another Worker is refused and changes nothing, unless it sends override_existing_origin",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    ],
+    "reuseDelay": {
+      "seconds": 0,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "a DELETE removes the domain, a second DELETE and a GET are refused, and a new attach has the same id and another certificate",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    "notes": []
+  },
+  "referencedResources": [
+    {
+      "id": "cloudflare/workers/worker",
+      "name": "Worker"
+    },
+    {
+      "id": "cloudflare/zones/zone",
+      "name": "Zone"
+    }
+  ],
+  "fields": [
+    {
+      "name": "account_id",
+      "description": "The account that has the Worker and the zone. It is a path parameter of every call.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "notes": []
+    },
+    {
+      "name": "id",
+      "description": "The domain's identifier.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "notes": [
+        {
+          "behaviour": "The id depends on the host name: a host name that is detached and attached again has the same id.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+                "name": "a DELETE removes the domain, a second DELETE and a GET are refused, and a new attach has the same id and another certificate",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "hostname",
+      "description": "The host name that the Worker serves: the zone's name or a name below it.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "constraints": "Lower case, without a wildcard.",
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/workers/domains",
+          "error": {
+            "code": "100111",
+            "kind": "invalid input",
+            "message": "Missing hostname for the custom domain. Please provide a hostname to use for the custom domain."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a PUT without a hostname or a service is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "a name outside the zone given by `zone_id`",
+          "error": {
+            "code": "100112",
+            "kind": "invalid input",
+            "message": "The given hostname '{hostname}' does not contain the zone '{zone_name}'. Make sure the hostname is either the same as the zone, or contains it as a suffix."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a name with upper-case letters",
+          "error": {
+            "code": "100112",
+            "kind": "invalid input",
+            "message": "The given hostname '{hostname}' does not contain the zone '{zone_name}'. Make sure the hostname is either the same as the zone, or contains it as a suffix."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a wildcard name such as `*.example.com`",
+          "error": {
+            "code": "100113",
+            "kind": "invalid input",
+            "message": "The hostname '{hostname}' is invalid. {reason}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "valueOrPattern": "a name that isn't a valid host name, such as one with a space",
+          "error": {
+            "code": "100113",
+            "kind": "invalid input",
+            "message": "The hostname '{hostname}' is invalid. {reason}"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A host name that already has a DNS record which the caller made is refused. A PUT that also sends `override_existing_dns_record` is refused too.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
+                "name": "a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "service",
+      "description": "The name of the Worker that serves the host name.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "updatedBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "references": {
+        "resource": "cloudflare/workers/worker",
+        "field": "name",
+        "whenMissing": {
+          "result": "refused",
+          "calls": ["PUT /accounts/{account_id}/workers/domains"],
+          "error": {
+            "code": "10007",
+            "kind": "not found",
+            "message": "This Worker does not exist on your account."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a PUT for a Worker that doesn't exist is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        "whenDeleted": {
+          "behaviour": "Deleting the Worker deletes the domain and its DNS record.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+                "name": "deleting the Worker deletes its domain and the domain's DNS record",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      },
+      "requiredBy": [
+        {
+          "call": "PUT /accounts/{account_id}/workers/domains",
+          "error": {
+            "code": "10091",
+            "kind": "invalid input",
+            "message": "Missing required url parameter 'name', please check the url you are requesting is valid."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a PUT without a hostname or a service is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "A PUT that names another Worker moves the host name only when it also sends `override_existing_origin`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+                "name": "a PUT for another Worker is refused and changes nothing, unless it sends override_existing_origin",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "zone_id",
+      "description": "The zone of the host name.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "references": {
+        "resource": "cloudflare/zones/zone",
+        "field": "id"
+      },
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "the ID of another zone of the account",
+          "error": {
+            "code": "100112",
+            "kind": "invalid input",
+            "message": "The given hostname '{hostname}' does not contain the zone '{zone_name}'. Make sure the hostname is either the same as the zone, or contains it as a suffix."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a zone_id or a zone_name of another zone is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a zone_id or a zone_name of another zone is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "assigned": true,
+        "note": "The zone of the account that the host name belongs to.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "zone_name",
+      "description": "The name of the host name's zone.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "the name of a zone that the account doesn't have",
+          "error": {
+            "code": "10083",
+            "kind": "not found",
+            "message": "The zone \"{zone_name}\" does not exist on your account."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a zone_id or a zone_name of another zone is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a zone_id or a zone_name of another zone is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "assigned": true,
+        "note": "The name of the zone that the host name belongs to.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "environment",
+      "description": "The Worker's environment. Deprecated.",
+      "type": "string",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "an environment that the Worker doesn't have",
+          "error": {
+            "code": "10092",
+            "kind": "not found",
+            "message": "This environment does not exist on this Worker."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a PUT with an environment that the Worker doesn't have is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a PUT with an environment that the Worker doesn't have is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "production",
+        "note": "The PUT returns an empty string instead.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "enabled",
+      "description": "Whether requests to the host name reach the Worker.",
+      "type": "boolean",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "updatedBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "`false`",
+          "error": {
+            "code": "100159",
+            "kind": "invalid input",
+            "message": "Invalid custom domain configuration: at least one of 'enabled' or 'previews_enabled' must be true."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a PUT with both enabled and previews_enabled false is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a PUT with both enabled and previews_enabled false is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          },
+          "when": {
+            "field": "previews_enabled",
+            "not": ["true"]
+          }
+        }
+      ],
+      "readWhenNeverSet": {
+        "value": "true",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": []
+    },
+    {
+      "name": "previews_enabled",
+      "description": "Whether requests to names below the host name reach the Worker's previews.",
+      "type": "boolean",
+      "role": "input",
+      "setOnCreateBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "updatedBy": ["PUT /accounts/{account_id}/workers/domains"],
+      "readWhenNeverSet": {
+        "value": "false",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A preview answers at a name below the host name, such as `my-feature.app.example.com` for `app.example.com`.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/workers/subresources/domains/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "cert_id",
+      "description": "The certificate that Cloudflare issued for the host name.",
+      "type": "string",
+      "role": "output",
+      "returnedBy": [
+        "PUT /accounts/{account_id}/workers/domains",
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "GET /accounts/{account_id}/workers/domains"
+      ],
+      "notes": [
+        {
+          "behaviour": "An attach after a detach gives another certificate.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+                "name": "a DELETE removes the domain, a second DELETE and a GET are refused, and a new attach has the same id and another certificate",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A detach leaves the certificate in the zone, according to Cloudflare's docs.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "Reading the zone's certificate packs needs SSL and Certificates Read, which the test token doesn't have."
+        }
+      ]
+    }
+  ],
+  "calls": [
+    {
+      "name": "PUT /accounts/{account_id}/workers/domains",
+      "clientFunction": "putCustomDomain",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "hostname",
+          "field": "hostname"
+        },
+        {
+          "path": "service",
+          "field": "service"
+        },
+        {
+          "path": "zone_id",
+          "field": "zone_id"
+        },
+        {
+          "path": "zone_name",
+          "field": "zone_name"
+        },
+        {
+          "path": "environment",
+          "field": "environment"
+        },
+        {
+          "path": "enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "override_existing_origin",
+          "type": "boolean",
+          "text": "Moves the host name from the Worker that has it. Without it, a PUT for another Worker's host name is refused."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.hostname",
+          "field": "hostname"
+        },
+        {
+          "path": "result.service",
+          "field": "service"
+        },
+        {
+          "path": "result.zone_id",
+          "field": "zone_id"
+        },
+        {
+          "path": "result.zone_name",
+          "field": "zone_name"
+        },
+        {
+          "path": "result.environment",
+          "field": "environment"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "result.cert_id",
+          "field": "cert_id"
+        }
+      ],
+      "onOmittedFields": "removed",
+      "permission": "Workers Editor or Workers Admin or Workers Scripts Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/domains/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "a PUT of an attached domain returns the flags that it omits to their defaults, and keeps the id and the certificate",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "a PUT for another Worker is refused and changes nothing, unless it sends override_existing_origin",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The PUT creates the domain and updates it. A member of the request that the API model marks as required, such as `id`, `cert_id` and `zone_id`, can be left out: only `hostname` and `service` are needed.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+                "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+                "verifiedAt": "2026-12-19"
+              },
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a PUT without a hostname or a service is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /accounts/{account_id}/workers/domains/{domain_id}",
+      "clientFunction": "getCustomDomain",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "domain_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result.id",
+          "field": "id"
+        },
+        {
+          "path": "result.hostname",
+          "field": "hostname"
+        },
+        {
+          "path": "result.service",
+          "field": "service"
+        },
+        {
+          "path": "result.zone_id",
+          "field": "zone_id"
+        },
+        {
+          "path": "result.zone_name",
+          "field": "zone_name"
+        },
+        {
+          "path": "result.environment",
+          "field": "environment"
+        },
+        {
+          "path": "result.enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result.previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "result.cert_id",
+          "field": "cert_id"
+        }
+      ],
+      "notFound": {
+        "error": {
+          "code": "100114",
+          "kind": "not found",
+          "message": "Origin '{domain_id}' not found."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+              "name": "a GET and a DELETE of an unknown id are refused",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "a DELETE removes the domain, a second DELETE and a GET are refused, and a new attach has the same id and another certificate",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "Workers Metadata Read-Only or Workers Editor or Workers Content Read-Only or Workers Admin or Workers Scripts Write or Workers Scripts Read",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/domains/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GET /accounts/{account_id}/workers/domains",
+      "clientFunction": "listCustomDomains",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "hostname",
+          "in": "query",
+          "type": "string",
+          "text": "A whole host name. Part of one matches nothing."
+        },
+        {
+          "path": "service",
+          "in": "query",
+          "type": "string",
+          "text": "A Worker's name."
+        },
+        {
+          "path": "zone_id",
+          "in": "query",
+          "type": "string",
+          "text": "A zone's ID."
+        },
+        {
+          "path": "zone_name",
+          "in": "query",
+          "type": "string",
+          "text": "A zone's name."
+        },
+        {
+          "path": "environment",
+          "in": "query",
+          "type": "string",
+          "text": "The Worker's environment, such as `production`."
+        },
+        {
+          "path": "enabled",
+          "in": "query",
+          "type": "boolean",
+          "text": "The value of `enabled`."
+        },
+        {
+          "path": "previews_enabled",
+          "in": "query",
+          "type": "boolean",
+          "text": "The value of `previews_enabled`."
+        },
+        {
+          "path": "page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page number, from 1."
+        },
+        {
+          "path": "per_page",
+          "in": "query",
+          "type": "integer",
+          "text": "The page size. Without it, the list returns every domain."
+        }
+      ],
+      "returns": [
+        {
+          "path": "success",
+          "type": "boolean"
+        },
+        {
+          "path": "errors",
+          "type": "list<object>"
+        },
+        {
+          "path": "errors[].code",
+          "type": "integer"
+        },
+        {
+          "path": "errors[].message",
+          "type": "string"
+        },
+        {
+          "path": "messages",
+          "type": "list<object>"
+        },
+        {
+          "path": "messages[].code",
+          "type": "integer"
+        },
+        {
+          "path": "messages[].message",
+          "type": "string"
+        },
+        {
+          "path": "result",
+          "type": "list<object>"
+        },
+        {
+          "path": "result[].id",
+          "field": "id"
+        },
+        {
+          "path": "result[].hostname",
+          "field": "hostname"
+        },
+        {
+          "path": "result[].service",
+          "field": "service"
+        },
+        {
+          "path": "result[].zone_id",
+          "field": "zone_id"
+        },
+        {
+          "path": "result[].zone_name",
+          "field": "zone_name"
+        },
+        {
+          "path": "result[].environment",
+          "field": "environment"
+        },
+        {
+          "path": "result[].enabled",
+          "field": "enabled"
+        },
+        {
+          "path": "result[].previews_enabled",
+          "field": "previews_enabled"
+        },
+        {
+          "path": "result[].cert_id",
+          "field": "cert_id"
+        },
+        {
+          "path": "result_info.page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.per_page",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.count",
+          "type": "integer"
+        },
+        {
+          "path": "result_info.total_count",
+          "type": "integer"
+        }
+      ],
+      "pageParameter": "page",
+      "notFound": {
+        "emptyListAt": "result",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/list.test.ts",
+              "name": "the list filters by hostname, service, zone and flags, and returns pages",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "Workers Metadata Read-Only or Workers Editor or Workers Content Read-Only or Workers Admin or Workers Scripts Write or Workers Scripts Read",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/domains/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/list.test.ts",
+            "name": "the list filters by hostname, service, zone and flags, and returns pages",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The API model has no `page` or `per_page`, but the list takes both.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/list.test.ts",
+                "name": "the list filters by hostname, service, zone and flags, and returns pages",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /accounts/{account_id}/workers/domains/{domain_id}",
+      "clientFunction": "deleteCustomDomain",
+      "sends": [
+        {
+          "path": "account_id",
+          "in": "path",
+          "field": "account_id"
+        },
+        {
+          "path": "domain_id",
+          "in": "path",
+          "field": "id"
+        }
+      ],
+      "returns": [],
+      "notFound": {
+        "error": {
+          "code": "100114",
+          "kind": "not found",
+          "message": "Origin '{domain_id}' not found."
+        },
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+              "name": "a GET and a DELETE of an unknown id are refused",
+              "verifiedAt": "2026-12-19"
+            },
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "a DELETE removes the domain, a second DELETE and a GET are refused, and a new attach has the same id and another certificate",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "permission": "Workers Admin or Workers Scripts Write",
+      "proof": {
+        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/domains/",
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "a DELETE removes the domain, a second DELETE and a GET are refused, and a new attach has the same id and another certificate",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "According to the API model, a token with Workers Editor can attach a domain but not detach it.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "It needs a token with only that permission."
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "create",
+      "steps": [
+        {
+          "oneOfCalls": ["PUT /accounts/{account_id}/workers/domains"]
+        }
+      ],
+      "onCreateIfExists": {
+        "sameInput": "kept",
+        "differentInput": "changed",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "a PUT of an attached domain returns the flags that it omits to their defaults, and keeps the id and the certificate",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "an attach by host name alone finds the zone, assigns an id and a certificate, and the GET and the list return the domain at once",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "The attach also adds a proxied `AAAA` record with the content `100::`. Its `meta` has `read_only` true and the domain's id as `origin_worker_id`. The DNS API refuses to change or delete it with code 1043, and refuses another record of the same name with code 81062.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
+                "name": "an attach adds a proxied read-only AAAA record, which the DNS API can't change, delete or join, and the DELETE removes it",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The attach returns before the host name serves requests. Requests fail until the certificate is ready.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/serving.test.ts",
+                "name": "the host name serves the Worker over HTTPS",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "GET /accounts/{account_id}/workers/domains/{domain_id}"
+          ]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "oneOfCalls": ["GET /accounts/{account_id}/workers/domains"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "update",
+      "steps": [
+        {
+          "oneOfCalls": ["PUT /accounts/{account_id}/workers/domains"]
+        }
+      ],
+      "notes": []
+    },
+    {
+      "name": "delete",
+      "steps": [
+        {
+          "oneOfCalls": [
+            "DELETE /accounts/{account_id}/workers/domains/{domain_id}"
+          ]
+        }
+      ],
+      "notes": [
+        {
+          "behaviour": "The detach removes the DNS record that the attach added.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
+                "name": "an attach adds a proxied read-only AAAA record, which the DNS API can't change, delete or join, and the DELETE removes it",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": "100114",
+      "kind": "not found",
+      "message": "Origin '{domain_id}' not found.",
+      "status": 404,
+      "calls": [
+        "GET /accounts/{account_id}/workers/domains/{domain_id}",
+        "DELETE /accounts/{account_id}/workers/domains/{domain_id}"
+      ],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a GET and a DELETE of an unknown id are refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "100112",
+      "kind": "invalid input",
+      "message": "The given hostname '{hostname}' does not contain the zone '{zone_name}'. Make sure the hostname is either the same as the zone, or contains it as a suffix.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+            "verifiedAt": "2026-12-19"
+          },
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a zone_id or a zone_name of another zone is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "100113",
+      "kind": "invalid input",
+      "message": "The hostname '{hostname}' is invalid. {reason}",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a host name outside the zone, in upper case, with a wildcard or with a space is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "100116",
+      "kind": "already exists",
+      "message": "Hostname '{hostname}' already in use by other custom domain. Either delete it, try a different hostname, or use the option 'override_existing_origin' to override.",
+      "status": 409,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+            "name": "a PUT for another Worker is refused and changes nothing, unless it sends override_existing_origin",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/lifecycle.test.ts",
+              "name": "a PUT for another Worker is refused and changes nothing, unless it sends override_existing_origin",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "100117",
+      "kind": "already exists",
+      "message": "Hostname '{hostname}' already has externally managed DNS records (A, CNAME, etc). Delete them first or try a different hostname.",
+      "status": 409,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
+            "name": "a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
+              "name": "a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays",
+              "verifiedAt": "2026-12-19"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "10007",
+      "kind": "not found",
+      "message": "This Worker does not exist on your account.",
+      "status": 404,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a PUT for a Worker that doesn't exist is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "100111",
+      "kind": "invalid input",
+      "message": "Missing hostname for the custom domain. Please provide a hostname to use for the custom domain.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a PUT without a hostname or a service is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "10091",
+      "kind": "invalid input",
+      "message": "Missing required url parameter 'name', please check the url you are requesting is valid.",
+      "status": 404,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a PUT without a hostname or a service is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "10083",
+      "kind": "not found",
+      "message": "The zone \"{zone_name}\" does not exist on your account.",
+      "status": 404,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a zone_id or a zone_name of another zone is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "100159",
+      "kind": "invalid input",
+      "message": "Invalid custom domain configuration: at least one of 'enabled' or 'previews_enabled' must be true.",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a PUT with both enabled and previews_enabled false is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "10092",
+      "kind": "not found",
+      "message": "This environment does not exist on this Worker.",
+      "status": 404,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a PUT with an environment that the Worker doesn't have is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    }
+  ],
+  "limits": []
+}
