@@ -91,3 +91,52 @@ test("the zone's calls answer 404 for an application of another zone, and refuse
     ),
   ).toEqual(invalid("app and token domain mismatch"));
 });
+
+test("the zone's calls reach the self_hosted, ssh, vnc and mcp_portal applications of the zone, and not the rdp and mcp ones, whose create through the zone is refused with 400, code 12130", async () => {
+  const target_criteria = [
+    {
+      port: 3389,
+      protocol: "RDP" as const,
+      target_attributes: { hostname: [unique("target")] },
+    },
+  ];
+  for (const [type, reached] of [
+    ["self_hosted", true],
+    ["ssh", true],
+    ["vnc", true],
+    ["mcp_portal", true],
+    ["rdp", false],
+    ["mcp", false],
+  ] as const) {
+    const input = () => ({
+      name: unique("type"),
+      type,
+      domain: hostname("type"),
+      ...(type === "rdp" ? { target_criteria } : {}),
+    });
+    const app = await makeApplication("type", input());
+    const { result } = await access.listZoneApplications({
+      zone_id,
+      name: app.name,
+    });
+    expect(
+      result.map((a) => a.id),
+      type,
+    ).toEqual(reached ? [app.id] : []);
+    const get = access.getZoneApplication({ zone_id, app_id: app.id });
+    const create = access.createZoneApplication({ zone_id, ...input() });
+    if (reached) {
+      expect(await get, type).toEqual(app);
+      track.application((await create).id);
+    } else {
+      expect(await refusal(get), type).toMatchObject({
+        status: 404,
+        code: 11021,
+      });
+      expect(await refusal(create), type).toMatchObject({
+        status: 400,
+        code: 12130,
+      });
+    }
+  }
+});

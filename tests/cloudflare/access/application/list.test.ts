@@ -69,7 +69,7 @@ test("search matches the name, the domain and the aud, and not the id or another
   });
 });
 
-test("target_attributes finds the applications for a target in the account's list, and no application in the zone's list", async () => {
+test("target_attributes finds the applications for a target in the account's list, and no application in the zone's list, which refuses a malformed one too", async () => {
   const target = unique("target");
   const app = await makeApplication("target", {
     type: "rdp",
@@ -82,28 +82,25 @@ test("target_attributes finds the applications for a target in the account's lis
       },
     ],
   });
-  const target_attributes = `hostname=${target}`;
-  // The filter finds a new application after a moment.
-  await until(async () => {
-    const found = await access.listApplications({
-      account_id,
-      target_attributes,
-    });
-    return found.result.length > 0;
-  });
+  // In the zone's list, though it has no target.
+  await makeApplication("target");
   for (const [via, route] of bothRoutes) {
-    const list = (query: Query) => route.list({ ...route.scope, ...query });
-    const having = async (query: Query) =>
-      (await list(query)).result.map((a: { id: string }) => a.id);
-    expect(await having({ name: app.name })).toEqual([app.id]);
-    expect(await having({ target_attributes })).toEqual(
+    const having = async (target_attributes: string) =>
+      (await route.list({ ...route.scope, target_attributes })).result.map(
+        (a: { id: string }) => a.id,
+      );
+    if (via === "account") {
+      // The filter finds a new application after a moment.
+      await until(async () => (await having(`hostname=${target}`)).length > 0);
+    }
+    expect(await having(`hostname=${target}`)).toEqual(
       via === "account" ? [app.id] : [],
     );
-    const other = `hostname=${target}-other`;
-    expect(await having({ target_attributes: other })).toEqual([]);
-    expect(
-      await refusal(list({ target_attributes: `hostname:${target}` })),
-    ).toMatchObject({ status: 400, code: 12091 });
+    expect(await having(`hostname=${target}-other`)).toEqual([]);
+    expect(await refusal(having(`hostname:${target}`))).toMatchObject({
+      status: 400,
+      code: 12091,
+    });
   }
 });
 
