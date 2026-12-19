@@ -1,5 +1,11 @@
 # @notation/blueprints-cloudflare
 
+## 0.13.0
+
+### Minor Changes
+
+- 5f791dc: Add Cloudflare Zones, DNS, Workers Routing and Email Sending blueprints and TypeScript clients.
+
 ## 0.12.0
 
 ### Minor Changes
