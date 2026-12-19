@@ -3,6 +3,8 @@ name: reviewing-a-blueprint
 description: Independently review blueprint scope, claims and test safety.
 ---
 
+Use `pok show <blueprint-id>` for a compact view with citations. Append a section name or `--field <path>` to narrow it.
+
 ## Review checklist
 
 - [ ] **Scope.** Compare the provider API, final scope and behavioural oracle. Check resource boundaries, exclusions, lifecycle calls, nested fields, transitions and observed errors even when operation coverage is complete.
