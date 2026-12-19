@@ -92,8 +92,8 @@ test("a PUT with an environment that the Worker doesn't have is refused", async 
 test("a GET and a DELETE of an unknown id are refused", async () => {
   const key = { account_id, domain_id: "0".repeat(40) };
   for (const call of [
-    routing.getCustomDomain(key),
-    routing.deleteCustomDomain(key),
+    () => routing.getCustomDomain(key),
+    () => routing.deleteCustomDomain(key),
   ])
-    expect(await failure(call)).toMatchObject(notFound("100114"));
+    expect(await failure(call())).toMatchObject(notFound("100114"));
 });

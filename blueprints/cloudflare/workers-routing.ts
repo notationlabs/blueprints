@@ -134,6 +134,7 @@ export type PutCustomDomainInput = {
   enabled?: boolean;
   previews_enabled?: boolean;
   override_existing_origin?: boolean;
+  override_existing_dns_record?: boolean;
 };
 
 /** What the method `putCustomDomain` returns. */
@@ -291,6 +292,7 @@ export class WorkersRouting extends CloudflareClient {
         enabled: input.enabled,
         previews_enabled: input.previews_enabled,
         override_existing_origin: input.override_existing_origin,
+        override_existing_dns_record: input.override_existing_dns_record,
       },
     }),
   );
