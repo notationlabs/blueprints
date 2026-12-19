@@ -72,17 +72,16 @@ test("a PUT returns what it omits to the defaults, and needs the type, the name 
     await put({ type: "A", name: host, content: "192.0.2.2" }),
   ).toMatchObject({ proxied: false });
   const before = await get(made.id);
-  for (const body of [
-    { type: "A", content: "192.0.2.3" },
-    { name: host, content: "192.0.2.3" },
-    { type: "A", name: host },
-  ])
-    expect(await failure(put(body)), JSON.stringify(body)).toMatchObject({
+  for (const [body, code] of [
+    [{ type: "A", content: "192.0.2.3" }, "9000"],
+    [{ name: host, content: "192.0.2.3" }, "9002"],
+    [{ type: "A", name: host }, "9005"],
+  ] as const)
+    expect(await failure(put(body)), code).toMatchObject({
       status: 400,
+      code,
+      matched: { kind: "invalid input" },
     });
-  expect(await failure(put({ content: "192.0.2.3" }))).toMatchObject({
-    code: "9000",
-  });
   expect(await get(made.id)).toEqual(before);
 });
 

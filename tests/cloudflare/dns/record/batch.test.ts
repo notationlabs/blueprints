@@ -45,6 +45,23 @@ test("a batch deletes, patches, puts and posts in that order, and can change a r
   expect(one).toMatchObject({ patches: null, puts: null, posts: null });
 });
 
+test("a batch with only deletes, patches, puts or posts is accepted", async () => {
+  const { id, name: host } = await a(name("alone"));
+  const other = body(name("alone"));
+  for (const change of [
+    { patches: [{ id, ttl: 120 }] },
+    { puts: [{ id, ...body(host!) }] },
+    { posts: [other] },
+    { deletes: [{ id }] },
+  ]) {
+    const [kind] = Object.keys(change) as ["posts"];
+    const answer = await dns.batchRecords({ zone_id, ...change } as never);
+    expect(answer[kind], kind).toHaveLength(1);
+  }
+  expect(await at(host!)).toEqual([]);
+  expect(await at(other.name)).toHaveLength(1);
+});
+
 test("a batch with one refused change changes nothing", async () => {
   const known = await a(name("known"));
   const fresh = name("fresh");

@@ -447,7 +447,7 @@
       },
       "notes": [
         {
-          "behaviour": "A create of a name that exists is refused. The API model says that the call enables a domain that was disabled, but a DELETE removes the domain, so no disabled domain was seen.",
+          "behaviour": "A create of a name whose domain is enabled is refused.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -455,15 +455,22 @@
                 "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
                 "name": "a create in upper case stores the name in lower case, and a second create of the name is refused",
                 "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/email-sending/sending-domain/lifecycle.test.ts",
-                "name": "a DELETE removes the domain, every later call on its tag is refused, and a new create gives another tag",
-                "verifiedAt": "2026-12-19"
               }
-            ],
-            "contradicts": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/"
+            ]
           }
+        },
+        {
+          "behaviour": "A create of a name whose domain is disabled enables it again.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/"
+          }
+        },
+        {
+          "behaviour": "No disabled domain was seen. A DELETE removes a domain without Email Routing, and only turns off one that has it.",
+          "status": "unverified",
+          "testBlockedBy": "credentials-lack-permission",
+          "testBlockReason": "Email Routing can't be set up with the test token."
         }
       ]
     },
@@ -1475,7 +1482,20 @@
       },
       "notes": [
         {
-          "behaviour": "The create adds six DNS records: three MX records and an SPF record at `cf-bounce.{name}`, a DKIM record at `cf-bounce._domainkey.{name}` and a DMARC record at `_dmarc.{name}`. The DNS API refuses to delete the first five with code 1046. It can change and delete the DMARC record.",
+          "behaviour": "The first create in a zone also turns on Email Sending for the zone.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/email_sending/subresources/subdomains/"
+          }
+        },
+        {
+          "behaviour": "Whether deleting the last domain turns it off again isn't known.",
+          "status": "unverified",
+          "testBlockedBy": "not-observable",
+          "testBlockReason": "No call in this service returns the zone's flag."
+        },
+        {
+          "behaviour": "The create adds six DNS records: three MX records and an SPF record at `cf-bounce.{name}`, a DKIM record at `cf-bounce._domainkey.{name}` and a DMARC record at `_dmarc.{name}`. The DNS API refuses to delete the first five with code 1046. It can delete the DMARC record.",
           "status": "verified",
           "proof": {
             "tests": [
@@ -1513,7 +1533,21 @@
           "oneOfCalls": ["GET /zones/{zone_id}/email/sending/subdomains"]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/email-sending/sending-domain/zone.test.ts",
+                "name": "the list of an unknown zone is refused as a missing permission",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "update",
@@ -1706,6 +1740,22 @@
           {
             "path": "tests/cloudflare/email-sending/sending-domain/validation.test.ts",
             "name": "the complaint count needs both ends of a window of at most seven days",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "status": 403,
+      "calls": ["GET /zones/{zone_id}/email/sending/subdomains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/email-sending/sending-domain/zone.test.ts",
+            "name": "the list of an unknown zone is refused as a missing permission",
             "verifiedAt": "2026-12-19"
           }
         ]

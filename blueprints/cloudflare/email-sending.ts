@@ -80,7 +80,14 @@ const errors = {
       message: "Subdomain not found",
     },
   ],
-  listSendingDomains: [],
+  listSendingDomains: [
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+  ],
   updateSendingDomain: [
     {
       kind: "not found",
@@ -153,7 +160,7 @@ const errors = {
       kind: "invalid input",
       code: "invalid_type",
       status: 400,
-      message: "Required",
+      message: "{reason}",
     },
     {
       kind: "invalid input",
@@ -219,9 +226,21 @@ const errors = {
   importSuppressions: [
     {
       kind: "invalid input",
+      code: "invalid_type",
+      status: 400,
+      message: "{reason}",
+    },
+    {
+      kind: "invalid input",
       code: "custom",
       status: 400,
       message: "expires_at must be in the future",
+    },
+    {
+      kind: "invalid input",
+      code: "too_big",
+      status: 400,
+      message: "{reason}",
     },
     {
       kind: "invalid input",

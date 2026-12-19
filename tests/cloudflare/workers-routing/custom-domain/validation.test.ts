@@ -39,6 +39,12 @@ test("a PUT without a hostname or a service is refused", async () => {
   ).toMatchObject(invalid("10091", 404));
 });
 
+test("a host name in no zone of the account is refused", async () => {
+  expect(
+    await refused({ hostname: `${unique("nozone")}.example.com`, service }),
+  ).toMatchObject(invalid("10082"));
+});
+
 test("a PUT for a Worker that doesn't exist is refused", async () => {
   expect(
     await refused({ hostname: host("noworker"), service: unique("none") }),

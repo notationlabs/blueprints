@@ -37,7 +37,7 @@ test("a PATCH without a setting, or with an unknown one, returns the settings an
   expect(await dns.getDnsSettings({ zone_id })).toEqual(before);
 });
 
-test("a TTL out of its range, and the settings that a Free zone doesn't have, are refused and change nothing", async () => {
+test("a TTL out of its range, an unknown zone mode, and flattening on a Free zone are refused and change nothing", async () => {
   const before = await dns.getDnsSettings({ zone_id });
   for (const [body, code, kind] of [
     [{ ns_ttl: 29 }, "1008", "invalid input"],
@@ -46,7 +46,17 @@ test("a TTL out of its range, and the settings that a Free zone doesn't have, ar
     [{ flatten_all_cnames: true }, "1003", "refused"],
   ] as const)
     expect(
-      await failure(dns.updateDnsSettings({ zone_id, ...body } as never)),
+      await failure(
+        dns.updateDnsSettings({ zone_id, ...body } as never).then(async () => {
+          // The zone is shared, so a change that is accepted is undone.
+          await dns.updateDnsSettings({
+            zone_id,
+            ns_ttl: before.ns_ttl,
+            flatten_all_cnames: before.flatten_all_cnames,
+            zone_mode: before.zone_mode,
+          });
+        }),
+      ),
       JSON.stringify(body),
     ).toMatchObject({ status: 400, code, matched: { kind } });
   expect(await dns.getDnsSettings({ zone_id })).toEqual(before);

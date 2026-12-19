@@ -7,7 +7,14 @@ import type * as zone from "./zones/zone.ts";
 // The errors that the blueprints list for each call. A method looks up
 // the error that its call throws in them.
 const errors = {
-  getHold: [],
+  getHold: [
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+  ],
   createHold: [],
   updateHold: [],
   deleteHold: [],
@@ -25,7 +32,14 @@ const errors = {
       message: "Invalid zone identifier",
     },
   ],
-  listSettings: [],
+  listSettings: [
+    {
+      kind: "not found",
+      code: "9109",
+      status: 403,
+      message: "Invalid zone identifier",
+    },
+  ],
   updateSetting: [],
   createZone: [],
   getZone: [
@@ -104,8 +118,8 @@ export type GetSettingOutput = {
   value?: unknown;
   editable: boolean;
   modified_on: string | null;
-  time_remaining: number | null;
-  certificate_status: string;
+  time_remaining?: number | null;
+  certificate_status?: string;
 };
 
 /** The input of the method `listSettings`. */
@@ -117,8 +131,8 @@ export type ListSettingsOutput = Array<{
   value?: unknown;
   editable: boolean;
   modified_on: string | null;
-  time_remaining: number | null;
-  certificate_status: string;
+  time_remaining?: number | null;
+  certificate_status?: string;
 }>;
 
 /** The input of the method `updateSetting`. */
@@ -134,8 +148,8 @@ export type UpdateSettingOutput = {
   value?: unknown;
   editable: boolean;
   modified_on: string | null;
-  time_remaining: number | null;
-  certificate_status: string;
+  time_remaining?: number | null;
+  certificate_status?: string;
 };
 
 /** The input of the method `createZone`. */
@@ -158,8 +172,8 @@ export type CreateZoneOutput = {
   original_name_servers: Array<string> | null;
   original_registrar: string | null;
   original_dnshost: string | null;
-  verification_key: string;
-  cname_suffix: string;
+  verification_key?: string;
+  cname_suffix?: string;
   development_mode: number;
   meta: {
     step: number;
@@ -195,8 +209,8 @@ export type GetZoneOutput = {
   original_name_servers: Array<string> | null;
   original_registrar: string | null;
   original_dnshost: string | null;
-  verification_key: string;
-  cname_suffix: string;
+  verification_key?: string;
+  cname_suffix?: string;
   development_mode: number;
   meta: {
     step: number;
@@ -243,8 +257,8 @@ export type ListZonesOutput = {
     original_name_servers: Array<string> | null;
     original_registrar: string | null;
     original_dnshost: string | null;
-    verification_key: string;
-    cname_suffix: string;
+    verification_key?: string;
+    cname_suffix?: string;
     development_mode: number;
     meta: {
       step: number;
@@ -294,8 +308,8 @@ export type UpdateZoneOutput = {
   original_name_servers: Array<string> | null;
   original_registrar: string | null;
   original_dnshost: string | null;
-  verification_key: string;
-  cname_suffix: string;
+  verification_key?: string;
+  cname_suffix?: string;
   development_mode: number;
   meta: {
     step: number;

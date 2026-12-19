@@ -314,11 +314,18 @@
           "field": "include_subdomains"
         }
       ],
-      "onOmittedFields": "kept",
       "permission": "Zone Write",
       "proof": {
         "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/edit/"
-      }
+      },
+      "notes": [
+        {
+          "behaviour": "Whether a PATCH keeps the member that it omits isn't known.",
+          "status": "unverified",
+          "testBlockedBy": "account-lacks-feature",
+          "testBlockReason": "Holds need an Enterprise zone and a token with Zone Write. The test account has neither."
+        }
+      ]
     },
     {
       "name": "DELETE /zones/{zone_id}/hold",
@@ -422,7 +429,21 @@
           "oneOfCalls": ["GET /zones/{zone_id}/hold"]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/zones/hold/read.test.ts",
+                "name": "a GET of an unknown zone is refused as a missing permission",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "update",
@@ -431,7 +452,15 @@
           "oneOfCalls": ["PATCH /zones/{zone_id}/hold"]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A zone that has only the proxy can't turn a hold on. A PATCH with `hold_after` null removes one that it still has. A change of a zone to that mode turns its hold off.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/api/resources/zones/subresources/holds/methods/edit/"
+          }
+        }
+      ]
     },
     {
       "name": "delete",
@@ -451,6 +480,23 @@
       ]
     }
   ],
-  "errors": [],
+  "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "status": 403,
+      "calls": ["GET /zones/{zone_id}/hold"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/zones/hold/read.test.ts",
+            "name": "a GET of an unknown zone is refused as a missing permission",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    }
+  ],
   "limits": []
 }

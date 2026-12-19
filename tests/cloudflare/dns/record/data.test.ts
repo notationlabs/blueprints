@@ -88,6 +88,16 @@ test("each structured type takes data and returns it with the content built from
   }
 });
 
+test("an A record ignores data", async () => {
+  const made = await create({
+    type: "A",
+    name: name("a"),
+    content: "192.0.2.1",
+    data: { flags: 1 },
+  } as never);
+  expect(made).not.toHaveProperty("data");
+});
+
 test("a structured type is refused without its data, and data wins over content", async () => {
   const body = { type: "CAA", name: name("caa") };
   const missing = [400, "9101", "invalid input"];

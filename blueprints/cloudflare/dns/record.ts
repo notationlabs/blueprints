@@ -100,6 +100,8 @@ export type Record = {
   private_routing?: boolean;
   meta?: {
     read_only?: boolean;
+    origin_worker_id?: string;
+    email_routing?: boolean;
     shadowed_by?: Array<string>;
     shadowed_records_count?: number;
   };

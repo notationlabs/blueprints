@@ -4,7 +4,7 @@ import { account_id, cleanUp, host, makeWorker, routing } from "../helpers.ts";
 
 afterAll(cleanUp);
 
-test("the host name serves the Worker over HTTPS", async () => {
+test("the host name serves the Worker over HTTPS within 8 minutes", async () => {
   const service = await makeWorker("serving");
   const hostname = host("serving");
   await routing.putCustomDomain({ account_id, hostname, service });

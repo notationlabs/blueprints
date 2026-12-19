@@ -68,12 +68,13 @@ test("a bulk import creates and updates suppressions, drops repeated items and r
   ).toMatchObject({ email: fresh, note: "new" });
 });
 
-test("a bulk import with a past expiry, a null note or a scope without a type is refused whole", async () => {
+test("a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole", async () => {
   const fresh = address("whole");
   const bad = address("bad");
   for (const [item, code] of [
     [{ expires_at: "2020-01-01T00:00:00Z" }, "custom"],
     [{ note: null }, "invalid_type"],
+    [{ note: "x".repeat(1001) }, "too_big"],
     [{ scope: { value: domain("bulk") } }, "invalid_union_discriminator"],
   ] as const)
     expect(
@@ -84,7 +85,11 @@ test("a bulk import with a past expiry, a null note or a scope without a type is
         } as never),
       ),
       code,
-    ).toMatchObject({ status: 400, code });
+    ).toMatchObject({
+      status: 400,
+      code,
+      matched: { kind: "invalid input" },
+    });
   expect(await email.listSuppressions({ account_id, email: fresh })).toEqual(
     expect.objectContaining({ result: [] }),
   );

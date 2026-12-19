@@ -64,6 +64,13 @@ const errors = {
     },
     {
       kind: "invalid input",
+      code: "10082",
+      status: 400,
+      message:
+        'Can\'t infer zone from route, please specify zone for "{hostname}"',
+    },
+    {
+      kind: "invalid input",
       code: "100159",
       status: 400,
       message:
@@ -102,7 +109,14 @@ const errors = {
       message: "This Worker does not exist on your account.",
     },
   ],
-  listRoutes: [],
+  listRoutes: [
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+  ],
   replaceRoute: [],
   deleteRoute: [],
 } as const satisfies Record<string, readonly ErrorEntry[]>;

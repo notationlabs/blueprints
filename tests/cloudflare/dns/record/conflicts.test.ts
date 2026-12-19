@@ -15,6 +15,42 @@ test("a record with the type, name and content of another is refused, even with 
   expect(records).toContainEqual(made);
 });
 
+test("MX, URI and SRV records of the same name and content coexist when their priorities differ", async () => {
+  const target = "example.com";
+  for (const [type, label, body] of [
+    ["MX", "mx", (priority: number) => ({ content: target, priority })],
+    [
+      "URI",
+      "uri",
+      (priority: number) => ({ data: { weight: 1, target }, priority }),
+    ],
+    [
+      "SRV",
+      "_s._tcp",
+      (priority: number) => ({
+        data: { weight: 1, port: 1, target, priority },
+      }),
+    ],
+  ] as const) {
+    const record = (priority: number) => ({
+      type,
+      name: host,
+      ...body(priority),
+    });
+    const host = name(label);
+    await create(record(1) as never);
+    expect(await refusal(record(1)), type).toEqual([
+      400,
+      "81058",
+      "already exists",
+    ]);
+    await create(record(2) as never);
+    const made = await at(host);
+    expect(made.map(({ priority }) => priority).sort(), type).toEqual([1, 2]);
+    expect(made[0]!.content).toBe(made[1]!.content);
+  }
+});
+
 test("a CNAME record can't share its name with an A, AAAA or CNAME record", async () => {
   const cname = { type: "CNAME", content: "example.com" } as const;
   const address = name("address");

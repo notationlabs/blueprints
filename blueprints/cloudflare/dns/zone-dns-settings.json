@@ -149,7 +149,7 @@
             "tests": [
               {
                 "path": "tests/cloudflare/dns/zone-dns-settings/settings.test.ts",
-                "name": "a TTL out of its range, and the settings that a Free zone doesn't have, are refused and change nothing",
+                "name": "a TTL out of its range, an unknown zone mode, and flattening on a Free zone are refused and change nothing",
                 "verifiedAt": "2026-12-19"
               }
             ]
@@ -373,13 +373,13 @@
           "error": {
             "code": "1003",
             "kind": "refused",
-            "message": "{reason}"
+            "message": "{feature} not available to this account or zone. Contact support for more information."
           },
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/dns/zone-dns-settings/settings.test.ts",
-                "name": "a TTL out of its range, and the settings that a Free zone doesn't have, are refused and change nothing",
+                "name": "a TTL out of its range, an unknown zone mode, and flattening on a Free zone are refused and change nothing",
                 "verifiedAt": "2026-12-19"
               }
             ]
@@ -461,24 +461,31 @@
       },
       "rejectedInputs": [
         {
-          "valueOrPattern": "another mode, on a Free zone",
+          "valueOrPattern": "a value that isn't a mode",
           "error": {
             "code": "1003",
             "kind": "refused",
-            "message": "{reason}"
+            "message": "{feature} not available to this account or zone. Contact support for more information."
           },
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/dns/zone-dns-settings/settings.test.ts",
-                "name": "a TTL out of its range, and the settings that a Free zone doesn't have, are refused and change nothing",
+                "name": "a TTL out of its range, an unknown zone mode, and flattening on a Free zone are refused and change nothing",
                 "verifiedAt": "2026-12-19"
               }
             ]
           }
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "Whether a Free zone can have `cdn_only` or `dns_only` isn't known. The error for an unknown mode says that custom zone modes aren't available to the zone.",
+          "status": "unverified",
+          "testBlockedBy": "shared-account",
+          "testBlockReason": "The change would affect a zone that other tests and users share. The test needs a zone of its own."
+        }
+      ]
     },
     {
       "name": "internal_dns",
@@ -776,7 +783,6 @@
           "nullWhen": "The zone has no fallback."
         }
       ],
-      "onOmittedFields": "kept",
       "permission": "Zone DNS Settings Write or DNS Write",
       "proof": {
         "source": "https://developers.cloudflare.com/api/resources/dns/subresources/settings/subresources/zone/",
@@ -788,14 +794,14 @@
           },
           {
             "path": "tests/cloudflare/dns/zone-dns-settings/settings.test.ts",
-            "name": "a TTL out of its range, and the settings that a Free zone doesn't have, are refused and change nothing",
+            "name": "a TTL out of its range, an unknown zone mode, and flattening on a Free zone are refused and change nothing",
             "verifiedAt": "2026-12-19"
           }
         ]
       },
       "notes": [
         {
-          "behaviour": "Whether a PATCH with a part of `soa` keeps the rest of it isn't known.",
+          "behaviour": "Whether a PATCH keeps the settings that it omits, or the members of `soa` that it omits, isn't known. The test zone has only default values, so the tests can't tell.",
           "status": "unverified",
           "testBlockedBy": "shared-account",
           "testBlockReason": "The change would affect a zone that other tests and users share. The test needs a zone of its own."
@@ -811,7 +817,21 @@
           "oneOfCalls": ["GET /zones/{zone_id}/dns_settings"]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/zone-dns-settings/../zone.test.ts",
+                "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "update",
@@ -842,7 +862,7 @@
         "tests": [
           {
             "path": "tests/cloudflare/dns/zone-dns-settings/settings.test.ts",
-            "name": "a TTL out of its range, and the settings that a Free zone doesn't have, are refused and change nothing",
+            "name": "a TTL out of its range, an unknown zone mode, and flattening on a Free zone are refused and change nothing",
             "verifiedAt": "2026-12-19"
           }
         ]
@@ -851,19 +871,35 @@
     {
       "code": "1003",
       "kind": "refused",
-      "message": "{reason}",
+      "message": "{feature} not available to this account or zone. Contact support for more information.",
       "status": 400,
       "calls": ["PATCH /zones/{zone_id}/dns_settings"],
       "proof": {
         "tests": [
           {
             "path": "tests/cloudflare/dns/zone-dns-settings/settings.test.ts",
-            "name": "a TTL out of its range, and the settings that a Free zone doesn't have, are refused and change nothing",
+            "name": "a TTL out of its range, an unknown zone mode, and flattening on a Free zone are refused and change nothing",
             "verifiedAt": "2026-12-19"
           }
         ]
       },
-      "reason": "The zone's plan doesn't have the setting, or the value isn't one that the plan has."
+      "reason": "The zone's plan doesn't have the setting."
+    },
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "status": 403,
+      "calls": ["GET /zones/{zone_id}/dns_settings"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/zone-dns-settings/../zone.test.ts",
+            "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
     }
   ]
 }

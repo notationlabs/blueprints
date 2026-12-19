@@ -58,11 +58,13 @@ test("a setting that doesn't exist is refused, and so is an unknown zone", async
       code: "1003",
       matched: { kind: "not found" },
     });
-  expect(
-    await failure(zones.getSetting({ zone_id: unknown, setting_id: "ssl" })),
-  ).toMatchObject({
-    status: 403,
-    code: "9109",
-    matched: { kind: "not found" },
-  });
+  for (const send of [
+    () => zones.getSetting({ zone_id: unknown, setting_id: "ssl" }),
+    () => zones.listSettings({ zone_id: unknown }),
+  ])
+    expect(await failure(send())).toMatchObject({
+      status: 403,
+      code: "9109",
+      matched: { kind: "not found" },
+    });
 });

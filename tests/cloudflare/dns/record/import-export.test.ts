@@ -5,6 +5,7 @@ import {
   at,
   below,
   cleanUp,
+  create,
   dns,
   failure,
   name,
@@ -91,6 +92,21 @@ test("an export gives a zone file of the matching records, with the SOA and NS r
   expect(whole).toMatch(new RegExp(`${zoneName}\\.\\t86400\\tIN\\tNS\\t`));
   expect(whole).toContain(`${host}.\t1\tIN\tA\t192.0.2.1`);
   expect(whole).toContain("cf_tags=cf-proxied:false");
+  for (const [type, content] of [
+    ["AAAA", "2001:db8::1"],
+    ["CNAME", "example.com"],
+    ["TXT", "x"],
+  ] as const) {
+    const other = name("export");
+    const proxied = type !== "TXT";
+    await create({ type, name: other, content, proxied });
+    const file = await write({
+      name: { exact: other },
+      include_generated_records: false,
+    });
+    const line = file.split("\n").find((l) => l.includes(`\tIN\t${type}\t`))!;
+    expect(line.includes("cf_tags=cf-proxied:true"), type).toBe(proxied);
+  }
   const own = await write({ include_generated_records: false });
   expect(own).not.toMatch(/\tIN\t(SOA|NS)\t/);
   expect(own).toContain(`${host}.\t1\tIN\tA\t192.0.2.1`);

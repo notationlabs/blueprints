@@ -15,7 +15,7 @@ import {
 
 afterAll(cleanUp);
 
-test("an attach adds a proxied read-only AAAA record, which the DNS API can't change, delete or join, and the DELETE removes it", async () => {
+test("an attach adds a proxied read-only AAAA record, which the DNS API can't change or delete, and the DELETE removes it", async () => {
   const service = await makeWorker("record");
   const hostname = host("record");
   const { id } = await routing.putCustomDomain({
@@ -48,26 +48,54 @@ test("an attach adds a proxied read-only AAAA record, which the DNS API can't ch
   expect(await listRecords(hostname)).toEqual([]);
 });
 
-test("a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays", async () => {
+test("a host name that has an A, AAAA or CNAME record is refused, with override_existing_dns_record too, and the record stays", async () => {
   const service = await makeWorker("existing");
-  const hostname = host("existing");
-  const made = (
-    await createRecord({ type: "A", name: hostname, content: "192.0.2.1" })
-  )?.result as { id: string };
-  onCleanup(() => deleteRecord(made.id));
-  const at = { account_id, hostname, service };
-  for (const body of [at, { ...at, override_existing_dns_record: true }])
-    expect(await failure(routing.putCustomDomain(body as never))).toMatchObject(
-      {
+  for (const [type, content] of [
+    ["A", "192.0.2.1"],
+    ["AAAA", "2001:db8::1"],
+    ["CNAME", "example.com"],
+  ]) {
+    const hostname = host("existing");
+    const made = (await createRecord({ type, name: hostname, content }))
+      ?.result as { id: string };
+    onCleanup(() => deleteRecord(made.id));
+    const at = { account_id, hostname, service };
+    for (const body of [at, { ...at, override_existing_dns_record: true }])
+      expect(
+        await failure(routing.putCustomDomain(body as never)),
+        type,
+      ).toMatchObject({
         status: 409,
         code: "100117",
         matched: { kind: "already exists" },
-      },
-    );
-  expect(await listRecords(hostname)).toEqual([
-    expect.objectContaining({ id: made.id, content: "192.0.2.1" }),
+      });
+    expect(await listRecords(hostname)).toEqual([
+      expect.objectContaining({ id: made.id, content }),
+    ]);
+    const { result } = await routing.listCustomDomains({
+      account_id,
+      hostname,
+    });
+    expect(result).toEqual([]);
+  }
+});
+
+test("an attach keeps the TXT and MX records of the host name", async () => {
+  const service = await makeWorker("beside");
+  const hostname = host("beside");
+  for (const body of [
+    { type: "TXT", content: "x" },
+    { type: "MX", content: "mail.example.com", priority: 1 },
+  ]) {
+    const made = (await createRecord({ ...body, name: hostname }))?.result as {
+      id: string;
+    };
+    onCleanup(() => deleteRecord(made.id));
+  }
+  await routing.putCustomDomain({ account_id, hostname, service });
+  expect((await listRecords(hostname)).map(({ type }) => type).sort()).toEqual([
+    "AAAA",
+    "MX",
+    "TXT",
   ]);
-  expect(
-    (await routing.listCustomDomains({ account_id, hostname })).result,
-  ).toEqual([]);
 });

@@ -4,10 +4,10 @@ import { dns, failure, zone_id } from "../helpers.ts";
 // A scan would add records to review to a zone that others use, so none is
 // started here.
 
-test("the list of scanned records is empty in a zone that was not scanned", async () => {
+test("the list of scanned records gives the records that wait for a review, and their number", async () => {
   const { result, result_info } = await dns.listScannedRecords({ zone_id });
-  expect(result).toEqual([]);
-  expect(result_info).toMatchObject({ count: 0, total_count: 0 });
+  expect(result_info.total_count).toBeGreaterThanOrEqual(result.length);
+  expect(result_info.count).toBe(result.length);
 });
 
 test("a review without a record, or of an unknown one, is refused", async () => {

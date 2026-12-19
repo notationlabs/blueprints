@@ -53,7 +53,7 @@
       "description": "The URLs that the Worker answers, such as `example.com/images/*`.",
       "type": "string",
       "role": "input",
-      "constraints": "`*` can be only at the start of the host name and at the end of the path. A pattern can't have a query string.",
+      "constraints": "The host name is in the zone. The pattern can start with `http://` or `https://`. `*` can be only at the start of the host name and at the end of the path. A pattern can't have a query string.",
       "setOnCreateBy": ["POST /zones/{zone_id}/workers/routes"],
       "updatedBy": ["PUT /zones/{zone_id}/workers/routes/{route_id}"],
       "returnedBy": [
@@ -78,7 +78,7 @@
           }
         },
         {
-          "behaviour": "The path is case sensitive and the host name isn't.",
+          "behaviour": "The path is case sensitive. The host name is too, but only in a route created before 15 October 2023.",
           "status": "assumed",
           "proof": {
             "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
@@ -327,7 +327,7 @@
         "tests": [
           {
             "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "the list of a zone without routes is empty",
+            "name": "the list returns the routes of the zone, each with its id and pattern",
             "verifiedAt": "2026-12-19"
           }
         ]
@@ -476,6 +476,12 @@
       ],
       "notes": [
         {
+          "behaviour": "A token without Workers Routes Write gets 403 without a code and with the message `No access to the specified resource.`",
+          "status": "unverified",
+          "testBlockedBy": "no-scoped-credentials",
+          "testBlockReason": "The refusal was seen with the test token. A lasting test needs a token that is known to lack the permission."
+        },
+        {
           "behaviour": "The host name needs a proxied DNS record. Without one, no request reaches the route.",
           "status": "assumed",
           "proof": {
@@ -513,7 +519,21 @@
           "oneOfCalls": ["GET /zones/{zone_id}/workers/routes"]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+                "name": "the list of an unknown zone is refused as a missing permission",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "update",
@@ -557,7 +577,32 @@
           }
         ]
       }
+    },
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "status": 403,
+      "calls": ["GET /zones/{zone_id}/workers/routes"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+            "name": "the list of an unknown zone is refused as a missing permission",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
     }
   ],
-  "limits": []
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Routes of one zone",
+      "max": "1000",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      }
+    }
+  ]
 }

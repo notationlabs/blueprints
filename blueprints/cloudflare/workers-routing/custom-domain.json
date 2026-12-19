@@ -122,6 +122,34 @@
       ],
       "rejectedInputs": [
         {
+          "valueOrPattern": "a name in no zone of the account",
+          "error": {
+            "code": "10082",
+            "kind": "invalid input",
+            "message": "Can't infer zone from route, please specify zone for \"{hostname}\""
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                "name": "a host name in no zone of the account is refused",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          },
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+                  "name": "a host name in no zone of the account is refused",
+                  "verifiedAt": "2026-12-19"
+                }
+              ]
+            }
+          }
+        },
+        {
           "valueOrPattern": "a name outside the zone given by `zone_id`",
           "error": {
             "code": "100112",
@@ -236,13 +264,26 @@
       ],
       "notes": [
         {
-          "behaviour": "A host name that already has a DNS record which the caller made is refused. A PUT that also sends `override_existing_dns_record` is refused too.",
+          "behaviour": "A host name that already has an A, AAAA or CNAME record is refused. A PUT that also sends `override_existing_dns_record` is refused too. Cloudflare's docs name only the CNAME record.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
-                "name": "a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays",
+                "name": "a host name that has an A, AAAA or CNAME record is refused, with override_existing_dns_record too, and the record stays",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A TXT or MX record of the host name doesn't stop the attach, and stays.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
+                "name": "an attach keeps the TXT and MX records of the host name",
                 "verifiedAt": "2026-12-19"
               }
             ]
@@ -623,10 +664,11 @@
           }
         },
         {
-          "behaviour": "A detach leaves the certificate in the zone, according to Cloudflare's docs.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "Reading the zone's certificate packs needs SSL and Certificates Read, which the test token doesn't have."
+          "behaviour": "A detach leaves the certificate in the zone. The caller has to delete it there.",
+          "status": "assumed",
+          "proof": {
+            "source": "https://developers.cloudflare.com/workers/configuration/routing/custom-domains/"
+          }
         }
       ]
     }
@@ -1140,15 +1182,7 @@
             "verifiedAt": "2026-12-19"
           }
         ]
-      },
-      "notes": [
-        {
-          "behaviour": "According to the API model, a token with Workers Editor can attach a domain but not detach it.",
-          "status": "unverified",
-          "testBlockedBy": "credentials-lack-permission",
-          "testBlockReason": "It needs a token with only that permission."
-        }
-      ]
+      }
     }
   ],
   "operations": [
@@ -1186,26 +1220,26 @@
       },
       "notes": [
         {
-          "behaviour": "The attach also adds a proxied `AAAA` record with the content `100::`. Its `meta` has `read_only` true and the domain's id as `origin_worker_id`. The DNS API refuses to change or delete it with code 1043, and refuses another record of the same name with code 81062.",
+          "behaviour": "The attach also adds a proxied `AAAA` record with the content `100::`. Its `meta` has `read_only` true and the domain's id as `origin_worker_id`. The DNS API refuses to change or delete it with code 1043.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
-                "name": "an attach adds a proxied read-only AAAA record, which the DNS API can't change, delete or join, and the DELETE removes it",
+                "name": "an attach adds a proxied read-only AAAA record, which the DNS API can't change or delete, and the DELETE removes it",
                 "verifiedAt": "2026-12-19"
               }
             ]
           }
         },
         {
-          "behaviour": "The attach returns before the host name serves requests. Requests fail until the certificate is ready.",
+          "behaviour": "The host name serves requests some time after the attach, because its DNS record and its certificate have to be ready. The test allows 8 minutes.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/cloudflare/workers-routing/custom-domain/serving.test.ts",
-                "name": "the host name serves the Worker over HTTPS",
+                "name": "the host name serves the Worker over HTTPS within 8 minutes",
                 "verifiedAt": "2026-12-19"
               }
             ]
@@ -1259,7 +1293,7 @@
             "tests": [
               {
                 "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
-                "name": "an attach adds a proxied read-only AAAA record, which the DNS API can't change, delete or join, and the DELETE removes it",
+                "name": "an attach adds a proxied read-only AAAA record, which the DNS API can't change or delete, and the DELETE removes it",
                 "verifiedAt": "2026-12-19"
               }
             ]
@@ -1363,7 +1397,7 @@
         "tests": [
           {
             "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
-            "name": "a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays",
+            "name": "a host name that has an A, AAAA or CNAME record is refused, with override_existing_dns_record too, and the record stays",
             "verifiedAt": "2026-12-19"
           }
         ]
@@ -1374,7 +1408,7 @@
           "tests": [
             {
               "path": "tests/cloudflare/workers-routing/custom-domain/dns-record.test.ts",
-              "name": "a host name that has a DNS record is refused, with override_existing_dns_record too, and the record stays",
+              "name": "a host name that has an A, AAAA or CNAME record is refused, with override_existing_dns_record too, and the record stays",
               "verifiedAt": "2026-12-19"
             }
           ]
@@ -1446,6 +1480,22 @@
       }
     },
     {
+      "code": "10082",
+      "kind": "invalid input",
+      "message": "Can't infer zone from route, please specify zone for \"{hostname}\"",
+      "status": 400,
+      "calls": ["PUT /accounts/{account_id}/workers/domains"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/workers-routing/custom-domain/validation.test.ts",
+            "name": "a host name in no zone of the account is refused",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    },
+    {
       "code": "100159",
       "kind": "invalid input",
       "message": "Invalid custom domain configuration: at least one of 'enabled' or 'previews_enabled' must be true.",
@@ -1478,5 +1528,14 @@
       }
     }
   ],
-  "limits": []
+  "limits": [
+    {
+      "scope": "resource",
+      "measure": "Custom domains of one zone",
+      "max": "100",
+      "proof": {
+        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      }
+    }
+  ]
 }

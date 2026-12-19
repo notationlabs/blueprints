@@ -31,7 +31,7 @@
     },
     {
       "name": "status",
-      "description": "Whether the zone is signed. A request sends `active` or `disabled`.",
+      "description": "Whether the zone is signed. ",
       "type": "enum",
       "role": "input",
       "updatedBy": ["PATCH /zones/{zone_id}/dnssec"],
@@ -40,6 +40,12 @@
         "PATCH /zones/{zone_id}/dnssec"
       ],
       "values": ["active", "pending", "disabled", "pending-disabled", "error"],
+      "readOnlyValues": {
+        "values": ["pending", "pending-disabled", "error"],
+        "proof": {
+          "source": "https://developers.cloudflare.com/api/resources/dns/subresources/dnssec/methods/edit/"
+        }
+      },
       "readWhenNeverSet": {
         "value": "disabled",
         "proof": {
@@ -604,7 +610,6 @@
           "field": "dnssec_use_nsec3"
         }
       ],
-      "onOmittedFields": "kept",
       "permission": "DNS Write",
       "proof": {
         "source": "https://developers.cloudflare.com/api/resources/dns/subresources/dnssec/methods/edit/"
@@ -771,7 +776,21 @@
           "oneOfCalls": ["GET /zones/{zone_id}/dnssec"]
         }
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/cloudflare/dns/dnssec/../zone.test.ts",
+                "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
+                "verifiedAt": "2026-12-19"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "update",
@@ -782,13 +801,13 @@
       ],
       "notes": [
         {
-          "behaviour": "A PATCH wasn't tested, so neither was how long the zone takes to become `active` or `disabled`.",
+          "behaviour": "A PATCH wasn't tested, so neither was what it does to the members that it omits, nor how long the zone takes to become `active` or `disabled`.",
           "status": "unverified",
           "testBlockedBy": "shared-account",
           "testBlockReason": "Signing the test zone would change a domain that others use, and its registrar is Cloudflare, which would publish the DS record. The test needs a zone of its own."
         },
         {
-          "behaviour": "Remove the DS record at the registrar before DNSSEC is turned off. Resolvers that still have the DS record refuse the answers of a zone without signatures.",
+          "behaviour": "Before DNSSEC is turned off, remove the DS record at the registrar and wait until its TTL has passed. Resolvers that still have the DS record refuse the answers of a zone without signatures.",
           "status": "assumed",
           "proof": {
             "source": "https://developers.cloudflare.com/dns/dnssec/"
@@ -819,6 +838,23 @@
       "description": "Lists the keys that sign the zone's records."
     }
   ],
-  "errors": [],
+  "errors": [
+    {
+      "code": "10000",
+      "kind": "permission",
+      "message": "Authentication error",
+      "status": 403,
+      "calls": ["GET /zones/{zone_id}/dnssec"],
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/cloudflare/dns/dnssec/../zone.test.ts",
+            "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
+            "verifiedAt": "2026-12-19"
+          }
+        ]
+      }
+    }
+  ],
   "limits": []
 }

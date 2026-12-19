@@ -14,7 +14,14 @@ import type * as zoneDnsSettings from "./dns/zone-dns-settings.ts";
 // The errors that the blueprints list for each call. A method looks up
 // the error that its call throws in them.
 const errors = {
-  getDnssec: [],
+  getDnssec: [
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+  ],
   updateDnssec: [],
   deleteDnssec: [],
   listZoneSigningKeys: [],
@@ -52,6 +59,12 @@ const errors = {
         "A CNAME record with that host already exists. For more details, refer to <{url}>.",
     },
     {
+      kind: "already exists",
+      code: "81062",
+      status: 400,
+      message: "A DNS record managed by Workers already exists on that host.",
+    },
+    {
       kind: "invalid input",
       code: "9021",
       status: 400,
@@ -74,6 +87,19 @@ const errors = {
       code: "9005",
       status: 400,
       message: "Content for A record must be a valid IPv4 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9006",
+      status: 400,
+      message: "Content for AAAA record must be a valid IPv6 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9009",
+      status: 400,
+      message:
+        "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
     },
     {
       kind: "invalid input",
@@ -204,6 +230,12 @@ const errors = {
       status: 400,
       message: "shadowed_by_name requires include_shadow_metadata=true.",
     },
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
   ],
   updateRecord: [
     {
@@ -211,6 +243,83 @@ const errors = {
       code: "81044",
       status: 404,
       message: "Record does not exist.",
+    },
+    {
+      kind: "invalid input",
+      code: "9000",
+      status: 400,
+      message: "DNS name is invalid.",
+    },
+    {
+      kind: "invalid input",
+      code: "9002",
+      status: 400,
+      message: 'DNS record type "{type}" is invalid.',
+    },
+    {
+      kind: "already exists",
+      code: "81058",
+      status: 400,
+      message: "An identical record already exists.",
+    },
+    {
+      kind: "already exists",
+      code: "81053",
+      status: 400,
+      message:
+        "An A, AAAA, or CNAME record with that host already exists. For more details, refer to <{url}>.",
+    },
+    { kind: "refused", code: "1043", status: 400 },
+    { kind: "refused", code: "1046", status: 400 },
+    {
+      kind: "invalid input",
+      code: "9021",
+      status: 400,
+      message: "TTL must be between 60 and 86400 seconds, or 1 for Automatic.",
+    },
+    {
+      kind: "invalid input",
+      code: "9003",
+      status: 400,
+      message: "Target {content} is not allowed for a proxied record.",
+    },
+    {
+      kind: "invalid input",
+      code: "9005",
+      status: 400,
+      message: "Content for A record must be a valid IPv4 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9313",
+      status: 400,
+      message:
+        "DNS record comment exceeds the maximum length of 100 characters.",
+    },
+    {
+      kind: "invalid input",
+      code: "9311",
+      status: 400,
+      message: "DNS record comment must only contain graphic characters.",
+    },
+    {
+      kind: "quota",
+      code: "9300",
+      status: 400,
+      message: "DNS record has {count} tags, exceeding the quota of {quota}.",
+    },
+    {
+      kind: "refused",
+      code: "9227",
+      status: 400,
+      message:
+        "The IPv4 Only and IPv6 Only settings are not available to this zone.",
+    },
+    {
+      kind: "refused",
+      code: "9231",
+      status: 400,
+      message: "Private routing is not available to this account.",
     },
   ],
   replaceRecord: [
@@ -228,9 +337,73 @@ const errors = {
     },
     {
       kind: "invalid input",
-      code: "9100",
+      code: "9002",
       status: 400,
-      message: "priority is a required field.",
+      message: 'DNS record type "{type}" is invalid.',
+    },
+    {
+      kind: "already exists",
+      code: "81058",
+      status: 400,
+      message: "An identical record already exists.",
+    },
+    { kind: "refused", code: "1043", status: 400 },
+    { kind: "refused", code: "1046", status: 400 },
+    {
+      kind: "invalid input",
+      code: "9021",
+      status: 400,
+      message: "TTL must be between 60 and 86400 seconds, or 1 for Automatic.",
+    },
+    {
+      kind: "invalid input",
+      code: "9003",
+      status: 400,
+      message: "Target {content} is not allowed for a proxied record.",
+    },
+    {
+      kind: "invalid input",
+      code: "9005",
+      status: 400,
+      message: "Content for A record must be a valid IPv4 address.",
+    },
+    {
+      kind: "invalid input",
+      code: "9101",
+      status: 400,
+      message: "{member} is a required data field.",
+    },
+    {
+      kind: "invalid input",
+      code: "9313",
+      status: 400,
+      message:
+        "DNS record comment exceeds the maximum length of 100 characters.",
+    },
+    {
+      kind: "invalid input",
+      code: "9311",
+      status: 400,
+      message: "DNS record comment must only contain graphic characters.",
+    },
+    {
+      kind: "quota",
+      code: "9300",
+      status: 400,
+      message: "DNS record has {count} tags, exceeding the quota of {quota}.",
+    },
+    {
+      kind: "refused",
+      code: "9227",
+      status: 400,
+      message:
+        "The IPv4 Only and IPv6 Only settings are not available to this zone.",
+    },
+    {
+      kind: "refused",
+      code: "9231",
+      status: 400,
+      message: "Private routing is not available to this account.",
     },
   ],
   deleteRecord: [
@@ -240,6 +413,8 @@ const errors = {
       status: 404,
       message: "Record does not exist.",
     },
+    { kind: "refused", code: "1043", status: 400 },
+    { kind: "refused", code: "1046", status: 400 },
   ],
   batchRecords: [
     {
@@ -263,6 +438,8 @@ const errors = {
         "failed to {method} record with name {name} and type {type}. The error was: An identical record already exists.",
       callMayHaveApplied: false,
     },
+    { kind: "refused", code: "1043", status: 400 },
+    { kind: "refused", code: "1046", status: 400 },
     {
       kind: "invalid input",
       code: "9207",
@@ -310,7 +487,14 @@ const errors = {
       message: "Request body is invalid.",
     },
   ],
-  getDnsSettings: [],
+  getDnsSettings: [
+    {
+      kind: "permission",
+      code: "10000",
+      status: 403,
+      message: "Authentication error",
+    },
+  ],
   updateDnsSettings: [
     {
       kind: "invalid input",
@@ -318,7 +502,13 @@ const errors = {
       status: 400,
       message: "Nameserver TTL must be between 30 and 86400.",
     },
-    { kind: "refused", code: "1003", status: 400, message: "{reason}" },
+    {
+      kind: "refused",
+      code: "1003",
+      status: 400,
+      message:
+        "{feature} not available to this account or zone. Contact support for more information.",
+    },
   ],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
@@ -348,7 +538,10 @@ export type GetDnssecOutput = {
 /** The input of the method `updateDnssec`. */
 export type UpdateDnssecInput = {
   zone_id: string;
-  status?: dnssec.DnssecStatus;
+  status?: Exclude<
+    dnssec.DnssecStatus,
+    "pending" | "pending-disabled" | "error"
+  >;
   dnssec_multi_signer?: boolean;
   dnssec_presigned?: boolean;
   dnssec_use_nsec3?: boolean;
@@ -503,6 +696,8 @@ export type CreateRecordOutput = {
   settings: { flatten_cname?: boolean };
   meta: {
     read_only: boolean;
+    origin_worker_id: string;
+    email_routing: boolean;
     shadowed_by: Array<string>;
     shadowed_records_count: number;
   };
@@ -571,6 +766,8 @@ export type GetRecordOutput = {
   settings: { flatten_cname?: boolean };
   meta: {
     read_only: boolean;
+    origin_worker_id: string;
+    email_routing: boolean;
     shadowed_by: Array<string>;
     shadowed_records_count: number;
   };
@@ -700,6 +897,8 @@ export type ListRecordsOutput = {
     settings: { flatten_cname?: boolean };
     meta: {
       read_only: boolean;
+      origin_worker_id: string;
+      email_routing: boolean;
       shadowed_by: Array<string>;
       shadowed_records_count: number;
     };
@@ -828,6 +1027,8 @@ export type UpdateRecordOutput = {
   settings: { flatten_cname?: boolean };
   meta: {
     read_only: boolean;
+    origin_worker_id: string;
+    email_routing: boolean;
     shadowed_by: Array<string>;
     shadowed_records_count: number;
   };
@@ -837,7 +1038,7 @@ export type UpdateRecordOutput = {
 export type ReplaceRecordInput = {
   zone_id: string;
   dns_record_id: string;
-  type?: record.RecordType;
+  type: record.RecordType;
   name: string;
   content?: string;
   data?: {
@@ -947,6 +1148,8 @@ export type ReplaceRecordOutput = {
   settings: { flatten_cname?: boolean };
   meta: {
     read_only: boolean;
+    origin_worker_id: string;
+    email_routing: boolean;
     shadowed_by: Array<string>;
     shadowed_records_count: number;
   };
@@ -1092,17 +1295,11 @@ export type ListScannedRecordsOutput = {
 };
 
 /** The input of the method `reviewScannedRecords`. */
-export type ReviewScannedRecordsInput =
-  | {
-      zone_id: string;
-      accepts: Array<unknown>;
-      rejects?: Array<{ id?: string }>;
-    }
-  | {
-      zone_id: string;
-      accepts?: Array<unknown>;
-      rejects: Array<{ id?: string }>;
-    };
+export type ReviewScannedRecordsInput = {
+  zone_id: string;
+  accepts?: Array<unknown>;
+  rejects?: Array<{ id?: string }>;
+};
 
 /** What the method `reviewScannedRecords` returns. */
 export type ReviewScannedRecordsOutput = {

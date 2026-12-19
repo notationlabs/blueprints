@@ -68,17 +68,26 @@ export async function removeDomain({
   tag: string;
   name: string;
 }) {
+  // A domain deleted before its records exist leaves them locked in the zone.
+  // A test may have deleted the DMARC record, so this waits for the others.
+  for (let i = 0; i < 60; i++) {
+    const made = await listRecords(name);
+    if (made.filter(({ meta }) => meta.read_only).length >= 5) break;
+    await sleep(1_000);
+  }
   await email
     .deleteSendingDomain({ zone_id, subdomain_id: tag })
     .catch((error: unknown) => {
       if (!(error instanceof CloudflareError) || error.status !== 404)
         throw error;
     });
-  for (let i = 0; i < 20; i++) {
+  // Records can appear late, so the name has to stay empty for a while.
+  for (let i = 0, empty = 0; i < 30; i++) {
     const left = await listRecords(name);
     for (const { id, meta } of left)
       if (!meta.read_only) await deleteRecord(id);
-    if (!left.length) return;
+    empty = left.length ? 0 : empty + 1;
+    if (empty === 3) return;
     await sleep(1_000);
   }
   throw new Error(`${name} has DNS records left`);
