@@ -68,6 +68,18 @@ test("a bulk import creates and updates suppressions, drops repeated items and r
   ).toMatchObject({ email: fresh, note: "new" });
 });
 
+test("a bulk import of which every address is malformed succeeds and reports each as invalid", async () => {
+  const answer = await email.importSuppressions({
+    account_id,
+    items: [{ email: "nobody" }, { email: "none@" }],
+  });
+  expect(answer).toMatchObject({ total: 2, processed: 0, invalid: 2 });
+  expect(answer.items.map(({ status }) => status)).toEqual([
+    "invalid",
+    "invalid",
+  ]);
+});
+
 test("a bulk import with a past expiry, a null or long note, or a scope without a type is refused whole", async () => {
   const fresh = address("whole");
   const bad = address("bad");

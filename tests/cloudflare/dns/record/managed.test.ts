@@ -67,8 +67,8 @@ test("the record of a Workers custom domain can't be changed or deleted, and tak
     matched: { kind: "already exists" },
   });
   const text = await create({ type: "TXT", name: hostname, content: "x" });
+  workers.onCleanup(() => workers.deleteRecord(text.id));
   expect(await at(hostname)).toHaveLength(2);
-  await dns.deleteRecord({ zone_id, dns_record_id: text.id });
 });
 
 test("the records of a sending domain other than its DMARC record can't be changed or deleted", async () => {

@@ -5,6 +5,7 @@ import {
 } from "../../../blueprints/cloudflare/dns.ts";
 import { CloudflareError } from "../../../blueprints/cloudflare/transport.ts";
 import { failure } from "../helpers.ts";
+import { owned } from "../owned.ts";
 
 export { accountId, failure, settle } from "../helpers.ts";
 
@@ -36,15 +37,20 @@ export async function refusal(body: object) {
   return [error.status, error.code, error.matched?.kind];
 }
 
+// A name outside the zone, such as `x.{run}.example.com`, is stored below it.
+const isOwn = (recordName: string) =>
+  recordName.endsWith(`.${zoneName}`) && recordName.split(".").includes(run);
+const mine = async () => owned(await below(run), isOwn);
+
 /** Deletes the records of this file, and fails when one is left. */
 export async function cleanUp() {
-  for (const { id } of await below(run))
+  for (const { id } of await mine())
     await dns
       .deleteRecord({ zone_id, dns_record_id: id! })
       .catch((error: unknown) => {
         if (!(error instanceof CloudflareError) || error.status !== 404)
           throw error;
       });
-  const left = await below(run);
+  const left = await mine();
   if (left.length) throw new Error(`${left.map((r) => r.name)} are left`);
 }

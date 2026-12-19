@@ -136,7 +136,7 @@ test("a host name that has its own AAAA record with 100:: is refused, unless ove
   }
 });
 
-test("the host name's own AAAA record leaves the DNS answers while the domain is attached", async () => {
+test("the host name's own AAAA record isn't in the DNS answers while the domain is attached", async () => {
   const service = await makeWorker("hidden");
   const hostname = host("hidden");
   const control = host("control");
@@ -155,13 +155,13 @@ test("the host name's own AAAA record leaves the DNS answers while the domain is
   const server = new Resolver();
   // Asks the zone's own server, because other resolvers keep old answers.
   server.setServers(await server.resolve4(name_servers[0]!));
-  const own6 = async (name: string) =>
-    (await server.resolve6(name).catch(() => [])).map((ip) => ip === own);
+  // Throws when the server has no answer, and the poll then asks again.
+  const answers = (name: string) => server.resolve6(name);
   const wait = { timeout: 120_000, interval: 2_000 };
   for (const name of [hostname, control])
-    await expect.poll(() => own6(name), wait).toEqual([true]);
+    await expect.poll(() => answers(name), wait).toEqual([own]);
   await routing.putCustomDomain({ account_id, hostname, service });
-  await expect.poll(() => own6(hostname), wait).toContain(false);
-  expect(await own6(hostname)).not.toContain(true);
-  expect(await own6(control)).toEqual([true]);
+  await expect.poll(() => answers(hostname), wait).not.toContain(own);
+  expect((await answers(hostname)).length).toBeGreaterThan(0);
+  expect(await answers(control)).toEqual([own]);
 });

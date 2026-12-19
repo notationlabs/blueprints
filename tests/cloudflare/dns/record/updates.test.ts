@@ -67,40 +67,37 @@ test("an update that would make a record identical to another, or a CNAME beside
   expect(await get(other.id)).toEqual(other);
 });
 
-test("a PATCH keeps the members of data that it omits and ignores content in a structured type, and a PUT needs them all", async () => {
+test("a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all", async () => {
   const host = name("caa");
-  const made = await create({
-    type: "CAA",
-    name: host,
-    data: { flags: 0, tag: "issue", value: "a.example" },
-  });
+  const data = { flags: 128, tag: "iodef", value: "mailto:a@example.com" };
+  const made = await create({ type: "CAA", name: host, data });
   const key = { zone_id, dns_record_id: made.id };
-  const changed = await dns.updateRecord({
-    ...key,
-    data: { value: "b.example" },
-  });
-  expect(changed).toMatchObject({
-    content: '0 issue "b.example"',
-    data: { flags: 0, tag: "issue", value: "b.example" },
-  });
-  expect(
-    await dns.updateRecord({ ...key, content: '0 issue "c.example"' }),
-  ).toEqual(changed);
-  expect(
-    await failure(
-      dns.replaceRecord({
-        ...key,
-        type: "CAA",
-        name: host,
-        data: { value: "d.example" },
-      }),
-    ),
-  ).toMatchObject({ status: 400, code: "9101" });
+  for (const change of [
+    { value: "mailto:b@example.com" },
+    { tag: "issue" },
+    { flags: 0 },
+  ]) {
+    Object.assign(data, change);
+    await dns.updateRecord({ ...key, data: change });
+    expect((await get(made.id)).data).toEqual(data);
+  }
+  const before = await get(made.id);
+  await dns.updateRecord({ ...key, content: '0 issue "c.example"' });
+  expect(await get(made.id)).toEqual(before);
+  for (const member of ["flags", "tag", "value"]) {
+    const rest: Record<string, unknown> = { ...data };
+    delete rest[member];
+    const error = await failure(
+      dns.replaceRecord({ ...key, type: "CAA", name: host, data: rest }),
+    );
+    expect(error, member).toMatchObject({ status: 400, code: "9101" });
+    expect(error.message).toContain(member);
+  }
+  expect(await get(made.id)).toEqual(before);
 });
 
-test("a PATCH with an empty content is ignored", async () => {
+test("a PATCH of a TXT record with an empty content is ignored", async () => {
   const made = await create({ type: "TXT", name: name("txt"), content: "x" });
-  expect(
-    await dns.updateRecord({ zone_id, dns_record_id: made.id, content: "" }),
-  ).toEqual(made);
+  await dns.updateRecord({ zone_id, dns_record_id: made.id, content: "" });
+  expect(await get(made.id)).toEqual(made);
 });

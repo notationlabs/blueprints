@@ -67,6 +67,12 @@ test("a PATCH changes the preference that it sends and keeps the other", async (
     ...both,
     modified,
   });
+  await email.updateSendingDomain({ ...at, preview_enabled: true });
+  expect(await email.getSendingDomain(at)).toEqual({
+    ...made,
+    drop_suppressed_recipients: true,
+    modified,
+  });
 });
 
 test("a PATCH without a preference, or with one of another type, is refused and changes nothing", async () => {

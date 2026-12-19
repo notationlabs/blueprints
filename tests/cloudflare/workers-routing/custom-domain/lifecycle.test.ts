@@ -48,10 +48,16 @@ test("a PUT of an attached domain returns the flags that it omits to their defau
       previews_enabled: true,
     }),
   ).toEqual({ ...made, enabled: false, previews_enabled: true });
+  const key = { account_id, domain_id: made.id };
+  expect(await routing.getCustomDomain(key)).toMatchObject({
+    enabled: false,
+    previews_enabled: true,
+  });
   expect(await routing.putCustomDomain(at)).toEqual(made);
-  expect(
-    await routing.getCustomDomain({ account_id, domain_id: made.id }),
-  ).toMatchObject({ enabled: true, previews_enabled: false });
+  expect(await routing.getCustomDomain(key)).toMatchObject({
+    enabled: true,
+    previews_enabled: false,
+  });
 });
 
 test("a PUT for another Worker is refused and changes nothing, unless it sends override_existing_origin", async () => {

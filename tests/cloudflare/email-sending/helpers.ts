@@ -1,11 +1,11 @@
 import { randomBytes } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
 import { EmailSending } from "../../../blueprints/cloudflare/email-sending.ts";
 import {
   call,
   CloudflareError,
 } from "../../../blueprints/cloudflare/transport.ts";
 import { accountId } from "../helpers.ts";
+import { owned } from "../owned.ts";
 
 export { accountId, failure, settle } from "../helpers.ts";
 
@@ -22,6 +22,10 @@ export const domain = (label: string) => `${unique(label)}.${zoneName}`;
 /** An address at a domain that gets no email. */
 export const address = (label: string) => `${unique(label)}@example.com`;
 
+type Suppression = Awaited<
+  ReturnType<typeof email.listSuppressions>
+>["result"][number];
+
 export interface DnsRecord {
   id: string;
   type: string;
@@ -31,15 +35,21 @@ export interface DnsRecord {
   meta: Record<string, unknown>;
 }
 const records = "/zones/{zone_id}/dns_records";
-/** The zone's DNS records whose names contain `part`. */
-export const listRecords = async (part: string) =>
-  (
-    await call(
-      `GET ${records}`,
-      { path: { zone_id }, query: { "name.contains": part, per_page: 1000 } },
-      {},
-    )
-  )?.result as DnsRecord[];
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+// The names of the records that a sending domain of this run has.
+const isOwn = (name: string) => {
+  const base = name.replace(/^(_dmarc|cf-bounce|cf-bounce\._domainkey)\./, "");
+  return base.startsWith(`${run}-`) && base.endsWith(`.${zoneName}`);
+};
+/** This run's DNS records whose names contain `part`. */
+export const listRecords = async (part: string) => {
+  const body = await call(
+    `GET ${records}`,
+    { path: { zone_id }, query: { "name.contains": part, per_page: 1000 } },
+    {},
+  );
+  return owned(body!.result as DnsRecord[], isOwn);
+};
 export const deleteRecord = (id: string) =>
   call(`DELETE ${records}/{id}`, { path: { zone_id, id } }, {});
 
@@ -74,11 +84,19 @@ export async function removeDomain({
     .getSendingDomain({ zone_id, subdomain_id: tag })
     .then(
       () => true,
-      () => false,
+      (error: unknown) => {
+        if (error instanceof CloudflareError && error.status === 404)
+          return false;
+        throw error;
+      },
     );
-  for (let i = 0; exists && i < 60; i++) {
+  for (let i = 0; exists; i++) {
     const made = await listRecords(name);
     if (made.filter(({ meta }) => meta.read_only).length >= 5) break;
+    if (i === 180)
+      throw new Error(
+        `${name} (${tag}) is left, because its DNS records didn't appear. Delete it when they have.`,
+      );
     await sleep(1_000);
   }
   await email
@@ -99,13 +117,20 @@ export async function removeDomain({
   throw new Error(`${name} has DNS records left`);
 }
 
-export const suppressions = async () => {
-  const { result } = await email.listSuppressions({
-    account_id,
-    per_page: 1000,
-  });
-  return result.filter((s) => s.email?.startsWith(run));
-};
+export async function suppressions() {
+  const own: Suppression[] = [];
+  let cursor: string | undefined;
+  do {
+    const { result, result_info } = await email.listSuppressions({
+      account_id,
+      per_page: 1000,
+      cursor,
+    });
+    own.push(...result.filter((s) => s.email?.startsWith(run)));
+    cursor = result_info.next_cursor ?? undefined;
+  } while (cursor);
+  return own;
+}
 
 /** Removes everything that the test file made, and fails when something is left. */
 export async function cleanUp() {

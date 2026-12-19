@@ -89,10 +89,19 @@ export async function cleanUp() {
   const failures: unknown[] = [];
   const attempt = (promise: Promise<unknown>) =>
     gone(promise).catch((error: unknown) => failures.push(error));
-  const mine = async () =>
-    (
-      await routing.listCustomDomains({ account_id, zone_id: zoneId })
-    ).result.filter(({ hostname }) => hostname.startsWith(run));
+  const mine = async () => {
+    const own: { id: string; hostname: string }[] = [];
+    for (let page = 1; ; page++) {
+      const { result } = await routing.listCustomDomains({
+        account_id,
+        zone_id: zoneId,
+        page,
+        per_page: 100,
+      });
+      own.push(...result.filter(({ hostname }) => hostname.startsWith(run)));
+      if (!result.length) return own;
+    }
+  };
   for (const { id } of await mine())
     await attempt(routing.deleteCustomDomain({ account_id, domain_id: id }));
   for (const cleanup of cleanups.splice(0).reverse()) await attempt(cleanup());

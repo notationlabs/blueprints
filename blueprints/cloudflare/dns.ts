@@ -495,21 +495,7 @@ const errors = {
       message: "Authentication error",
     },
   ],
-  updateDnsSettings: [
-    {
-      kind: "invalid input",
-      code: "1008",
-      status: 400,
-      message: "Nameserver TTL must be between 30 and 86400.",
-    },
-    {
-      kind: "refused",
-      code: "1003",
-      status: 400,
-      message:
-        "{feature} not available to this account or zone. Contact support for more information.",
-    },
-  ],
+  updateDnsSettings: [],
 } as const satisfies Record<string, readonly ErrorEntry[]>;
 
 type Errors<M extends keyof typeof errors> = (typeof errors)[M][number];
