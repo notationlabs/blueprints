@@ -92,10 +92,7 @@ test("a DELETE removes the suppression, a second DELETE and a GET are refused, a
   const made = await email.createSuppression(at);
   const key = { account_id, suppression_id: made.id };
   expect(await email.deleteSuppression(key)).toEqual(made);
-  for (const send of [
-    () => email.deleteSuppression(key),
-    () => get(made.id),
-  ])
+  for (const send of [() => email.deleteSuppression(key), () => get(made.id)])
     expect(await failure(send())).toMatchObject({
       status: 404,
       code: undefined,
