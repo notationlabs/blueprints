@@ -54,7 +54,7 @@ test("a sending domain isn't deleted before its locked records exist", async () 
   const name = `${run}-a-1.${zone}`;
   const locked = Array.from({ length: 5 }, (_, i) => ({
     id: `r${i}`,
-    name: `cf-bounce.${name}`,
+    name: `${i ? "cf-bounce" : "cf-bounce._domainkey"}.${name}`,
     meta: { read_only: true },
   }));
   let state: "waiting" | "made" | "deleted" = "waiting";

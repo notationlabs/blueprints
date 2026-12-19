@@ -38,7 +38,7 @@ const records = "/zones/{zone_id}/dns_records";
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 // The names of the records that a sending domain of this run has.
 const isOwn = (name: string) => {
-  const base = name.replace(/^(_dmarc|cf-bounce|cf-bounce\._domainkey)\./, "");
+  const base = name.replace(/^(_dmarc|cf-bounce\._domainkey|cf-bounce)\./, "");
   return base.startsWith(`${run}-`) && base.endsWith(`.${zoneName}`);
 };
 /** This run's DNS records whose names contain `part`. */
