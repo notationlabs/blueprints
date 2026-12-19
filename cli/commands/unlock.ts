@@ -5,7 +5,7 @@ import { cacheClient } from "../lib/files/cache-client.ts";
 import { lockedAccount } from "../lib/providers/identity.ts";
 
 export const command = defineCommand({
-  label: "Release a lock that an interrupted test run left",
+  label: "Release the lock of a test run whose machine is lost",
   context: {
     provider: {
       from: "args",
@@ -16,7 +16,7 @@ export const command = defineCommand({
       from: "flag",
       schema: z.uuid(),
       description:
-        "The ID of the lock, from the error of the run that found it. Verify first that the interrupted tests stopped and their fixtures are gone",
+        "The ID of the lock, from the error of the run that found it. On the machine of that run, use pok teardown instead. Verify first that the interrupted tests stopped and their fixtures are gone",
     },
   },
   run: async (r, { context }) => {

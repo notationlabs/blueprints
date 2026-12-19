@@ -24,8 +24,8 @@ If another machine has the lock, the batch fails and names that machine. With `-
 
 The lock doesn't expire, because a machine that lost its connection can still be running tests. If a batch is interrupted, its lock stays:
 
-- The next batch on the same machine takes the lock over. The local test lock ensures that the earlier batch has ended.
-- For the other machines, a person has to verify that the tests stopped and their fixtures are gone. They can then release the lock with the `pok unlock` command that the error shows.
+- On the same machine, `pok teardown` removes what the tests left on the provider, then releases the lock. The next batch that uses the account does the same before it runs. If something can't be removed, the lock stays and the error names what is left.
+- Other machines have no record of what the tests made, so run `pok teardown` on the machine that the error names. If that machine is lost, a person has to verify that the tests stopped and their fixtures are gone. They can then release the lock with the `pok unlock` command that the error shows.
 
 If the cache can't be reached, live tests don't start, as another machine may be testing. If you know that no other machine is, add `--without-shared-lock`.
 

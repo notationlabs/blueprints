@@ -36,8 +36,8 @@ const minutes = (ms: number) => {
 const describe = (provider: Provider, { name, held }: Holder) =>
   `${name} has been running live tests against the same ${provider} account for ${minutes(held)}`;
 
-const clear = (provider: Provider, { id }: Holder) =>
-  `If that run was interrupted, verify that its tests stopped and its fixtures are gone, then run: pok unlock ${provider} --id ${id}`;
+const clear = (provider: Provider, { id, name }: Holder) =>
+  `If that run was interrupted, run on ${name}: pok teardown. If that machine is lost, verify that its tests stopped and its fixtures are gone, then run: pok unlock ${provider} --id ${id}`;
 
 const BYPASS =
   "Use --without-shared-lock only when you know that no other machine is testing.";
@@ -53,7 +53,8 @@ export type SharedQueue = {
 /**
  * Locks provider accounts for this machine, so that no other machine runs live
  * tests against them. Take the local test lock first, since a batch takes over
- * a shared lock that an earlier batch of the same machine left behind.
+ * a shared lock that an earlier batch of the same machine left behind. Clean up
+ * after that batch before the lock is released.
  */
 export function sharedLock(
   post: CacheClient,
@@ -162,7 +163,7 @@ export function sharedLock(
         const command = `pok unlock ${provider} --id ${id}`;
         if (unsettled)
           warn(
-            `The tests were interrupted, so other machines can't test the ${provider} account. Verify that the tests stopped and their fixtures are gone, then run: ${command}`,
+            `The tests may have left resources, so other machines can't test the ${provider} account. To clean up and release the lock, run: pok teardown`,
           );
         else
           await post("/v1/lock/release", { account: key, id }, holdResponse)

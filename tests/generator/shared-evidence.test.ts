@@ -1,6 +1,4 @@
 import fs from "node:fs";
-import http from "node:http";
-import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { expect, onTestFinished, test } from "vitest";
 import { LIFETIME_MS } from "../../evidence-cache/shared/protocol.ts";
@@ -12,61 +10,22 @@ import {
 import { inputReader } from "../../cli/lib/files/fingerprints.ts";
 import { adopt, type Found } from "../../cli/lib/files/shared-evidence.ts";
 import { partition, type Run } from "../../cli/lib/files/runs.ts";
-import { project, SECRET } from "./project.ts";
+import {
+  type Body,
+  CACHE_TOKEN,
+  evidenceCache,
+  fakeIdentity,
+  project,
+  SECRET,
+} from "./project.ts";
 
 const FILE = "tests/cloudflare/kv/shared.test.ts";
-const TOKEN = "cache-token-of-the-test";
 const DAY_MS = 86_400_000;
-
-type Body = { scope: string; results?: any[]; files?: any[] };
-
-/** A cache that answers lookups with `answer` and keeps what it is sent. */
-async function cache() {
-  const state = {
-    requests: [] as { path: string; token?: string; body: Body }[],
-    answer: { passes: {}, failures: {} } as object,
-    status: 200,
-    /** The machine that has the lock, if any. */
-    holder: undefined as object | undefined,
-  };
-  const server = http.createServer(async (request, response) => {
-    let text = "";
-    for await (const chunk of request) text += chunk;
-    state.requests.push({
-      path: request.url!,
-      token: request.headers.authorization,
-      body: JSON.parse(text),
-    });
-    response.writeHead(state.status, { "content-type": "application/json" });
-    const { holder } = state;
-    const answers: Record<string, object> = {
-      "/v1/lookup": state.answer,
-      "/v1/lock/acquire": holder
-        ? { acquired: false, holder }
-        : { acquired: true },
-      "/v1/lock/renew": { held: true },
-      "/v1/lock/release": { held: true },
-    };
-    response.end(JSON.stringify(answers[request.url!] ?? {}));
-  });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  onTestFinished(() => void server.close());
-  const sent = (path: string) =>
-    state.requests.filter((r) => r.path === path).map(({ body }) => body);
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return {
-    state,
-    recorded: () => sent("/v1/record"),
-    lookups: () => sent("/v1/lookup"),
-    paths: () => state.requests.map(({ path }) => path),
-    env: { BLUEPRINTS_EVIDENCE_URL: url, BLUEPRINTS_EVIDENCE_TOKEN: TOKEN },
-  };
-}
 
 /** A repo with a provider test that fails when the environment has FAIL. */
 async function setup() {
   const copy = project();
-  const server = await cache();
+  const server = await evidenceCache();
   fs.mkdirSync(path.dirname(copy.at(FILE)), { recursive: true });
   fs.writeFileSync(
     copy.at(FILE),
@@ -78,16 +37,7 @@ test("shared", () => {
 });
 `,
   );
-  // Stands for the calls that ask the provider for the account.
-  fs.writeFileSync(
-    copy.at("cli/lib/providers/identity.ts"),
-    `import { accountKey } from "../files/account.ts";
-export const confirmedAccount = async () =>
-  process.env.OFFLINE ? undefined : process.env.CLOUDFLARE_ACCOUNT_ID;
-export const lockedAccount = async (provider) =>
-  accountKey(provider, process.env.CLOUDFLARE_ACCOUNT_ID);
-`,
-  );
+  fakeIdentity(copy);
   const run = (name: string, env = {}, ...args: string[]) =>
     copy.command(["test", "--run", name, FILE, ...args], {
       ...server.env,
@@ -118,7 +68,9 @@ test("a pass is shared without secrets, and another run reuses it until it is ca
       tests: [{ name: "shared", verifiedAt: expect.any(String) }],
     },
   ]);
-  expect(state.requests.every((r) => r.token === `Bearer ${TOKEN}`)).toBe(true);
+  expect(state.requests.every((r) => r.token === `Bearer ${CACHE_TOKEN}`)).toBe(
+    true,
+  );
 
   const tests = [{ name: "shared", verifiedAt: "2026-11-30" }];
   const age = { judged: DAY_MS, observed: DAY_MS };

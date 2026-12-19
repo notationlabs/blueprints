@@ -5,7 +5,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isAlive } from "../../utils/process.ts";
 
-export type Owner = { pid: number; cwd: string };
+export type Owner = { pid: number; cwd: string; id?: string };
 
 /** Shared by a run and the lock that it runs under. */
 export type LiveTests = {
@@ -15,10 +15,20 @@ export type LiveTests = {
    * have finished.
    */
   unsettled: boolean;
+  /**
+   * The ID of the lock. A run that failed to clean up after another one sets it
+   * to the ID of that one's lock, so that the next run can try again.
+   */
+  id: string;
 };
 
 type Options = {
   dir?: string;
+  /**
+   * Whether the run can clean up after an earlier one with this lock ID. It
+   * then takes over the lock if that run exited without releasing it.
+   */
+  isRecoverable?: (id: string) => boolean;
   /** Waits for the lock instead of failing when another run owns it. */
   queue?: {
     /** Stops waiting. It has no effect once the run has started. */
@@ -66,6 +76,7 @@ function acquire(lock: string, text: string) {
 async function waitForOwner(
   lock: string,
   { signal, onWait, pollMs = 1000 }: NonNullable<Options["queue"]>,
+  isRecoverable: NonNullable<Options["isRecoverable"]>,
 ) {
   const text = read(lock);
   if (text === undefined) return;
@@ -77,6 +88,7 @@ async function waitForOwner(
     if (!owner) await sleep(pollMs, undefined, { signal });
     // An owner can release the lock and exit between the two checks.
     if (read(lock) !== text) return;
+    if (gone && owner.id && isRecoverable(owner.id)) return;
     if (gone || !owner)
       throw new Error(
         `The test run that owns ${lock} exited without releasing it. Verify that its tests stopped and its fixtures are gone, then remove the lock.`,
@@ -86,48 +98,87 @@ async function waitForOwner(
 }
 
 /**
+ * Removes the lock of a run that exited without releasing it, if its resources
+ * can be cleaned up. Returns whether the lock may be free now.
+ */
+function takeOver(
+  lock: string,
+  own: string,
+  isRecoverable: NonNullable<Options["isRecoverable"]>,
+) {
+  const text = read(lock);
+  if (text === undefined) return true;
+  const owner = parseOwner(text);
+  if (!owner?.id || isAlive(owner.pid) || !isRecoverable(owner.id))
+    return false;
+  // Only the run that has this file may remove the lock, so it can't remove
+  // the new lock of another run that does the same.
+  const claim = `${lock}.${owner.id}`;
+  if (!acquire(claim, own)) return false;
+  try {
+    if (read(lock) === text) fs.rmSync(lock, { force: true });
+    return true;
+  } finally {
+    fs.rmSync(claim, { force: true });
+  }
+}
+
+const lockFile = (dir = os.tmpdir()) =>
+  path.join(dir, "notation-blueprints-live.lock");
+
+/** Removes the mark of an interrupted run whose resources are gone. */
+export function clearInterrupted(id: string, dir?: string) {
+  const file = lockFile(dir) + ".interrupted";
+  const text = read(file);
+  if (text && parseOwner(text)?.id === id) fs.rmSync(file, { force: true });
+}
+
+/**
  * Runs while no other local run can, since a second run could exhaust the same
  * quota or overwrite the first run's evidence.
  *
  * A run that ends while its tests are unsettled releases the lock but leaves
  * an `.interrupted` file. A person who starts a run can judge whether that is
- * safe, but a queued run can't, so it refuses to start until the file is
- * removed. Queued runs start in no particular order.
+ * safe, but a queued run can't. So it refuses to start until the file is
+ * removed, unless it can clean up after the interrupted run itself. Queued runs start in no particular order.
  */
 export async function withTestLock<T>(
   run: (tests: LiveTests) => Promise<T>,
-  { dir = os.tmpdir(), queue }: Options = {},
+  { dir, queue, isRecoverable = () => false }: Options = {},
 ) {
-  const lock = path.join(dir, "notation-blueprints-live.lock");
+  const lock = lockFile(dir);
   const interrupted = lock + ".interrupted";
-  const text = JSON.stringify({
-    pid: process.pid,
-    cwd: process.cwd(),
-    id: randomUUID(),
-  });
+  const id = randomUUID();
+  const text = JSON.stringify({ pid: process.pid, cwd: process.cwd(), id });
   // Someone may have removed this run's lock and started another run.
   const release = () => {
     if (read(lock) === text) fs.rmSync(lock, { force: true });
   };
   while (!acquire(lock, text)) {
+    if (takeOver(lock, text, isRecoverable)) continue;
     if (!queue)
       throw new Error(
         `Another provider test run owns ${lock}. If interrupted, verify cleanup before removing its lock.`,
       );
-    await waitForOwner(lock, queue);
+    await waitForOwner(lock, queue, isRecoverable);
   }
-  const tests: LiveTests = { unsettled: false };
+  const tests: LiveTests = { unsettled: false, id };
   try {
     queue?.signal?.throwIfAborted();
     const left = queue && read(interrupted);
-    if (left)
+    if (left && !isRecoverable(parseOwner(left)?.id ?? ""))
       throw new Error(
         `An earlier test run was interrupted: ${left}. Verify that its tests stopped and its fixtures are gone, then remove ${interrupted}.`,
       );
     return await run(tests);
   } finally {
     // Written before the release, so that the next owner sees it.
-    if (tests.unsettled) fs.writeFileSync(interrupted, text, { mode: 0o600 });
+    if (tests.unsettled)
+      fs.writeFileSync(
+        interrupted,
+        JSON.stringify({ ...JSON.parse(text), id: tests.id }),
+        { mode: 0o600 },
+      );
     release();
   }
 }

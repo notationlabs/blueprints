@@ -21,6 +21,15 @@ import {
 } from "../lib/files/shared-evidence.ts";
 import { type SharedQueue, sharedLock } from "../lib/files/shared-lock.ts";
 import { type LiveTests, withTestLock } from "../lib/files/test-run.ts";
+import { lockedAccount } from "../lib/providers/identity.ts";
+import { removeRecord, startRecord } from "../lib/teardown/records.ts";
+import {
+  crashedBatches,
+  isRecoverable,
+  leftMessage,
+  recover,
+} from "../lib/teardown/recover.ts";
+import { tearDown } from "../lib/teardown/teardown.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -285,7 +294,11 @@ export const command = defineCommand({
         client && !context.withoutSharedLock
           ? sharedLock(client, warn, { queue })
           : undefined;
+      // A replay calls no provider, so it leaves nothing to clean up.
+      const record = replay ? undefined : startRecord(tests.id);
+      const info = (message: string) => r.reporter.info(message);
       let finish;
+      let recovering = false;
       try {
         const previous = context.run ? findRun(context.run) : undefined;
         if (replay && !previous)
@@ -294,28 +307,40 @@ export const command = defineCommand({
         // All of this comes before the batch starts, so that a wrong
         // --force-file or a lock that is taken doesn't leave the run
         // incomplete.
-        const selection =
-          context.run || context.record || context.evidence || lock
-            ? await select(dir)
-            : undefined;
+        const selection = await select(dir);
         // The tests use the clients, which must match the blueprints.
         await r.run(writeClientsTask());
         // Read before the tests run, so that a named run can reuse the files
         // that pass, and so that a file that changes meanwhile isn't evidence.
-        let choice = selection && (await choose(selection, previous));
-        // Another machine can have shared results, and the files can have
-        // changed, while this one waited for the lock.
-        while (
-          selection &&
-          choice &&
-          (await lock?.acquire(
+        let choice = await choose(selection, previous);
+        const providers = () => [
+          ...new Set(
             choice.plan
               .filter(({ reused }) => !reused)
-              .flatMap(({ file }) => choice!.inputs.get(file)!.providers),
-          ))
-        ) {
+              .flatMap(({ file }) => choice.inputs.get(file)!.providers),
+          ),
+        ];
+        // Another machine can have shared results, and the files can have
+        // changed, while this one waited for the lock.
+        const acquire = () => {
+          record?.locking(providers());
+          return lock?.acquire(providers());
+        };
+        while (await acquire()) {
           await r.run(writeClientsTask());
           choice = await choose(selection, previous);
+        }
+        if (record) {
+          // This run may have taken over the shared lock of a crashed one, so
+          // it keeps the lock until the resources of that run are gone.
+          for (const batch of crashedBatches(providers())) {
+            const { id } = tests;
+            tests.id = batch.lock;
+            recovering = tests.unsettled = true;
+            await recover(batch, info);
+            recovering = tests.unsettled = false;
+            tests.id = id;
+          }
         }
         if (context.run) {
           finish = startBatch(context.run);
@@ -335,42 +360,43 @@ export const command = defineCommand({
           process.env.BLUEPRINTS_CALLS = callsDir;
           fs.mkdirSync(callsDir);
         }
-        let inputs: Map<string, Inputs> | undefined;
-        let adopted = previous;
-        let reused: string[] = [];
-        let skippable: string[] = [];
+        const { inputs, adopted, plan } = choice;
+        const iso = (time: number) => new Date(time).toISOString();
+        process.env.BLUEPRINTS_OBSERVE_AFTER_FILES = JSON.stringify({
+          ...Object.fromEntries(
+            [...choice.failures].map(([f, { observed }]) => [f, iso(observed)]),
+          ),
+          ...Object.fromEntries(
+            [...selection.forced].map((f) => [f, iso(Date.now())]),
+          ),
+        });
+        const execute = plan.filter(({ reused }) => !reused);
+        const reused = plan
+          .filter(({ reused }) => reused)
+          .map(({ file }) => file);
+        const skippable = execute
+          .filter(({ skippable }) => skippable)
+          .map(({ file }) => file);
         let selected = context.files;
-        if (selection && choice) {
-          inputs = choice.inputs;
-          adopted = choice.adopted;
-          const { plan } = choice;
-          const iso = (time: number) => new Date(time).toISOString();
-          process.env.BLUEPRINTS_OBSERVE_AFTER_FILES = JSON.stringify({
-            ...Object.fromEntries(
-              [...choice.failures].map(([f, { observed }]) => [
-                f,
-                iso(observed),
-              ]),
-            ),
-            ...Object.fromEntries(
-              [...selection.forced].map((f) => [f, iso(Date.now())]),
-            ),
-          });
-          const execute = plan.filter(({ reused }) => !reused);
-          reused = plan.filter(({ reused }) => reused).map(({ file }) => file);
-          skippable = execute
-            .filter(({ skippable }) => skippable)
-            .map(({ file }) => file);
-          // With no files listed, Vitest reports that the filters match none.
-          if (context.run && inputs.size) {
-            selected = execute.map(({ file }) => file);
-            explain(adopted, plan);
-          }
+        // With no files listed, Vitest reports that the filters match none.
+        if (context.run && inputs.size) {
+          selected = execute.map(({ file }) => file);
+          explain(adopted, plan);
         }
         const executes = !reused.length || selected.length > 0;
         let failure: unknown;
         const started = Date.now();
         if (executes) {
+          record?.record(
+            Object.fromEntries(
+              await Promise.all(
+                providers().map(async (provider) => [
+                  provider,
+                  (await lockedAccount(provider).catch(() => {})) ?? null,
+                ]),
+              ),
+            ),
+          );
           tests.unsettled = !replay;
           try {
             await r.run(vitestTask, { files: selected, reportPath: report });
@@ -380,12 +406,13 @@ export const command = defineCommand({
           // Vitest writes its report after the tests and their cleanup. When it
           // is interrupted, it can exit without cleanup or outlive this process.
           tests.unsettled = !replay && !fs.existsSync(report);
+          record?.stop(!tests.unsettled);
         }
         // Vitest loads each file when its turn comes, so a file that changed
         // since its inputs were read may have run with either version. Its
         // pass is then evidence of neither.
-        const changed = new Set(inputs && changedSince(inputs));
-        for (const file of changed) inputs!.delete(file);
+        const changed = new Set(changedSince(inputs));
+        for (const file of changed) inputs.delete(file);
         if (changed.size)
           r.reporter.warn(
             `The inputs of these files changed during the batch, so it gives no evidence of them. Run them again:\n${[...changed].map((f) => "  " + f).join("\n")}`,
@@ -465,11 +492,9 @@ export const command = defineCommand({
               files,
               passed: citations,
               success: !failure,
-              fingerprints:
-                inputs &&
-                new Map(
-                  [...inputs].map(([f, { fingerprint }]) => [f, fingerprint]),
-                ),
+              fingerprints: new Map(
+                [...inputs].map(([f, { fingerprint }]) => [f, fingerprint]),
+              ),
               inputs,
               calls: readCalls(callsDir),
               skippable,
@@ -483,7 +508,7 @@ export const command = defineCommand({
                 const { status, judged, observed } = result;
                 const times = { judged, observed };
                 if (status === "failed") return [{ status, path, times }];
-                const fingerprint = inputs?.get(path)?.fingerprint;
+                const fingerprint = inputs.get(path)?.fingerprint;
                 const tests = Array.from(
                   passed.get(path) ?? [],
                   ([name, verifiedAt]) => ({ name, verifiedAt }),
@@ -513,6 +538,17 @@ export const command = defineCommand({
             ? { files: new Map(), passed: [], success: false, replay }
             : undefined,
         );
+        if (record) {
+          // The cleanup of a test can fail, and interrupted tests have none.
+          const left = await tearDown(record.batch, { info }).catch(
+            (error: Error) => [error.message],
+          );
+          if (left.length) warn(leftMessage(record.batch, left));
+          else {
+            removeRecord(record.batch);
+            if (!recovering) tests.unsettled = false;
+          }
+        }
         await lock?.release(tests.unsettled);
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -529,7 +565,8 @@ export const command = defineCommand({
     try {
       // A batch takes a while to start, also when it doesn't have to wait.
       if (context.run) dequeue = queueBatch(context.run);
-      if (!context.queue) await withTestLock((tests) => run(tests));
+      if (!context.queue)
+        await withTestLock((tests) => run(tests), { isRecoverable });
       else
         await withTestLock(
           (tests) =>
@@ -538,6 +575,7 @@ export const command = defineCommand({
               onWait: (message) => r.reporter.info(message),
             }),
           {
+            isRecoverable,
             queue: {
               signal,
               onWait: ({ pid, cwd }) =>
