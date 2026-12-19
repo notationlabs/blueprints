@@ -82,26 +82,30 @@ export async function cleanUp() {
   expect(left.map((r) => r.name)).toEqual([]);
 }
 
-/**
- * Deletes an application. The DELETE can fail with code 10001 for some seconds
- * after the application got a CA, so it is sent again.
- */
-export const removeApplication = (app_id: string) =>
-  until(() =>
-    access.deleteApplication({ account_id, app_id }).catch((error: unknown) => {
-      if (!(error instanceof CloudflareError) || error.code !== "10001") {
-        throw error;
-      }
-    }),
-  );
+// A DELETE sent right after a CA is created can fail, and then leave a CA and
+// an application that no later DELETE removes.
+let lastCa = 0;
+/** Creates a CA through `create`, and returns the answer. */
+export async function makeCa<T>(create: () => Promise<T>): Promise<T> {
+  const ca = await create();
+  lastCa = Date.now();
+  return ca;
+}
+/** Waits until every CA is old enough to be deleted. */
+export const caSettled = () => sleep(Math.max(0, lastCa + 10_000 - Date.now()));
 
 const applications = new Set<string>();
 /** Deletes the applications that the tests made so far. */
 export async function deleteApplications() {
+  if (applications.size) await caSettled();
+  const failures: unknown[] = [];
   for (const app_id of applications) {
-    await gone(removeApplication(app_id));
-    applications.delete(app_id);
+    await gone(access.deleteApplication({ account_id, app_id })).catch(
+      (error: unknown) => failures.push(error),
+    );
   }
+  applications.clear();
+  expect(failures).toEqual([]);
 }
 
 /** Creates a self-hosted application, or another one with `input`. */

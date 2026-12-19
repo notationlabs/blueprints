@@ -7,14 +7,15 @@ import {
   everyone,
   hostname,
   makeApplication,
+  makeCa,
   makePolicy,
   makeToken,
   nobody,
   raw,
-  type Route,
   routesOf,
   settle,
   track,
+  type Route,
   unique,
   until,
   zone_id,
@@ -157,7 +158,7 @@ async function attempts(
     removePolicy: () => route.removePolicy({ ...here, policy_id: second.id }),
     // The application has no CA yet, which the DELETE accepts.
     removeCa: () => route.removeCa(here),
-    createCa: () => route.createCa(here),
+    createCa: () => makeCa(() => route.createCa(here)),
     getCa: () => route.getCa(here),
     create: async () => {
       // An application with a policy of its own.
@@ -197,7 +198,9 @@ async function attempts(
       },
     });
   }
-  calls.remove = () => route.remove(here);
+  // Not the application that has a new CA.
+  const doomed = await makeApplication("doomed");
+  calls.remove = () => route.remove({ ...route.scope, app_id: doomed.id });
 
   const answers: Record<string, string> = {};
   for (const [name, send] of Object.entries(calls)) {
@@ -209,8 +212,6 @@ async function attempts(
       // without a CA.
       if (name === "check" && code === "12097") return "ok";
       if (name === "getCa" && code === "12112") return "ok";
-      // The CA is new.
-      if (name === "remove" && code === "10001") return false;
       // Edge locations learn of a new token at different times.
       if (status === 401) return false;
       if (status === 403 && allowed.includes(name)) return false;

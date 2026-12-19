@@ -52,13 +52,6 @@ const errors = {
   ],
   deleteApplicationCa: [
     {
-      kind: "retry",
-      code: "12055",
-      status: 500,
-      message: "access.api.error.app_ca_failed_to_delete",
-      callMayHaveApplied: false,
-    },
-    {
       kind: "not found",
       code: "11021",
       status: 404,
@@ -121,13 +114,6 @@ const errors = {
     },
   ],
   deleteZoneApplicationCa: [
-    {
-      kind: "retry",
-      code: "12055",
-      status: 500,
-      message: "access.api.error.app_ca_failed_to_delete",
-      callMayHaveApplied: false,
-    },
     {
       kind: "not found",
       code: "11021",
@@ -1193,13 +1179,6 @@ const errors = {
       message: "Method not allowed for this authentication scheme",
     },
     {
-      kind: "retry",
-      code: "10001",
-      status: 500,
-      message: "access.api.error.internal_server_error",
-      callMayHaveApplied: false,
-    },
-    {
       kind: "permission",
       code: "1010",
       status: 403,
@@ -1903,13 +1882,6 @@ const errors = {
       code: "10405",
       status: 405,
       message: "Method not allowed for this authentication scheme",
-    },
-    {
-      kind: "retry",
-      code: "10001",
-      status: 500,
-      message: "access.api.error.internal_server_error",
-      callMayHaveApplied: false,
     },
     {
       kind: "permission",
