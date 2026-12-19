@@ -36,13 +36,8 @@ export interface DnsRecord {
 }
 const records = "/zones/{zone_id}/dns_records";
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-// The names of the records that a sending domain of this run has.
-const isOwn = (name: string) => {
-  const base = name.replace(/^(_dmarc|cf-bounce\._domainkey|cf-bounce)\./, "");
-  return base.startsWith(`${run}-`) && base.endsWith(`.${zoneName}`);
-};
-/** This run's DNS records whose names contain `part`. */
-export const listRecords = async (part: string) => {
+const prefix = /^(_dmarc|cf-bounce\._domainkey|cf-bounce)\./;
+const listRecords = async (part: string, isOwn: (name: string) => boolean) => {
   const body = await call(
     `GET ${records}`,
     { path: { zone_id }, query: { "name.contains": part, per_page: 1000 } },
@@ -50,6 +45,18 @@ export const listRecords = async (part: string) => {
   );
   return owned(body!.result as DnsRecord[], isOwn);
 };
+/** The DNS records of this run's sending domains. */
+const runRecords = () =>
+  listRecords(run, (name) => {
+    const base = name.replace(prefix, "");
+    return base.startsWith(`${run}-`) && base.endsWith(`.${zoneName}`);
+  });
+/** The DNS records of one sending domain. Throws when the list has others. */
+export const domainRecords = (domainName: string) =>
+  listRecords(
+    domainName,
+    (name) => prefix.test(name) && name.replace(prefix, "") === domainName,
+  );
 export const deleteRecord = (id: string) =>
   call(`DELETE ${records}/{id}`, { path: { zone_id, id } }, {});
 
@@ -64,7 +71,7 @@ export async function makeDomain(label: string, name = domain(label)) {
 }
 export async function settled(name: string) {
   for (let i = 0; i < 120; i++) {
-    if ((await listRecords(name)).length === 6) return;
+    if ((await domainRecords(name)).length === 6) return;
     await sleep(1_000);
   }
   throw new Error(`${name} doesn't have its DNS records`);
@@ -91,7 +98,7 @@ export async function removeDomain({
       },
     );
   for (let i = 0; exists; i++) {
-    const made = await listRecords(name);
+    const made = await domainRecords(name);
     if (made.filter(({ meta }) => meta.read_only).length >= 5) break;
     if (i === 180)
       throw new Error(
@@ -99,15 +106,10 @@ export async function removeDomain({
       );
     await sleep(1_000);
   }
-  await email
-    .deleteSendingDomain({ zone_id, subdomain_id: tag })
-    .catch((error: unknown) => {
-      if (!(error instanceof CloudflareError) || error.status !== 404)
-        throw error;
-    });
+  if (exists) await email.deleteSendingDomain({ zone_id, subdomain_id: tag });
   // Records can appear late, so the name has to stay empty for a while.
   for (let i = 0, empty = 0; i < 30; i++) {
-    const left = await listRecords(name);
+    const left = await domainRecords(name);
     for (const { id, meta } of left)
       if (!meta.read_only) await deleteRecord(id);
     empty = left.length ? 0 : empty + 1;
@@ -135,16 +137,30 @@ export async function suppressions() {
 /** Removes everything that the test file made, and fails when something is left. */
 export async function cleanUp() {
   const failures: unknown[] = [];
-  const attempt = (promise: Promise<unknown>) =>
-    promise.catch((error: unknown) => failures.push(error));
-  for (const { id } of await suppressions())
-    await attempt(email.deleteSuppression({ account_id, suppression_id: id }));
-  for (const made of await email.listSendingDomains({ zone_id }))
-    if (made.name.startsWith(run)) await attempt(removeDomain(made));
-  for (const { id } of await listRecords(run)) await attempt(deleteRecord(id));
-  for (const { name } of await listRecords(run))
-    failures.push(new Error(`${name} is left`));
-  for (const left of await suppressions())
-    failures.push(new Error(`${left.email} is left`));
+  const attempt = (step: () => Promise<unknown>) =>
+    step().catch((error: unknown) => failures.push(error));
+  await attempt(async () => {
+    for (const { id } of await suppressions())
+      await attempt(() =>
+        email.deleteSuppression({ account_id, suppression_id: id }),
+      );
+  });
+  await attempt(async () => {
+    for (const made of await email.listSendingDomains({ zone_id }))
+      if (made.name.startsWith(run)) await attempt(() => removeDomain(made));
+  });
+  // A test that deletes its domain leaves the DMARC record.
+  await attempt(async () => {
+    for (const { id } of await runRecords())
+      await attempt(() => deleteRecord(id));
+  });
+  await attempt(async () => {
+    for (const { name } of await runRecords())
+      failures.push(new Error(`${name} is left`));
+  });
+  await attempt(async () => {
+    for (const left of await suppressions())
+      failures.push(new Error(`${left.email} is left`));
+  });
   if (failures.length) throw new AggregateError(failures, "cleanup failed");
 }

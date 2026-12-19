@@ -1,15 +1,7 @@
 import { afterAll, expect, test } from "vitest";
 import * as mail from "../../email-sending/helpers.ts";
 import * as workers from "../../workers-routing/helpers.ts";
-import {
-  at,
-  below,
-  cleanUp,
-  create,
-  dns,
-  failure,
-  zone_id,
-} from "../helpers.ts";
+import { at, cleanUp, create, dns, failure, zone_id } from "../helpers.ts";
 
 afterAll(async () => {
   const results = await Promise.allSettled([
@@ -73,8 +65,8 @@ test("the record of a Workers custom domain can't be changed or deleted, and tak
 
 test("the records of a sending domain other than its DMARC record can't be changed or deleted", async () => {
   const { name } = await mail.makeDomain("managed");
-  const records = (await below(name)).filter(
-    (r) => !r.name!.startsWith("_dmarc."),
+  const records = (await mail.domainRecords(name)).filter(
+    (r) => !r.name.startsWith("_dmarc."),
   );
   expect(records.map(({ type }) => type).sort()).toEqual([
     "MX",
@@ -85,6 +77,6 @@ test("the records of a sending domain other than its DMARC record can't be chang
   ]);
   for (const { meta } of records)
     expect(meta).toMatchObject({ email_routing: true, read_only: true });
-  await locked(records.find((r) => r.type === "MX")!.id!, "1046");
-  await locked(records.find((r) => r.type === "TXT")!.id!, "1046");
+  await locked(records.find((r) => r.type === "MX")!.id, "1046");
+  await locked(records.find((r) => r.type === "TXT")!.id, "1046");
 });

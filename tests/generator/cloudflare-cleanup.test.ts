@@ -30,7 +30,7 @@ test("the DNS cleanup deletes nothing when the list has a record that the run di
   const { cleanUp, run } = await import("../cloudflare/dns/helpers.ts");
   const own = { id: "own", name: `a.1.${run}.${zone}` };
   answer = () => ({ result: [own, { id: "other", name: zone }] });
-  await expect(cleanUp()).rejects.toThrow("1 records that this run");
+  await expect(cleanUp()).rejects.toThrow("1 records that aren't expected");
   expect(deletes()).toEqual([]);
 });
 
@@ -43,7 +43,29 @@ test("the email cleanup deletes no record when the list has one that the run did
       ? { result: [{ id: "other", name: `_dmarc.${zone}`, meta: {} }] }
       : { result: { tag: "tag", name } };
   await expect(removeDomain({ tag: "tag", name })).rejects.toThrow(
-    "1 records that this run",
+    "1 records that aren't expected",
+  );
+  expect(deletes()).toEqual([]);
+});
+
+test("a sending domain isn't deleted when the list has the records of another domain of the run", async () => {
+  const { removeDomain, run } =
+    await import("../cloudflare/email-sending/helpers.ts");
+  const name = `${run}-a-1.${zone}`;
+  const other = Array.from({ length: 5 }, (_, i) => ({
+    id: `r${i}`,
+    name: `cf-bounce.${run}-b-2.${zone}`,
+    meta: { read_only: true },
+  }));
+  let deleted = false;
+  answer = (method, url) => {
+    if (method === "DELETE") deleted = true;
+    return url.pathname.endsWith("dns_records")
+      ? { result: deleted ? [] : other }
+      : { result: { tag: "tag", name } };
+  };
+  await expect(removeDomain({ tag: "tag", name })).rejects.toThrow(
+    "5 records that aren't expected",
   );
   expect(deletes()).toEqual([]);
 });

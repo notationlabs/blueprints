@@ -5,7 +5,7 @@ import {
   domain,
   email,
   failure,
-  listRecords,
+  domainRecords,
   makeDomain,
   settled,
   zone_id,
@@ -27,7 +27,7 @@ const summary = (records: readonly { type: string; name: string }[]) =>
 
 test("a create adds three MX, an SPF and a DKIM record that are locked, and a DMARC record that isn't", async () => {
   const { tag, name } = await makeDomain("records");
-  const records = await listRecords(name);
+  const records = await domainRecords(name);
   expect(summary(records)).toEqual(shape(name));
   const needed = await email.listSendingDomainRecords({
     zone_id,
@@ -46,14 +46,14 @@ test("a create adds three MX, an SPF and a DKIM record that are locked, and a DM
         code: "1046",
       });
   }
-  expect(await listRecords(name)).toHaveLength(5);
+  expect(await domainRecords(name)).toHaveLength(5);
 });
 
 test("a DELETE removes the locked records and leaves the DMARC record", async () => {
   const { tag, name } = await makeDomain("leave");
   await email.deleteSendingDomain({ zone_id, subdomain_id: tag });
   await expect
-    .poll(() => listRecords(name).then(summary), { timeout: 60_000 })
+    .poll(() => domainRecords(name).then(summary), { timeout: 60_000 })
     .toEqual([`TXT _dmarc.${name}`]);
 });
 
@@ -69,7 +69,7 @@ test("a preview lists the records that a create would add and reports each as mi
     expect(code).toMatch(/\.missing$/);
     expect(records).toContainEqual(missing);
   }
-  expect(await listRecords(name)).toEqual([]);
+  expect(await domainRecords(name)).toEqual([]);
   const result = await email.listSendingDomains({ zone_id });
   expect(result.filter((d) => d.name === name)).toEqual([]);
 });
@@ -80,7 +80,7 @@ test("the status is ready once the records exist, and unconfigured without the D
   const ready = await email.getSendingDomainDnsStatus(at);
   expect(ready).toMatchObject({ status: "ready", errors: [] });
   expect(summary(ready.records)).toEqual(shape(name));
-  const dmarc = (await listRecords(name)).find((r) =>
+  const dmarc = (await domainRecords(name)).find((r) =>
     r.name.startsWith("_dmarc."),
   )!;
   await deleteRecord(dmarc.id);
