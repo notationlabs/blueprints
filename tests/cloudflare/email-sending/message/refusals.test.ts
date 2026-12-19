@@ -112,6 +112,22 @@ test("a send whose recipients are all suppressed is refused, whether or not the 
   }
 });
 
+test("a send with only cc, only bcc, only html, or addresses as strings is valid", async () => {
+  const { address } = to[0]!;
+  // The refusal of the suppressed recipient comes after the checks of the body.
+  for (const body of [
+    { from, cc: to, ...content },
+    { from, bcc: to, ...content },
+    { from, to, subject: "s", html: "<p>t</p>" },
+    { from: from.address, to: address, ...content },
+    { from: from.address, to: [address], ...content },
+  ])
+    expect(
+      await failure(email.sendEmail({ account_id, ...body } as never)),
+      JSON.stringify(Object.keys(body)),
+    ).toMatchObject({ status: 400, code: "10205" });
+});
+
 test("a GET of an unknown message is refused", async () => {
   expect(
     await failure(

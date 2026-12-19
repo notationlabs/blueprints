@@ -80,3 +80,19 @@ test("an empty batch, and one that deletes an unknown record, are refused", asyn
     matched: { kind: "not found" },
   });
 });
+
+test("a batch of 200 changes is accepted, and one of 201 is refused", async () => {
+  // The ids are unknown, so neither batch changes a record.
+  const deletes = (length: number) =>
+    Array.from({ length }, (_, i) => ({
+      id: i.toString(16).padStart(32, "0"),
+    }));
+  const batch = (length: number) =>
+    failure(dns.batchRecords({ zone_id, deletes: deletes(length) }));
+  expect(await batch(200)).toMatchObject({ status: 404, code: "81044" });
+  expect(await batch(201)).toMatchObject({
+    status: 400,
+    code: "1057",
+    matched: { kind: "quota" },
+  });
+});

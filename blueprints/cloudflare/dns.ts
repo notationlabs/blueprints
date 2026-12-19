@@ -269,6 +269,12 @@ const errors = {
       status: 400,
       message: "Request body is invalid.",
     },
+    {
+      kind: "quota",
+      code: "1057",
+      status: 400,
+      message: "batch size surpasses max batch size of {max}",
+    },
   ],
   importRecords: [
     {

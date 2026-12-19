@@ -206,7 +206,11 @@ test("a path that ends in $ takes one route and leaves its descendants to other 
       "/examples$",
       "/examples/{example_id}$",
     ]).operations,
-  ).toEqual(["GET /examples", "POST /examples", "DELETE /examples/{example_id}"]);
+  ).toEqual([
+    "GET /examples",
+    "POST /examples",
+    "DELETE /examples/{example_id}",
+  ]);
   expect(() =>
     cloudflareScope("cloudflare/example", routes, ["/examples$", "/examples"]),
   ).toThrow(/Overlapping/);

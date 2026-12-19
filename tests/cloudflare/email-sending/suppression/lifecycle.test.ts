@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, expect, test } from "vitest";
 import {
   account_id,
@@ -98,4 +99,25 @@ test("a DELETE removes the suppression, a second DELETE and a GET are refused, a
       matched: { kind: "not found" },
     });
   expect((await email.createSuppression(at)).id).not.toBe(made.id);
+});
+
+test("a suppression that has expired is gone, and the address can be suppressed again", async () => {
+  const to = address("expired");
+  const { id } = await email.createSuppression({
+    account_id,
+    email: to,
+    expires_at: new Date(Date.now() + 10_000).toISOString(),
+  });
+  const at = { account_id, suppression_id: id };
+  expect((await email.getSuppression(at)).email).toBe(to);
+  await sleep(13_000);
+  for (const send of [
+    () => email.getSuppression(at),
+    () => email.updateSuppression({ ...at, note: "x" }),
+  ])
+    expect(await failure(send())).toMatchObject({ status: 404 });
+  const { result } = await email.listSuppressions({ account_id, email: to });
+  expect(result).toEqual([]);
+  const again = await email.createSuppression({ account_id, email: to });
+  expect(again.id).not.toBe(id);
 });
