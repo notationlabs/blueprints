@@ -1,1 +1,110 @@
+import { randomBytes } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import { EmailSending } from "../../../blueprints/cloudflare/email-sending.ts";
+import {
+  call,
+  CloudflareError,
+} from "../../../blueprints/cloudflare/transport.ts";
+import { accountId } from "../helpers.ts";
+
 export { accountId, failure, settle } from "../helpers.ts";
+
+export const email = new EmailSending();
+export const account_id = accountId;
+export const zone_id = process.env.CLOUDFLARE_TEST_ZONE_ID!;
+export const zoneName = process.env.CLOUDFLARE_TEST_ZONE_NAME!;
+
+// Every domain and address that a test file makes starts with this prefix.
+export const run = `bp-es-${randomBytes(4).toString("hex")}`;
+let count = 0;
+export const unique = (label: string) => `${run}-${label}-${++count}`;
+export const domain = (label: string) => `${unique(label)}.${zoneName}`;
+/** An address at a domain that gets no email. */
+export const address = (label: string) => `${unique(label)}@example.com`;
+
+export interface DnsRecord {
+  id: string;
+  type: string;
+  name: string;
+  content: string;
+  priority?: number;
+  meta: Record<string, unknown>;
+}
+const records = "/zones/{zone_id}/dns_records";
+/** The zone's DNS records whose names contain `part`. */
+export const listRecords = async (part: string) =>
+  (
+    await call(
+      `GET ${records}`,
+      { path: { zone_id }, query: { "name.contains": part, per_page: 1000 } },
+      {},
+    )
+  )?.result as DnsRecord[];
+export const deleteRecord = (id: string) =>
+  call(`DELETE ${records}/{id}`, { path: { zone_id, id } }, {});
+
+/**
+ * Creates a sending domain and waits for its DNS records. A domain that is
+ * deleted before they exist leaves locked records in the zone.
+ */
+export async function makeDomain(label: string, name = domain(label)) {
+  const made = await email.createSendingDomain({ zone_id, name });
+  await settled(made.name);
+  return made;
+}
+export async function settled(name: string) {
+  for (let i = 0; i < 120; i++) {
+    if ((await listRecords(name)).length === 6) return;
+    await sleep(1_000);
+  }
+  throw new Error(`${name} doesn't have its DNS records`);
+}
+
+/** Deletes a sending domain, then the DMARC record that the API leaves. */
+export async function removeDomain({
+  tag,
+  name,
+}: {
+  tag: string;
+  name: string;
+}) {
+  await email
+    .deleteSendingDomain({ zone_id, subdomain_id: tag })
+    .catch((error: unknown) => {
+      if (!(error instanceof CloudflareError) || error.status !== 404)
+        throw error;
+    });
+  for (let i = 0; i < 20; i++) {
+    const left = await listRecords(name);
+    for (const { id, meta } of left)
+      if (!meta.read_only) await deleteRecord(id);
+    if (!left.length) return;
+    await sleep(1_000);
+  }
+  throw new Error(`${name} has DNS records left`);
+}
+
+export const suppressions = async () => {
+  const { result } = await email.listSuppressions({
+    account_id,
+    per_page: 1000,
+  });
+  return result.filter((s) => s.email?.startsWith(run));
+};
+
+/** Removes everything that the test file made, and fails when something is left. */
+export async function cleanUp() {
+  const failures: unknown[] = [];
+  const attempt = (promise: Promise<unknown>) =>
+    promise.catch((error: unknown) => failures.push(error));
+  for (const { id } of await suppressions())
+    await attempt(email.deleteSuppression({ account_id, suppression_id: id }));
+  for (const made of await email.listSendingDomains({ zone_id }))
+    if (made.name.startsWith(run)) await attempt(removeDomain(made));
+  for (const { id } of await listRecords(run)) await attempt(deleteRecord(id));
+  for (const { name } of await listRecords(run))
+    failures.push(new Error(`${name} is left`));
+  for (const left of await suppressions())
+    failures.push(new Error(`${left.email} is left`));
+  if (failures.length) throw new AggregateError(failures, "cleanup failed");
+}
