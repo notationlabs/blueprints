@@ -35,7 +35,7 @@ Batches that need no lock still work, and so do live tests with `--without-share
 
 Results that can't be sent wait in `~/.cache/notation-blueprints/outbox`, outside the worktree. The next `pok test --run` on the machine sends them before it reads the cache. Results are sent with their age and not a time of day, so the clocks of the machines can differ.
 
-If the account can't be confirmed before or after a batch, its results aren't shared, as it isn't known which account they are of.
+A pass is shared only if the CLI confirmed the same account before and after the batch. A failure is shared for each account that it confirmed, before or after.
 
 ## What is uploaded
 
@@ -75,4 +75,6 @@ pnpm test       # compiles the app and runs its Worker locally
 
 For the first deploy, generate a token with `openssl rand -hex 32` and save it as `BLUEPRINTS_EVIDENCE_TOKEN` in the `.env` file at the root of the repo. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell, then run `pnpm run deploy`. The deploy generates `NOTATION_STATE_TOKEN` in `evidence-cache/.env` and adds the URL of the state store to `notation.config.ts`.
 
-Commit the URL, and save both tokens in 1Password. Git ignores both `.env` files, so deleting the worktree deletes them. Without the state token, the app can't be updated.
+To find the URL for `BLUEPRINTS_EVIDENCE_URL`, run `pnpm exec notation dashboard` and look up the outputs of `worker:api`.
+
+Commit the URL of the state store, and save both tokens in 1Password. Git ignores both `.env` files, so deleting the worktree deletes them. Without the state token, the app can't be updated.
