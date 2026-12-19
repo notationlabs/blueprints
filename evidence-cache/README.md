@@ -60,6 +60,8 @@ BLUEPRINTS_EVIDENCE_URL=https://<the Worker's workers.dev URL>
 BLUEPRINTS_EVIDENCE_TOKEN=<the token>
 ```
 
+The token is in 1Password, in the field `BLUEPRINTS_CACHE_TOKEN` of the item `Blueprints Infra`, in the vault `secrets-notation-testing`. `pok test` doesn't read it from there, since every run would then ask for approval.
+
 Anyone with the token can read and add evidence, and release locks. Without these variables, `pok test` uses neither the cache nor the shared lock, so set them on every machine that tests.
 
 ## Develop and deploy
@@ -73,8 +75,15 @@ pnpm typecheck
 pnpm test       # compiles the app and runs its Worker locally
 ```
 
-For the first deploy, generate a token with `openssl rand -hex 32` and save it as `BLUEPRINTS_EVIDENCE_TOKEN` in the `.env` file at the root of the repo. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell, then run `pnpm run deploy`. The deploy generates `NOTATION_STATE_TOKEN` in `evidence-cache/.env` and adds the URL of the state store to `notation.config.ts`.
+Notation reads both of the app's tokens from 1Password during `plan` and `deploy`. They are in the item `Blueprints Infra` of the vault `secrets-notation-testing`:
 
-To find the URL for `BLUEPRINTS_EVIDENCE_URL`, run `pnpm exec notation dashboard` and look up the outputs of `worker:api`.
+| Field                          | Used by                                     |
+| ------------------------------ | ------------------------------------------- |
+| `BLUEPRINTS_CACHE_TOKEN`       | `pok test` and the Worker                   |
+| `BLUEPRINTS_CACHE_STATE_TOKEN` | Notation, to read and write the app's state |
 
-Commit the URL of the state store, and save both tokens in 1Password. Git ignores both `.env` files, so deleting the worktree deletes them. Without the state token, the app can't be updated.
+To deploy a change, sign in to the [1Password CLI](https://developer.1password.com/docs/cli/get-started/), set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the shell, then run `pnpm run deploy`. 1Password asks you to approve the access.
+
+To find the Worker's URL, run `pnpm exec notation dashboard` and look up the outputs of `worker:api`.
+
+Don't delete the state token. Without it, the app can't be updated.

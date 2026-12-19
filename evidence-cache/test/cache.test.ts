@@ -258,13 +258,11 @@ test("a pass isn't shared when the credentials changed to another account", asyn
 /** The lock as a batch on the machine takes it. */
 function locker(machine: string, queue?: SharedQueue) {
   const warnings: string[] = [];
-  const key = scope;
   const lock = sharedLock(
     cacheClient(url, TOKEN)!,
     (message) => void warnings.push(message),
     {
       queue: queue && { pollMs: 20, ...queue },
-      account: async (provider) => (provider === "aws" ? key : sha("d")),
       machine,
       name: machine.slice(0, 4),
       renewMs: 50,
@@ -280,8 +278,7 @@ test("two machines never test the same account at once", async () => {
   let most = 0;
   const batch = async (index: number) => {
     const { acquire, release } = locker(`${ONE.slice(0, -1)}${index}`, {});
-    expect(await acquire(["aws"])).toBe(true);
-    expect(await acquire(["aws"])).toBe(false);
+    await acquire({ aws: scope });
     most = Math.max(most, ++active);
     await new Promise((done) => setTimeout(done, 30));
     active--;
@@ -291,49 +288,50 @@ test("two machines never test the same account at once", async () => {
   expect(most).toBe(1);
 
   const one = locker(ONE);
-  await one.acquire(["aws"]);
-  await expect(locker(TWO).acquire(["aws"])).rejects.toThrow(
+  await one.acquire({ aws: scope });
+  await expect(locker(TWO).acquire({ aws: scope })).rejects.toThrow(
     /1111 has been running .*--queue.*pok unlock aws --id/,
   );
   // Another provider has a lock of its own.
-  await locker(TWO).acquire(["cloudflare"]);
+  await locker(TWO).acquire({ cloudflare: sha("d") });
   await one.release(false);
-  await locker(TWO).acquire(["aws"]);
+  await locker(TWO).acquire({ aws: scope });
 });
 
 test("the lock of an interrupted batch stays until its machine or a person clears it", async () => {
   const first = locker(ONE);
-  await first.acquire(["aws"]);
+  await first.acquire({ aws: scope });
   await first.release(true);
-  expect(first.warnings[0]).toContain("pok unlock aws --id");
-  await expect(locker(TWO).acquire(["aws"])).rejects.toThrow();
+  expect(first.warnings[0]).toContain("pok teardown");
+  /** Reads the ID of the lock from what another machine is told. */
+  const owner = async () => {
+    const refusal = await locker(TWO)
+      .acquire({ aws: scope })
+      .catch((error: Error) => error.message);
+    return /--id (\S+)/.exec(String(refusal))![1]!;
+  };
+  const id = await owner();
 
   const again = locker(ONE);
-  await again.acquire(["aws"]);
+  await again.acquire({ aws: scope });
   // The batch before it can't release the lock that it took over.
-  const id = /--id (\S+)/.exec(first.warnings[0]!)![1]!;
   const release = (id: string) =>
     post("/v1/lock/release", { account: scope, id }).then((r) => r.json());
   expect(await release(id)).toEqual({ held: false });
 
-  const refusal = await locker(TWO)
-    .acquire(["aws"])
-    .catch((error: Error) => error.message);
-  expect(await release(/--id (\S+)/.exec(String(refusal))![1]!)).toEqual({
-    held: true,
-  });
+  expect(await release(await owner())).toEqual({ held: true });
   await expect
     .poll(() => again.warnings)
     .toEqual([expect.stringContaining("Someone released this run's lock")]);
-  await locker(TWO).acquire(["aws"]);
+  await locker(TWO).acquire({ aws: scope });
 });
 
 test("a wait can be cancelled", async () => {
-  await locker(ONE).acquire(["aws"]);
+  await locker(ONE).acquire({ aws: scope });
   const controller = new AbortController();
   const waiting = locker(TWO, {
     signal: controller.signal,
     onWait: () => controller.abort(),
   });
-  await expect(waiting.acquire(["aws"])).rejects.toThrow(/abort/i);
+  await expect(waiting.acquire({ aws: scope })).rejects.toThrow(/abort/i);
 });

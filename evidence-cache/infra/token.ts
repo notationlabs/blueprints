@@ -1,10 +1,13 @@
-import { sources } from "@notation/std/resources";
+import { OnePasswordSecret } from "@notation/1password/resources";
 
-/** The token that `pok test` sends, from the `.env` file of the repo. */
-export const cacheToken = new sources.Dotenv("cache-token", {
+/**
+ * The token that `pok test` sends. It is in the item "Blueprints Infra" of the
+ * vault secrets-notation-testing.
+ */
+export const cacheToken = new OnePasswordSecret("evidence-token", {
   config: {
-    path: "../.env",
-    key: "BLUEPRINTS_EVIDENCE_TOKEN",
+    reference:
+      "op://kuvn4ressn7kqqfi3we6y633b4/ycwloanqcqhga2k67e5yldpyhm/add more/BLUEPRINTS_CACHE_TOKEN",
     track: "scrypt",
   },
 });

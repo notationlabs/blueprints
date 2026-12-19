@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isAlive } from "../../utils/process.ts";
+import { userCacheDirectory } from "./outbox.ts";
 
 export type Owner = { pid: number; cwd: string; id?: string };
 
@@ -127,7 +127,8 @@ function takeOver(
   }
 }
 
-const lockFile = (dir = os.tmpdir()) =>
+// Not in the temporary directory, which can differ between two shells.
+const lockFile = (dir = userCacheDirectory()) =>
   path.join(dir, "notation-blueprints-live.lock");
 
 /** Removes the mark of an interrupted run whose resources are gone. */
@@ -159,6 +160,7 @@ export async function withTestLock<T>(
   const release = () => {
     if (read(lock) === text) fs.rmSync(lock, { force: true });
   };
+  fs.mkdirSync(path.dirname(lock), { recursive: true, mode: 0o700 });
   while (!acquire(lock, text)) {
     if (takeOver(lock, text, isRecoverable)) continue;
     if (!queue)

@@ -1,6 +1,6 @@
+import { sources } from "@notation/1password/stateless";
 import * as cloudflare from "@notation/cloudflare/services";
 import { defineConfig } from "@notation/core/config";
-import { secrets } from "@notation/std/stateless";
 
 export default defineConfig({
   app: "blueprints-evidence",
@@ -8,9 +8,13 @@ export default defineConfig({
   state: cloudflare.stateStore({
     name: "blueprints-evidence-state",
     url: "https://blueprints-evidence-state.notation.workers.dev",
-    token: new secrets.Dotenv("state-token", {
-      config: { path: ".env", key: "NOTATION_STATE_TOKEN" },
-    }),
+    // In the item "Blueprints Infra" of the vault secrets-notation-testing.
+    token: new sources.Field("state-token", {
+      config: {
+        reference:
+          "op://kuvn4ressn7kqqfi3we6y633b4/ycwloanqcqhga2k67e5yldpyhm/add more/BLUEPRINTS_CACHE_STATE_TOKEN",
+      },
+    }).credentials.value,
   }),
   defaultStage: "prod",
 });

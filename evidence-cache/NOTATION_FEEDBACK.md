@@ -22,6 +22,14 @@ The Worker needs a random token that its clients also know. `secrets.Dotenv` wit
 
 Suggestion: offer `secrets.Dotenv` in `@notation/std/resources`.
 
+### Moving a secret to another source needs a new resource ID
+
+I moved the app's token from `Dotenv` to `OnePasswordSecret`, with the same ID and value. `notation plan` stopped with `ResourceTypeChangedError`, and the message explained what to do. With a new ID, the plan creates the new source, updates the Worker and deletes the old record. The docs don't mention this for secrets, although starting with `.env` and moving to a secret manager later is a common path.
+
+The state token was simpler to move. It has no state record, so changing the config was enough.
+
+Suggestion: add a page on moving from `.env` to 1Password, or allow a secret source to change type under the same ID.
+
 ### The state store is as large as a small app
 
 This app has one Worker and two Durable Object classes. Its managed state store adds another Worker, another Durable Object class and another token to back up. The docs describe a store per app. They also say that the token gives access to every deployment on the store, which suggests that apps can share one, but they don't say whether that is recommended.

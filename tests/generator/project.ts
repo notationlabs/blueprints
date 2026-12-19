@@ -149,8 +149,8 @@ globalThis.isOffline = true;
       env: {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
-        // Keeps the copy's lock apart from the lock of real live tests.
         TMPDIR: at("tmp"),
+        // Keeps the copy's lock apart from the lock of real live tests.
         XDG_CACHE_HOME: at("tmp/cache"),
         NO_COLOR: "1",
         FAKE_PROVIDER: provider,
@@ -182,7 +182,9 @@ globalThis.isOffline = true;
     return { passes: code === 0, output, events };
   };
   const locks = () =>
-    fs.readdirSync(at("tmp")).filter((file) => file.startsWith("notation-"));
+    fs
+      .readdirSync(at("tmp/cache/notation-blueprints"))
+      .filter((file) => file.startsWith("notation-blueprints-live"));
   const observations = () =>
     files(path.join(runs, "r.observations")).filter((f) => f.endsWith(".json"));
   /** Makes the newest observation as old as one of an earlier day. */
