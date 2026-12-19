@@ -36,6 +36,12 @@ This app has one Worker and two Durable Object classes. Its managed state store 
 
 Suggestion: document how to share a store between the apps of an account.
 
+### Renaming an app means deploying it again
+
+The app and its state store had to be renamed. `notation destroy` removed the old app, but there is no command that removes the state store, so I deleted its Worker with the Cloudflare API. `notation state --help` doesn't say this, although the docs do.
+
+Suggestion: add `notation state destroy`, which refuses while the store still has deployments.
+
 ### The docs don't say how to test a Worker locally
 
 I found no page on this. Running `dist/runtime/api/index.mjs` in Miniflare works, but the bindings have to be repeated by hand, so a test doesn't notice when they differ from `bindings()`. Miniflare 5 also needs `convertV4MiniflareOptions`, which I found in Notation's own tests.

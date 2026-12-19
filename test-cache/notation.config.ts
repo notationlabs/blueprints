@@ -7,6 +7,7 @@ export default defineConfig({
   entry: "infra/main.ts",
   state: cloudflare.stateStore({
     name: "blueprints-test-cache-state",
+    url: "https://blueprints-test-cache-state.notation.workers.dev",
     // In the item "Blueprints Infra" of the vault secrets-notation-testing.
     token: new sources.Field("state-token", {
       config: {
