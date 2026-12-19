@@ -49,7 +49,7 @@ When you consider the work complete, get an independent [review](../reviewing-a-
 
 If Opus leads, use a separate Opus session for implementation review. Ask that reviewer to request a final review from Astra Medium once satisfied. The lead fixes and verifies findings from either reviewer, then returns the changes to the same Opus reviewer. Repeat with the same reviewers until Astra approves the final changes.
 
-On completing a service, append table rows only to `COST_CONTROL.md`. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
+Append results only to the tables in `COST_CONTROL.md`. Record a multi-service batch as one run with one phase row. Only report size separately by service. Include all models, reviews and fixes. Use `pok cost --help` for comparable API cost estimates. Mark partial measurements and leave unknowns blank with an em dash. At each doubling of cumulative blueprint count, report the percentage decrease in average cost per blueprint from the previous doubling milestone using complete runs.
 
 Split elapsed time and estimated USD by milestone. Scope ends when the lead settles the initial scope. Build and test ends when the first independent implementation review starts. Include all subsequent work through final verification in the last phase. Count concurrent time once and include each model's spend.
 
