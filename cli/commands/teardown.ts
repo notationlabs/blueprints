@@ -1,15 +1,15 @@
 import { defineCommand } from "@pokit/core";
 import { z } from "zod";
-import type { Provider } from "../lib/files/account.ts";
 import { cacheClient } from "../lib/files/cache-client.ts";
 import { sharedLock } from "../lib/files/shared-lock.ts";
-import { clearInterrupted, withTestLock } from "../lib/files/test-run.ts";
+import { withTestLock } from "../lib/files/test-run.ts";
 import {
+  type Batch,
   endedBatches,
   removeRecord,
   startRecord,
 } from "../lib/teardown/records.ts";
-import { isRecoverable, recover } from "../lib/teardown/recover.ts";
+import { forget, isRecoverable, recover } from "../lib/teardown/recover.ts";
 
 export const command = defineCommand({
   label: "Remove what interrupted tests left on the providers",
@@ -33,41 +33,35 @@ export const command = defineCommand({
           return;
         }
         const client = cacheClient();
-        const lock =
-          client && sharedLock(client, (message) => r.reporter.warn(message));
-        const providers = new Set(
-          batches.flatMap(
-            ({ accounts }) => Object.keys(accounts) as Provider[],
-          ),
-        );
-        const failures: string[] = [];
+        const warn = (message: string) => r.reporter.warn(message);
+        const failures: { batch: Batch; message: string }[] = [];
         // Lets the next teardown take over if this one is stopped.
         const record = startRecord(tests.id);
-        try {
-          // No other machine can test during the teardown. The lock of a crashed
-          // run of this machine is taken over, and released at the end.
-          record.locking([...providers]);
-          await lock?.acquire(providers);
-          tests.unsettled = true;
-          for (const batch of batches) {
-            if (context.forget.includes(batch.id)) {
-              removeRecord(batch);
-              clearInterrupted(batch.lock);
-              continue;
-            }
-            await recover(batch, (message) => r.reporter.info(message)).catch(
-              (error: Error) => {
-                failures.push(error.message);
-                tests.id = batch.lock;
-              },
-            );
+        for (const batch of batches) {
+          // No other machine can test during the teardown. The lock of a batch
+          // of this machine is taken over, and released at the end.
+          const lock = client && sharedLock(client, warn);
+          record.locking(batch.accounts);
+          try {
+            await lock?.acquire(batch.accounts);
+            if (context.forget.includes(batch.id)) forget(batch);
+            else
+              await recover(batch, tests, (message) =>
+                r.reporter.info(message),
+              );
+          } catch (error) {
+            failures.push({ batch, message: (error as Error).message });
+          } finally {
+            await lock?.release(tests.unsettled);
+            tests.unsettled = false;
           }
-          tests.unsettled = failures.length > 0;
-        } finally {
-          await lock?.release(tests.unsettled);
-          removeRecord(record.batch);
         }
-        if (failures.length) throw new Error(failures.join("\n"));
+        removeRecord(record.batch);
+        if (failures.length) {
+          tests.unsettled = true;
+          tests.id = failures[0]!.batch.lock;
+          throw new Error(failures.map(({ message }) => message).join("\n"));
+        }
         r.reporter.success("The tests left nothing on the providers");
       },
       { isRecoverable },

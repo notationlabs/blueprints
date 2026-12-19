@@ -7,6 +7,8 @@ import {
   TARGET_VARIABLES,
   targetKey,
 } from "../../cli/lib/files/account.ts";
+import type { CacheClient } from "../../cli/lib/files/cache-client.ts";
+import { sharedLock } from "../../cli/lib/files/shared-lock.ts";
 import { inputReader } from "../../cli/lib/files/fingerprints.ts";
 import { adopt, type Found } from "../../cli/lib/files/shared-evidence.ts";
 import { partition, type Run } from "../../cli/lib/files/runs.ts";
@@ -294,4 +296,20 @@ test("a file that calls both providers depends on both accounts", () => {
   process.env.AWS_REGION = "two";
   expect(keys()[0]).toBe(before[0]);
   expect(keys()[1]).not.toBe(before[1]);
+});
+
+test("a lock whose answer was lost is released, and the locks before it stay until the end", async () => {
+  const calls: string[] = [];
+  const post = (async (path: string, { account }: { account: string }) => {
+    calls.push(`${path.split("/").at(-1)} ${account}`);
+    if (path.endsWith("acquire") && account === "c") throw new Error("timeout");
+    return { acquired: true, held: true };
+  }) as unknown as CacheClient;
+  const lock = sharedLock(post, () => {}, { machine: "m" });
+  await expect(lock.acquire({ cloudflare: "c", aws: "a" })).rejects.toThrow(
+    /Can't reach the lock/,
+  );
+  expect(calls).toEqual(["acquire a", "acquire c", "release c"]);
+  await lock.release(false);
+  expect(calls.slice(3)).toEqual(["release a"]);
 });

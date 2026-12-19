@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -15,7 +16,10 @@ import {
   readLeft,
   recorderConfig,
 } from "../../cli/lib/teardown/records.ts";
-import { resources } from "../../cli/lib/teardown/resources.ts";
+import {
+  removedWithParent,
+  resources,
+} from "../../cli/lib/teardown/resources.ts";
 import { tearDown } from "../../cli/lib/teardown/teardown.ts";
 import {
   evidenceCache,
@@ -37,6 +41,7 @@ const batch = (changes: Partial<Batch> = {}): Batch => ({
   started: 0,
   cwd: "/",
   accounts: { aws: "key", cloudflare: "key" },
+  recording: true,
   finished: false,
   ...changes,
 });
@@ -89,43 +94,26 @@ function recording() {
   return { lines, aws, cloudflare, left };
 }
 
-const refusal = (name: string, status: number) =>
+const refusal = (name: string, status: number, attempts = 1) =>
   Object.assign(new Error(name), {
     name,
-    $metadata: { httpStatusCode: status },
+    $metadata: { httpStatusCode: status, attempts },
   });
 
-test("a resource is left until a call removes it, also when the call names it in another way", async () => {
+test("a resource is left until a call removes it", async () => {
   const { aws, cloudflare, left } = recording();
   const QueueUrl = "https://sqs/1/bp-q";
   await aws("SQS.CreateQueue", { QueueName: "bp-q" }, { QueueUrl });
-  await cloudflare(
-    "POST /accounts/a/workers/workers",
-    { name: "bp-w" },
-    {
-      id: "w1",
-    },
-  );
-  await cloudflare(
-    "POST /accounts/a/workers/workers/w1/versions",
-    {},
-    {
-      id: "v1",
-    },
-  );
+  await cloudflare("POST /accounts/a/r2/buckets", { name: "bp-b" });
   expect(left()).toEqual([
     { resource: "aws/sqs/queue", fields: { QueueName: "bp-q", QueueUrl } },
     {
-      resource: "cloudflare/workers/worker",
-      fields: { account_id: "a", id: "w1" },
-    },
-    {
-      resource: "cloudflare/workers/version",
-      fields: { account_id: "a", worker_id: "w1", id: "v1" },
+      resource: "cloudflare/r2/bucket",
+      fields: { account_id: "a", name: "bp-b" },
     },
   ]);
   await aws("SQS.DeleteQueue", { QueueUrl }, refusal("Throttled", 400));
-  await cloudflare("DELETE /accounts/a/workers/workers/bp-w?force=true");
+  await cloudflare("DELETE /accounts/a/r2/buckets/bp-b");
   expect(left()).toHaveLength(1);
   await aws("SQS.DeleteQueue", { QueueUrl }, {});
   expect(left()).toEqual([]);
@@ -134,7 +122,7 @@ test("a resource is left until a call removes it, also when the call names it in
   expect(left()).toHaveLength(1);
 });
 
-test("a batch call records each resource, and a resource of another service with the same name stays", async () => {
+test("a batch call records each resource, and a resource of another kind with the same name stays", async () => {
   const { aws, cloudflare, left } = recording();
   await cloudflare(
     "POST /accounts/a/secrets_store/stores/s/secrets",
@@ -148,9 +136,17 @@ test("a batch call records each resource, and a resource of another service with
   await aws("IAM.CreateRole", { RoleName: "bp-x" }, {});
   await aws("Lambda.CreateFunction", { FunctionName: "bp-x" }, {});
   await aws("IAM.DeleteRole", { RoleName: "bp-x" }, {});
+  await aws(
+    "Lambda.PublishLayerVersion",
+    { LayerName: "bp-x" },
+    {
+      Version: 1,
+    },
+  );
+  await aws("Lambda.DeleteFunction", { FunctionName: "bp-x" }, {});
   expect(left().map(({ fields }) => fields)).toEqual([
     { account_id: "a", store_id: "s", id: "2" },
-    { FunctionName: "bp-x" },
+    { LayerName: "bp-x", VersionNumber: "1" },
   ]);
 });
 
@@ -158,11 +154,23 @@ test("a refused call leaves nothing, and one without an answer may have made som
   const { aws, cloudflare, left, lines } = recording();
   await aws("SQS.CreateQueue", { QueueName: "bp-1" }, refusal("Denied", 403));
   await cloudflare("POST /accounts/a/r2/buckets", { name: "bp-2" }, null, 409);
+  await aws(
+    "SQS.CreateQueue",
+    { QueueName: "bp-0" },
+    refusal("Throttling", 400, 3),
+  );
   expect(left()).toEqual([]);
+  // The first attempt of the SDK may have made it.
+  await aws(
+    "SQS.CreateQueue",
+    { QueueName: "bp-6" },
+    refusal("Exists", 400, 2),
+  );
   await aws("SQS.CreateQueue", { QueueName: "bp-3" }, new Error("socket"));
   await cloudflare("POST /accounts/a/r2/buckets", { name: "bp-4" }, null, 500);
   await cloudflare("POST /accounts/a/r2/buckets", { name: "bp-5" }, null, 0);
   expect(left().map(({ fields }) => fields)).toEqual([
+    { QueueName: "bp-6" },
     { QueueName: "bp-3" },
     { account_id: "a", name: "bp-4" },
     { account_id: "a", name: "bp-5" },
@@ -192,7 +200,9 @@ test("a record has no secrets, and names the calls that no teardown knows", asyn
   ]);
 });
 
-/** Tears down the recorded resources with a provider that has `existing`. */
+const deadPid = spawnSync(process.execPath, ["-e", ""]).pid;
+
+/** Tears down the recorded resources, with a provider that gives `answer`. */
 async function teardown(
   lines: Line[],
   answer: (call: string, input: any) => unknown,
@@ -209,6 +219,7 @@ async function teardown(
   const own = batch(changes);
   const records = path.join(dir, "notation-blueprints/teardown", own.id);
   fs.mkdirSync(records, { recursive: true });
+  lines = [{ type: "process", pid: deadPid, started: 0 }, ...lines];
   fs.writeFileSync(
     path.join(records, "1.jsonl"),
     // The process stopped while it wrote the last line.
@@ -272,31 +283,92 @@ test("a teardown removes the newest first, waits for the provider, and keeps rol
   expect(calls).toHaveLength(length);
 });
 
-test("a teardown finds what a call without an answer made by the name that the test gave it", async () => {
+test("a teardown removes what a call without an answer made only if the test chose its name", async () => {
   const { cloudflare, aws, lines } = recording();
-  const create = "POST /accounts/a/storage/kv/namespaces";
-  await cloudflare(create, { title: "bp-lost" }, null, 0);
-  await cloudflare(create, { title: "bp-not-made" }, null, 0);
-  await aws("KMS.CreateKey", {}, new Error("socket"));
-  const deleted: Fields[] = [];
-  const { left } = await teardown(lines, (call, request) => {
-    if (call.startsWith("DELETE")) deleted.push(request.path);
-    const { page } = request.query ?? {};
+  await aws("SQS.CreateQueue", { QueueName: "bp-q" }, new Error("socket"));
+  await cloudflare("POST /accounts/a/storage/kv/namespaces", {}, null, 0);
+  const answer = () => ({ QueueUrl: "u" });
+  const crashed = await teardown(lines, answer);
+  expect(await crashed.left()).toEqual([
+    expect.stringContaining("namespaces got no answer at 1970-01-01"),
+  ]);
+  expect(crashed.calls).toEqual(["sqs.GetQueueUrl", "sqs.DeleteQueue"]);
+  // Tests that finished dealt with it themselves.
+  const finished = await teardown(lines, answer, { finished: true });
+  expect(await finished.left()).toEqual([]);
+});
+
+test("a teardown never removes what a test wrote over, also when the test made something in it", async () => {
+  const { cloudflare, lines } = recording();
+  await cloudflare(
+    "POST /accounts/a/workers/scripts/production/deployments",
+    {},
+    {
+      id: "d",
+    },
+  );
+  await cloudflare("PUT /accounts/a/workers/scripts/production", {});
+  await cloudflare(
+    "PUT /accounts/a/builds/repos/connections",
+    {},
+    {
+      repo_connection_uuid: "shared",
+    },
+  );
+  await cloudflare(
+    "PUT /accounts/a/workers/domains",
+    { hostname: "www.example.com" },
+    { id: "www" },
+  );
+  await cloudflare(
+    "PUT /accounts/a/workers/domains",
+    { hostname: "bp-1.example.com" },
+    { id: "own" },
+  );
+  const removed: Fields[] = [];
+  const { left } = await teardown(lines, (_, request) => {
+    removed.push(request.path);
+    return {};
+  });
+  expect(await left()).toHaveLength(3);
+  expect(removed).toEqual([expect.objectContaining({ id: "own" })]);
+});
+
+test("a teardown reports a batch that recorded nothing, since its recorder didn't load", async () => {
+  const { left } = await teardown([], () => ({}));
+  const dir = path.join(process.env.XDG_CACHE_HOME!, "notation-blueprints");
+  for (const file of fs.globSync(dir + "/teardown/*/*.jsonl")) fs.rmSync(file);
+  expect(await left()).toEqual([
+    expect.stringContaining("no test process recorded its calls"),
+  ]);
+});
+
+test("a teardown removes the certificate of a tenant, also when it has to wait for it", async () => {
+  const { aws, lines } = recording();
+  await aws(
+    "CloudFront.CreateDistributionTenant",
+    {},
+    {
+      DistributionTenant: { Id: "T" },
+    },
+  );
+  let tenant = true;
+  let refusals = 2;
+  const { left, calls } = await teardown(lines, (call) => {
+    if (call === "acm.DeleteCertificate")
+      return refusals-- > 0 ? refusal("ResourceInUseException", 400) : {};
+    if (!tenant) return refusal("EntityNotFound", 404);
+    if (call === "cloudfront.DeleteDistributionTenant") tenant = false;
     return {
-      result:
-        page > 2
-          ? []
-          : [
-              { id: `other${page}`, title: "bp-of-another-run" },
-              ...(page === 2 ? [{ id: "lost", title: "bp-lost" }] : []),
-            ],
+      ManagedCertificateDetails: { CertificateArn: "arn" },
+      DistributionTenant: { Enabled: false },
     };
   });
-  // A key has no name, so a person has to look for it.
-  expect(await left()).toEqual([
-    expect.stringContaining("kms.CreateKey may have made"),
+  expect(await left()).toEqual([]);
+  expect(calls.filter((call) => call.includes("Delete"))).toEqual([
+    "cloudfront.DeleteDistributionTenant",
+    ...Array(3).fill("acm.DeleteCertificate"),
   ]);
-  expect(deleted).toEqual([{ account_id: "a", namespace_id: "lost" }]);
 });
 
 test("a teardown reports what it can't remove, and touches neither other accounts nor what existed before", async () => {
@@ -313,7 +385,7 @@ test("a teardown reports what it can't remove, and touches neither other account
   expect(new Set(refused.calls)).toEqual(new Set(["sqs.DeleteQueue"]));
 
   const other = await teardown(lines, () => ({}), {
-    accounts: { aws: "another", cloudflare: null },
+    accounts: { aws: "another" },
   });
   expect(await other.left()).toHaveLength(3);
   expect(other.calls).toEqual([]);
@@ -330,14 +402,13 @@ test("a teardown reports what it can't remove, and touches neither other account
   expect(await gone.left()).toEqual([]);
 });
 
-test("every blueprint whose resource can be deleted has a teardown", () => {
+test("every blueprint whose resource can be deleted has a teardown, or goes with its parent", () => {
   const without = [...kinds.values()]
     .filter(({ remove, deletes }) => !remove && Object.keys(deletes).length)
     .map(({ id }) => id);
-  // Goes with its trigger.
-  expect(without).toEqual(["cloudflare/workers-builds/environment-variables"]);
+  expect(without.sort()).toEqual([...removedWithParent].sort());
   for (const { id, identity, creates } of kinds.values())
-    for (const [call, { fields }] of Object.entries(creates))
+    for (const [call, fields] of Object.entries(creates))
       expect(fields, `${id} ${call}`).toHaveProperty([identity.at(-1)!]);
 });
 

@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 
 export type Provider = "aws" | "cloudflare";
 
+/** The key of the account of each provider, from {@link accountKey}. */
+export type Accounts = Partial<Record<Provider, string>>;
+
 /** The provider that a test file calls. The other tests call none. */
 export function providerOf(testPath: string): Provider | undefined {
   return /^tests\/(aws|cloudflare)\//.exec(testPath)?.[1] as

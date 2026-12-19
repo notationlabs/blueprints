@@ -1,6 +1,6 @@
 # Notation feedback
 
-Notes from building this app with version 0.37.0 of the `@notation` packages. The app has been compiled, planned and run locally, but not deployed.
+Notes from building this app with version 0.37.0 of the `@notation` packages. The app is deployed, with a state store of its own.
 
 ## Got in the way
 

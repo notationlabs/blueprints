@@ -18,7 +18,7 @@ A failure cancels every older pass of the same test file in the same account and
 
 ## The lock
 
-Every `pok test` that has live tests to run first locks the accounts that they use, in all regions. This includes batches without `--run`. A batch that reuses all of its files needs no lock, and neither does `--replay`.
+Every `pok test` that has live tests to run first locks the accounts that its selected files use, in all regions. It takes them in one step and in the same order on every machine, so that two machines can't wait for each other. This includes batches without `--run`. A batch that reuses all of its files needs no lock, and neither does `--replay`.
 
 If another machine has the lock, the batch fails and names that machine. With `--queue`, it waits. Once it has the lock, it looks for evidence again, as the other machine may have just shared some.
 

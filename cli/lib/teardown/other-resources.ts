@@ -32,7 +32,7 @@ function aws(
   return {
     id: `aws/${service}/${id}`,
     identity: Object.keys(fields),
-    creates: { [`${service}.${create}`]: { fields: sources } },
+    creates: { [`${service}.${create}`]: sources },
     deletes: deletion
       ? {
           [`${service}.${deletion}`]: Object.fromEntries(
@@ -56,6 +56,7 @@ function cloudflare(
   key: string,
   source: string,
   query?: Record<string, unknown>,
+  extra: Sources = {},
 ): Resource {
   const parameters = [...remove.matchAll(/\{(\w+)\}/g)].map(
     ([, name]) => name!,
@@ -66,7 +67,7 @@ function cloudflare(
   return {
     id: "cloudflare/" + id,
     identity: parameters.filter((name) => name !== "account_id"),
-    creates: { [create]: { fields } },
+    creates: { [create]: { ...fields, ...extra } },
     deletes: {
       [remove]: Object.fromEntries(
         parameters.map((name) => [name, ["path:" + name]]),
@@ -291,6 +292,9 @@ export const otherResources: Resource[] = [
     "DELETE /accounts/{account_id}/workers/domains/{id}",
     "id",
     "out:result.id",
+    undefined,
+    // Tells a domain of the tests from one that existed before.
+    { hostname: ["body:hostname"] },
   ),
   cloudflare(
     "workers/script",

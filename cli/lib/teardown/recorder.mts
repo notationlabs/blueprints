@@ -19,8 +19,6 @@ export type Fields = Record<string, string>;
 export type Recorded = {
   resource: string;
   fields: Sources;
-  /** The fields of the request by which a list can find the resource. */
-  label?: Sources;
 };
 
 /** What the recorder records. The CLI writes it to a file for each batch. */
@@ -47,7 +45,6 @@ export type Line =
       region?: string;
       resource: string;
       items: Fields[];
-      label?: Fields;
     }
   | { type: "made"; id: string; items: Fields[] }
   /** The provider refused the call, so it made nothing. */
@@ -66,7 +63,6 @@ type Fetch = (
 // its calls start with its host.
 const API = "https://api.cloudflare.com/client/v4/";
 const REGISTRY = "https://registry.cloudflare.com/";
-const TEST_NAME = /(^|[^a-z0-9])bp[-_]/i;
 const MAKES =
   /^(Allocate|Copy|Create|Generate|Import|Issue|Publish|Register|Request|Run)[A-Z]/;
 
@@ -172,8 +168,7 @@ export function recorder(
     const gone = config.deletes[call];
     if (!made && !gone) return;
     const id = randomUUID();
-    if (made) {
-      const label = read(made.label ?? {}, parts)[0];
+    if (made)
       write({
         type: "sent",
         call,
@@ -182,14 +177,7 @@ export function recorder(
         region,
         resource: made.resource,
         items: read(made.fields, parts),
-        // Other values could be shared with resources that no test made.
-        label:
-          label &&
-          Object.fromEntries(
-            Object.entries(label).filter(([, value]) => TEST_NAME.test(value)),
-          ),
       });
-    }
     return {
       answered(out: unknown) {
         if (made) {
@@ -230,7 +218,11 @@ export function recorder(
             write({ type: "unknown", call, at: now() });
           return output;
         } catch (error) {
-          record?.failed((error as any)?.$metadata?.httpStatusCode);
+          const { name, $metadata } = error as any;
+          // After a retry, the refusal can be of a resource that the first
+          // attempt made.
+          if (!($metadata?.attempts > 1) || /Throttl|TooMany/.test(name))
+            record?.failed($metadata?.httpStatusCode);
           throw error;
         }
       };

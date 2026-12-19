@@ -8,8 +8,7 @@ import {
   type Holder,
   holdResponse,
 } from "../../../evidence-cache/shared/protocol.ts";
-import { lockedAccount } from "../providers/identity.ts";
-import type { Provider } from "./account.ts";
+import type { Accounts, Provider } from "./account.ts";
 import { type CacheClient, reason } from "./cache-client.ts";
 import { userCacheDirectory } from "./outbox.ts";
 
@@ -61,13 +60,11 @@ export function sharedLock(
   warn: (message: string) => void,
   {
     queue,
-    account = lockedAccount,
     machine = machineId(),
     name = os.hostname(),
     renewMs = RENEW_MS,
   }: {
     queue?: SharedQueue;
-    account?: (provider: Provider) => Promise<string | undefined>;
     machine?: string;
     name?: string;
     renewMs?: number;
@@ -131,25 +128,27 @@ export function sharedLock(
 
   return {
     /**
-     * Takes the locks that this run doesn't have yet. Returns whether it took
-     * any, in which case another machine may have finished a batch meanwhile.
+     * Takes the locks of all the accounts that the run can need. Call it only
+     * once, as two machines that take more locks later can wait for each other.
      */
-    async acquire(providers: Iterable<Provider>) {
-      // The same order on every machine, so that two can't wait for each other.
-      const missing = [...new Set(providers)]
-        .filter((p) => !held.has(p))
-        .sort();
-      for (const provider of missing) {
-        const key = await account(provider);
-        if (!key)
-          throw new Error(
-            `Can't confirm the ${provider} account, so it can't be locked for this machine. Check the credentials. ${BYPASS}`,
-          );
-        await take(provider, key);
+    async acquire(accounts: Accounts) {
+      // The same order on every machine, for the same reason.
+      for (const provider of (Object.keys(accounts) as Provider[]).sort()) {
+        const key = accounts[provider]!;
+        try {
+          await take(provider, key);
+        } catch (error) {
+          // The lock can be granted although the answer didn't arrive.
+          await post(
+            "/v1/lock/release",
+            { account: key, id },
+            holdResponse,
+          ).catch(() => {});
+          throw error;
+        }
         held.set(provider, key);
         renewing ??= setInterval(() => void renew(), renewMs).unref();
       }
-      return missing.length > 0;
     },
 
     /**

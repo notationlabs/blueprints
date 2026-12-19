@@ -9,19 +9,17 @@ import {
   providerApi,
   Waiting,
 } from "./api.ts";
-import type { Fields } from "./recorder.mts";
 import {
   type Batch,
+  isCertain,
   type Left,
   readLeft,
+  recordFound,
   recordRemoved,
   runningProcesses,
-  TEST_NAME,
 } from "./records.ts";
 import { type Resource, resources } from "./resources.ts";
 
-// A list can leave out a resource that was made just before.
-const VISIBLE_MS = 30_000;
 // CloudFront takes minutes to disable a distribution, and Lambda up to 40
 // minutes to release the network interfaces of a function.
 const SLOW_MS = 45 * 60_000;
@@ -61,13 +59,15 @@ export async function tearDown(
   }: Options = {},
 ): Promise<string[]> {
   // A test that starts to clean up needs some time for it.
-  for (let i = 0; runningProcesses(batch).length && i < 15; i++)
+  for (let i = 0; runningProcesses(batch)?.length && i < 15; i++)
     await wait(2000);
   const running = runningProcesses(batch);
-  if (running.length)
+  if (running?.length)
     return [
       `its test processes ${running.join(", ")} are still running and can make more`,
     ];
+  if (batch.recording && !running)
+    return ["what its tests made, as no test process recorded its calls"];
 
   const state = readLeft(batch, kinds);
   const problems = batch.finished
@@ -90,66 +90,20 @@ export async function tearDown(
     return apis.get(region)!;
   };
 
-  const unanswered = state.left.filter((entry) => entry.unanswered);
-  if (unanswered.length) {
-    const newest = Math.max(...unanswered.map(({ at }) => at));
-    await wait(Math.max(0, newest + VISIBLE_MS - now()));
-  }
   let left: { entry: Left; why?: string }[] = [];
-  const unsure: { entry: Left; why: string }[] = [];
   for (const entry of state.left) {
-    const kind = kinds.get(entry.resource)!;
-    if (!usable.has(providerOfKind(entry.resource))) {
-      problems.push(
-        `${describe(entry)}: the credentials aren't of the account that it was made in`,
-      );
-      continue;
-    }
-    if (!state.isOwn(entry)) {
-      problems.push(
-        `${describe(entry)}: ${entry.call} may have written over a resource that existed before`,
-      );
-      continue;
-    }
-    if (!entry.unanswered) {
-      left.push({ entry });
-      continue;
-    }
-    // The answer had the ID of the resource, or a test chose its name.
-    const { call } = entry;
-    const { label } = entry.unanswered;
-    // Such a name can't be of a resource that existed before.
-    if (
-      entry.named &&
-      Object.values(entry.fields).some((value) => TEST_NAME.test(value))
-    )
-      left.push({ entry });
-    else if (kind.find && Object.keys(label).length)
-      try {
-        const found = await kind.find(
-          // A resource of a zone is also in the lists of the account.
-          {
-            account_id: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
-            ...entry.fields,
-          },
-          label,
-          apiOf(entry),
-        );
-        left.push(...found.map((fields) => ({ entry: { ...entry, fields } })));
-      } catch (error) {
-        // Without its parent, the resource doesn't exist either.
-        if (!isMissing(error, kind.missing))
-          unsure.push({
-            entry,
-            why: `what ${call} may have made can't be found: ${(error as Error).message}`,
-          });
-      }
+    const { identity } = kinds.get(entry.resource)!;
+    const why = !usable.has(providerOfKind(entry.resource))
+      ? "the credentials aren't of the account that it was made in"
+      : isCertain(entry) && identity.at(-1)! in entry.fields
+        ? undefined
+        : entry.answered
+          ? `${entry.call} may have written over a resource that existed before`
+          : `${entry.call} got no answer at ${new Date(entry.at).toISOString()}, but may have made it`;
+    if (!why) left.push({ entry });
     // The tests of a finished batch dealt with a call that got no answer.
-    else if (!batch.finished)
-      unsure.push({
-        entry,
-        why: `what ${call} may have made at ${new Date(entry.at).toISOString()}, just before the tests stopped`,
-      });
+    else if (entry.answered || !batch.finished)
+      problems.push(`${describe(entry)}: ${why}`);
   }
 
   // The newest first, as a resource can need one that was made before it.
@@ -169,6 +123,16 @@ export async function tearDown(
         continue;
       }
       try {
+        const found = (await kind.related?.(entry.fields, apiOf(entry))) ?? [];
+        for (const other of found) {
+          const related = { ...entry, ...other };
+          const same = [...left, ...still].some(
+            (l) => describe(l.entry) === describe(related),
+          );
+          if (same) continue;
+          recordFound(batch, related);
+          still.push({ entry: related });
+        }
         await kind.remove!(entry.fields, apiOf(entry));
         recordRemoved(batch, entry);
         info(`Removed ${describe(entry)}`);
@@ -193,15 +157,8 @@ export async function tearDown(
     if (slow ? now() > deadline : stuck >= ATTEMPTS) break;
     await wait(Math.min(30_000, 5000 * (stuck + 1)));
   }
-  // The removal of a parent also removed its children.
-  const remaining = new Set(
-    readLeft(batch, kinds).left.map(({ call, at }) => call + at),
-  );
   return [
     ...problems,
-    ...unsure
-      .filter(({ entry: { call, at } }) => remaining.has(call + at))
-      .map(({ why }) => why),
     ...left.map(({ entry, why }) => `${describe(entry)}: ${why}`),
   ];
 }

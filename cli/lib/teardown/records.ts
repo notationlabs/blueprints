@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readJson } from "../../utils/json.ts";
 import { isAlive } from "../../utils/process.ts";
-import type { Provider } from "../files/account.ts";
+import type { Accounts } from "../files/account.ts";
 import { userCacheDirectory } from "../files/outbox.ts";
 import { harmlessCalls } from "./other-resources.ts";
 import type { Fields, Line, RecorderConfig } from "./recorder.mts";
@@ -20,8 +20,9 @@ export type Batch = {
   pid: number;
   started: number;
   cwd: string;
-  /** The keys of the accounts. Null for one that couldn't be confirmed. */
-  accounts: Partial<Record<Provider, string | null>>;
+  accounts: Accounts;
+  /** Whether its test processes were told to record their calls. */
+  recording: boolean;
   /** Whether Vitest finished, and with it the cleanup of the tests. */
   finished: boolean;
 };
@@ -32,12 +33,10 @@ export type Left = {
   fields: Fields;
   at: number;
   region?: string;
-  /** Whether the caller, and not the provider, chose what identifies it. */
-  named: boolean;
   /** The call that made it. */
   call: string;
-  /** For a call whose answer wasn't received, what can find its resource. */
-  unanswered?: { label: Fields };
+  /** Whether the provider answered the call. */
+  answered: boolean;
 };
 
 // Kept outside of the worktree, so that deleting it doesn't lose them.
@@ -70,7 +69,7 @@ export function recorderConfig(dir: string): RecorderConfig {
           call,
           {
             resource: kind.id,
-            ...(key === "creates" ? value : { fields: value }),
+            fields: value,
           },
         ]),
       ),
@@ -104,6 +103,7 @@ export function startRecord(lock: string) {
     started: performance.timeOrigin,
     cwd: process.cwd(),
     accounts: {},
+    recording: false,
     finished: false,
   };
   const dir = path.dirname(fileOf(batch.id));
@@ -113,24 +113,24 @@ export function startRecord(lock: string) {
   return {
     batch,
     /**
-     * Names the providers whose shared locks the batch is about to take, so
-     * that a teardown releases them if the batch crashes.
+     * Names the accounts that the batch is about to lock, so that a teardown
+     * releases them if the batch crashes.
      */
-    locking(providers: Provider[]) {
-      for (const provider of providers) batch.accounts[provider] ??= null;
+    locking(accounts: Accounts) {
+      batch.accounts = accounts;
       save(batch);
     },
     /** Makes the Node processes that start from now on record their calls. */
-    record(accounts: Batch["accounts"]) {
-      batch.accounts = accounts;
-      save(batch);
+    start() {
       const file = path.join(dir, "recorder.json");
       const config = recorderConfig(dir);
-      if ("aws" in accounts && !config.clients.length)
+      if (batch.accounts.aws && !config.clients.length)
         throw new Error(
           "Can't find the AWS clients, so what the tests make can't be recorded",
         );
       fs.writeFileSync(file, JSON.stringify(config));
+      batch.recording = true;
+      save(batch);
       const module = pathToFileURL(
         path.resolve(import.meta.dirname, "recorder.mts"),
       );
@@ -197,33 +197,50 @@ const linesOf = (batch: Batch): Line[] =>
       }
     });
 
-/** The test processes of a batch that still run, which can outlive it. */
-export const runningProcesses = (batch: Batch) =>
-  linesOf(batch).flatMap((line) =>
-    line.type === "process" &&
-    line.pid !== process.pid &&
-    isRunning(line.pid, line.started)
-      ? [line.pid]
-      : [],
-  );
+/**
+ * The IDs of a batch's test processes that still run, as they can outlive it.
+ * Undefined when no process recorded its calls.
+ */
+export function runningProcesses(batch: Batch) {
+  const processes = linesOf(batch).filter((line) => line.type === "process");
+  if (!processes.length) return;
+  return processes
+    .filter(
+      ({ pid, started }) => pid !== process.pid && isRunning(pid, started),
+    )
+    .map(({ pid }) => pid);
+}
 
-/** Records that a teardown removed a resource, so that the next one skips it. */
-export function recordRemoved(batch: Batch, { resource, fields }: Left) {
-  const line: Line = {
-    type: "deleted",
-    at: Date.now(),
-    resource,
-    items: [fields],
-  };
+function append(batch: Batch, lines: Line[]) {
   fs.appendFileSync(
-    path.join(path.dirname(fileOf(batch.id)), "removed.jsonl"),
-    JSON.stringify(line) + "\n",
+    path.join(path.dirname(fileOf(batch.id)), "teardown.jsonl"),
+    lines.map((line) => JSON.stringify(line) + "\n").join(""),
     { mode: 0o600 },
   );
 }
 
-/** Matches the names that only tests use. */
-export const TEST_NAME = /(^|[^a-z0-9])bp[-_]/i;
+/** Records that a teardown removed a resource, so that the next one skips it. */
+export const recordRemoved = (batch: Batch, { resource, fields }: Left) =>
+  append(batch, [
+    { type: "deleted", at: Date.now(), resource, items: [fields] },
+  ]);
+
+/** Records a resource that a teardown found. */
+export function recordFound(batch: Batch, { resource, fields, ...left }: Left) {
+  const { call, at, region } = left;
+  const id = randomUUID();
+  const items = [fields];
+  append(batch, [
+    { type: "sent", call, id, at, region, resource, items },
+    { type: "made", id, items },
+  ]);
+}
+
+// A name that only tests use.
+const TEST_NAME = /(^|[^a-z0-9])bp[-_]/i;
+
+// Such a call also succeeds for a resource that existed before.
+const UPSERT = /^(PUT|PATCH) |\.(Put|Create(Queue|Bucket))/;
 
 const SCOPE = new Set(["account_id", "zone_id"]);
 const values = (fields: Fields) =>
@@ -231,17 +248,17 @@ const values = (fields: Fields) =>
     .filter(([name]) => !SCOPE.has(name))
     .map(([, value]) => value);
 
-// Such a call also succeeds for a resource that existed before.
-const UPSERT = /^(PUT|PATCH) |\.(Put|Attach|Create(Queue|Bucket))/;
-
-type Entry = Left & { label: Fields };
-
-const serviceOf = (id: string) => id.slice(0, id.lastIndexOf("/"));
+/**
+ * Whether a resource is certainly one that the tests made. After an upsert, or
+ * a call without an answer, only a name of the tests shows that.
+ */
+export const isCertain = ({ call, answered, fields }: Left) =>
+  (answered && !UPSERT.test(call)) ||
+  values(fields).some((value) => TEST_NAME.test(value));
 
 /**
- * Reads what a batch left. A call that removes a resource can name it in another
- * way than the call that made it, such as by its name in place of its ID, so
- * their values are compared and not their fields.
+ * Reads what a batch left. A call that removes a resource can name it by fewer
+ * fields than the call that made it.
  */
 export function readLeft(
   batch: Batch,
@@ -258,81 +275,31 @@ export function readLeft(
     if (line.type === "deleted") deleted.push(line);
     if (line.type === "unknown") unknown.add(line.call);
   }
-  const deletionOf = ({ resource, fields, at, label }: Entry) => {
-    const own = new Set([...values(fields), ...values(label)]);
-    const size = (id: string) => kinds.get(id)?.identity.length ?? 0;
-    return deleted.find(
+  const isDeleted = ({ resource, fields, at }: Left) => {
+    const own = new Set(values(fields));
+    return deleted.some(
       (call) =>
+        call.resource === resource &&
         call.at >= at &&
-        // Removing a parent removes its children. Resources of other services
-        // can have the same name.
-        (call.resource === resource ||
-          (serviceOf(call.resource) === serviceOf(resource) &&
-            size(call.resource) < size(resource))) &&
         call.items.some((item) => {
           const names = values(item);
           return names.length > 0 && names.every((name) => own.has(name));
         }),
     );
   };
-  const entries: Entry[] = [];
+  const left = new Map<string, Left>();
   for (const line of lines) {
     if (line.type !== "sent" || refused.has(line.id)) continue;
-    const kind = kinds.get(line.resource);
-    if (!kind) continue;
-    const { call, resource, at, region, label = {} } = line;
-    const items = made.get(line.id);
-    const own = kind.identity.at(-1)!;
-    const named = line.items.some((item) => own in item);
-    for (const fields of items ?? (line.items.length ? line.items : [{}]))
-      entries.push({
-        resource,
-        fields,
-        at,
-        region,
-        named,
-        label,
-        call,
-        unanswered: items ? undefined : { label },
-      });
-  }
-  // A child can name its parent by an ID, while the test removed the parent by
-  // its name.
-  for (const entry of entries) {
-    const { resource, fields } = entry;
-    // Tests can use a name again, so only the time of this deletion counts.
-    const deletion = deletionOf(entry);
-    const identity = kinds
-      .get(resource)!
-      .identity.flatMap((name) =>
-        fields[name] === undefined ? [] : [[name, fields[name]] as const],
-      );
-    if (deletion)
-      deleted.push({
-        ...deletion,
-        resource,
-        items: [Object.fromEntries(identity)],
-      });
-  }
-  const left = new Map<string, Left>();
-  for (const entry of entries) {
-    const { resource, fields, label } = entry;
     // Without a way to remove it, the resource goes with its parent.
-    if (kinds.get(resource)!.remove && !deletionOf(entry))
-      left.set(JSON.stringify([resource, fields, label]), entry);
+    if (!kinds.get(line.resource)?.remove) continue;
+    const { call, resource, at, region } = line;
+    const answer = made.get(line.id);
+    const items = answer ?? (line.items.length ? line.items : [{}]);
+    for (const fields of items) {
+      const entry = { resource, fields, at, region, call, answered: !!answer };
+      if (!isDeleted(entry))
+        left.set(JSON.stringify([resource, fields]), entry);
+    }
   }
-  const own = new Set(
-    entries.flatMap(({ call, fields }) =>
-      UPSERT.test(call) ? [] : values(fields),
-    ),
-  );
-  return {
-    left: [...left.values()],
-    unknown: [...unknown],
-    /** Whether the tests made it, and didn't only write over it. */
-    isOwn: ({ named, call, fields }: Left) =>
-      !named ||
-      !UPSERT.test(call) ||
-      values(fields).some((value) => TEST_NAME.test(value) || own.has(value)),
-  };
+  return { left: [...left.values()], unknown: [...unknown] };
 }

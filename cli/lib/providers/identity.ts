@@ -1,5 +1,5 @@
 import { STS } from "@aws-sdk/client-sts";
-import { accountKey, type Provider } from "../files/account.ts";
+import { accountKey, type Accounts, type Provider } from "../files/account.ts";
 
 const TIMEOUT_MS = 10_000;
 
@@ -58,4 +58,18 @@ export async function lockedAccount(provider: Provider) {
       ? await confirmedAccount(provider)
       : process.env.CLOUDFLARE_ACCOUNT_ID;
   return account && accountKey(provider, account);
+}
+
+/** Identifies the account of each provider. Throws for one it can't confirm. */
+export async function lockedAccounts(providers: Iterable<Provider>) {
+  const accounts: Accounts = {};
+  for (const provider of new Set(providers)) {
+    const key = await lockedAccount(provider);
+    if (!key)
+      throw new Error(
+        `Can't confirm the ${provider} account. Check the credentials.`,
+      );
+    accounts[provider] = key;
+  }
+  return accounts;
 }

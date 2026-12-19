@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import { readJson } from "../../utils/json.ts";
 import { listBlueprintFiles } from "../files/blueprints.ts";
-import { type Api, errorCode, isMissing, Waiting } from "./api.ts";
+import { type Api, isMissing, Waiting } from "./api.ts";
 import { otherResources } from "./other-resources.ts";
-import type { Fields, Recorded, Sources } from "./recorder.mts";
+import type { Fields, Sources } from "./recorder.mts";
 
 /** A kind of resource that tests make, and how to remove one. */
 export type Resource = {
@@ -13,7 +13,7 @@ export type Resource = {
    * it from the others of its parent.
    */
   identity: string[];
-  creates: Record<string, Omit<Recorded, "resource">>;
+  creates: Record<string, Sources>;
   deletes: Record<string, Sources>;
   /**
    * Removes a resource. Throws a {@link Waiting} while the provider is still
@@ -21,8 +21,11 @@ export type Resource = {
    * parent, or it needs no removal, such as an execution.
    */
   remove?: (fields: Fields, api: Api) => Promise<unknown>;
-  /** Finds the resources of a create call whose answer wasn't received. */
-  find?: (fields: Fields, label: Fields, api: Api) => Promise<Fields[]>;
+  /** Finds resources that the provider made for this one, and that outlive it. */
+  related?: (
+    fields: Fields,
+    api: Api,
+  ) => Promise<{ resource: string; fields: Fields }[]>;
   /** Codes of the errors that say that the resource is gone. */
   missing?: string[];
   /** Removed after the resources of other kinds, which can need it. */
@@ -34,7 +37,6 @@ type Call = {
   name: string;
   sends: Mapping[];
   returns: Mapping[];
-  pageParameter?: string;
   notFound?: { error?: { code?: string } };
 };
 type Step = { when?: string; oneOfCalls: string[] };
@@ -49,9 +51,6 @@ type BlueprintJson = {
 const VERSION = "ETag";
 // A delete call takes these, but doesn't need them.
 const OPTIONAL = new Set(["RevisionId", "Qualifier"]);
-
-// The fields in which a test puts a name of its own.
-const NAMES = /(name|title|comment|description|reference)$/i;
 
 const isAws = (provider: string) => provider === "aws";
 
@@ -120,7 +119,6 @@ function fromBlueprint(
   // resource. The resources that need that have their own `remove`.
   const removers = named(steps("delete").at(-1)?.oneOfCalls ?? []);
   const reader = named(steps("read")[0]?.oneOfCalls ?? [])[0];
-  const lister = named(steps("list")[0]?.oneOfCalls ?? [])[0];
   const { fields: identity } = blueprint.identity;
 
   const wanted = new Set([
@@ -148,23 +146,6 @@ function fromBlueprint(
     return found;
   };
 
-  const list = lister?.returns.filter(
-    ({ path, field }) => field && /\[\]\.[^[\]]+$|\[\]$/.test(path),
-  );
-  const listed = new Set(list?.map(({ field }) => field));
-  const label = (call: Call): Sources => {
-    const found: Sources = {};
-    for (const mapping of call.sends)
-      if (
-        mapping.field &&
-        listed.has(mapping.field) &&
-        NAMES.test(mapping.field) &&
-        !mapping.path.includes("[")
-      )
-        found[mapping.field] = [sourceOf(mapping)];
-    return found;
-  };
-
   const name = (call: string) => callName(provider, service, call);
   const resource: Resource = {
     id: blueprint.id,
@@ -172,7 +153,7 @@ function fromBlueprint(
     creates: Object.fromEntries(
       makers.map((call) => [
         name(call.name),
-        { fields: sources(call.sends, call.returns), label: label(call) },
+        sources(call.sends, call.returns),
       ]),
     ),
     deletes: Object.fromEntries(
@@ -204,65 +185,14 @@ function fromBlueprint(
       });
     };
 
-  if (lister && list?.length)
-    resource.find = async (fields, label, api) => {
-      const prefix = list[0]!.path.slice(0, list[0]!.path.lastIndexOf("[]"));
-      const own = list.filter((m) => m.path.startsWith(prefix + "[]"));
-      const next = lister.returns.find(
-        ({ path, field }) =>
-          !field &&
-          /(^|\.)(next)?_?(marker|(page_?)?token|cursor)$/i.test(path) &&
-          !/\.Marker$/.test(path),
-      );
-      const found: Fields[] = [];
-      let page: string | undefined;
-      for (let number = 1; ; number++) {
-        const paging =
-          lister.pageParameter === "page"
-            ? { page: number }
-            : page && lister.pageParameter
-              ? { [lister.pageParameter]: page }
-              : {};
-        const answer = await send(
-          provider,
-          service,
-          lister,
-          fields,
-          api,
-          paging,
-        );
-        const entries: any[] = pluck(answer, prefix) ?? [];
-        for (const entry of entries) {
-          const values: Fields = {};
-          for (const { path, field } of own) {
-            const value = pluck(entry, path.slice(prefix.length + 3));
-            if (
-              value !== undefined &&
-              value !== null &&
-              typeof value !== "object"
-            )
-              values[field!] = String(value);
-          }
-          if (Object.entries(label).every(([key, v]) => values[key] === v))
-            found.push({
-              ...fields,
-              ...Object.fromEntries(
-                Object.entries(values).filter(([key]) => wanted.has(key)),
-              ),
-            });
-        }
-        const before = page;
-        page = next && pluck(answer, next.path);
-        if (
-          lister.pageParameter === "page"
-            ? !entries.length
-            : !page || page === before
-        )
-          return found;
-      }
-    };
   return resource;
 }
+
+/** Ignores that a part of a resource is missing, as the rest can still exist. */
+const ifPresent = (call: Promise<any>) =>
+  call.catch((error: unknown) => {
+    if (!isMissing(error)) throw error;
+  });
 
 /** The versions of `remove` that need more than the delete call. */
 const preparations: Record<string, Partial<Resource>> = {
@@ -282,15 +212,17 @@ const preparations: Record<string, Partial<Resource>> = {
         api.aws("iam", command, { RoleName, ...input });
       const { PolicyNames = [] } = await iam("ListRolePolicies");
       for (const PolicyName of PolicyNames)
-        await iam("DeleteRolePolicy", { PolicyName });
+        await ifPresent(iam("DeleteRolePolicy", { PolicyName }));
       const { AttachedPolicies = [] } = await iam("ListAttachedRolePolicies");
       for (const { PolicyArn } of AttachedPolicies)
-        await iam("DetachRolePolicy", { PolicyArn });
+        await ifPresent(iam("DetachRolePolicy", { PolicyArn }));
       const { InstanceProfiles = [] } = await iam(
         "ListInstanceProfilesForRole",
       );
       for (const { InstanceProfileName } of InstanceProfiles)
-        await iam("RemoveRoleFromInstanceProfile", { InstanceProfileName });
+        await ifPresent(
+          iam("RemoveRoleFromInstanceProfile", { InstanceProfileName }),
+        );
       await iam("DeleteRole");
     },
   },
@@ -339,20 +271,19 @@ const preparations: Record<string, Partial<Resource>> = {
     },
   },
   "aws/cloudfront/distribution-tenant": {
-    remove: async ({ Id }, api) => {
-      // CloudFront can request a certificate for a tenant, which outlives it.
-      const certificate = await api
-        .aws("cloudfront", "GetManagedCertificateDetails", { Identifier: Id })
-        .then((a) => a.ManagedCertificateDetails?.CertificateArn)
-        .catch((error: unknown) => {
-          if (errorCode(error) !== "EntityNotFound") throw error;
-        });
-      await removeDisabled("DistributionTenant", Id!, api);
-      if (certificate)
-        await api.aws("acm", "DeleteCertificate", {
-          CertificateArn: certificate,
-        });
+    // CloudFront can request a certificate for a tenant.
+    related: async ({ Id }, api) => {
+      const answer = await ifPresent(
+        api.aws("cloudfront", "GetManagedCertificateDetails", {
+          Identifier: Id,
+        }),
+      );
+      const { CertificateArn } = answer?.ManagedCertificateDetails ?? {};
+      return CertificateArn
+        ? [{ resource: "aws/acm/certificate", fields: { CertificateArn } }]
+        : [];
     },
+    remove: ({ Id }, api) => removeDisabled("DistributionTenant", Id!, api),
   },
   "aws/cloudfront/connection-group": {
     remove: ({ Id }, api) => removeDisabled("ConnectionGroup", Id!, api),
@@ -376,16 +307,16 @@ const preparations: Record<string, Partial<Resource>> = {
         );
         if (!result?.length) break;
         for (const { key } of result as { key: string }[])
-          await api.cloudflare(`DELETE ${BUCKET}/objects/{key}`, {
-            ...bucket,
-            path: { ...bucket.path, key },
-          });
+          await ifPresent(
+            api.cloudflare(`DELETE ${BUCKET}/objects/{key}`, {
+              ...bucket,
+              path: { ...bucket.path, key },
+            }),
+          );
       }
       await api.cloudflare(`DELETE ${BUCKET}`, bucket);
     },
   },
-  // They are removed with their trigger.
-  "cloudflare/workers-builds/environment-variables": { remove: undefined },
 };
 
 async function removeDisabled(
@@ -405,6 +336,33 @@ async function removeDisabled(
   await api.aws("cloudfront", `Delete${kind}`, { Id, IfMatch: ETag });
 }
 
+/** The resources that go with their parent, which tests make themselves. */
+export const removedWithParent = new Set([
+  "aws/apigatewayv2/authorizer",
+  "aws/apigatewayv2/integration",
+  "aws/apigatewayv2/route",
+  "aws/apigatewayv2/stage",
+  "aws/cloudfront/monitoring-subscription",
+  "aws/cloudfront/resource-policy",
+  "aws/eventbridge/target",
+  "aws/iam/role-policy",
+  "aws/iam/role-policy-attachment",
+  "aws/lambda/permission",
+  "aws/s3vectors/vector",
+  "aws/s3vectors/vector-bucket-policy",
+  "aws/sfn/state-machine-alias",
+  "aws/sfn/state-machine-version",
+  "cloudflare/access/application-ca",
+  "cloudflare/access/application-policy",
+  "cloudflare/kv/value",
+  "cloudflare/vectorize/metadata-index",
+  "cloudflare/vectorize/vector",
+  "cloudflare/workers-builds/environment-variables",
+  "cloudflare/workers/deployment",
+  "cloudflare/workers/version",
+  "cloudflare/workflows/instance",
+]);
+
 /**
  * The kinds of resources that a teardown can remove. Most come from the
  * blueprints, so a new blueprint adds its own.
@@ -422,7 +380,9 @@ export function resources() {
     for (const { name } of blueprint.calls)
       known.add(callName(provider, service, name));
     const resource = fromBlueprint(provider, service, { ...blueprint, id });
-    if (resource) found.set(id, { ...resource, ...preparations[id] });
+    if (!resource) continue;
+    if (removedWithParent.has(id)) delete resource.remove;
+    found.set(id, { ...resource, ...preparations[id] });
   }
   for (const resource of otherResources) found.set(resource.id, resource);
   return { resources: found, known };

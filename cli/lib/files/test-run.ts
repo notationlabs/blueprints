@@ -88,7 +88,11 @@ async function waitForOwner(
     if (!owner) await sleep(pollMs, undefined, { signal });
     // An owner can release the lock and exit between the two checks.
     if (read(lock) !== text) return;
-    if (gone && owner.id && isRecoverable(owner.id)) return;
+    if (gone && owner.id && isRecoverable(owner.id)) {
+      // Another run may be taking over the lock.
+      await sleep(pollMs, undefined, { signal });
+      return;
+    }
     if (gone || !owner)
       throw new Error(
         `The test run that owns ${lock} exited without releasing it. Verify that its tests stopped and its fixtures are gone, then remove the lock.`,
@@ -140,7 +144,8 @@ export function clearInterrupted(id: string, dir?: string) {
  * A run that ends while its tests are unsettled releases the lock but leaves
  * an `.interrupted` file. A person who starts a run can judge whether that is
  * safe, but a queued run can't. So it refuses to start until the file is
- * removed, unless it can clean up after the interrupted run itself. Queued runs start in no particular order.
+ * removed, unless it can clean up after the interrupted run itself. Queued runs
+ * start in no particular order.
  */
 export async function withTestLock<T>(
   run: (tests: LiveTests) => Promise<T>,

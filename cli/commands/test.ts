@@ -21,10 +21,10 @@ import {
 } from "../lib/files/shared-evidence.ts";
 import { type SharedQueue, sharedLock } from "../lib/files/shared-lock.ts";
 import { type LiveTests, withTestLock } from "../lib/files/test-run.ts";
-import { lockedAccount } from "../lib/providers/identity.ts";
+import { lockedAccounts } from "../lib/providers/identity.ts";
 import { removeRecord, startRecord } from "../lib/teardown/records.ts";
 import {
-  crashedBatches,
+  batchesOf,
   isRecoverable,
   leftMessage,
   recover,
@@ -298,7 +298,6 @@ export const command = defineCommand({
       const record = replay ? undefined : startRecord(tests.id);
       const info = (message: string) => r.reporter.info(message);
       let finish;
-      let recovering = false;
       try {
         const previous = context.run ? findRun(context.run) : undefined;
         if (replay && !previous)
@@ -313,34 +312,27 @@ export const command = defineCommand({
         // Read before the tests run, so that a named run can reuse the files
         // that pass, and so that a file that changes meanwhile isn't evidence.
         let choice = await choose(selection, previous);
-        const providers = () => [
-          ...new Set(
-            choice.plan
-              .filter(({ reused }) => !reused)
-              .flatMap(({ file }) => choice.inputs.get(file)!.providers),
-          ),
-        ];
-        // Another machine can have shared results, and the files can have
-        // changed, while this one waited for the lock.
-        const acquire = () => {
-          record?.locking(providers());
-          return lock?.acquire(providers());
-        };
-        while (await acquire()) {
+        // The providers of all the files, or only of those that will run.
+        const providers = (all: boolean) =>
+          choice.plan
+            .filter(({ reused }) => all || !reused)
+            .flatMap(({ file }) => choice.inputs.get(file)!.providers);
+        if (record && providers(false).length) {
+          const accounts = await lockedAccounts(providers(true));
+          record.locking(accounts);
+          await lock?.acquire(accounts);
+          // This run may have taken over the shared lock of an ended one, so it
+          // keeps the lock until the resources of that run are gone.
+          for (const batch of batchesOf(accounts))
+            await recover(batch, tests, info);
+          // Another machine can have shared results, and the files can have
+          // changed, while this one waited for the lock.
           await r.run(writeClientsTask());
           choice = await choose(selection, previous);
-        }
-        if (record) {
-          // This run may have taken over the shared lock of a crashed one, so
-          // it keeps the lock until the resources of that run are gone.
-          for (const batch of crashedBatches(providers())) {
-            const { id } = tests;
-            tests.id = batch.lock;
-            recovering = tests.unsettled = true;
-            await recover(batch, info);
-            recovering = tests.unsettled = false;
-            tests.id = id;
-          }
+          if (providers(false).some((provider) => !accounts[provider]))
+            throw new Error(
+              "The tests changed and now use another provider. Run them again.",
+            );
         }
         if (context.run) {
           finish = startBatch(context.run);
@@ -387,16 +379,7 @@ export const command = defineCommand({
         let failure: unknown;
         const started = Date.now();
         if (executes) {
-          record?.record(
-            Object.fromEntries(
-              await Promise.all(
-                providers().map(async (provider) => [
-                  provider,
-                  (await lockedAccount(provider).catch(() => {})) ?? null,
-                ]),
-              ),
-            ),
-          );
+          record?.start();
           tests.unsettled = !replay;
           try {
             await r.run(vitestTask, { files: selected, reportPath: report });
@@ -543,10 +526,13 @@ export const command = defineCommand({
           const left = await tearDown(record.batch, { info }).catch(
             (error: Error) => [error.message],
           );
-          if (left.length) warn(leftMessage(record.batch, left));
-          else {
+          if (left.length) {
+            warn(leftMessage(record.batch, left));
+            tests.unsettled = true;
+          } else {
             removeRecord(record.batch);
-            if (!recovering) tests.unsettled = false;
+            // It stays unsettled if the cleanup after another batch failed.
+            if (tests.id === record.batch.lock) tests.unsettled = false;
           }
         }
         await lock?.release(tests.unsettled);

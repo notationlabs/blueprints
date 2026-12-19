@@ -268,6 +268,11 @@ export const confirmedAccount = async () =>
   process.env.OFFLINE ? undefined : process.env.CLOUDFLARE_ACCOUNT_ID;
 export const lockedAccount = async (provider) =>
   accountKey(provider, process.env.CLOUDFLARE_ACCOUNT_ID);
+export const lockedAccounts = async (providers) => {
+  const accounts = {};
+  for (const p of providers) accounts[p] = await lockedAccount(p);
+  return accounts;
+};
 `,
   );
 }
