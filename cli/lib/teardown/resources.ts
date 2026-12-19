@@ -384,6 +384,20 @@ export function resources() {
     if (removedWithParent.has(id)) delete resource.remove;
     found.set(id, { ...resource, ...preparations[id] });
   }
-  for (const resource of otherResources) found.set(resource.id, resource);
+  for (const resource of otherResources) {
+    const creates = Object.entries(resource.creates);
+    const blueprint = [...found.values()].find((other) =>
+      creates.some(([call]) => call in other.creates),
+    );
+    // With two kinds for a call, its create and its delete could be recorded
+    // under different ones. So a blueprint only gets the additional fields.
+    if (blueprint)
+      for (const [call, fields] of creates)
+        blueprint.creates[call] = { ...blueprint.creates[call], ...fields };
+    else found.set(resource.id, resource);
+  }
+  // Its answer doesn't name the records that it made. So after a crash, a person
+  // has to look for them.
+  known.delete("POST /zones/{zone_id}/dns_records/import");
   return { resources: found, known };
 }

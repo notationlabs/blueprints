@@ -275,15 +275,20 @@ export function readLeft(
     if (line.type === "deleted") deleted.push(line);
     if (line.type === "unknown") unknown.add(line.call);
   }
+  // A resource such as the hold of a zone has no other name than its scope.
+  const names = (resource: string, fields: Fields) => {
+    const own = fields[kinds.get(resource)!.identity.at(-1)!];
+    return [...values(fields), ...(own === undefined ? [] : [own])];
+  };
   const isDeleted = ({ resource, fields, at }: Left) => {
-    const own = new Set(values(fields));
+    const own = new Set(names(resource, fields));
     return deleted.some(
       (call) =>
         call.resource === resource &&
         call.at >= at &&
         call.items.some((item) => {
-          const names = values(item);
-          return names.length > 0 && names.every((name) => own.has(name));
+          const named = names(resource, item);
+          return named.length > 0 && named.every((name) => own.has(name));
         }),
     );
   };
@@ -296,6 +301,8 @@ export function readLeft(
     const answer = made.get(line.id);
     const items = answer ?? (line.items.length ? line.items : [{}]);
     for (const fields of items) {
+      // A batch call can succeed without making a resource.
+      if (answer && !names(resource, fields).length) continue;
       const entry = { resource, fields, at, region, call, answered: !!answer };
       if (!isDeleted(entry))
         left.set(JSON.stringify([resource, fields]), entry);

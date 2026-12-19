@@ -272,13 +272,25 @@ export const otherResources: Resource[] = [
     "name",
     "body:name",
   ),
-  cloudflare(
-    "dns/record",
-    "POST /zones/{zone_id}/dns_records",
-    "DELETE /zones/{zone_id}/dns_records/{id}",
-    "id",
-    "out:result.id",
-  ),
+  {
+    ...cloudflare(
+      "dns/record",
+      "POST /zones/{zone_id}/dns_records",
+      "DELETE /zones/{zone_id}/dns_records/{id}",
+      "id",
+      "out:result.id",
+    ),
+    creates: {
+      "POST /zones/{zone_id}/dns_records": {
+        zone_id: ["path:zone_id"],
+        id: ["out:result.id"],
+      },
+      "POST /zones/{zone_id}/dns_records/batch": {
+        zone_id: ["path:zone_id"],
+        id: ["out:result.posts[].id"],
+      },
+    },
+  },
   cloudflare(
     "pages/project",
     "POST /accounts/{account_id}/pages/projects",

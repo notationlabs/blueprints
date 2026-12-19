@@ -331,7 +331,10 @@ test("a teardown never removes what a test wrote over, also when the test made s
     return {};
   });
   expect(await left()).toHaveLength(3);
-  expect(removed).toEqual([expect.objectContaining({ id: "own" })]);
+  // The blueprint can name the ID differently.
+  expect(removed.map((path) => Object.values(path))).toEqual([
+    expect.arrayContaining(["own"]),
+  ]);
 });
 
 test("a teardown reports a batch that recorded nothing, since its recorder didn't load", async () => {
@@ -410,6 +413,28 @@ test("every blueprint whose resource can be deleted has a teardown, or goes with
   for (const { id, identity, creates } of kinds.values())
     for (const [call, fields] of Object.entries(creates))
       expect(fields, `${id} ${call}`).toHaveProperty([identity.at(-1)!]);
+});
+
+test("a batch of DNS records leaves the ones that it created", async () => {
+  const { cloudflare, left } = recording();
+  const batch = "POST /zones/z/dns_records/batch";
+  await cloudflare(batch, {}, { posts: null, deletes: [{ id: "old" }] });
+  expect(left()).toEqual([]);
+  await cloudflare(batch, {}, { posts: [{ id: "one" }, { id: "two" }] });
+  await cloudflare("DELETE /zones/z/dns_records/one");
+  expect(left().map(({ fields }) => fields)).toEqual([
+    expect.objectContaining({ zone_id: "z", id: "two" }),
+  ]);
+});
+
+test("no two kinds of resources claim the same call", () => {
+  for (const key of ["creates", "deletes"] as const) {
+    // Cloudflare's docs and the blueprints can name a parameter differently.
+    const calls = [...kinds.values()].flatMap((kind) =>
+      Object.keys(kind[key]).map((call) => call.replace(/\{\w+\}/g, "{}")),
+    );
+    expect(calls.filter((call, i) => calls.indexOf(call) !== i)).toEqual([]);
+  }
 });
 
 test("the AWS calls in the tests that make a resource have a teardown or are known", () => {
