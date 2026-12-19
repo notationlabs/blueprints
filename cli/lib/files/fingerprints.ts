@@ -5,6 +5,7 @@ import path from "node:path";
 import { parse } from "@babel/parser";
 import * as t from "@babel/types";
 import { transformSync } from "rolldown/utils";
+import { type Provider, providerOf, providersCalled } from "./account.ts";
 import { BANNER } from "./blueprints.ts";
 import { type ClientParts, clientParts } from "./client-parts.ts";
 
@@ -61,6 +62,8 @@ export type Inputs = {
   files: Record<string, string>;
   /** The parts of the generated clients among the files, by their hash. */
   clients: Record<string, ClientParts>;
+  /** The providers that the test calls. Empty for a test that calls none. */
+  providers: Provider[];
 };
 
 /**
@@ -84,6 +87,7 @@ export function inputReader(
   const hashes = new Map<string, string>();
   const imports = new Map<string, string[]>();
   const clients = new Map<string, ClientParts>();
+  const called = new Map<string, Provider[]>();
 
   const resolve = (from: string, specifier: string) => {
     const dir = path.dirname(from);
@@ -120,6 +124,8 @@ export function inputReader(
     const bytes = generated.get(relative(root, file)) ?? fs.readFileSync(file);
     let source = SOURCE.test(file) ? bytes.toString() : undefined;
     if (source !== undefined) {
+      if (relative(root, file).startsWith("tests/"))
+        called.set(file, providersCalled(source));
       const isGenerated = BANNER.test(source.split("\n", 1)[0]!);
       if (isGenerated) {
         const result = transformSync(file, source);
@@ -191,12 +197,15 @@ export function inputReader(
     const closed = closure([path.resolve(root, testPath), ...config]);
     const files: Inputs["files"] = {};
     const parts: Inputs["clients"] = {};
+    const own = providerOf(testPath);
+    const providers = new Set(own ? [own] : []);
     for (const file of [...closed].map((f) => relative(root, f)).sort()) {
       const absolute = path.join(root, file);
       const hash = hashes.get(absolute)!;
       files[file] = hash;
       const client = clients.get(absolute);
       if (client) parts[hash] = client;
+      if (own) called.get(absolute)?.forEach((p) => providers.add(p));
     }
     const digest = createHash("sha256");
     digest.update(JSON.stringify(Object.entries(flags).sort()));
@@ -207,6 +216,7 @@ export function inputReader(
       flags,
       files,
       clients: parts,
+      providers: [...providers].sort(),
     };
   };
 }

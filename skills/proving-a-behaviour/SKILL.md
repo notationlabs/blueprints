@@ -13,9 +13,11 @@ Identify which API calls will take longest to verify, including waits for downst
 
 Test uncertain behaviour early when the outcome affects other tests. Batch independent files in one `pok test` run. A failed file yields no citations, so isolate rare cases and waits over ten minutes in `.slow.test.ts` files and run them with `--slow`.
 
-Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. Start a new run when switching accounts or regions.
+Use the same run name from the first batch through final verification. `pok test <files> --run <name> --record` reuses unchanged passing files and preserves their verification dates. A pass is reused for up to a year, and only in the same account, region and test setup.
 
-Before a long batch, add `--plan` to the command to see which files would run and why, without calling a provider or changing anything. Add `--details` to explain each file. A change to shared test helpers or a generated client can rerun a whole service, so finish review fixes and offline checks first. Start reviews while the batch runs instead of waiting for it.
+When `BLUEPRINTS_CACHE_URL` is set, `--run` also reuses passes from other worktrees and machines, and shares its own results with them. If a file fails in any of them, its older passes are no longer reused. Failures without `--run` aren't shared. If the cache can't be read, the batch warns and uses the evidence of its own run. `--replay` doesn't use the cache. See `test-cache/README.md`.
+
+Before a long batch, add `--plan` to the command to see which files would run and why, without running or changing anything. With the shared cache, it only asks the provider which account the credentials are of. Add `--details` to explain each file. A change to shared test helpers or a generated client can rerun a whole service, so finish review fixes and offline checks first. Start reviews while the batch runs instead of waiting for it.
 
 Don't edit the tests, their helpers or the blueprints they use while a batch runs. A file whose inputs change during the batch gives no citations and has to run again. `pok coverage --run <name>` also fails for passes that are out of date with the current code, and names what changed.
 
@@ -29,7 +31,7 @@ When only the assertions change and the saved facts can settle them, recheck wit
 
 Report what the assertions prove and cite the file. Add `--evidence` to print citations. Once a long batch starts, work on independent tasks and use `pok wait <name>` when you need the result.
 
-Only one local test run can use the providers at a time. Add `--queue` to wait for the current run instead of failing, and start the command in the background. `pok wait <name>` also waits for a queued batch. A queued batch refuses to start after another run was interrupted, because the interrupted tests may still be running or may have left fixtures. Check both, then remove the file that the error names. Never remove a lock or an `.interrupted` file just to get past the error.
+Only one local test run can use the providers at a time. With the shared cache, this also applies to machines that test the same account. Add `--queue` to wait for the current run instead of failing, and start the command in the background. `pok wait <name>` also waits for a queued batch. While live tests run, each call that makes a resource is recorded in `~/.cache/notation-blueprints/teardown`, with the resource's identifiers and no secrets. If a batch is interrupted, run `pok teardown`. It removes the recorded resources that are left and releases the locks. The next batch that uses the same account also does this before it runs. If `pok teardown` can't remove something, it names it. Remove it yourself, verify that it is gone, then use the `--forget` command that the error shows. A queued batch refuses to start after an interrupted run that has no record. Check that its tests stopped and its fixtures are gone, then remove the file that the error names. Never remove a lock or an `.interrupted` file, or use `pok unlock` or `--without-shared-lock`, just to get past the error.
 
 Blueprint authoring includes running end-to-end tests in the configured test account, including fixture writes and billable tests. Warn before incurring charges, minimise costs and respect the user's budget. Proceed without separate approval.
 

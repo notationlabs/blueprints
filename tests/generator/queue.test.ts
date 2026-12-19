@@ -139,3 +139,24 @@ test("waiting for a run covers its queued batch, not the result before it", asyn
   queueBatch("example", dir)();
   expect((await waitForBatch("example", 3000, dir)).status).toBe("failed");
 });
+
+test("a queued run pauses while another run takes over the lock of a dead owner", async () => {
+  const { dir, lock } = setup();
+  fs.writeFileSync(
+    lock,
+    JSON.stringify({ pid: deadPid(), cwd: "/gone", id: "dead" }),
+  );
+  const claim = `${lock}.dead`;
+  fs.writeFileSync(claim, "");
+  let checks = 0;
+  const isRecoverable = () => ++checks > 0;
+  const next = withTestLock(async () => "ran", {
+    dir,
+    isRecoverable,
+    queue: { pollMs: 20 },
+  });
+  await sleep(200);
+  expect(checks).toBeLessThan(50);
+  fs.rmSync(claim);
+  expect(await next).toBe("ran");
+});

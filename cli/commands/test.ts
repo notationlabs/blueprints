@@ -1,21 +1,42 @@
 import {
+  assertComplete,
+  type FileResult,
   findRun,
+  type Provenance,
   queueBatch,
   type Run,
   runName,
   startBatch,
   runDirectory,
 } from "../lib/files/runs.ts";
+import { localAccount, providerOf } from "../lib/files/account.ts";
+import { cacheClient } from "../lib/files/cache-client.ts";
 import { readCalls } from "../lib/files/calls.ts";
 import { type Inputs, inputReader } from "../lib/files/fingerprints.ts";
+import type { Unsent } from "../lib/files/outbox.ts";
+import {
+  adopt,
+  type Found,
+  sharedEvidence,
+} from "../lib/files/shared-evidence.ts";
+import { type SharedQueue, sharedLock } from "../lib/files/shared-lock.ts";
 import { type LiveTests, withTestLock } from "../lib/files/test-run.ts";
+import { lockedAccounts } from "../lib/providers/identity.ts";
+import { removeRecord, startRecord } from "../lib/teardown/records.ts";
+import {
+  batchesOf,
+  isRecoverable,
+  leftMessage,
+  recover,
+} from "../lib/teardown/recover.ts";
+import { tearDown } from "../lib/teardown/teardown.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CancelError, defineCommand } from "@pokit/core";
 import { z } from "zod";
 import { recordVerifiedAt } from "../lib/writers/verified-at.ts";
-import { evidence, testResults } from "../lib/files/tests.ts";
+import { evidence, type Passed, testResults } from "../lib/files/tests.ts";
 import {
   planBatch,
   planDetails,
@@ -43,6 +64,37 @@ function changedSince(inputs: Map<string, Inputs>) {
       }
     })
     .map(([file]) => file);
+}
+
+/** Says when the files of a batch that started at `started` were judged. */
+function judge(
+  files: Map<string, string>,
+  observations: Map<string, Provenance[]> | undefined,
+  failedObservations: ReadonlySet<string>,
+  started: number,
+) {
+  const now = Date.now();
+  return new Map(
+    [...files].map(([file, status]): [string, FileResult] => {
+      const passed = status === "passed";
+      const observed = (observations?.get(file) ?? []).map((o) =>
+        Date.parse(o.startedAt),
+      );
+      return [
+        file,
+        {
+          status: passed ? "passed" : "failed",
+          account: localAccount(),
+          judged: passed ? started : now,
+          observed: passed
+            ? Math.min(started, ...observed)
+            : failedObservations.has(file)
+              ? Math.min(...observed)
+              : now,
+        },
+      ];
+    }),
+  );
 }
 
 export const command = defineCommand({
@@ -114,6 +166,12 @@ export const command = defineCommand({
       schema: z.boolean().optional(),
       description: "Wait for another test run to finish instead of failing",
     },
+    withoutSharedLock: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description:
+        "Run although the lock that machines share can't be taken. Use it only when no other machine is testing the account",
+    },
   },
   run: async (r, { context }) => {
     if (context.slow) process.env.SLOW_TESTS = "1";
@@ -150,15 +208,30 @@ export const command = defineCommand({
       const files = onlyForced ? named : listed;
       return { files, forced: new Set(context.force ? files : named) };
     };
+    const warn = (message: string) => r.reporter.warn(message);
+    // A replay makes no network calls.
+    const client = replay ? undefined : cacheClient();
+    const cache =
+      client && context.run ? sharedEvidence(client, warn) : undefined;
     /** Reads the files' inputs and chooses which to run. */
-    const choose = (
+    const choose = async (
       { files, forced }: Awaited<ReturnType<typeof select>>,
       previous: Run | undefined,
       generated?: Map<string, string>,
     ) => {
       const read = inputReader(process.cwd(), generated);
       const inputs = new Map(files.map((file) => [file, read(file, flags)]));
-      return { inputs, plan: planBatch(previous, inputs, forced) };
+      const found: Found = (await cache?.find(inputs)) ?? {
+        passes: new Map(),
+        failures: new Map(),
+      };
+      const adopted = adopt(previous, inputs, found);
+      return {
+        inputs,
+        adopted,
+        failures: found.failures,
+        plan: planBatch(adopted, inputs, forced),
+      };
     };
     const explain = (
       previous: Run | undefined,
@@ -185,8 +258,12 @@ export const command = defineCommand({
           throw new Error(
             `Can't generate these modules:\n${[...failed].map(([file, why]) => `  - ${file}: ${why}`).join("\n")}`,
           );
-        const { plan } = choose(await select(dir), previous, generated);
-        explain(previous, plan);
+        const { plan, adopted } = await choose(
+          await select(dir),
+          previous,
+          generated,
+        );
+        explain(adopted, plan);
         if (previous?.status === "running")
           r.reporter.warn(
             `A batch of ${context.run} is running, or stopped without a result. The plan can change when it finishes.`,
@@ -209,21 +286,54 @@ export const command = defineCommand({
     delete process.env.BLUEPRINTS_CALLS;
     if (replay) process.env.BLUEPRINTS_REPLAY = "1";
     let dequeue: (() => void) | undefined;
-    const run = async (tests: LiveTests) => {
+    const run = async (tests: LiveTests, queue?: SharedQueue) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-"));
       const report = path.join(dir, "report.json");
       const callsDir = path.join(dir, "calls");
+      const lock =
+        client && !context.withoutSharedLock
+          ? sharedLock(client, warn, { queue })
+          : undefined;
+      // A replay calls no provider, so it leaves nothing to clean up.
+      const record = replay ? undefined : startRecord(tests.id);
+      const info = (message: string) => r.reporter.info(message);
       let finish;
       try {
         const previous = context.run ? findRun(context.run) : undefined;
         if (replay && !previous)
           throw new Error("Unknown test run: " + context.run);
-        // Before the batch starts, so that a wrong --force-file doesn't leave
-        // the run incomplete.
-        const selection =
-          context.run || context.record || context.evidence
-            ? await select(dir)
-            : undefined;
+        assertComplete(previous);
+        // All of this comes before the batch starts, so that a wrong
+        // --force-file or a lock that is taken doesn't leave the run
+        // incomplete.
+        const selection = await select(dir);
+        // The tests use the clients, which must match the blueprints.
+        await r.run(writeClientsTask());
+        // Read before the tests run, so that a named run can reuse the files
+        // that pass, and so that a file that changes meanwhile isn't evidence.
+        let choice = await choose(selection, previous);
+        // The providers of all the files, or only of those that will run.
+        const providers = (all: boolean) =>
+          choice.plan
+            .filter(({ reused }) => all || !reused)
+            .flatMap(({ file }) => choice.inputs.get(file)!.providers);
+        if (record && providers(false).length) {
+          const accounts = await lockedAccounts(providers(true));
+          record.locking(accounts);
+          await lock?.acquire(accounts);
+          // This run may have taken over the shared lock of an ended one, so it
+          // keeps the lock until the resources of that run are gone.
+          for (const batch of batchesOf(accounts))
+            await recover(batch, tests, info);
+          // Another machine can have shared results, and the files can have
+          // changed, while this one waited for the lock.
+          await r.run(writeClientsTask());
+          choice = await choose(selection, previous);
+          if (providers(false).some((provider) => !accounts[provider]))
+            throw new Error(
+              "The tests changed and now use another provider. Run them again.",
+            );
+        }
         if (context.run) {
           finish = startBatch(context.run);
           dequeue?.();
@@ -237,41 +347,39 @@ export const command = defineCommand({
             context.run + ".observations",
           );
           // Tests of the same batch can still share an observation.
-          if (context.force || context.forceFile.length)
+          if (context.force)
             process.env.BLUEPRINTS_OBSERVE_AFTER = new Date().toISOString();
           process.env.BLUEPRINTS_CALLS = callsDir;
           fs.mkdirSync(callsDir);
         }
-        // The tests use the clients, which must match the blueprints.
-        await r.run(writeClientsTask());
-        // Read before the tests run, so that a named run can reuse the files
-        // that pass, and so that a file that changes meanwhile isn't evidence.
-        let inputs: Map<string, Inputs> | undefined;
-        let reused: string[] = [];
-        let skippable: string[] = [];
+        const { inputs, adopted, plan } = choice;
+        const iso = (time: number) => new Date(time).toISOString();
+        process.env.BLUEPRINTS_OBSERVE_AFTER_FILES = JSON.stringify({
+          ...Object.fromEntries(
+            [...choice.failures].map(([f, { observed }]) => [f, iso(observed)]),
+          ),
+          ...Object.fromEntries(
+            [...selection.forced].map((f) => [f, iso(Date.now())]),
+          ),
+        });
+        const execute = plan.filter(({ reused }) => !reused);
+        const reused = plan
+          .filter(({ reused }) => reused)
+          .map(({ file }) => file);
+        const skippable = execute
+          .filter(({ skippable }) => skippable)
+          .map(({ file }) => file);
         let selected = context.files;
-        if (selection) {
-          const choice = choose(selection, previous);
-          inputs = choice.inputs;
-          const { plan } = choice;
-          if (context.forceFile.length && !context.force)
-            process.env.BLUEPRINTS_OBSERVE_AFTER_FILES = JSON.stringify([
-              ...selection.forced,
-            ]);
-          const execute = plan.filter(({ reused }) => !reused);
-          reused = plan.filter(({ reused }) => reused).map(({ file }) => file);
-          skippable = execute
-            .filter(({ skippable }) => skippable)
-            .map(({ file }) => file);
-          // With no files listed, Vitest reports that the filters match none.
-          if (context.run && inputs.size) {
-            selected = execute.map(({ file }) => file);
-            explain(previous, plan);
-          }
+        // With no files listed, Vitest reports that the filters match none.
+        if (context.run && inputs.size) {
+          selected = execute.map(({ file }) => file);
+          explain(adopted, plan);
         }
         const executes = !reused.length || selected.length > 0;
         let failure: unknown;
+        const started = Date.now();
         if (executes) {
+          record?.start();
           tests.unsettled = !replay;
           try {
             await r.run(vitestTask, { files: selected, reportPath: report });
@@ -281,12 +389,13 @@ export const command = defineCommand({
           // Vitest writes its report after the tests and their cleanup. When it
           // is interrupted, it can exit without cleanup or outlive this process.
           tests.unsettled = !replay && !fs.existsSync(report);
+          record?.stop(!tests.unsettled);
         }
         // Vitest loads each file when its turn comes, so a file that changed
         // since its inputs were read may have run with either version. Its
         // pass is then evidence of neither.
-        const changed = new Set(inputs && changedSince(inputs));
-        for (const file of changed) inputs!.delete(file);
+        const changed = new Set(changedSince(inputs));
+        for (const file of changed) inputs.delete(file);
         if (changed.size)
           r.reporter.warn(
             `The inputs of these files changed during the batch, so it gives no evidence of them. Run them again:\n${[...changed].map((f) => "  " + f).join("\n")}`,
@@ -295,14 +404,16 @@ export const command = defineCommand({
         if (finish || context.record || context.evidence) {
           if (executes && !fs.existsSync(report))
             throw failure ?? new Error("Missing Vitest report");
-          const { passed, files, observations, unjudged } = executes
-            ? testResults(report)
-            : {
-                passed: new Map(),
-                files: new Map<string, string>(),
-                observations: undefined,
-                unjudged: new Set<string>(),
-              };
+          const { passed, files, observations, unjudged, failedObservations } =
+            executes
+              ? testResults(report)
+              : {
+                  passed: new Map(),
+                  files: new Map<string, string>(),
+                  observations: undefined,
+                  unjudged: new Set<string>(),
+                  failedObservations: new Set<string>(),
+                };
           // A replay says nothing about these files, so the run keeps what it
           // had on them.
           const left = replay ? [...unjudged] : [];
@@ -320,7 +431,7 @@ export const command = defineCommand({
           const citations = evidence(passed);
           // Reused evidence keeps the date of the batch that ran it.
           const kept = new Set(reused.filter((file) => !changed.has(file)));
-          const reusedCitations = (previous?.passed ?? []).filter((test) =>
+          const reusedCitations = (adopted?.passed ?? []).filter((test) =>
             kept.has(test.path),
           );
           if (context.run) {
@@ -337,22 +448,36 @@ export const command = defineCommand({
               JSON.stringify([...reusedCitations, ...citations], null, 2),
             );
           if (context.record) {
-            for (const { filePath, count } of await recordVerifiedAt(passed)) {
+            // The batch that ran a file of another run may have recorded its
+            // date in another worktree only.
+            const shared = reusedCitations.filter(
+              ({ path }) => adopted?.results?.[path]?.shared,
+            );
+            const dated: Passed = new Map(passed);
+            for (const { path, name, verifiedAt } of shared)
+              dated.set(path, new Map(dated.get(path)).set(name, verifiedAt));
+            for (const { filePath, count } of await recordVerifiedAt(dated)) {
               r.reporter.info(
                 `Updated verifiedAt in ${filePath} (${count} citation${count === 1 ? "" : "s"})`,
               );
             }
           }
           if (finish) {
+            const results = judge(
+              files,
+              observations,
+              failedObservations,
+              started,
+            );
             finish({
+              adopted,
+              results,
               files,
               passed: citations,
               success: !failure,
-              fingerprints:
-                inputs &&
-                new Map(
-                  [...inputs].map(([f, { fingerprint }]) => [f, fingerprint]),
-                ),
+              fingerprints: new Map(
+                [...inputs].map(([f, { fingerprint }]) => [f, fingerprint]),
+              ),
               inputs,
               calls: readCalls(callsDir),
               skippable,
@@ -361,6 +486,23 @@ export const command = defineCommand({
               replay,
             });
             finish = undefined;
+            await cache?.record(
+              [...results].flatMap(([path, result]): Unsent[] => {
+                const { status, judged, observed } = result;
+                const times = { judged, observed };
+                if (status === "failed") return [{ status, path, times }];
+                const fingerprint = inputs.get(path)?.fingerprint;
+                const tests = Array.from(
+                  passed.get(path) ?? [],
+                  ([name, verifiedAt]) => ({ name, verifiedAt }),
+                );
+                // A pass without citations, such as of skipped tests, shows
+                // nothing.
+                return fingerprint && tests.length
+                  ? [{ status, path, fingerprint, times, tests }]
+                  : [];
+              }),
+            );
           }
           const missed = skippable.filter((f) => files.get(f) === "failed");
           if (missed.length)
@@ -379,32 +521,58 @@ export const command = defineCommand({
             ? { files: new Map(), passed: [], success: false, replay }
             : undefined,
         );
+        if (record) {
+          // The cleanup of a test can fail, and interrupted tests have none.
+          const left = await tearDown(record.batch, { info }).catch(
+            (error: Error) => [error.message],
+          );
+          if (left.length) {
+            warn(leftMessage(record.batch, left));
+            tests.unsettled = true;
+          } else {
+            removeRecord(record.batch);
+            // It stays unsettled if the cleanup after another batch failed.
+            if (tests.id === record.batch.lock) tests.unsettled = false;
+          }
+        }
+        await lock?.release(tests.unsettled);
         fs.rmSync(dir, { recursive: true, force: true });
       }
     };
-    if (!context.queue) {
-      await withTestLock(run);
-      return;
-    }
     // pok stops the processes that a command started when it is interrupted,
     // but not a command that waits.
     const controller = new AbortController();
     const abort = () => controller.abort();
-    process.on("SIGINT", abort);
-    process.on("SIGTERM", abort);
+    if (context.queue) {
+      process.on("SIGINT", abort);
+      process.on("SIGTERM", abort);
+    }
+    const { signal } = controller;
     try {
+      // A batch takes a while to start, also when it doesn't have to wait.
       if (context.run) dequeue = queueBatch(context.run);
-      await withTestLock(run, {
-        queue: {
-          signal: controller.signal,
-          onWait: ({ pid, cwd }) =>
-            r.reporter.info(
-              `Waiting for the test run of process ${pid} in ${cwd}`,
-            ),
-        },
-      });
+      if (!context.queue)
+        await withTestLock((tests) => run(tests), { isRecoverable });
+      else
+        await withTestLock(
+          (tests) =>
+            run(tests, {
+              signal,
+              onWait: (message) => r.reporter.info(message),
+            }),
+          {
+            isRecoverable,
+            queue: {
+              signal,
+              onWait: ({ pid, cwd }) =>
+                r.reporter.info(
+                  `Waiting for the test run of process ${pid} in ${cwd}`,
+                ),
+            },
+          },
+        );
     } catch (error) {
-      if (controller.signal.aborted) throw new CancelError();
+      if (signal.aborted) throw new CancelError();
       throw error;
     } finally {
       dequeue?.();
