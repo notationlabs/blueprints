@@ -1,9 +1,16 @@
 import { $worker, type WorkerHandler } from "@notation/cloudflare/workers";
 import type { z } from "zod";
 import { cacheToken } from "../infra/token.ts";
-import { lookupRequest, recordRequest } from "../shared/protocol.ts";
+import {
+  acquireRequest,
+  holdRequest,
+  lookupRequest,
+  recordRequest,
+} from "../shared/protocol.ts";
+import { accountLock } from "./account-lock.ts";
 import { evidenceStore } from "./evidence-store.ts";
 
+export { AccountLock } from "./account-lock.ts";
 export { EvidenceStore } from "./evidence-store.ts";
 
 export const api = $worker({
@@ -11,6 +18,7 @@ export const api = $worker({
   compatibilityDate: "2026-10-12",
   bindings: () => ({
     STORE: evidenceStore,
+    LOCK: accountLock,
     TOKEN: cacheToken.credentials.value,
   }),
 });
@@ -59,6 +67,21 @@ export default {
       if (!body) return refuse(400, "Invalid request");
       await env.STORE.getByName(body.scope).record(body.results);
       return Response.json({});
+    }
+    if (pathname === "/v1/lock/acquire") {
+      const body = await parse(request, acquireRequest);
+      if (!body) return refuse(400, "Invalid request");
+      const { account, ...by } = body;
+      return Response.json(await env.LOCK.getByName(account).acquire(by));
+    }
+    if (pathname === "/v1/lock/renew" || pathname === "/v1/lock/release") {
+      const body = await parse(request, holdRequest);
+      if (!body) return refuse(400, "Invalid request");
+      const lock = env.LOCK.getByName(body.account);
+      const held = await (pathname === "/v1/lock/renew"
+        ? lock.renew(body.id)
+        : lock.release(body.id));
+      return Response.json({ held });
     }
     return refuse(404, "Not found");
   },

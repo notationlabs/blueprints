@@ -24,7 +24,7 @@ Suggestion: offer `secrets.Dotenv` in `@notation/std/resources`.
 
 ### The state store is as large as a small app
 
-This app has one Worker and one Durable Object class. Its managed state store adds another Worker, another Durable Object class and another token to back up. The docs describe a store per app. They also say that the token gives access to every deployment on the store, which suggests that apps can share one, but they don't say whether that is recommended.
+This app has one Worker and two Durable Object classes. Its managed state store adds another Worker, another Durable Object class and another token to back up. The docs describe a store per app. They also say that the token gives access to every deployment on the store, which suggests that apps can share one, but they don't say whether that is recommended.
 
 Suggestion: document how to share a store between the apps of an account.
 

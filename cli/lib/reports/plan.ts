@@ -163,7 +163,7 @@ export function planBatch(
           text: "the run doesn't say when it passed, or against which account",
         });
       else {
-        if (result.account !== localAccount(file))
+        if (result.account !== localAccount())
           causes.push({
             text: "it passed against another account, region or test setup",
           });
@@ -291,7 +291,7 @@ export function outdated(run: Run, files: string[]): FilePlan[] {
   const results = Object.fromEntries(
     Object.entries(run.results ?? {}).map(([file, result]) => [
       file,
-      { ...result, account: localAccount(file) },
+      { ...result, account: localAccount() },
     ]),
   );
   return [

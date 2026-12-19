@@ -5,6 +5,11 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import type { Inputs } from "../../cli/lib/files/fingerprints.ts";
 import { outbox, type Unsent } from "../../cli/lib/files/outbox.ts";
+import { cacheClient } from "../../cli/lib/files/cache-client.ts";
+import {
+  type SharedQueue,
+  sharedLock,
+} from "../../cli/lib/files/shared-lock.ts";
 import { sharedEvidence } from "../../cli/lib/files/shared-evidence.ts";
 import { LIFETIME_MS, type Result } from "../shared/protocol.ts";
 
@@ -12,6 +17,7 @@ import { LIFETIME_MS, type Result } from "../shared/protocol.ts";
 // extra Durable Object method runs the alarm, which RPC can't call.
 const TOKEN = "token";
 const WRAPPER = `import api, { EvidenceStore as Store } from "./index.mjs";
+export { AccountLock } from "./index.mjs";
 export class EvidenceStore extends Store {
   async sweep() {
     await this.alarm();
@@ -56,6 +62,7 @@ beforeAll(async () => {
       bindings: { TOKEN },
       durableObjects: {
         STORE: { className: "EvidenceStore", useSQLite: true },
+        LOCK: { className: "AccountLock", useSQLite: true },
       },
     }),
     resourcePersistencePath: storage,
@@ -180,16 +187,24 @@ function machine(account: () => string | undefined = () => scope) {
   const warnings: string[] = [];
   const unsent = outbox(dir);
   const connect = (to = url) =>
-    sharedEvidence((message) => warnings.push(message), {
-      url: to,
-      token: TOKEN,
-      account: async () => account(),
-      unsent,
-    })!;
+    sharedEvidence(
+      cacheClient(to, TOKEN)!,
+      (message) => void warnings.push(message),
+      { account: async () => account(), unsent },
+    );
   return { connect, unsent, warnings };
 }
 const inputs = new Map<string, Inputs>([
-  [KV, { fingerprint: sha("a"), flags: {}, files: {}, clients: {} }],
+  [
+    KV,
+    {
+      fingerprint: sha("a"),
+      flags: {},
+      files: {},
+      clients: {},
+      providers: ["cloudflare"],
+    },
+  ],
 ]);
 const result = (status: "passed" | "failed"): Unsent => {
   const times = { judged: Date.now(), observed: Date.now() };
@@ -238,4 +253,87 @@ test("a pass isn't shared when the credentials changed to another account", asyn
   current = undefined;
   await one.connect().find(inputs);
   expect(one.warnings.at(-1)).toContain("Can't confirm the cloudflare account");
+});
+
+/** The lock as a batch on the machine takes it. */
+function locker(machine: string, queue?: SharedQueue) {
+  const warnings: string[] = [];
+  const key = scope;
+  const lock = sharedLock(
+    cacheClient(url, TOKEN)!,
+    (message) => void warnings.push(message),
+    {
+      queue: queue && { pollMs: 20, ...queue },
+      account: async (provider) => (provider === "aws" ? key : sha("d")),
+      machine,
+      name: machine.slice(0, 4),
+      renewMs: 50,
+    },
+  );
+  return { ...lock, warnings };
+}
+const ONE = "1111aaaa-0000-4000-8000-000000000001";
+const TWO = "2222bbbb-0000-4000-8000-000000000002";
+
+test("two machines never test the same account at once", async () => {
+  let active = 0;
+  let most = 0;
+  const batch = async (index: number) => {
+    const { acquire, release } = locker(`${ONE.slice(0, -1)}${index}`, {});
+    expect(await acquire(["aws"])).toBe(true);
+    expect(await acquire(["aws"])).toBe(false);
+    most = Math.max(most, ++active);
+    await new Promise((done) => setTimeout(done, 30));
+    active--;
+    await release(false);
+  };
+  await Promise.all(Array.from({ length: 5 }, (_, i) => batch(i)));
+  expect(most).toBe(1);
+
+  const one = locker(ONE);
+  await one.acquire(["aws"]);
+  await expect(locker(TWO).acquire(["aws"])).rejects.toThrow(
+    /1111 has been running .*--queue.*pok unlock aws --id/,
+  );
+  // Another provider has a lock of its own.
+  await locker(TWO).acquire(["cloudflare"]);
+  await one.release(false);
+  await locker(TWO).acquire(["aws"]);
+});
+
+test("the lock of an interrupted batch stays until its machine or a person clears it", async () => {
+  const first = locker(ONE);
+  await first.acquire(["aws"]);
+  await first.release(true);
+  expect(first.warnings[0]).toContain("pok unlock aws --id");
+  await expect(locker(TWO).acquire(["aws"])).rejects.toThrow();
+
+  const again = locker(ONE);
+  await again.acquire(["aws"]);
+  // The batch before it can't release the lock that it took over.
+  const id = /--id (\S+)/.exec(first.warnings[0]!)![1]!;
+  const release = (id: string) =>
+    post("/v1/lock/release", { account: scope, id }).then((r) => r.json());
+  expect(await release(id)).toEqual({ held: false });
+
+  const refusal = await locker(TWO)
+    .acquire(["aws"])
+    .catch((error: Error) => error.message);
+  expect(await release(/--id (\S+)/.exec(String(refusal))![1]!)).toEqual({
+    held: true,
+  });
+  await expect
+    .poll(() => again.warnings)
+    .toEqual([expect.stringContaining("Someone released this run's lock")]);
+  await locker(TWO).acquire(["aws"]);
+});
+
+test("a wait can be cancelled", async () => {
+  await locker(ONE).acquire(["aws"]);
+  const controller = new AbortController();
+  const waiting = locker(TWO, {
+    signal: controller.signal,
+    onWait: () => controller.abort(),
+  });
+  await expect(waiting.acquire(["aws"])).rejects.toThrow(/abort/i);
 });

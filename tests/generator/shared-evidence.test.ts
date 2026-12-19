@@ -7,7 +7,9 @@ import { LIFETIME_MS } from "../../evidence-cache/shared/protocol.ts";
 import {
   OPTIONAL_CREDENTIALS,
   TARGET_VARIABLES,
+  targetKey,
 } from "../../cli/lib/files/account.ts";
+import { inputReader } from "../../cli/lib/files/fingerprints.ts";
 import { adopt, type Found } from "../../cli/lib/files/shared-evidence.ts";
 import { partition, type Run } from "../../cli/lib/files/runs.ts";
 import { project, SECRET } from "./project.ts";
@@ -24,6 +26,8 @@ async function cache() {
     requests: [] as { path: string; token?: string; body: Body }[],
     answer: { passes: {}, failures: {} } as object,
     status: 200,
+    /** The machine that has the lock, if any. */
+    holder: undefined as object | undefined,
   };
   const server = http.createServer(async (request, response) => {
     let text = "";
@@ -34,8 +38,16 @@ async function cache() {
       body: JSON.parse(text),
     });
     response.writeHead(state.status, { "content-type": "application/json" });
-    const found = request.url === "/v1/lookup" ? state.answer : {};
-    response.end(JSON.stringify(found));
+    const { holder } = state;
+    const answers: Record<string, object> = {
+      "/v1/lookup": state.answer,
+      "/v1/lock/acquire": holder
+        ? { acquired: false, holder }
+        : { acquired: true },
+      "/v1/lock/renew": { held: true },
+      "/v1/lock/release": { held: true },
+    };
+    response.end(JSON.stringify(answers[request.url!] ?? {}));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   onTestFinished(() => void server.close());
@@ -46,6 +58,7 @@ async function cache() {
     state,
     recorded: () => sent("/v1/record"),
     lookups: () => sent("/v1/lookup"),
+    paths: () => state.requests.map(({ path }) => path),
     env: { BLUEPRINTS_EVIDENCE_URL: url, BLUEPRINTS_EVIDENCE_TOKEN: TOKEN },
   };
 }
@@ -68,9 +81,11 @@ test("shared", () => {
   // Stands for the calls that ask the provider for the account.
   fs.writeFileSync(
     copy.at("cli/lib/providers/identity.ts"),
-    `import { targetKey } from "../files/account.ts";
-export const sharedAccount = async (provider) =>
-  process.env.OFFLINE ? undefined : targetKey(provider, [process.env.CLOUDFLARE_ACCOUNT_ID]);
+    `import { accountKey } from "../files/account.ts";
+export const confirmedAccount = async () =>
+  process.env.OFFLINE ? undefined : process.env.CLOUDFLARE_ACCOUNT_ID;
+export const lockedAccount = async (provider) =>
+  accountKey(provider, process.env.CLOUDFLARE_ACCOUNT_ID);
 `,
   );
   const run = (name: string, env = {}, ...args: string[]) =>
@@ -150,17 +165,23 @@ test("a pass is shared without secrets, and another run reuses it until it is ca
 }, 180_000);
 
 test("tests run while the cache can't be reached, and a later batch sends their results", async () => {
-  const { run, state, recorded, unsent } = await setup();
+  const { run, state, recorded, unsent, paths } = await setup();
   const down = { BLUEPRINTS_EVIDENCE_URL: "http://127.0.0.1:1" };
-  const first = await run("one", { ...down, FAIL: "1" });
+  // The lock can't be taken either, which a person has to allow.
+  const refused = await run("one", down);
+  expect(refused).toMatchObject({ passes: false, events: [] });
+  expect(refused.output).toContain("Can't reach the lock");
+  const bypass = "--without-shared-lock";
+  const first = await run("one", { ...down, FAIL: "1" }, bypass);
   expect(first).toMatchObject({ passes: false, events: ["request"] });
-  const second = await run("one", down);
+  const second = await run("one", down, bypass);
   expect(second, second.output).toMatchObject({
     passes: true,
     events: ["request"],
   });
   expect(second.output).toContain("Can't read the shared evidence cache");
-  // The run's own evidence still counts.
+  // The run's own evidence still counts, and a batch without tests to run needs
+  // no lock.
   expect(await run("one", down)).toMatchObject({ passes: true, events: [] });
   expect(unsent()).toBe(2);
 
@@ -182,17 +203,61 @@ test("tests run while the cache can't be reached, and a later batch sends their 
   state.requests = [];
   const offline = await run("one", { OFFLINE: "1" }, "--force");
   expect(offline).toMatchObject({ passes: true, events: ["request"] });
-  expect(state.requests).toEqual([]);
+  expect(paths()).toEqual(["/v1/lock/acquire", "/v1/lock/release"]);
+  state.requests = [];
   expect(unsent()).toBe(0);
   // A replay makes no calls at all.
   await run("one", {}, "--replay");
   expect(state.requests).toEqual([]);
 }, 180_000);
 
+test("a batch runs only with the shared lock, and looks again for evidence once it has it", async () => {
+  const { run, state, command, env, paths, saved } = await setup();
+  await run("one");
+  expect(paths()).toEqual([
+    "/v1/lookup",
+    "/v1/lock/acquire",
+    "/v1/lookup",
+    "/v1/record",
+    "/v1/lock/release",
+  ]);
+  const before = saved("one");
+
+  state.holder = {
+    id: "6f1c2b1e-3f0f-4d39-9a3e-0f5f3b0a7c11",
+    name: "other-machine",
+    held: 60_000,
+    silent: 0,
+  };
+  const refused = await run("one", {}, "--force");
+  expect(refused).toMatchObject({ passes: false, events: [] });
+  expect(refused.output).toContain("other-machine has been running live tests");
+  // The run can still be used.
+  expect(saved("one")).toEqual(before);
+  // The lock also covers batches without a named run.
+  expect(await command(["test", FILE], env)).toMatchObject({
+    passes: false,
+    events: [],
+  });
+
+  setTimeout(() => {
+    state.holder = undefined;
+    const tests = [{ name: "shared", verifiedAt: "2026-12-01" }];
+    const age = { judged: 0, observed: 0 };
+    state.answer = { passes: { [FILE]: { age, tests } }, failures: {} };
+  }, 8000);
+  const queued = await run("two", {}, "--queue");
+  expect(queued, queued.output).toMatchObject({ passes: true, events: [] });
+  expect(queued.output).toContain("Waiting, as other-machine");
+}, 180_000);
+
 test("a shared pass doesn't replace a newer local failure", () => {
   const now = Date.now();
   const inputs = new Map([
-    [FILE, { fingerprint: "1", flags: {}, files: {}, clients: {} }],
+    [
+      FILE,
+      { fingerprint: "1", flags: {}, files: {}, clients: {}, providers: [] },
+    ],
   ]);
   const at = (time: number) => ({ judged: time, observed: time });
   const run: Run = {
@@ -245,4 +310,36 @@ test("the account key has every variable that the provider tests read", () => {
   expect([...new Set(read)].filter((name) => !known.includes(name))).toEqual(
     [],
   );
+});
+
+test("a file that calls both providers depends on both accounts", () => {
+  const read = inputReader();
+  const providers = (file: string) => read(file).providers;
+  expect(providers("tests/cloudflare/r2/bucket/sippy.test.ts")).toEqual([
+    "aws",
+    "cloudflare",
+  ]);
+  expect(
+    providers("tests/aws/cloudfront/distribution/aliases.test.ts"),
+  ).toEqual(["aws", "cloudflare"]);
+  expect(providers("tests/aws/sqs/queue/tags.test.ts")).toEqual(["aws"]);
+  expect(providers("tests/generator/runs.test.ts")).toEqual([]);
+
+  const saved = process.env.AWS_REGION;
+  onTestFinished(() => {
+    if (saved === undefined) delete process.env.AWS_REGION;
+    else process.env.AWS_REGION = saved;
+  });
+  const keys = () => [
+    targetKey([["cloudflare", "a"]]),
+    targetKey([
+      ["aws", "b"],
+      ["cloudflare", "a"],
+    ]),
+  ];
+  process.env.AWS_REGION = "one";
+  const before = keys();
+  process.env.AWS_REGION = "two";
+  expect(keys()[0]).toBe(before[0]);
+  expect(keys()[1]).not.toBe(before[1]);
 });

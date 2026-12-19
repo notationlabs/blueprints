@@ -90,7 +90,7 @@ export const routes = { zone: { list: access.listZoneApplications } };`,
         file,
         {
           status: "passed",
-          account: localAccount(file),
+          account: localAccount(),
           judged: Date.now(),
           observed: Date.now(),
         },

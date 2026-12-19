@@ -9,6 +9,19 @@ export function providerOf(testPath: string): Provider | undefined {
 }
 
 /**
+ * The providers that the source of a test or its helpers calls directly. Some
+ * tests use both, such as those of a CloudFront alias, which needs DNS records.
+ */
+export function providersCalled(source: string): Provider[] {
+  return [
+    ...(/@aws-sdk\/|\bAWS_(REGION|PROFILE)\b/.test(source)
+      ? (["aws"] as const)
+      : []),
+    ...(/\bCLOUDFLARE_[A-Z]/.test(source) ? (["cloudflare"] as const) : []),
+  ];
+}
+
+/**
  * The variables, besides the credentials, that decide what the tests run
  * against and which of them run. AWS tests also use the Cloudflare zone.
  */
@@ -32,35 +45,38 @@ export const OPTIONAL_CREDENTIALS = [
   "CLOUDFLARE_USER_TOKENS_API_TOKEN",
 ];
 
-/**
- * Hashes an account with the variables that its tests depend on. Only whether
- * an optional credential is set counts, not its value.
- */
-export function targetKey(provider: Provider | undefined, account: string[]) {
-  const { env } = process;
-  return createHash("sha256")
-    .update(
-      JSON.stringify([
-        provider ?? null,
-        account,
-        provider === "aws" ? (env.AWS_REGION ?? null) : null,
-        TARGET_VARIABLES.map((name) => env[name] || null),
-        OPTIONAL_CREDENTIALS.map((name) => !!env[name]),
-      ]),
-    )
-    .digest("hex");
-}
+const targets = () => [
+  process.env.AWS_REGION || null,
+  TARGET_VARIABLES.map((name) => process.env[name] || null),
+  // Their values are secrets, and only decide whether tests are skipped.
+  OPTIONAL_CREDENTIALS.map((name) => !!process.env[name]),
+];
+
+const sha256 = (value: unknown) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 /**
- * Identifies the account and region that a test file runs against, without
- * calling the provider. An AWS profile can be of different accounts on two
- * machines, so the key has a meaning on this machine only.
+ * Hashes what a test file runs against: the account of each provider that it
+ * uses, the region and the test setup. The key is the same on every machine.
  */
-export function localAccount(testPath: string) {
-  const provider = providerOf(testPath);
+export const targetKey = (accounts: [Provider, string][]) =>
+  sha256([
+    accounts.toSorted(),
+    accounts.some(([provider]) => provider === "aws")
+      ? targets()
+      : targets().slice(1),
+  ]);
+
+/**
+ * Identifies the accounts, region and test setup of this process without calling
+ * a provider. An AWS profile can be of different accounts on two machines, so
+ * the key has a meaning on this machine only.
+ */
+export function localAccount() {
   const { AWS_PROFILE, AWS_ACCESS_KEY_ID } = process.env;
-  return targetKey(
-    provider,
-    provider === "aws" ? [AWS_PROFILE || AWS_ACCESS_KEY_ID || "default"] : [],
-  );
+  return sha256([AWS_PROFILE || AWS_ACCESS_KEY_ID || null, targets()]);
 }
+
+/** Hashes an account, whatever the region and the test setup. */
+export const accountKey = (provider: Provider, account: string) =>
+  sha256(["lock", provider, account]);

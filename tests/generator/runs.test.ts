@@ -27,9 +27,9 @@ const second = {
   name: "b",
 };
 
-const result = (path: string, time = Date.now()): FileResult => ({
+const result = (time = Date.now()): FileResult => ({
   status: "passed",
-  account: localAccount(path),
+  account: localAccount(),
   judged: time,
   observed: time,
 });
@@ -108,9 +108,9 @@ test("a run reuses only unchanged passing files and keeps their evidence", ({
       [third.path, "3"],
     ]),
     results: new Map([
-      [first.path, result(first.path)],
-      [second.path, result(second.path)],
-      [third.path, { ...result(third.path), status: "failed" }],
+      [first.path, result()],
+      [second.path, result()],
+      [third.path, { ...result(), status: "failed" }],
     ]),
   });
   const run = readRun("reuse", dir);
@@ -245,7 +245,7 @@ test("a replay that judged no file leaves the run as it was, and the account lim
     success: true,
     fingerprints,
     observations: new Map([[first.path, [observation]]]),
-    results: new Map([[first.path, result(first.path)]]),
+    results: new Map([[first.path, result()]]),
   });
   const before = readRun("a", dir);
   startBatch(
@@ -287,24 +287,19 @@ test("a pass is reused only in the same account and region, and until it is old"
   const run = (time?: number) => ({
     fingerprints: Object.fromEntries(fingerprints),
     results: {
-      [first.path]: result(first.path, time),
-      [kv]: result(kv, time),
+      [first.path]: result(time),
+      [kv]: result(time),
     },
   });
   const original = run();
   const reused = (of: Parameters<typeof partition>[0] = original) =>
     partition(of, fingerprints).reused;
   expect(reused()).toEqual([first.path, kv]);
-  set("AWS_REGION", "two");
-  expect(reused()).toEqual([kv]);
-  set("AWS_REGION", "one");
-  set("AWS_PROFILE", "two");
-  expect(reused()).toEqual([kv]);
-  set("AWS_PROFILE", "one");
-  set("CLOUDFLARE_ACCOUNT_ID", "two");
-  expect(reused()).toEqual([]);
-
-  set("CLOUDFLARE_ACCOUNT_ID", "one");
+  for (const name of names) {
+    set(name, "two");
+    expect(reused(), name).toEqual([]);
+    set(name, "one");
+  }
   expect(reused(run(Date.now() - LIFETIME_MS + 60_000))).toHaveLength(2);
   expect(reused(run(Date.now() - LIFETIME_MS))).toEqual([]);
   // A run of an earlier version doesn't say which account it was of.

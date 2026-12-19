@@ -1,4 +1,5 @@
 import {
+  assertComplete,
   type FileResult,
   findRun,
   type Provenance,
@@ -9,6 +10,7 @@ import {
   runDirectory,
 } from "../lib/files/runs.ts";
 import { localAccount, providerOf } from "../lib/files/account.ts";
+import { cacheClient } from "../lib/files/cache-client.ts";
 import { readCalls } from "../lib/files/calls.ts";
 import { type Inputs, inputReader } from "../lib/files/fingerprints.ts";
 import type { Unsent } from "../lib/files/outbox.ts";
@@ -17,6 +19,7 @@ import {
   type Found,
   sharedEvidence,
 } from "../lib/files/shared-evidence.ts";
+import { type SharedQueue, sharedLock } from "../lib/files/shared-lock.ts";
 import { type LiveTests, withTestLock } from "../lib/files/test-run.ts";
 import fs from "node:fs";
 import os from "node:os";
@@ -72,7 +75,7 @@ function judge(
         file,
         {
           status: passed ? "passed" : "failed",
-          account: localAccount(file),
+          account: localAccount(),
           judged: passed ? started : now,
           observed: passed
             ? Math.min(started, ...observed)
@@ -154,6 +157,12 @@ export const command = defineCommand({
       schema: z.boolean().optional(),
       description: "Wait for another test run to finish instead of failing",
     },
+    withoutSharedLock: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description:
+        "Run although the lock that machines share can't be taken. Use it only when no other machine is testing the account",
+    },
   },
   run: async (r, { context }) => {
     if (context.slow) process.env.SLOW_TESTS = "1";
@@ -190,11 +199,11 @@ export const command = defineCommand({
       const files = onlyForced ? named : listed;
       return { files, forced: new Set(context.force ? files : named) };
     };
+    const warn = (message: string) => r.reporter.warn(message);
     // A replay makes no network calls.
+    const client = replay ? undefined : cacheClient();
     const cache =
-      context.run && !replay
-        ? sharedEvidence((message) => r.reporter.warn(message))
-        : undefined;
+      client && context.run ? sharedEvidence(client, warn) : undefined;
     /** Reads the files' inputs and chooses which to run. */
     const choose = async (
       { files, forced }: Awaited<ReturnType<typeof select>>,
@@ -268,21 +277,46 @@ export const command = defineCommand({
     delete process.env.BLUEPRINTS_CALLS;
     if (replay) process.env.BLUEPRINTS_REPLAY = "1";
     let dequeue: (() => void) | undefined;
-    const run = async (tests: LiveTests) => {
+    const run = async (tests: LiveTests, queue?: SharedQueue) => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "blueprints-"));
       const report = path.join(dir, "report.json");
       const callsDir = path.join(dir, "calls");
+      const lock =
+        client && !context.withoutSharedLock
+          ? sharedLock(client, warn, { queue })
+          : undefined;
       let finish;
       try {
         const previous = context.run ? findRun(context.run) : undefined;
         if (replay && !previous)
           throw new Error("Unknown test run: " + context.run);
-        // Before the batch starts, so that a wrong --force-file doesn't leave
-        // the run incomplete.
+        assertComplete(previous);
+        // All of this comes before the batch starts, so that a wrong
+        // --force-file or a lock that is taken doesn't leave the run
+        // incomplete.
         const selection =
-          context.run || context.record || context.evidence
+          context.run || context.record || context.evidence || lock
             ? await select(dir)
             : undefined;
+        // The tests use the clients, which must match the blueprints.
+        await r.run(writeClientsTask());
+        // Read before the tests run, so that a named run can reuse the files
+        // that pass, and so that a file that changes meanwhile isn't evidence.
+        let choice = selection && (await choose(selection, previous));
+        // Another machine can have shared results, and the files can have
+        // changed, while this one waited for the lock.
+        while (
+          selection &&
+          choice &&
+          (await lock?.acquire(
+            choice.plan
+              .filter(({ reused }) => !reused)
+              .flatMap(({ file }) => choice!.inputs.get(file)!.providers),
+          ))
+        ) {
+          await r.run(writeClientsTask());
+          choice = await choose(selection, previous);
+        }
         if (context.run) {
           finish = startBatch(context.run);
           dequeue?.();
@@ -301,17 +335,12 @@ export const command = defineCommand({
           process.env.BLUEPRINTS_CALLS = callsDir;
           fs.mkdirSync(callsDir);
         }
-        // The tests use the clients, which must match the blueprints.
-        await r.run(writeClientsTask());
-        // Read before the tests run, so that a named run can reuse the files
-        // that pass, and so that a file that changes meanwhile isn't evidence.
         let inputs: Map<string, Inputs> | undefined;
         let adopted = previous;
         let reused: string[] = [];
         let skippable: string[] = [];
         let selected = context.files;
-        if (selection) {
-          const choice = await choose(selection, previous);
+        if (selection && choice) {
           inputs = choice.inputs;
           adopted = choice.adopted;
           const { plan } = choice;
@@ -452,7 +481,6 @@ export const command = defineCommand({
             await cache?.record(
               [...results].flatMap(([path, result]): Unsent[] => {
                 const { status, judged, observed } = result;
-                if (!providerOf(path)) return [];
                 const times = { judged, observed };
                 if (status === "failed") return [{ status, path, times }];
                 const fingerprint = inputs?.get(path)?.fingerprint;
@@ -485,32 +513,42 @@ export const command = defineCommand({
             ? { files: new Map(), passed: [], success: false, replay }
             : undefined,
         );
+        await lock?.release(tests.unsettled);
         fs.rmSync(dir, { recursive: true, force: true });
       }
     };
-    if (!context.queue) {
-      await withTestLock(run);
-      return;
-    }
     // pok stops the processes that a command started when it is interrupted,
     // but not a command that waits.
     const controller = new AbortController();
     const abort = () => controller.abort();
-    process.on("SIGINT", abort);
-    process.on("SIGTERM", abort);
+    if (context.queue) {
+      process.on("SIGINT", abort);
+      process.on("SIGTERM", abort);
+    }
+    const { signal } = controller;
     try {
+      // A batch takes a while to start, also when it doesn't have to wait.
       if (context.run) dequeue = queueBatch(context.run);
-      await withTestLock(run, {
-        queue: {
-          signal: controller.signal,
-          onWait: ({ pid, cwd }) =>
-            r.reporter.info(
-              `Waiting for the test run of process ${pid} in ${cwd}`,
-            ),
-        },
-      });
+      if (!context.queue) await withTestLock((tests) => run(tests));
+      else
+        await withTestLock(
+          (tests) =>
+            run(tests, {
+              signal,
+              onWait: (message) => r.reporter.info(message),
+            }),
+          {
+            queue: {
+              signal,
+              onWait: ({ pid, cwd }) =>
+                r.reporter.info(
+                  `Waiting for the test run of process ${pid} in ${cwd}`,
+                ),
+            },
+          },
+        );
     } catch (error) {
-      if (controller.signal.aborted) throw new CancelError();
+      if (signal.aborted) throw new CancelError();
       throw error;
     } finally {
       dequeue?.();

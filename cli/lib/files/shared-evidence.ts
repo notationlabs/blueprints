@@ -3,11 +3,11 @@ import {
   cancels,
   lookupResponse,
   MAX_FILES,
-  TIMEOUT_MS,
   type Times,
 } from "../../../evidence-cache/shared/protocol.ts";
-import { sharedAccount } from "../providers/identity.ts";
-import { localAccount, type Provider, providerOf } from "./account.ts";
+import { confirmedAccount } from "../providers/identity.ts";
+import { localAccount, type Provider, targetKey } from "./account.ts";
+import { type CacheClient, reason, Refused } from "./cache-client.ts";
 import type { Inputs } from "./fingerprints.ts";
 import { outbox, toWire, type Unsent } from "./outbox.ts";
 import { isReusable, type Run } from "./runs.ts";
@@ -21,24 +21,10 @@ export type Found = {
   failures: Map<string, Times>;
 };
 
-/** The cache refused a request, so sending it again can't succeed. */
-class Refused extends Error {}
-
 const chunks = <T>(items: T[], size = MAX_FILES) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
     items.slice(i * size, (i + 1) * size),
   );
-
-function origin(text: string) {
-  const url = new URL(text);
-  // The token must not travel in plain text.
-  if (
-    url.protocol !== "https:" &&
-    !["127.0.0.1", "localhost"].includes(url.hostname)
-  )
-    throw new Error("BLUEPRINTS_EVIDENCE_URL must start with https://");
-  return url.origin;
-}
 
 /**
  * Applies what the cache found to a run. A newer failure cancels the run's
@@ -71,7 +57,7 @@ export function adopt(
     next.results[file] = {
       ...pass.times,
       status: "passed",
-      account: localAccount(file),
+      account: localAccount(),
       shared: true,
     };
     next.failed = next.failed.filter((f) => f !== file);
@@ -88,43 +74,15 @@ export function adopt(
 }
 
 /**
- * Connects to the cache that BLUEPRINTS_EVIDENCE_URL names, or returns undefined
- * when it isn't set. A cache that can't be reached never fails a batch. `warn`
- * is told, and the batch uses the evidence of its run only.
+ * Reads and saves the evidence in the cache. A cache that can't be reached
+ * never fails a batch. `warn` is told, and the batch uses the evidence of its
+ * run only.
  */
 export function sharedEvidence(
+  post: CacheClient,
   warn: (message: string) => void,
-  {
-    url = process.env.BLUEPRINTS_EVIDENCE_URL,
-    token = process.env.BLUEPRINTS_EVIDENCE_TOKEN,
-    account = sharedAccount,
-    unsent = outbox(),
-  } = {},
+  { account = confirmedAccount, unsent = outbox() } = {},
 ) {
-  if (!url) return;
-  if (!token)
-    throw new Error("Set BLUEPRINTS_EVIDENCE_TOKEN, or unset the cache's URL.");
-  const base = origin(url);
-
-  async function post<T>(path: string, body: unknown, schema?: z.ZodType<T>) {
-    const response = await fetch(base + path, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      // Following a redirect could send the token to another host.
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    const why = `the cache answered ${response.status}`;
-    if (response.status === 400) throw new Refused(why);
-    if (!response.ok) throw new Error(why);
-    const answer = await response.json();
-    return schema?.parse(answer);
-  }
-
   /**
    * Sends the results that the cache hasn't confirmed. Results that it refuses
    * are dropped, since they would keep the later ones from being sent.
@@ -133,52 +91,78 @@ export function sharedEvidence(
     for (const { letter, remove } of unsent.list()) {
       try {
         for (const results of chunks(letter.results))
-          await post("/v1/record", {
-            scope: letter.scope,
-            results: results.map((r) => toWire(r)),
-          });
+          await post(
+            "/v1/record",
+            {
+              scope: letter.scope,
+              results: results.map((r) => toWire(r)),
+            },
+            z.object({}),
+          );
       } catch (error) {
         if (!(error instanceof Refused || error instanceof z.ZodError))
           throw error;
-        warn(`The shared evidence cache refused some results: ${why(error)}`);
+        warn(
+          `The shared evidence cache refused some results: ${reason(error)}`,
+        );
       }
       remove();
     }
   }
 
-  const why = (error: unknown) =>
-    error instanceof Error ? error.message : String(error);
+  /** The providers of each test file that calls any. */
+  const providers = new Map<string, Provider[]>();
+  /** The scopes that the batch started with, by test file. */
+  let before = new Map<string, string>();
 
-  /** The accounts that the batch started with. */
-  const before = new Map<Provider, string | undefined>();
-  const providers = (files: Iterable<string>) =>
-    new Set([...files].flatMap((file) => providerOf(file) ?? []));
+  /** Confirms the accounts of files, and returns the scopes of their evidence. */
+  async function scopes(files: string[]) {
+    const accounts = new Map<Provider, string | undefined>();
+    for (const provider of new Set(files.flatMap((f) => providers.get(f)!)))
+      accounts.set(provider, await account(provider));
+    const found = new Map<string, string>();
+    for (const file of files) {
+      const own = providers.get(file)!.map((p) => [p, accounts.get(p)]);
+      if (own.every(([, account]) => account))
+        found.set(file, targetKey(own as [Provider, string][]));
+    }
+    const missing = [...accounts].filter(([, account]) => !account);
+    return { found, missing: missing.map(([provider]) => provider) };
+  }
+
+  const byScope = <T>(items: T[], scope: (item: T) => string | undefined) => {
+    const groups = Map.groupBy(items, scope);
+    groups.delete(undefined);
+    return groups as Map<string, T[]>;
+  };
 
   return {
     /** Looks up files. Finds nothing when the cache can't be reached. */
     async find(inputs: Map<string, Inputs>): Promise<Found> {
       const found: Found = { passes: new Map(), failures: new Map() };
-      for (const provider of providers(inputs.keys())) {
-        before.set(provider, await account(provider));
-        if (!before.get(provider))
-          warn(
-            `Can't confirm the ${provider} account, so its tests don't use the shared evidence cache.`,
-          );
-      }
+      for (const [file, input] of inputs)
+        if (input.providers.length) providers.set(file, input.providers);
+      const live = [...inputs.keys()].filter((file) => providers.has(file));
+      const { found: current, missing } = await scopes(live);
+      before = current;
+      for (const provider of missing)
+        warn(
+          `Can't confirm the ${provider} account, so its tests don't use the shared evidence cache.`,
+        );
       try {
         // A failure that is still unsent may cancel what the cache has.
         await flush();
-        for (const [provider, scope] of before) {
-          if (!scope) continue;
-          const files = [...inputs]
-            .filter(([file]) => providerOf(file) === provider)
-            .map(([path, { fingerprint }]) => ({ path, fingerprint }));
+        for (const [scope, names] of byScope(live, (f) => before.get(f))) {
+          const files = names.map((path) => ({
+            path,
+            fingerprint: inputs.get(path)!.fingerprint,
+          }));
           for (const chunk of chunks(files)) {
-            const answer = (await post(
+            const answer = await post(
               "/v1/lookup",
               { scope, files: chunk },
               lookupResponse,
-            ))!;
+            );
             const now = Date.now();
             const times = (age: Times) => ({
               judged: now - age.judged,
@@ -193,7 +177,7 @@ export function sharedEvidence(
         }
       } catch (error) {
         warn(
-          `Can't read the shared evidence cache, so only this run's evidence is used: ${why(error)}`,
+          `Can't read the shared evidence cache, so only this run's evidence is used: ${reason(error)}`,
         );
         // Part of the answers could show a pass without its newer failure.
         return { passes: new Map(), failures: new Map() };
@@ -204,26 +188,23 @@ export function sharedEvidence(
     /** Saves the results of a batch, now or once the cache can be reached. */
     async record(results: Unsent[]) {
       try {
-        for (const provider of providers(results.map(({ path }) => path))) {
-          const scopes = [before.get(provider), await account(provider)];
-          const own = results.filter(
-            ({ path }) => providerOf(path) === provider,
-          );
-          // A pass counts only when the credentials stayed those of the same
-          // account. A failure counts for each account that it may be of.
-          const [scope] = scopes;
-          const same = scope && scopes[1] === scope;
-          for (const scope of new Set(scopes)) {
-            const sent = own.filter(
-              ({ status }) => same || status === "failed",
-            );
-            if (scope && sent.length) unsent.add({ scope, results: sent });
-          }
+        const live = results.filter(({ path }) => providers.has(path));
+        const { found: after } = await scopes(live.map(({ path }) => path));
+        // A pass counts only when the credentials stayed those of the same
+        // account. A failure counts for each account that it may be of.
+        for (const scope of new Set([...before.values(), ...after.values()])) {
+          const sent = live.filter(({ path, status }) => {
+            const matches = [before, after].map((m) => m.get(path) === scope);
+            return status === "passed"
+              ? matches.every(Boolean)
+              : matches.some(Boolean);
+          });
+          if (sent.length) unsent.add({ scope, results: sent });
         }
         await flush();
       } catch (error) {
         warn(
-          `Can't reach the shared evidence cache. A later batch will send the results: ${why(error)}`,
+          `Can't reach the shared evidence cache. A later batch will send the results: ${reason(error)}`,
         );
       }
     },

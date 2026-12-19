@@ -114,14 +114,19 @@ export function queueBatch(name: string, dir = runDirectory) {
   return () => fs.rmSync(marker, { force: true });
 }
 
+/** Throws when the last batch of a run didn't end, so that none can follow. */
+export function assertComplete(run: Run | undefined) {
+  if (run?.status === "running" || run?.status === "incomplete")
+    throw new Error(
+      "Incomplete run. Check fixture cleanup and start a fresh run.",
+    );
+}
+
 // The test lock serialises writers. Atomic replacement also lets a waiter read during a batch.
 export function startBatch(name: string, dir = runDirectory) {
   const target = file(name, dir);
   const previous = fs.existsSync(target) ? readRun(name, dir) : undefined;
-  if (previous?.status === "running" || previous?.status === "incomplete")
-    throw new Error(
-      "Incomplete run. Check fixture cleanup and start a fresh run.",
-    );
+  assertComplete(previous);
   fs.mkdirSync(dir, { recursive: true });
   const save = (run: Run) => {
     fs.writeFileSync(target + ".tmp", JSON.stringify(run, null, 2) + "\n", {
@@ -299,7 +304,7 @@ export function isReusable(
   return (
     run?.fingerprints?.[file] === fingerprint &&
     result?.status === "passed" &&
-    result.account === localAccount(file) &&
+    result.account === localAccount() &&
     !isExpired(result, Date.now()) &&
     sameAccount(run.observations?.[file])
   );

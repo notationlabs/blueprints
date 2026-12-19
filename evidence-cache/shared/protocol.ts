@@ -98,6 +98,43 @@ export const lookupResponse = z.strictObject({
   failures: z.record(path, ages),
 });
 
+const id = z.uuid();
+
+/**
+ * Takes the lock on a provider account, so that the live tests of one machine
+ * at a time use it. `account` is a hash of the provider and account.
+ */
+export const acquireRequest = z.strictObject({
+  account: hash,
+  id,
+  machine: id,
+  /** The name of the machine, which is shown to those that find it locked. */
+  name: z.string().min(1).max(200),
+});
+
+/** Renews or releases the lock that was taken with `id`. */
+export const holdRequest = z.strictObject({ account: hash, id });
+
+const holder = z.strictObject({
+  id,
+  name: z.string(),
+  /** How long the lock has been held, in milliseconds. */
+  held: z.number(),
+  /** How long ago the holder last renewed it, in milliseconds. */
+  silent: z.number(),
+});
+
+export const acquireResponse = z.discriminatedUnion("acquired", [
+  z.strictObject({ acquired: z.literal(true) }),
+  z.strictObject({ acquired: z.literal(false), holder }),
+]);
+
+/** Whether the lock was still held with the request's `id`. */
+export const holdResponse = z.strictObject({ held: z.boolean() });
+
+export type AcquireRequest = z.infer<typeof acquireRequest>;
+export type AcquireResponse = z.infer<typeof acquireResponse>;
+export type Holder = z.infer<typeof holder>;
 export type Result = z.infer<typeof result>;
 export type RecordRequest = z.infer<typeof recordRequest>;
 export type LookupRequest = z.infer<typeof lookupRequest>;

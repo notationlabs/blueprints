@@ -1,5 +1,5 @@
 import { STS } from "@aws-sdk/client-sts";
-import { type Provider, targetKey } from "../files/account.ts";
+import { accountKey, type Provider } from "../files/account.ts";
 
 const TIMEOUT_MS = 10_000;
 
@@ -36,17 +36,26 @@ async function cloudflareAccount() {
 }
 
 /**
- * Asks the provider which account the credentials are of. Returns a key of the
- * account and region that is the same on every machine, or undefined when the
- * provider can't be reached or refuses the credentials.
+ * Asks the provider which account the credentials are of. Returns undefined
+ * when it can't be reached or refuses the credentials.
  */
-export async function sharedAccount(provider: Provider) {
+export async function confirmedAccount(provider: Provider) {
   try {
-    const account = await (provider === "aws"
-      ? awsAccount()
-      : cloudflareAccount());
-    return account && targetKey(provider, [account]);
+    return await (provider === "aws" ? awsAccount() : cloudflareAccount());
   } catch {
     return;
   }
+}
+
+/**
+ * Identifies an account for its lock, which the runs of all regions and test
+ * setups share. Returns undefined when the AWS account can't be confirmed.
+ */
+export async function lockedAccount(provider: Provider) {
+  // The tests name the Cloudflare account in each call.
+  const account =
+    provider === "aws"
+      ? await confirmedAccount(provider)
+      : process.env.CLOUDFLARE_ACCOUNT_ID;
+  return account && accountKey(provider, account);
 }

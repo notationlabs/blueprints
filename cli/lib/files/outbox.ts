@@ -39,18 +39,19 @@ const letter = z.object({
   results: z.array(z.looseObject({ status: z.string(), times })),
 });
 
+/** The files that all the worktrees of this machine share. */
+export const userCacheDirectory = () =>
+  path.join(
+    process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"),
+    "notation-blueprints",
+  );
+
 /**
  * The results that the shared cache hasn't confirmed yet. They are kept outside
  * of the worktree, so that deleting it doesn't lose a failure that must still
  * reach the other machines.
  */
-export function outbox(
-  dir = path.join(
-    process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"),
-    "notation-blueprints",
-    "outbox",
-  ),
-) {
+export function outbox(dir = path.join(userCacheDirectory(), "outbox")) {
   return {
     add(content: Letter) {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
