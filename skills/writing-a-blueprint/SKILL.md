@@ -11,63 +11,46 @@ Each blueprint describes a resource within a service. For example, the R2 servic
 
 ### Existing blueprints
 
-Use `pok show <blueprint-id>` to inspect the current claims and citations. You can narrow the output to a section such as `calls` or a field such as `name`.
+Use `pok show <blueprint-id> to inspect the current claims and citations.
 
 ```sh
-pok show cloudflare/r2/bucket calls
-pok show cloudflare/r2/bucket --field name
+pok show cloudflare/r2/bucket calls         ## narrow output to just calls
+pok show cloudflare/r2/bucket --field name  ## narrow output to just the `name` field
 ```
 
 ### New blueprints
 
-Look for `services/<provider>/<service>.json`. If it exists, the service is already registered and you can [define the scope](#define-the-scope).
+If a serivce is already registered in `services/<provider>/<service>.json`, you can skip to [define the scope](#define-the-scope).
 
-For a new service, run `pok scaffold` using the AWS or Cloudflare instructions below. This creates the service file and a test helper at `tests/<provider>/<service>/helpers.ts`. When you run `pok discover`, the CLI reads the service file to locate the provider's API model.
-
-#### AWS
-
-Replace the `@aws-sdk/client-` prefix of the SDK package name with `aws/` to get the service ID. For example, `@aws-sdk/client-sfn` becomes `aws/sfn`. Supply the HTTPS URL of the service's Smithy JSON model. Include `--sdk` if the workspace doesn't already specify a version of this package.
-
-```text
-pok scaffold aws/<service> <smithy-url> [--sdk <version>]
-pnpm install
-```
-
-For AWS, `pok scaffold` also creates a package under `blueprints/aws/<service>/`. The install step makes its SDK dependency available to the tests.
-
-#### Cloudflare
-
-Run `pok scaffold cloudflare/<service>` to select routes from Cloudflare's OpenAPI document by service name. If the name is ambiguous or the API spans several paths, pass the path prefixes as separate quoted arguments.
-
-```text
-pok scaffold cloudflare/<service> '<path-prefix>' '<another-path-prefix>'
-```
-
-A prefix ending in `/` selects descendants only. End a path in `$` to select just that route.
+For a new service, run `pok scaffold` using the [AWS](./aws.md) or [Cloudflare](./cloudflare.md) instructions. This creates the service file and a test helper at `tests/<provider>/<service>/helpers.ts`. When you subsequently run `pok discover`, the CLI reads the service file to locate the provider's API model.
 
 ## Define the scope
 
 Start tracking elapsed time and model usage for each [phase of the work](costs.md#phase-results).
 
-Run `pok discover <service-id>` to list the operations in the API model. Check the list against the provider's documentation. If any Cloudflare routes are missing or unrelated, adjust the prefixes in the service file's `model.paths` and check the list again.
+Run `pok discover <service-id>` to list the operations in the API model. Check the list against the provider's documentation at ???. 
 
 Follow [Scoping a blueprint](../scoping-a-blueprint/SKILL.md) to draft the inventory of blueprints and a behavioural oracle for each. Get the [scope reviews](reviews.md#scope-review) before implementation.
 
 ## Write the blueprint
 
-Save each blueprint as `blueprints/<blueprint-id>.json`. Use the [schema](../../schema/index.d.ts) to decide where each fact belongs.
+Save each blueprint as `blueprints/<blueprint-id>.json`. 
+
+Progressively add information to the blueprint, complying with the blueprint [schema](../../schema/index.d.ts).
 
 ### Fields and behaviour
 
-Record each fact once. Use a note only when the schema has no property for that behaviour. A missing property means the behaviour is unknown. For example, omitting `cannotClear` leaves open whether a caller can clear the field.
+Record each fact only once. 
 
-For notes, choose a status based on the evidence.
+You may omit schema-defined properties from the blueprint where the behaviour is unknown. For example, omitting `cannotClear` leaves open whether a caller can clear the field.
 
-| Status | What to include |
+Use notes to document behaviours that are not covered by the schema. Fo each note, determine its status.
+
+| Status | Contents of note |
 |---|---|
-| `verified` | Cite the test or source that directly establishes the behaviour. |
-| `assumed` | Cite the partial evidence and explain what you inferred. |
-| `unverified` | Explain what prevented verification in `testBlockedBy` and `testBlockReason`. Omit `proof` and `appliesTo`. |
+| `verified` | Cites the test or source that directly establishes the behaviour. |
+| `assumed` | Cites the partial evidence and explain what you inferred. |
+| `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `proof` and `appliesTo`. |
 
 ### API calls
 
