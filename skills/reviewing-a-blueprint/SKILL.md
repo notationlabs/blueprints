@@ -17,7 +17,8 @@ pok show cloudflare/r2/bucket --field name  ## narrow output to just the `name` 
 | Compare | What to check |
 |---|---|
 | Provider documentation and `pok discover <service-id>` against the inventory | Is every relevant call listed? Is each exclusion justified? |
-| Inventory against the blueprints | Does each resource that callers can create and delete independently have its own blueprint? Is each call defined exactly once? |
+| Inventory against the blueprints | Does each [resource in scope](../scoping-a-blueprint/SKILL.md#identify-the-resources) have a blueprint? Is each call defined exactly once? |
+| Parent fields against sub-resource blueprints | Does each field that contains a sub-resource link to its blueprint? Do the `subResource` mappings match the fields the parent's calls accept or return? |
 | Behavioural oracle against the blueprints and tests | Is there a result for each investigation or an explanation of what prevented verification? |
 | API requests and responses against the field mappings | Are any nested fields or alternative request forms missing? |
 | Errors observed in tests against `errors` | Is each error listed against the correct call? |
@@ -37,7 +38,7 @@ Compare the [schema definition](../../schema/index.d.ts) of each property with t
 
 ## What should be removed or narrowed?
 
-- [ ] **Blueprint** — If callers can only create and delete the entity as part of its parent, describe it on the parent instead.
+- [ ] **Sub-resource** — Remove descriptions of the sub-resource's own calls from the parent blueprint. Keep any effects those calls have on the parent.
 - [ ] **Claim** — Limit the claim to the calls and inputs the evidence supports. Flag any assumptions presented as facts.
 - [ ] **Note** — Remove notes that repeat a fact recorded elsewhere or describe behaviour that makes no difference to how callers manage the resource.
 - [ ] **Test** — Remove a test if other tests catch every failure it detects under the same conditions. Identify any citations that would need to change.
