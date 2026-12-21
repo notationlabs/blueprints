@@ -24,9 +24,15 @@ The inventory lists the blueprint ID for each resource and the API calls it defi
 
 ### Identify the resources
 
-A resource is an entity that can be created and deleted independently of other entities.
+Give an entity its own blueprint if the provider exposes API calls specifically for managing it.
 
-For example, a caller can create and delete an [S3 Vectors bucket policy](../../blueprints/aws/s3vectors/vector-bucket-policy.json) while keeping the bucket. The policy gets its own blueprint even though the caller can use the bucket's key for both resources.
+### Sub-resources
+
+A resource may also appear as a field on a parent resource. In this case, link the parent's field to the sub-resource blueprint.
+
+### Shared sub-resources
+
+If the sub-resource is a child of many resources, and, in each case, it is managed by the same set of API calls, link each parent's field to the sub-resource blueprint.
 
 ### Assign the API calls
 
