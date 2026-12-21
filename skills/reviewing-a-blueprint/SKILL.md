@@ -1,17 +1,55 @@
 ---
 name: reviewing-a-blueprint
-description: Independently review blueprint scope, claims and test safety.
+description: Review a blueprint against the agreed scope, provider documentation and live API tests.
 ---
 
-Use `pok show <blueprint-id>` for a compact view with citations. Append a section name or `--field <path>` to narrow it.
+# Reviewing a blueprint
 
-## Review checklist
+Use `pok show <blueprint-id>` for a compact view of a blueprint.
 
-- [ ] **Scope.** Compare the provider API, final scope and behavioural oracle. Check resource boundaries, exclusions, lifecycle calls, nested fields, transitions and observed errors even when operation coverage is complete.
-- [ ] **Blueprint.** Check each stored value and behaviour against `schema/index.d.ts`. Flag duplicate facts, misplaced notes and unsupported assumptions.
-- [ ] **Evidence.** Check each claim against its cited assertions or first-party source. Could the test pass if the claim were false? Suggest how to reproduce untested behaviour where feasible.
-- [ ] **Edge cases.** Check every call and setter covered by a claim, including variants, ordering and negative results. Require proof for create-only and immutable fields. Distinguish account restrictions from invalid values.
-- [ ] **Updates.** Verify that live reads distinguish replacement, retention and clearing. For ignored updates, check both changing and omitting the field.
-- [ ] **Tests.** Check that each test proves a distinct behaviour consumers rely on. Review cost gates, concurrency and cleanup on failure.
+```sh
+pok show cloudflare/r2/bucket calls         ## narrow output to just calls
+pok show cloudflare/r2/bucket --field name  ## narrow output to just the `name` field
+```
 
-Report actionable findings with file references and disclose any gaps in the review.
+## Is the blueprint complete?
+
+| Compare | What to check |
+|---|---|
+| Provider documentation and `pok discover <service-id>` against the inventory | Is every relevant call listed? Is each exclusion justified? |
+| Inventory against the blueprints | Does each resource that callers can create and delete independently have its own blueprint? Is each call defined exactly once? |
+| Behavioural oracle against the blueprints and tests | Is there a result for each investigation or an explanation of what prevented verification? |
+| API requests and responses against the field mappings | Are any nested fields or alternative request forms missing? |
+| Errors observed in tests against `errors` | Is each error listed against the correct call? |
+
+## Does the evidence support the claim?
+
+Compare the [schema definition](../../schema/index.d.ts) of each property with the cited source or test assertions. Could the test pass if the claim were false?
+
+| Claim | Required evidence |
+|---|---|
+| An update keeps, replaces or clears a field | The test reads the resource after the update takes effect. It checks the exact value or that the field is absent. An empty string and an absent field are different results. |
+| `ignoredOnUpdateBy` | For each listed call, a read returns the original value after sending a different value and again after omitting the field. |
+| `createOnly` | Provider documentation or tests rule out changing the input through any available call, including a repeated create. |
+| `immutable` | The test compares the initial output with a read after each update call. The author also rules out changes through account settings or related resources. |
+| `everySetter` | The provider rejects the value through every call in `setOnCreateBy` and `updatedBy`. A permissions error doesn't establish that the value is invalid. |
+| `dependsOn` | Reversing the order of the calls fails or changes the result. |
+
+## What should be removed or narrowed?
+
+- [ ] **Blueprint** — If callers can only create and delete the entity as part of its parent, describe it on the parent instead.
+- [ ] **Claim** — Limit the claim to the calls and inputs the evidence supports. Flag any assumptions presented as facts.
+- [ ] **Note** — Remove notes that repeat a fact recorded elsewhere or describe behaviour that makes no difference to how callers manage the resource.
+- [ ] **Test** — Remove a test if other tests catch every failure it detects under the same conditions. Identify any citations that would need to change.
+
+## Can the tests run safely?
+
+- [ ] Can concurrent tests change or delete each other's resources?
+- [ ] Could a run without `--cost` incur charges, including during setup?
+- [ ] If a request unexpectedly succeeds or an assertion fails, will cleanup still run for every resource the test created?
+
+## Report the findings
+
+For each finding, give the file and location, the problem and the change you recommend. If a test is missing, describe the request and the result to check.
+
+List any parts of the assigned scope you couldn't review and why, such as a citation whose source you couldn't access.

@@ -5,63 +5,75 @@ description: Decide which resources need blueprints and which questions about th
 
 # Scoping a blueprint
 
-Produce the following documents. If you received blank copies, fill them in.
+Complete the following documents in `<provider>/<service>/scope/`.
 
-1. A [blueprint inventory](#blueprint-inventory) for the service or resource you were asked to cover.
-2. A [behavioural oracle](#behavioural-oracle) for each blueprint in the inventory.
+1. `inventory.md` — a [blueprint inventory](#blueprint-inventory) for the service or resource you were asked to cover.
+2. `oracles.md` — a [behavioural oracle](#behavioural-oracle) for each blueprint in the inventory.
 
 ## Read the evidence
 
-Start with the prepared evidence if available.
+If the service has prepared evidence, start with `<provider>/<service>/evidence/README.md`. The source documents are in the adjacent `sources/` directory.
 
 Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
 
-Verify first-party claims, because they are often wrong. Only trust a third-party claim once you have verified it.
-
-Use `pok discover <service-id> [operation]` to inspect the API model.
-
-```sh
-pok discover aws/sfn                                               # List operations
-pok discover aws/sfn CreateStateMachine                            # Inspect an AWS action
-pok discover cloudflare/r2 'GET /accounts/{account_id}/r2/buckets'  # Quote the HTTP method and path together
-```
+Verify first-party claims, because they are sometimes wrong. Only trust a third-party claim once you have verified it.
 
 ## Blueprint inventory
 
-The inventory lists each proposed blueprint ID and the API calls it defines.
+The inventory lists the blueprint ID for each resource and the API calls it defines.
 
-| Task | Calls to account for |
-|---|---|
-| Scope a service | Every operation in the API model and any additional calls you found in the sources. |
-| Scope a resource | Every call that reads or changes the resource, including calls on related resources. |
+### Identify the resources
 
-Assign each call to a single blueprint, even if several resources use it. List excluded calls separately with a reason for each exclusion.
-
-### Resource boundaries
-
-Give each resource that a caller can create and delete independently its own blueprint. Identify the key a caller uses to distinguish it from other resources.
+A resource is an entity that can be created and deleted independently of other entities.
 
 For example, a caller can create and delete an [S3 Vectors bucket policy](../../blueprints/aws/s3vectors/vector-bucket-policy.json) while keeping the bucket. The policy gets its own blueprint even though the caller can use the bucket's key for both resources.
 
+### Assign the API calls
+
+Use `pok discover <service-id>` to list the calls in the provider's API model. Append an action name or a quoted HTTP method and path to inspect a call.
+
+```sh
+pok discover aws/sfn
+pok discover aws/sfn CreateStateMachine
+pok discover cloudflare/r2 'GET /accounts/{account_id}/r2/buckets'
+```
+
+Compare the list with the documented [AWS actions](../writing-a-blueprint/aws.md#check-the-actions) or [Cloudflare routes](../writing-a-blueprint/cloudflare.md#check-the-routes).
+
+| Scope | Calls to include |
+|---|---|
+| Service | Every call in the model or the source documents. |
+| Resource | Every call that reads or changes the resource, including calls on related resources. |
+
+Assign each call to a single blueprint or list it under `Exclusions` with the reason for excluding it. Other blueprints can [refer to a shared call](../writing-a-blueprint/SKILL.md#shared-calls).
+
 ## Behavioural oracle
 
-A behavioural oracle lists testable predictions and open questions about how a resource behaves.
+A behavioural oracle describes what to test against the live API and how to tell the possible outcomes apart.
 
-Include an investigation when both of the following apply.
+### Choosing what to investigate
 
-- The outcome affects how a developer or tool manages the resource.
-- The evidence is missing, ambiguous or contradictory.
+Use the [blueprint schema](../../schema/index.d.ts) to find gaps in the evidence. For each property, ask whether the sources agree on a value, disagree or leave the question open.
 
-Check the [blueprint schema](../../schema/index.d.ts) for gaps in the evidence. Consider how calls interact, even when each call behaves as documented.
+A provider may document individual calls without explaining how they interact. For example, does the order of the calls matter? What happens to the resource if a caller deletes a resource it references?
 
-For each behaviour, describe how to tell the possible outcomes apart. For example, a successful update alone cannot establish what happened to an omitted field.
+Include an unresolved question in the oracle if the answer would change how a developer or tool manages the resource.
+
+### Recording an investigation
+
+Group the questions by blueprint ID and behaviour. For each case, give the starting conditions, the calls to make, what to observe and any predicted outcomes. Use `—` if you have no prediction.
+
+### Example — `aws/sfn/state-machine-alias`
+
+#### Omitting fields from an update
+
+The `onOmittedFields` property describes what happens to values omitted from an update. For a Step Functions alias, can a caller change the routes without losing the description, and vice versa?
 
 | Condition | Action | Observations | Predictions |
 |---|---|---|---|
-| `read` returns `timeout: 60`. The default is `30`. | Update `name` without sending `timeout`, then read the resource. | Confirm the name changed. Is `timeout` absent, `60`, `30` or another value? | — |
-
-Use `—` when you have no prediction.
+| An alias routes to version A and has the description `"prod"`. | Call `UpdateStateMachineAlias` to route to version B only. Omit `description`. | Once `DescribeStateMachineAlias` shows B only, is `description` still `"prod"`, absent or a different value? | — |
+| The same alias routes to version B. | Change only the description. | Once the new description is visible, does the alias still route to B only? | — |
 
 ### Verification prerequisites
 
-Record any prerequisites for testing the behaviour, such as permission to use a second account. Request any missing access as soon as you identify it.
+Under each blueprint, list any access or resources needed to run its tests. Request missing access as soon as you identify it.

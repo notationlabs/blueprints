@@ -1,77 +1,99 @@
 ---
 name: proving-a-behaviour
-description: Test a blueprint claim against the provider's API and cite the result.
+description: Write a live API test and cite it in a blueprint.
 ---
 
 # Proving a behaviour
 
-Identify the result that would disprove the claim. If an existing test would fail on that result, cite it. Otherwise, write the test. Avoid repeating the same calls in an exploratory script.
+## What to assert
+
+When a blueprint describes how an API call changes a resource, read the resource after the call and assert the resulting state.
+
+For example, the [Step Functions alias blueprint](../../blueprints/aws/sfn/state-machine-alias.json) records `onOmittedFields: "kept"` for `UpdateStateMachineAlias`. To prove that AWS preserves each omitted field, the [routing test](../../tests/aws/sfn/state-machine-alias/routing.test.ts) makes the following updates.
+
+| Update | Expected result from `DescribeStateMachineAlias` |
+|---|---|
+| Change only the description | The alias has the new description and the original routes. |
+| Change only the routes | The alias has the new routes and the previous description. |
+
+Checking only the description after a routing change would let the test pass before AWS applied the update.
 
 ## Before running live tests
 
 Check the test account using the [AWS](../writing-a-blueprint/aws.md#check-the-test-account) or [Cloudflare](../writing-a-blueprint/cloudflare.md#check-the-test-account) instructions.
 
-You may create resources and run billable tests in the configured test account without separate approval. Tell the user before incurring charges. Minimise costs and respect their budget.
+You may create resources and run live tests in the configured test account without separate approval. Tell the user before incurring charges above the ordinary allowance. Minimise costs and respect their budget.
 
-Install dependencies and prepare shared clients, fixtures and cleanup helpers before the first batch. Changes to a helper can invalidate results for every test file that imports it, even indirectly. Keep specialised helpers in separate modules.
+### Shared helpers
+
+Changes to a shared helper can invalidate saved results for every test file that imports it, even indirectly.
+
+Install dependencies and write the shared setup and cleanup helpers before running the first batch. Keep helpers specific to a single test file in that file.
 
 ## Write the test
 
-Save the test in `tests/<blueprint-id>/<behaviour>.test.ts`.
+### File and title
 
-Give each `test` or `it` a unique string literal as its title. The CLI can't cite dynamic or duplicate titles. For a table of cases, every row must pass.
+Blueprints cite tests by file path and title.
 
-Use the generated client. For calls it doesn't expose or when you need the raw response, use the AWS SDK or the [Cloudflare transport](../writing-a-blueprint/cloudflare.md#check-the-api-response).
+- Save the test in `tests/<blueprint-id>/<behaviour>.test.ts`.
+- Write the title as a string literal in the `test` or `it` call. It must be unique within the file, even across `describe` blocks.
+- For `test.each`, cite the title as written in the file. Every row must pass.
+
+### Calling the API
+
+Use the generated service client. If you need the raw response or a call the client doesn't expose, use the AWS SDK or the [Cloudflare transport](../writing-a-blueprint/cloudflare.md#check-the-api-response).
+
+If you already know which calls and assertions to make, write the test directly. For slow or expensive calls, you can [save the observations](runs.md#replay-an-observation) and rerun the assertions without calling the provider again.
 
 ### Test resources
 
-Register cleanup as soon as you create a resource, even if you expected the call to fail. For AWS, follow [Create test resources](../writing-a-blueprint/aws.md#create-test-resources).
+Register each resource for cleanup as soon as the provider creates it, even if you expect the call to fail. For AWS, use the [fixture helper](../writing-a-blueprint/aws.md#create-test-resources).
 
-Set a deadline for polling. Attempt every deletion even if an earlier deletion failed. Report any resources left behind.
+If deletion is asynchronous, repeat the read until the provider reports the resource missing. Set a timeout for this and any other polling loop.
 
-| Test | Requirement |
+During cleanup, attempt to delete every resource the test created, even if a deletion fails. Report the IDs of any resources that remain after cleanup.
+
+### Tests that need an opt-in
+
+| Test | How to run it |
 |---|---|
-| Billable | Tag the test with `{ tags: ["cost"] }`. Keep billable setup inside the tagged test. |
-| Quota exhaustion | Check the applied quota and require explicit opt-in. |
-| Depends on a rare event or waits over ten minutes | Use a separate `.slow.test.ts` file. A failure prevents citation of every test in the file. |
+| Uses billable resources | Tag the test with `{ tags: ["cost"] }` and run with `--cost`. Keep billable setup inside the tagged test. |
+| Exhausts an account quota | Skip the test unless explicitly enabled, for example with an environment variable. Check the applied quota before creating resources. |
+| Depends on a rare event or waits over ten minutes | Put the test in a `.slow.test.ts` file. Use `--slow` to run only these files. Increase the test's `timeout` if it needs longer than the ten-minute default. |
 
-### Assertions
+### Testing errors
 
-Check every effect you intend to cite. For example, to prove that a rejected update leaves the resource unchanged, check the error and compare the resource before and after the call.
+For deliberately invalid input, use `as never` to bypass the TypeScript check. Check the provider's error to distinguish an invalid value from a lack of permission.
 
-| Case | How to test it |
+| Expected error | Assertion |
 |---|---|
-| Deliberately invalid input | Use `as never`. Check that the provider rejected the input for the expected reason. A permissions error doesn't establish that the input is invalid. |
-| Known error | Use [expectError](../../tests/helpers.ts) to check the class, code, status and message against the blueprint entry. |
-| Several errors could match | Use `matchError` to check which entry the client selected. |
-| No matching entry | Expect the provider's base error class. |
+| An error listed in the blueprint | Use [`expectError`](../../tests/helpers.ts) to compare the error class, code and any status or message specified in the entry. |
+| Several entries could match the same response | Also use `matchError` to check which entry the client selected. |
+| The blueprint has no matching entry | Expect the provider's base error class. |
 
-Keep calls and assertions together unless the calls are slow or expensive enough to justify [saving the observation for replay](runs.md#replay-an-observation).
+If the blueprint says a failed update leaves a field unchanged, read the field before and after the rejected request and compare the values.
 
 ## Run the tests
 
-Use the same run name for every batch through final verification.
+Use the same run name for all batches. You'll need it to [check the citations](runs.md#check-service-coverage) across the whole service.
 
-Start the longest tests early. Prioritise tests whose results determine how to write the others. Batch independent files together.
-
-```text
-pok test <files> --run <name> --evidence --record
+```sh
+pok test tests/aws/sfn/state-machine-alias/routing.test.ts --run sfn-tests --evidence --record
 ```
 
-| Add | When |
-|---|---|
-| `--plan` | Before a long batch, [check which files need live calls](runs.md#decide-what-to-rerun). Remove this flag to run the tests. |
-| `--slow` | Run only `.slow.test.ts` files. |
-| `--cost` | Include billable tests. |
+Pass several file paths to run a batch. Start with the tests you expect to take longest and those whose results you need to write other tests.
 
-Leave the selected tests and their dependencies unchanged until the batch finishes. The CLI discards results for files whose inputs changed during the run.
+Use [`--plan`](runs.md#decide-what-to-rerun) to see which files will run. While a batch is running, leave those files and their dependencies unchanged. If you edit them, the CLI discards the affected results.
 
-Use `pok wait <name>` to [wait for a background batch](runs.md#queue-a-batch). If a run stops unexpectedly, [check for leftover resources](runs.md#recover-from-interruption).
+Use `pok wait <name>` to wait for a [queued batch](runs.md#queue-a-batch) to finish. If a batch stops unexpectedly, [check for leftover resources](runs.md#recover-from-interruption).
 
 ## Cite the result
 
-Copy the `path`, `name` and `verifiedAt` from `--evidence` into `proof.tests` for each claim the assertions establish.
+`--evidence` prints citations for passing tests. If a test or cleanup hook fails, you won't get citations for any test in that file.
 
-If the test disproves a documented claim, cite the source URL in `proof.contradicts`.
+For a new citation, copy the object containing `path`, `name` and `verifiedAt` into `proof.tests`. In the alias example, the citation belongs in the `UpdateStateMachineAlias` call alongside `onOmittedFields`.
+
+If the test disproves a statement in the provider's documentation, put the document URL in `proof.contradicts`.
 
 For existing citations, `--record` updates `verifiedAt` for tests that ran or whose results came from the shared cache. For locally reused results, keep the date shown by `--evidence`.
