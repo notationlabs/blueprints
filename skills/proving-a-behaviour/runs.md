@@ -2,35 +2,49 @@
 
 ## Decide what to rerun
 
-`pok test <files> --run <name> --plan` explains which files would run and why. Add `--details` for each file. Planning runs no tests. With shared evidence it can query the provider for account identity.
+Add `--plan` to the test command you intend to run. Add `--details` to see why the CLI would run or skip each file.
 
-| Situation | Action |
+```text
+pok test <files> --run <name> --plan --details
+```
+
+Planning runs no tests. If you use the shared cache, the CLI may contact the provider to identify the account. Remove `--plan` before running the batch.
+
+| What you need | How to run the batch |
 |---|---|
-| Inputs changed or a file failed | Run the batch normally. Unchanged passes can be reused. |
-| External conditions changed or a failure is intermittent | Add `--force-file <file>` for each affected file. A unique part of its path works. |
-| Every selected file needs a fresh observation | Add `--force`. |
-| Coverage reports a stale pass | Check the named inputs and rerun the affected files before repeating `pok coverage --run <name>`. |
+| Retest changes and failures | Run the batch with the original flags. The CLI can reuse passing files whose inputs are unchanged. |
+| Check an intermittent failure or a change outside the repo | Add `--force-file <file>` for each file you need to run again. A unique part of the path is enough. |
+| Collect fresh results for every selected file | Add `--force`. |
+| Replace stale results reported by `pok coverage` | Check which inputs changed. Finish those edits and run the offline checks, then rerun the affected files and repeat the coverage check. |
 
-If the CLI reports a failure that method-level reuse would have skipped, investigate whether the change caused it and report the result.
+If you see “method-level reuse would skip”, the CLI still runs the file. Only client methods the test didn't call last time appear to have changed. If the test fails, investigate whether the change caused the failure and report what you found.
 
-With `BLUEPRINTS_CACHE_URL`, named runs share evidence across worktrees and machines. See [reuse conditions and expiry](../../test-cache/README.md#when-a-pass-is-reused) and [cache outages](../../test-cache/README.md#without-a-connection).
+With `BLUEPRINTS_CACHE_URL` set, you can reuse passes from other machines and worktrees. See [which results qualify](../../test-cache/README.md#when-a-pass-is-reused) and [what happens when the cache is offline](../../test-cache/README.md#without-a-connection).
 
 ## Replay an observation
 
-For slow or expensive calls, separate observations from assertions with [defineObservation](../../tests/cloudflare/workers-builds/build/timeout.observation.ts). Save the facts later assertions may need. Never put provider text, log lines or credentials in shape labels.
+For a slow or expensive test, put the API calls in a [separate module](../../tests/cloudflare/workers-builds/build/timeout.observation.ts) with `defineObservation`. Keep the [assertions in the test file](../../tests/cloudflare/workers-builds/build/timeout.slow.test.ts) so you can edit them without invalidating the saved observation.
 
-When only assertions change and the saved facts answer the question, use `pok test <files> --run <name> --replay` with the original `--slow` and `--cost` flags. Replay makes no provider calls and preserves the observation date. No final forced run is needed.
+Specify which facts to save. Use fixed labels. Never put credentials, log lines or other provider output in labels.
 
-Get fresh evidence if a fact is missing or provider behaviour may have changed. Without `--replay`, a missing or outdated observation starts a live run.
+If you changed only the assertions and saved all the facts they need, replay the observation with the original `--slow` and `--cost` settings.
 
-## Wait for another batch
+```text
+pok test <files> --run <name> --replay --evidence --record
+```
 
-Only one local batch can use providers at a time. The [shared lock](../../test-cache/README.md#the-lock) also covers other machines testing the same account. Add `--queue` and run the command in the background. `pok wait <name>` waits for queued batches too.
+Replay makes no provider calls and keeps the original observation date. If `pok coverage --run` accepts the replayed result, you can cite it without another live run. If the observation has expired, lacks a fact you need or may no longer reflect the provider's behaviour, remove `--replay` and use `--force-file <file>` to collect a fresh result.
+
+## Queue a batch
+
+Only one local batch can call providers at a time. The [shared lock](../../test-cache/README.md#the-lock) also prevents two machines from running live tests against the same account at the same time.
+
+Add `--queue` to the test command and start it in the background. Use `pok wait <name>` to wait for the batch to start and finish. The default wait is an hour. Set `--timeout <seconds>` if you need longer.
 
 ## Recover from interruption
 
-Run `pok teardown` on the machine that ran the tests. It uses the records in `~/.cache/notation-blueprints/teardown` to remove remaining resources and release locks. The next live batch on the same account also attempts recovery. AWS fixture IDs remain in `node_modules/.cache/blueprints/fixtures/` until released.
+1. On the machine that ran the interrupted tests, run `pok teardown`. It uses records in `~/.cache/notation-blueprints/teardown` to delete leftover resources before releasing the lock. The next live batch for that account also attempts this cleanup.
+2. If cleanup fails, inspect the resources named in the error. For AWS, you can also find outstanding fixture IDs in `node_modules/.cache/blueprints/fixtures/`. Remove only resources you can attribute to the test. Verify that they are gone before using the `--forget` command from the error.
+3. If a queued batch reports an interruption and there is no cleanup record, verify that the tests stopped and their resources are gone. Only then remove the `.interrupted` file named in the error.
 
-If teardown fails, remove the resources it names and verify they are gone before using the reported `--forget` command. If a queued batch reports an interruption without a record, confirm that the tests stopped and all fixtures are gone before removing the named marker.
-
-Never remove a lock or an `.interrupted` file, or use `pok unlock` or `--without-shared-lock`, just to bypass a failure.
+Never delete a lock or use `pok unlock` or `--without-shared-lock` to get past a cleanup failure.
