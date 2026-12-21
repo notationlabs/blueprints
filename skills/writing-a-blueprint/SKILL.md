@@ -11,7 +11,7 @@ Each blueprint describes a resource within a service. For example, the R2 servic
 
 ### Existing blueprints
 
-Use `pok show <blueprint-id> to inspect the current claims and citations.
+Use `pok show <blueprint-id>` to inspect the current claims and citations.
 
 ```sh
 pok show cloudflare/r2/bucket calls         ## narrow output to just calls
@@ -20,7 +20,7 @@ pok show cloudflare/r2/bucket --field name  ## narrow output to just the `name` 
 
 ### New blueprints
 
-If a serivce is already registered in `services/<provider>/<service>.json`, you can skip to [define the scope](#define-the-scope).
+If a service is already registered in `services/<provider>/<service>.json`, you can skip to [define the scope](#define-the-scope).
 
 For a new service, run `pok scaffold` using the [AWS](./aws.md) or [Cloudflare](./cloudflare.md) instructions. This creates the service file and a test helper at `tests/<provider>/<service>/helpers.ts`. When you subsequently run `pok discover`, the CLI reads the service file to locate the provider's API model.
 
@@ -28,60 +28,111 @@ For a new service, run `pok scaffold` using the [AWS](./aws.md) or [Cloudflare](
 
 Start tracking elapsed time and model usage for each [phase of the work](costs.md#phase-results).
 
-Run `pok discover <service-id>` to list the operations in the API model. Check the list against the provider's documentation at ???. 
+Run `pok discover <service-id>` to list the operations in the API model.
+
+Compare the list with the documented [AWS actions](./aws.md#check-the-actions) or [Cloudflare routes](./cloudflare.md#check-the-routes). Use the prepared copy of the documentation if available.
 
 Follow [Scoping a blueprint](../scoping-a-blueprint/SKILL.md) to draft the inventory of blueprints and a behavioural oracle for each. Get the [scope reviews](reviews.md#scope-review) before implementation.
 
 ## Write the blueprint
 
-Save each blueprint as `blueprints/<blueprint-id>.json`. 
+Save each blueprint as `blueprints/<blueprint-id>.json`.
 
 Progressively add information to the blueprint, complying with the blueprint [schema](../../schema/index.d.ts).
 
 ### Fields and behaviour
 
-Record each fact only once. 
+Record each fact only once.
 
 You may omit schema-defined properties from the blueprint where the behaviour is unknown. For example, omitting `cannotClear` leaves open whether a caller can clear the field.
 
-Use notes to document behaviours that are not covered by the schema. Fo each note, determine its status.
+Use notes to document behaviours that are not covered by the schema. For each note, determine its status.
 
 | Status | Contents of note |
 |---|---|
 | `verified` | Cites the test or source that directly establishes the behaviour. |
-| `assumed` | Cites the partial evidence and explain what you inferred. |
+| `assumed` | Cites the partial evidence and explains what you inferred. |
 | `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `proof` and `appliesTo`. |
 
 ### API calls
 
-Define each call in the blueprint you assigned it to in the inventory. To refer to a call in another blueprint of the same service, use `blueprintId` and `call` where the schema permits a `CallRef`. Check that the call accepts a name whose template includes the referring blueprint's ID.
+Use the inventory to determine which calls belong in each blueprint's `calls` array.
 
-In the service file, list permanently excluded operations and the reason for each exclusion under `excluded`. Leave unfinished operations off that list so you can still see them in `pok coverage`.
+#### Shared calls
+
+Define a shared call once. Use a `CallRef` to refer to it from another blueprint in the same service.
+
+For example, the S3 Vectors bucket blueprint defines `TagResource`. A caller can use it to tag a bucket or an index.
+
+| Blueprint | Entry in `updatedBy` for the `tags` field |
+|---|---|
+| [Bucket](../../blueprints/aws/s3vectors/vector-bucket.json) | `"TagResource"` |
+| [Index](../../blueprints/aws/s3vectors/vector-index.json) | `{ "blueprintId": "aws/s3vectors/vector-bucket", "call": "TagResource" }` |
+
+For this reference to work, the `resourceArn` template in `TagResource` must include an index ARN with `blueprintId` set to `aws/s3vectors/vector-index`.
+
+#### Excluded calls
+
+List each permanent exclusion and its reason in `services/<provider>/<service>.json` under `excluded`.
+
+Leave unfinished calls out of `excluded` so they remain visible in `pok coverage`.
 
 ### Version
 
-Start a new blueprint at `1.0.0`. For existing blueprints, use a major release for breaking changes to identity, fields or behaviour, a minor release for new facts and a patch release for clarifications. Formatting alone leaves the version unchanged.
+| Change | Blueprint version |
+|---|---|
+| New blueprint | `1.0.0` |
+| Breaking change to identity, fields or behaviour | Increment major |
+| New facts | Increment minor |
+| Clarification | Increment patch |
+| Formatting only | No change |
 
 ## Test the claims
 
-Run `pok generate --scope <service-id>` to build the client the tests use. Run `pok check --scope <service-id>` to validate the blueprints as you work. You can use a blueprint ID with either command. Generating a single blueprint leaves the service client unchanged.
+Use `--scope <service-id>` to limit generation and validation to the service you're working on.
 
-Follow [Proving a behaviour](../proving-a-behaviour/SKILL.md) to check the test account, run live tests and cite the results. Update the inventory and oracles as you discover new resources, calls or behaviours.
+```sh
+pok generate --scope cloudflare/r2  # Generate the service client and resource modules
+pok check --scope cloudflare/r2     # Validate the blueprints for this service
+```
+
+You can also use a blueprint ID. For example, `pok generate --scope cloudflare/r2/bucket` updates only the bucket module. Use the service ID when you need to regenerate the service client.
+
+Follow [Proving a behaviour](../proving-a-behaviour/SKILL.md) to write and run the tests and cite the results.
+
+Update the inventory and oracles as you discover new calls, resources or behaviours.
 
 ## Verify the finished work
 
-Compare the blueprints and their tests with the final inventory and oracles. For each claim that still rests on documentation or an assumption, try to reproduce the behaviour with a live test. Explain what prevented you from testing any remaining claims.
+Compare each blueprint and its tests with the final scope.
 
-Run `pok generate`, `pok format` and `pok check` without a scope to check the whole repository.
+| Check | Expected result |
+|---|---|
+| Inventory | Each API call is defined once or has a documented reason for exclusion. |
+| Behavioural oracle | Each investigation has a result supported by test assertions or an explanation of what prevented verification. |
+| Claims based on documentation or assumptions | Each claim has been tested against the live API where possible. Any gaps are documented. |
 
-Even if you changed a single blueprint, `pok coverage` checks the citations of every blueprint in the service. Use the same named run to collect any missing results. [Preview the batch](../proving-a-behaviour/runs.md#decide-what-to-rerun) to see which files need live calls.
+### Repository checks
 
-Run the following command for each affected service. Add `--openapi` for Cloudflare to check API references and token permission groups.
-
-```text
-pok coverage <service-id> --evidence --run <name>
+```sh
+pok generate
+pok format
+pok check
 ```
 
-Compare unaccounted operations with the inventory. For each missing citation, check the test path, name and verification date against the run. Rerun stale tests. If a passing test has no citation, check which claim it proves before citing it.
+### Service coverage
 
-Complete the [implementation review](reviews.md#implementation-review) and verify any fixes. Then [record the cost and duration](costs.md).
+Run `pok coverage` for each affected service. Use the same run name you gave `pok test`.
+
+```sh
+pok coverage aws/sfn --evidence --run sfn-tests
+pok coverage cloudflare/r2 --evidence --run r2-tests --openapi  # Also check OpenAPI references and token permissions
+```
+
+Check [the coverage report](../proving-a-behaviour/runs.md#check-service-coverage) for missing calls and discrepancies between citations and test results. Coverage applies to the whole service, even if you changed a single blueprint.
+
+## Review and record the results
+
+Complete the [implementation review](reviews.md#implementation-review) and verify any fixes.
+
+Append the [cost, duration and service size](costs.md) to `COST_CONTROL.md`.

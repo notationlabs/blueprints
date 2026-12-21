@@ -15,11 +15,26 @@ Planning runs no tests. If you use the shared cache, the CLI may contact the pro
 | Retest changes and failures | Run the batch with the original flags. The CLI can reuse passing files whose inputs are unchanged. |
 | Check an intermittent failure or a change outside the repo | Add `--force-file <file>` for each file you need to run again. A unique part of the path is enough. |
 | Collect fresh results for every selected file | Add `--force`. |
-| Replace stale results reported by `pok coverage` | Check which inputs changed. Finish those edits and run the offline checks, then rerun the affected files and repeat the coverage check. |
-
-If you see “method-level reuse would skip”, the CLI still runs the file. Only client methods the test didn't call last time appear to have changed. If the test fails, investigate whether the change caused the failure and report what you found.
 
 With `BLUEPRINTS_CACHE_URL` set, you can reuse passes from other machines and worktrees. See [which results qualify](../../test-cache/README.md#when-a-pass-is-reused) and [what happens when the cache is offline](../../test-cache/README.md#without-a-connection).
+
+### “Method-level reuse would skip”
+
+The CLI still runs these files. The changes appear to affect only client methods the tests didn't call last time. If a test fails, investigate whether the change caused the failure and report what you found.
+
+## Check service coverage
+
+`pok coverage <service-id> --evidence --run <name>` compares all test citations for the service with the named run.
+
+| Report | Action |
+|---|---|
+| Unaccounted operation | Check the inventory. Define the call, explain its permanent exclusion or report it as unfinished. |
+| No matching pass | Compare the citation's path, name and date with `--evidence`. Run any missing tests with the same run name. |
+| Outdated pass | Finish editing the inputs listed in the report. Run `pok check` and rerun the affected files. |
+| Uncited pass | Check for a missing claim or a redundant test. Cite the test only where its assertions support the claim. |
+| Failed run | Fix the failures and rerun the failed files. |
+
+Repeat the coverage check after making corrections.
 
 ## Replay an observation
 

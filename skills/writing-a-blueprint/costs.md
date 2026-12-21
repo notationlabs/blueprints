@@ -1,14 +1,28 @@
 # Measuring blueprint creation costs
 
-Measure from the start of scoping through final verification. Append results only to the tables in [COST_CONTROL.md](../../COST_CONTROL.md). Treat a batch of services as a single run. Split the results by service only in the size table.
+Append results only to the tables in [COST_CONTROL.md](../../COST_CONTROL.md).
+
+| Table | What to record |
+|---|---|
+| Blueprint creation costs | Token counts and estimated API cost per model, followed by the total for the run. |
+| Phase results | A single row covering the entire run, even if you worked on several services. |
+| Service size | A separate row for each service. |
 
 ## Cost per blueprint
 
-Include every session that contributed to the run, from initial scoping through review and fixes. Group token counts by model. Count uncached input, cached input and output separately.
+Include all sessions from scoping through final verification, including reviews and fixes.
 
-For a run that created blueprints, use `pok cost --help` to see which models the CLI can price. Pass the model ID and token counts for each supported session to `pok cost`. Set `--blueprints` to the number of blueprints created across the batch. The command prints estimated API costs in USD by model, in total and per blueprint.
+Use `pok cost --help` to see which models the CLI can price. Supply the model ID, uncached input, cached input and output tokens for each session.
 
-Include the cost of other models when you can establish their rates. Mark incomplete totals as partial. Use `—` for unknown values and for cost per blueprint if the run only updated existing blueprints.
+```sh
+pok cost gpt-6.3-astra 990294 82422784 198311 gemini-4-neon 795739 13016252 106767 --blueprints 3
+```
+
+This example reproduces the Cloudflare Vectorize estimate of $54.77 in total and $18.26 per blueprint.
+
+Include other models at their known API rates. Mark incomplete totals as partial and use `—` for unknown values.
+
+If you only updated existing blueprints, skip `pok cost` and enter `—` for cost per blueprint.
 
 ## Phase results
 
@@ -22,7 +36,9 @@ For each phase, record elapsed time and API cost. If two sessions run concurrent
 
 ## Learning rate
 
-Count only complete runs. The first complete run produced three blueprints, so the milestones are 3, 6, 12, 24, 48 and so on. Calculate the rate at the end of the batch that reaches or crosses each milestone. Include the whole batch. For example, the six-blueprint milestone uses the totals after seven blueprints.
+Use complete runs only. Calculate the rate when the cumulative blueprint count reaches or crosses each doubling milestone (3, 6, 12, 24, 48, …).
+
+Include the whole batch. For example, the first two complete runs produced three and four blueprints. Use the total cost of all seven for the six-blueprint milestone.
 
 ```text
 Cumulative cost per blueprint = total API cost to date / blueprints created to date
@@ -31,4 +47,9 @@ Learning rate = (1 − current cost per blueprint / previous cost per blueprint)
 
 ## Service size
 
-For each service, count nonblank lines in the finished blueprint JSON files. Separately count nonblank lines in the TypeScript files under `tests/<provider>/<service>/`, including test helpers. Exclude generated clients and package configuration.
+Count nonblank lines in each service's finished files.
+
+| Column | Files to include |
+|---|---|
+| Blueprint lines | Blueprint JSON files only. Exclude package configuration. |
+| Test lines | All TypeScript files under `tests/<provider>/<service>/`, including helpers. |

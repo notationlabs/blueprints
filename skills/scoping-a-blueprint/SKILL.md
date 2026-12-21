@@ -12,34 +12,56 @@ Produce the following documents. If you received blank copies, fill them in.
 
 ## Read the evidence
 
-Start with the prepared evidence if available. Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
+Start with the prepared evidence if available.
+
+Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
 
 Verify first-party claims, because they are often wrong. Only trust a third-party claim once you have verified it.
 
-Use `pok discover <service-id>` to list operations in the provider's API model. To inspect an operation, append its name exactly as listed. Quote Cloudflare operations because the name includes both the HTTP method and the path.
+Use `pok discover <service-id> [operation]` to inspect the API model.
+
+```sh
+pok discover aws/sfn                                               # List operations
+pok discover aws/sfn CreateStateMachine                            # Inspect an AWS action
+pok discover cloudflare/r2 'GET /accounts/{account_id}/r2/buckets'  # Quote the HTTP method and path together
+```
 
 ## Blueprint inventory
 
-The inventory is a list of blueprint IDs and the API calls each blueprint defines. List excluded calls separately and give the reason for each exclusion.
+The inventory lists each proposed blueprint ID and the API calls it defines.
+
+| Task | Calls to account for |
+|---|---|
+| Scope a service | Every operation in the API model and any additional calls you found in the sources. |
+| Scope a resource | Every call that reads or changes the resource, including calls on related resources. |
+
+Assign each call to a single blueprint, even if several resources use it. List excluded calls separately with a reason for each exclusion.
+
+### Resource boundaries
 
 Give each resource that a caller can create and delete independently its own blueprint. Identify the key a caller uses to distinguish it from other resources.
 
 For example, a caller can create and delete an [S3 Vectors bucket policy](../../blueprints/aws/s3vectors/vector-bucket-policy.json) while keeping the bucket. The policy gets its own blueprint even though the caller can use the bucket's key for both resources.
 
-For a whole service, account for every operation in the API model and any additional calls you found in the sources. For a single resource, cover all calls that read or change it, including calls on related resources.
-
-List each call exactly once, even if it affects several resources. Choose which blueprint will define the call and check the schema's `CallRef` rules before referring to it elsewhere.
-
 ## Behavioural oracle
 
-A behavioural oracle lists testable predictions and open questions about how a resource behaves. Include a question if the answer would change how a developer or tool manages the resource and the evidence is missing, ambiguous or contradictory.
+A behavioural oracle lists testable predictions and open questions about how a resource behaves.
 
-Compare the evidence with the [blueprint schema](../../schema/index.d.ts). Also consider what could go wrong for a caller even if the provider fulfilled every documented guarantee.
+Include an investigation when both of the following apply.
+
+- The outcome affects how a developer or tool manages the resource.
+- The evidence is missing, ambiguous or contradictory.
+
+Check the [blueprint schema](../../schema/index.d.ts) for gaps in the evidence. Consider how calls interact, even when each call behaves as documented.
 
 For each behaviour, describe how to tell the possible outcomes apart. For example, a successful update alone cannot establish what happened to an omitted field.
 
 | Condition | Action | Observations | Predictions |
 |---|---|---|---|
-| Set an optional field to a value other than its known default. Read it back to confirm. | Update another field and omit the optional field. Read the resource again. | Confirm the other field changed. Does the response include the optional field? If so, does it contain the original value, the default or a different value? | — |
+| `read` returns `timeout: 60`. The default is `30`. | Update `name` without sending `timeout`, then read the resource. | Confirm the name changed. Is `timeout` absent, `60`, `30` or another value? | — |
 
-Use `—` when you have no prediction. Record any prerequisites for testing the behaviour, such as permission to use a second account. Request any missing access as soon as you identify it.
+Use `—` when you have no prediction.
+
+### Verification prerequisites
+
+Record any prerequisites for testing the behaviour, such as permission to use a second account. Request any missing access as soon as you identify it.
