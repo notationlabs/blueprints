@@ -54,22 +54,33 @@ Use notes to document behaviours that are not covered by the schema. For each no
 | `assumed` | Cites the partial evidence and explains what you inferred. |
 | `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `proof` and `appliesTo`. |
 
+#### Links between resources
+
+| What the field contains | How to link it |
+|---|---|
+| An identifier for another resource | Set `references` on the identifier. |
+| A sub-resource | Set `subResource` on the field. |
+| A collection of sub-resources | Set `subResource` on the list or map whose entries are the sub-resources. |
+
+If a collection can contain both sub-resources and references, use `when` on each link to specify which entries it applies to.
+
+Use `subResource.mappings` to show where each part of the sub-resource's identity comes from. Include every other property the parent's calls accept or return for that sub-resource.
+
 ### API calls
 
 Use the inventory to determine which calls belong in each blueprint's `calls` array.
 
 #### Shared calls
 
-Define a shared call once. Use a `CallRef` to refer to it from another blueprint in the same service.
+Define each call once, in the blueprint for the resource it manages. If several parents share the same calls for managing a sub-resource, define those calls in a single sub-resource blueprint.
 
-For example, the S3 Vectors bucket blueprint defines `TagResource`. A caller can use it to tag a bucket or an index.
+Use a `CallRef` to record the effect of a call defined in another blueprint of the same service.
 
-| Blueprint | Entry in `updatedBy` for the `tags` field |
+| Effect on a parent field | Where to put the `CallRef` |
 |---|---|
-| [Bucket](../../blueprints/aws/s3vectors/vector-bucket.json) | `"TagResource"` |
-| [Index](../../blueprints/aws/s3vectors/vector-index.json) | `{ "blueprintId": "aws/s3vectors/vector-bucket", "call": "TagResource" }` |
-
-For this reference to work, the `resourceArn` template in `TagResource` must include an index ARN with `blueprintId` set to `aws/s3vectors/vector-index`.
+| The call returns the field | `returnedBy` |
+| The call lets the caller change an input after creation | `updatedBy` |
+| The call changes an output as a side effect | `changedBy` |
 
 #### Excluded calls
 
