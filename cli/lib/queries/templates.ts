@@ -1,9 +1,9 @@
+import { nestedFields } from "./fields.ts";
 import type {
   Blueprint,
   Call,
   Field,
   Template,
-  Unmapped,
 } from "../../../schema/index.d.ts";
 
 /** The placeholders that name the client's context, not a field. */
@@ -36,19 +36,17 @@ export type Form = Template & {
 export function formsOf(blueprints: Blueprint[]): Form[] {
   return blueprints.flatMap((owner) =>
     owner.calls.flatMap((call) =>
-      call.sends
-        .filter((send): send is Unmapped => "template" in send)
-        .flatMap((send) =>
-          (send.template ?? []).map((template): Form => ({
-            ...template,
-            owner,
-            call,
-            path: send.path,
-            of: template.blueprintId
-              ? blueprints.find((b) => b.id === template.blueprintId)
-              : owner,
-          })),
-        ),
+      call.sends.flatMap((send) =>
+        (send.template ?? []).map((template): Form => ({
+          ...template,
+          owner,
+          call,
+          path: send.path,
+          of: template.blueprintId
+            ? blueprints.find((b) => b.id === template.blueprintId)
+            : owner,
+        })),
+      ),
     ),
   );
 }
@@ -76,12 +74,17 @@ export function templateProblems(
   }
   for (const send of call.sends) {
     if (!("template" in send) || send.template === undefined) continue;
-    if (send.type !== "string") {
+    const type =
+      "field" in send
+        ? nestedFields(blueprint.fields).find((f) => f.path === send.field)
+            ?.field.type
+        : send.type;
+    if (type !== "string") {
       problems.push(
-        `sends ${send.path} with template, a ${send.type}. A template builds a string.`,
+        `sends ${send.path} with template, a ${type ?? "non-string field"}. A template builds a string.`,
       );
     }
-    if (send.const !== undefined) {
+    if ("const" in send && send.const !== undefined) {
       problems.push(
         `sends ${send.path} with template and const. A name with a fixed value isn't built from fields.`,
       );

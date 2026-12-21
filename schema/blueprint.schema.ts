@@ -123,7 +123,7 @@ const callRef = z
   .meta({
     id: "callRef",
     description:
-      "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `blueprintId` is this blueprint, such as the ARN of this resource that the service's tagging calls take.",
+      "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. The call must identify this resource through a request template or a field mapped by a `subResource` link.",
   });
 
 const callRefs = nonEmpty(callRef).meta({
@@ -433,31 +433,47 @@ const scalarType =
 // `ResponseParameters`, which maps a status code to a map of mappings.
 const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>|map<string, map<string, (${scalarType})>>`;
 
+const builderName = z.string().regex(/^[a-z][A-Za-z0-9]*$/);
+const childField = fieldPath.describe("Field in the sub-resource blueprint.");
+
 const subResourceMapping = z
-  .strictObject({
-    parent: fieldPath.describe(
-      "Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`.",
-    ),
-    child: fieldPath.describe(
-      "Path to the corresponding field in the sub-resource blueprint.",
-    ),
-    mapKey: z
-      .literal(true)
-      .describe(
-        "Use the key of the map entry instead of its value. Set only when `parent` names the map that contains the sub-resources.",
-      )
-      .optional(),
-  })
+  .union([
+    z.strictObject({
+      parent: fieldPath.describe(
+        "Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`. A list or map entry must belong to the linked collection or an enclosing collection.",
+      ),
+      child: childField,
+      mapKey: z
+        .literal(true)
+        .describe(
+          "Use the key of this map entry instead of its value. `parent` must name the linked map or an enclosing map.",
+        )
+        .optional(),
+    }),
+    z.strictObject({
+      builderFunction: builderName.describe(
+        "Name of the request template that builds the child field from this parent's fields. Define the template on the mapped request property in the sub-resource blueprint.",
+      ),
+      child: childField,
+    }),
+  ])
   .meta({
     id: "subResourceMapping",
-    description: "A field shared by the parent and sub-resource blueprints.",
+    description: "Where a sub-resource field gets its value.",
   });
+
+const linkCondition = condition
+  .describe(
+    "Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.",
+  )
+  .optional();
 
 const subResource = z
   .strictObject({
     blueprintId: resourceId.describe("The ID of the sub-resource blueprint."),
+    when: linkCondition,
     mappings: nonEmpty(subResourceMapping).describe(
-      "Map each field of the sub-resource's identity and any other properties the parent supplies. Map each child field once.",
+      "Map every identity field and every other property the parent supplies. Map each child field once. For a collection, at least one identity field must come from the entry or its map key.",
     ),
   })
   .meta({
@@ -517,7 +533,7 @@ const field = withRules(
       .optional(),
     subResource: subResource
       .describe(
-        "Link to the blueprint for the sub-resource this field contains. Describe how the parent accepts and returns the field here. Describe calls that manage the sub-resource in its own blueprint.",
+        "Link the field that represents a sub-resource to its blueprint. For a collection, put the link on the list or map itself, such as `Tags.Items` rather than its wrapper `Tags`.",
       )
       .optional(),
     references: z
@@ -526,6 +542,7 @@ const field = withRules(
           .string()
           .describe("The `id` of a resource in `referencedResources`."),
         field: fieldPath.describe("Referenced field on the target resource."),
+        when: linkCondition,
         whenMissing: z
           .strictObject({
             result: choice({
@@ -1090,6 +1107,33 @@ const commaSeparated = z
     "The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Test with multiple entries and check that the provider used entries beyond the first. Only used in `sends`.",
   );
 
+const template = z
+  .strictObject({
+    value: z
+      .string()
+      .describe(
+        "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.",
+      ),
+    blueprintId: resourceId
+      .describe(
+        "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.",
+      )
+      .optional(),
+    builderFunction: builderName.describe(
+      "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.",
+    ),
+  })
+  .meta({
+    id: "template",
+    description: "A form of a value that a call is sent, built from fields.",
+  });
+
+const requestTemplates = nonEmpty(template)
+  .describe(
+    "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
+  )
+  .optional();
+
 const mapping = z
   .strictObject({
     path: z
@@ -1098,6 +1142,7 @@ const mapping = z
         "Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.",
       ),
     field: fieldPath.describe("The field that this path maps to."),
+    template: requestTemplates,
     text: pathText.optional(),
     in: inRequest.optional(),
     commaSeparated: commaSeparated.optional(),
@@ -1115,34 +1160,11 @@ const nullWhen = z
   .optional();
 
 const answerMapping = mapping
+  .omit({ template: true })
   .extend({ in: inAnswer.optional(), nullWhen })
   .meta({
     id: "answerMapping",
     description: "A mapping between a call's response and a field.",
-  });
-
-const template = z
-  .strictObject({
-    value: z
-      .string()
-      .describe(
-        "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.",
-      ),
-    blueprintId: resourceId
-      .describe(
-        "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.",
-      )
-      .optional(),
-    builderFunction: z
-      .string()
-      .regex(/^[a-z][A-Za-z0-9]*$/)
-      .describe(
-        "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.",
-      ),
-  })
-  .meta({
-    id: "template",
-    description: "A form of a value that a call is sent, built from fields.",
   });
 
 const unmapped = z
@@ -1177,11 +1199,7 @@ const unmapped = z
       .optional(),
     in: inRequest.optional(),
     commaSeparated: commaSeparated.optional(),
-    template: nonEmpty(template)
-      .describe(
-        "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.",
-      )
-      .optional(),
+    template: requestTemplates,
   })
   .meta({
     id: "unmapped",

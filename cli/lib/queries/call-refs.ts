@@ -1,5 +1,5 @@
 import type { Blueprint, CallRef } from "../../../schema/index.d.ts";
-import { asArray } from "../../utils/array.ts";
+import { isWithin, nestedFields } from "./fields.ts";
 import { serviceIdOf } from "../files/services.ts";
 
 /** A call with the `id` of the blueprint that lists it. */
@@ -27,13 +27,7 @@ export const includesCall = (
   name: string,
 ) => calls.some((c) => c.blueprintId === blueprintId && c.call === name);
 
-/**
- * The problem with a reference from a field of `from` to a call of another
- * blueprint, or `undefined` when the reference holds. Such a call is made on
- * the resource of `from`, so the call must send a name whose `template` has a
- * form of `from`, such as the stage ARN that API Gateway's TagResource takes.
- * `all` is every blueprint.
- */
+/** A shared call must address the referring resource or one of its sub-resources. */
 export function callRefProblem(
   from: Blueprint,
   ref: CallAt,
@@ -50,11 +44,27 @@ export function callRefProblem(
   if (!owner) return `names ${named}, which is no blueprint of the service`;
   const call = owner.calls.find((c) => c.name === ref.call);
   if (!call) return `names ${named}, which is no call of that blueprint`;
-  const takesFrom = call.sends.some(
-    (send) =>
-      "template" in send &&
-      asArray(send.template).some((form) => form.blueprintId === from.id),
-  );
-  if (takesFrom) return undefined;
-  return `names ${named}, which sends no name with a template form whose blueprintId is ${from.id}. A field can name a call of another blueprint only when the call is made on its own resource.`;
+  if (
+    call.sends.some((send) =>
+      send.template?.some((form) => form.blueprintId === from.id),
+    )
+  )
+    return undefined;
+
+  // A tag call can take the parent's ARN directly, without a template.
+  for (const { path, field } of nestedFields(from.fields)) {
+    const link = field.subResource;
+    if (link?.blueprintId !== owner.id) continue;
+    const addressesParent = link.mappings.some(
+      (mapping) =>
+        "parent" in mapping &&
+        !isWithin(mapping.parent, path) &&
+        owner.identity.fields.includes(mapping.child) &&
+        call.sends.some(
+          (send) => "field" in send && send.field === mapping.child,
+        ),
+    );
+    if (addressesParent) return undefined;
+  }
+  return `names ${named}, which does not identify ${from.id} through a template or a sub-resource mapping.`;
 }

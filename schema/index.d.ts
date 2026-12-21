@@ -322,7 +322,7 @@ export interface Field {
    */
   constraints?: string;
   /**
-   * Link to the blueprint for the sub-resource this field contains. Describe how the parent accepts and returns the field here. Describe calls that manage the sub-resource in its own blueprint.
+   * Link the field that represents a sub-resource to its blueprint. For a collection, put the link on the list or map itself, such as `Tags.Items` rather than its wrapper `Tags`.
    */
   subResource?: SubResource;
   /**
@@ -337,6 +337,10 @@ export interface Field {
      * Referenced field on the target resource.
      */
     field: FieldPath;
+    /**
+     * Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.
+     */
+    when?: Condition;
     /**
      * Provider behaviour when the referenced resource doesn't exist.
      */
@@ -621,22 +625,62 @@ export interface Field {
 }
 
 /**
- * A field shared by the parent and sub-resource blueprints.
+ * A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
+ *
+ * - A condition must set exactly one of `is`, `not`, `set`, and `unset`.
  */
-export interface SubResourceMapping {
+export interface Condition {
   /**
-   * Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`.
+   * Field this condition tests.
    */
-  parent: FieldPath;
+  field: FieldPath;
   /**
-   * Path to the corresponding field in the sub-resource blueprint.
+   * Matches when the field has one of these values.
    */
-  child: FieldPath;
+  is?: string[];
   /**
-   * Use the key of the map entry instead of its value. Set only when `parent` names the map that contains the sub-resources.
+   * Matches when the field has none of these values.
    */
-  mapKey?: true;
+  not?: string[];
+  /**
+   * Matches when the field is set.
+   */
+  set?: true;
+  /**
+   * Matches when the field is unset.
+   */
+  unset?: true;
+  proof?: Proof;
 }
+
+/**
+ * Where a sub-resource field gets its value.
+ */
+export type SubResourceMapping =
+  | {
+      /**
+       * Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`. A list or map entry must belong to the linked collection or an enclosing collection.
+       */
+      parent: FieldPath;
+      /**
+       * Field in the sub-resource blueprint.
+       */
+      child: FieldPath;
+      /**
+       * Use the key of this map entry instead of its value. `parent` must name the linked map or an enclosing map.
+       */
+      mapKey?: true;
+    }
+  | {
+      /**
+       * Name of the request template that builds the child field from this parent's fields. Define the template on the mapped request property in the sub-resource blueprint.
+       */
+      builderFunction: string;
+      /**
+       * Field in the sub-resource blueprint.
+       */
+      child: FieldPath;
+    };
 
 /**
  * The resource represented by this field or by each entry in a list or map. Each parent links to the same blueprint when the provider uses the same calls to manage the sub-resource.
@@ -647,7 +691,11 @@ export interface SubResource {
    */
   blueprintId: string;
   /**
-   * Map each field of the sub-resource's identity and any other properties the parent supplies. Map each child field once.
+   * Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.
+   */
+  when?: Condition;
+  /**
+   * Map every identity field and every other property the parent supplies. Map each child field once. For a collection, at least one identity field must come from the entry or its map key.
    */
   mappings: [SubResourceMapping, ...SubResourceMapping[]];
 }
@@ -686,35 +734,6 @@ export interface RequiredCondition {
 }
 
 /**
- * A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.
- *
- * - A condition must set exactly one of `is`, `not`, `set`, and `unset`.
- */
-export interface Condition {
-  /**
-   * Field this condition tests.
-   */
-  field: FieldPath;
-  /**
-   * Matches when the field has one of these values.
-   */
-  is?: string[];
-  /**
-   * Matches when the field has none of these values.
-   */
-  not?: string[];
-  /**
-   * Matches when the field is set.
-   */
-  set?: true;
-  /**
-   * Matches when the field is unset.
-   */
-  unset?: true;
-  proof?: Proof;
-}
-
-/**
  * Input values the provider rejects for this field.
  *
  * - A rejected input has `calls` or `everySetter`, or neither when it isn't recorded which setters reject the values.
@@ -747,7 +766,7 @@ export interface RejectedInput {
 }
 
 /**
- * A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `blueprintId` is this blueprint, such as the ARN of this resource that the service's tagging calls take.
+ * A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. The call must identify this resource through a request template or a field mapped by a `subResource` link.
  */
 export type CallRef =
   | string
@@ -874,6 +893,10 @@ export interface Mapping {
    */
   field: FieldPath;
   /**
+   * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
+   */
+  template?: [Template, ...Template[]];
+  /**
    * Description of what is sent or returned at this path.
    */
   text?: string;
@@ -885,6 +908,24 @@ export interface Mapping {
    * The query parameter is sent as a comma-separated list, such as `scopes=a,b`, rather than repeated for each entry. Test with multiple entries and check that the provider used entries beyond the first. Only used in `sends`.
    */
   commaSeparated?: true;
+}
+
+/**
+ * A form of a value that a call is sent, built from fields.
+ */
+export interface Template {
+  /**
+   * The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.
+   */
+  value: string;
+  /**
+   * The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.
+   */
+  blueprintId?: string;
+  /**
+   * Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.
+   */
+  builderFunction: string;
 }
 
 export type RequestPart = "path" | "query" | "header" | "part";
@@ -933,24 +974,6 @@ export interface Unmapped {
    * How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`.
    */
   template?: [Template, ...Template[]];
-}
-
-/**
- * A form of a value that a call is sent, built from fields.
- */
-export interface Template {
-  /**
-   * The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account.
-   */
-  value: string;
-  /**
-   * The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call.
-   */
-  blueprintId?: string;
-  /**
-   * Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service.
-   */
-  builderFunction: string;
 }
 
 /**

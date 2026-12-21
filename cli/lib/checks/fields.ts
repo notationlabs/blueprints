@@ -1,6 +1,6 @@
 import { asArray } from "../../utils/array.ts";
 import { callsAt, ownCalls } from "../queries/call-refs.ts";
-import { isWithin } from "../queries/fields.ts";
+import { isWithin, type NestedField } from "../queries/fields.ts";
 import type { Check } from "./subject.ts";
 
 // A call that requires a field sends it, so its sends map the field, a field
@@ -36,9 +36,24 @@ export const uniqueByFieldsExist: Check = ({ fields, fieldPaths }) =>
     ),
   );
 
-// The returns of a call in `returnedBy` map the field, a field that contains
-// it, or a field inside it. The returns of a call of another blueprint map that
-// blueprint's fields, so they map a field of the same path.
+// A call on a sub-resource returns fields under their names in that blueprint.
+// A mapping of an entire object also maps the fields inside it.
+function returnedPaths(fields: NestedField[], owner: string, path: string) {
+  const links = fields.flatMap(({ field }) =>
+    field.subResource?.blueprintId === owner ? [field.subResource] : [],
+  );
+  if (!links.length) return [path];
+  return links.flatMap((link) =>
+    link.mappings.flatMap((mapping) => {
+      if (!("parent" in mapping)) return [];
+      if (isWithin(mapping.parent, path)) return [mapping.child];
+      if (isWithin(path, mapping.parent) && !mapping.mapKey)
+        return [mapping.child + path.slice(mapping.parent.length)];
+      return [];
+    }),
+  );
+}
+
 export const returningCallsMap: Check = ({ blueprint, fields }, all) =>
   fields.flatMap(({ path, field }) =>
     callsAt(blueprint.id, field.returnedBy).flatMap((ref) => {
@@ -48,9 +63,14 @@ export const returningCallsMap: Check = ({ blueprint, fields }, all) =>
           : all.find((s) => s.blueprint.id === ref.blueprintId)?.blueprint;
       const call = owner?.calls.find((c) => c.name === ref.call);
       if (!call) return [];
+      const paths =
+        ref.blueprintId === blueprint.id
+          ? [path]
+          : returnedPaths(fields, ref.blueprintId, path);
       const mapped = call.returns.some(
         (m) =>
-          "field" in m && (isWithin(path, m.field) || isWithin(m.field, path)),
+          "field" in m &&
+          paths.some((p) => isWithin(p, m.field) || isWithin(m.field, p)),
       );
       if (mapped) return [];
       const name =

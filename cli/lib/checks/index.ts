@@ -53,8 +53,8 @@ import {
   referencesResolve,
   referencedResourcesAreUsed,
   sensitiveIsInNonLifecycleCalls,
-  subResourcesResolve,
 } from "./references.ts";
+import { subResourcesResolve } from "./sub-resources.ts";
 import { schemaErrors } from "./schema.ts";
 import { type Check, toSubject } from "./subject.ts";
 

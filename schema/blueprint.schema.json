@@ -505,7 +505,7 @@
           "description": "Validation rules on the value, such as length, pattern, range, or item count."
         },
         "subResource": {
-          "description": "Link to the blueprint for the sub-resource this field contains. Describe how the parent accepts and returns the field here. Describe calls that manage the sub-resource in its own blueprint.",
+          "description": "Link the field that represents a sub-resource to its blueprint. For a collection, put the link on the list or map itself, such as `Tags.Items` rather than its wrapper `Tags`.",
           "$ref": "#/$defs/subResource"
         },
         "references": {
@@ -518,6 +518,10 @@
             "field": {
               "description": "Referenced field on the target resource.",
               "$ref": "#/$defs/fieldPath"
+            },
+            "when": {
+              "description": "Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.",
+              "$ref": "#/$defs/condition"
             },
             "whenMissing": {
               "type": "object",
@@ -1023,26 +1027,90 @@
         }
       ]
     },
-    "subResourceMapping": {
+    "condition": {
       "type": "object",
       "properties": {
-        "parent": {
-          "description": "Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`.",
+        "field": {
+          "description": "Field this condition tests.",
           "$ref": "#/$defs/fieldPath"
         },
-        "child": {
-          "description": "Path to the corresponding field in the sub-resource blueprint.",
-          "$ref": "#/$defs/fieldPath"
+        "is": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Matches when the field has one of these values."
         },
-        "mapKey": {
+        "not": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Matches when the field has none of these values."
+        },
+        "set": {
           "type": "boolean",
           "const": true,
-          "description": "Use the key of the map entry instead of its value. Set only when `parent` names the map that contains the sub-resources."
-        }
+          "description": "Matches when the field is set."
+        },
+        "unset": {
+          "type": "boolean",
+          "const": true,
+          "description": "Matches when the field is unset."
+        },
+        "proof": { "$ref": "#/$defs/proof" }
       },
-      "required": ["parent", "child"],
+      "required": ["field"],
       "additionalProperties": false,
-      "description": "A field shared by the parent and sub-resource blueprints."
+      "description": "A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
+      "allOf": [
+        {
+          "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
+          "oneOf": [
+            { "required": ["is"] },
+            { "required": ["not"] },
+            { "required": ["set"] },
+            { "required": ["unset"] }
+          ]
+        }
+      ]
+    },
+    "subResourceMapping": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "parent": {
+              "description": "Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`. A list or map entry must belong to the linked collection or an enclosing collection.",
+              "$ref": "#/$defs/fieldPath"
+            },
+            "child": {
+              "description": "Field in the sub-resource blueprint.",
+              "$ref": "#/$defs/fieldPath"
+            },
+            "mapKey": {
+              "type": "boolean",
+              "const": true,
+              "description": "Use the key of this map entry instead of its value. `parent` must name the linked map or an enclosing map."
+            }
+          },
+          "required": ["parent", "child"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "builderFunction": {
+              "type": "string",
+              "pattern": "^[a-z][A-Za-z0-9]*$",
+              "description": "Name of the request template that builds the child field from this parent's fields. Define the template on the mapped request property in the sub-resource blueprint."
+            },
+            "child": {
+              "description": "Field in the sub-resource blueprint.",
+              "$ref": "#/$defs/fieldPath"
+            }
+          },
+          "required": ["builderFunction", "child"],
+          "additionalProperties": false
+        }
+      ],
+      "description": "Where a sub-resource field gets its value."
     },
     "subResource": {
       "type": "object",
@@ -1052,11 +1120,15 @@
           "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
           "description": "The ID of the sub-resource blueprint."
         },
+        "when": {
+          "description": "Apply this link only when the condition matches. Test each entry separately using the resulting resource state. Use `true` and `false` as strings for boolean fields.",
+          "$ref": "#/$defs/condition"
+        },
         "mappings": {
           "minItems": 1,
           "type": "array",
           "items": { "$ref": "#/$defs/subResourceMapping" },
-          "description": "Map each field of the sub-resource's identity and any other properties the parent supplies. Map each child field once."
+          "description": "Map every identity field and every other property the parent supplies. Map each child field once. For a collection, at least one identity field must come from the entry or its map key."
         }
       },
       "required": ["blueprintId", "mappings"],
@@ -1099,50 +1171,6 @@
       "required": ["field"],
       "additionalProperties": false,
       "description": "A condition on the value of another field under which the provider requires this field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
-      "allOf": [
-        {
-          "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
-          "oneOf": [
-            { "required": ["is"] },
-            { "required": ["not"] },
-            { "required": ["set"] },
-            { "required": ["unset"] }
-          ]
-        }
-      ]
-    },
-    "condition": {
-      "type": "object",
-      "properties": {
-        "field": {
-          "description": "Field this condition tests.",
-          "$ref": "#/$defs/fieldPath"
-        },
-        "is": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Matches when the field has one of these values."
-        },
-        "not": {
-          "type": "array",
-          "items": { "type": "string" },
-          "description": "Matches when the field has none of these values."
-        },
-        "set": {
-          "type": "boolean",
-          "const": true,
-          "description": "Matches when the field is set."
-        },
-        "unset": {
-          "type": "boolean",
-          "const": true,
-          "description": "Matches when the field is unset."
-        },
-        "proof": { "$ref": "#/$defs/proof" }
-      },
-      "required": ["field"],
-      "additionalProperties": false,
-      "description": "A condition on the value of another field. It tests the field's value after the call: the value that the call sends or, when the call leaves the field out and the resource keeps it, the resource's current value.",
       "allOf": [
         {
           "description": "A condition must set exactly one of `is`, `not`, `set`, and `unset`.",
@@ -1222,7 +1250,7 @@
           "description": "A call that another blueprint of the service lists, made on this resource."
         }
       ],
-      "description": "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. That call must send a name whose `template` has a form whose `blueprintId` is this blueprint, such as the ARN of this resource that the service's tagging calls take."
+      "description": "A call, by its name in `calls`, or by `blueprintId` and `call` when another blueprint of the same service lists it. The call must identify this resource through a request template or a field mapped by a `subResource` link."
     },
     "callRefs": {
       "minItems": 1,
@@ -1388,6 +1416,12 @@
           "description": "The field that this path maps to.",
           "$ref": "#/$defs/fieldPath"
         },
+        "template": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "$ref": "#/$defs/template" },
+          "description": "How the value is built from fields, one form for each resource that the call takes, such as the ARN of an API and of its stage. Note: the generated client exports a function for each that builds the value. Only used in `sends`, on a `string`."
+        },
         "text": {
           "type": "string",
           "description": "Description of what is sent or returned at this path."
@@ -1405,6 +1439,28 @@
       "required": ["path", "field"],
       "additionalProperties": false,
       "description": "A mapping between a call's request or response and a field."
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string",
+          "description": "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account."
+        },
+        "blueprintId": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
+          "description": "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call."
+        },
+        "builderFunction": {
+          "type": "string",
+          "pattern": "^[a-z][A-Za-z0-9]*$",
+          "description": "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service."
+        }
+      },
+      "required": ["value", "builderFunction"],
+      "additionalProperties": false,
+      "description": "A form of a value that a call is sent, built from fields."
     },
     "requestPart": {
       "anyOf": [
@@ -1480,28 +1536,6 @@
       "required": ["path", "type"],
       "additionalProperties": false,
       "description": "A property in a call's request or response that doesn't map to a field."
-    },
-    "template": {
-      "type": "object",
-      "properties": {
-        "value": {
-          "type": "string",
-          "description": "The value, with a placeholder in braces for each part that varies, such as `arn:aws:apigateway:{region}::/apis/{ApiId}`. A placeholder names a top-level field of the resource, of type `string`, `enum`, `integer`, `long` or `number`, or `region` or `account`, the client's region and account."
-        },
-        "blueprintId": {
-          "type": "string",
-          "pattern": "^[a-z0-9-]+\\/[a-z0-9-]+\\/[a-z0-9-]+$",
-          "description": "The `id` of the blueprint of the service whose fields the placeholders name. Omit for the blueprint that lists the call."
-        },
-        "builderFunction": {
-          "type": "string",
-          "pattern": "^[a-z][A-Za-z0-9]*$",
-          "description": "Name of the function that the generated client exports to build the value, such as `apiArn`. Must name one form within the service."
-        }
-      },
-      "required": ["value", "builderFunction"],
-      "additionalProperties": false,
-      "description": "A form of a value that a call is sent, built from fields."
     },
     "answerMapping": {
       "type": "object",
