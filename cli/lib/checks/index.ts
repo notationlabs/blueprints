@@ -53,6 +53,7 @@ import {
   referencesResolve,
   referencedResourcesAreUsed,
   sensitiveIsInNonLifecycleCalls,
+  subResourcesResolve,
 } from "./references.ts";
 import { schemaErrors } from "./schema.ts";
 import { type Check, toSubject } from "./subject.ts";
@@ -93,6 +94,7 @@ const CHECKS: Check[] = [
   testsAreCited,
   idIsUnique,
   referencedFieldsExist,
+  subResourcesResolve,
   callNamesFit,
   callsHaveOneBlueprint,
   pathParamsAreSent,

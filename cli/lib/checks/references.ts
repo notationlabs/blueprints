@@ -2,6 +2,7 @@ import type { CallRef, ErrorRef } from "../../../schema/index.d.ts";
 import { asArray, repeats } from "../../utils/array.ts";
 import { type CallAt, callRefProblem, ownCalls } from "../queries/call-refs.ts";
 import { callsOfStep } from "../queries/calls.ts";
+import { isWithin } from "../queries/fields.ts";
 import { type Check, errorKey, type Subject } from "./subject.ts";
 
 // A name in one part of a blueprint of a call, field or error in another part.
@@ -260,6 +261,40 @@ export const referencedFieldsExist: Check = ({ fields }, all) =>
     const other = all.find((s) => s.blueprint.id === resource);
     if (!other || other.fieldPaths.has(name)) return [];
     return [`field ${path}.references names no field of ${resource}: ${name}`];
+  });
+
+/** Check that each parent can identify the sub-resource its field represents. */
+export const subResourcesResolve: Check = (subject, all) =>
+  subject.fields.flatMap(({ path, field }) => {
+    if (!field.subResource) return [];
+    const { blueprintId, mappings } = field.subResource;
+    const at = `field ${path}.subResource`;
+    if (blueprintId === subject.blueprint.id)
+      return [`${at} links the blueprint to itself`];
+    const target = all.find((s) => s.blueprint.id === blueprintId);
+    if (!target) return [`${at} names an unknown blueprint: ${blueprintId}`];
+
+    const errors: string[] = [];
+    const mapped = new Set<string>();
+    for (const [i, { parent, child, mapKey }] of mappings.entries()) {
+      const from = `${at}.mappings[${i}]`;
+      if (!subject.fieldPaths.has(parent))
+        errors.push(`${from} names an unknown parent field: ${parent}`);
+      if (mapKey && (parent !== path || !field.type.startsWith("map<")))
+        errors.push(`${from}.mapKey requires the linked map field as parent`);
+      if (!target.fieldPaths.has(child))
+        errors.push(`${from} names no field of ${blueprintId}: ${child}`);
+      if (mapped.has(child))
+        errors.push(`${from} maps ${child} more than once`);
+      mapped.add(child);
+    }
+    if (!mappings.some(({ parent }) => isWithin(parent, path)))
+      errors.push(`${at} needs a mapping from ${path} or a field inside it`);
+    for (const name of target.blueprint.identity.fields) {
+      if (!mapped.has(name))
+        errors.push(`${at} omits identity field ${name} of ${blueprintId}`);
+    }
+    return errors;
   });
 
 // Verifies that calls in `nonLifecycleCalls` are unique, do not map any

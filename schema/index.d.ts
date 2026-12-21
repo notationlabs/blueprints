@@ -322,6 +322,10 @@ export interface Field {
    */
   constraints?: string;
   /**
+   * Link to the blueprint for the sub-resource this field contains. Describe how the parent accepts and returns the field here. Describe calls that manage the sub-resource in its own blueprint.
+   */
+  subResource?: SubResource;
+  /**
    * The resource that the field's value identifies.
    */
   references?: {
@@ -614,6 +618,38 @@ export interface Field {
    * Other behaviours of the field.
    */
   notes: Note[];
+}
+
+/**
+ * A field shared by the parent and sub-resource blueprints.
+ */
+export interface SubResourceMapping {
+  /**
+   * Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`.
+   */
+  parent: FieldPath;
+  /**
+   * Path to the corresponding field in the sub-resource blueprint.
+   */
+  child: FieldPath;
+  /**
+   * Use the key of the map entry instead of its value. Set only when `parent` names the map that contains the sub-resources.
+   */
+  mapKey?: true;
+}
+
+/**
+ * The resource represented by this field or by each entry in a list or map. Each parent links to the same blueprint when the provider uses the same calls to manage the sub-resource.
+ */
+export interface SubResource {
+  /**
+   * The ID of the sub-resource blueprint.
+   */
+  blueprintId: string;
+  /**
+   * Map each field of the sub-resource's identity and any other properties the parent supplies. Map each child field once.
+   */
+  mappings: [SubResourceMapping, ...SubResourceMapping[]];
 }
 
 /**

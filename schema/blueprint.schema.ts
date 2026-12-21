@@ -433,6 +433,39 @@ const scalarType =
 // `ResponseParameters`, which maps a status code to a map of mappings.
 const fieldType = `${scalarType}|list<(${scalarType})>|map<string, (${scalarType})>|map<string, map<string, (${scalarType})>>`;
 
+const subResourceMapping = z
+  .strictObject({
+    parent: fieldPath.describe(
+      "Path from a top-level field of the parent, such as `ARN` or `Tags.Items[].Key`.",
+    ),
+    child: fieldPath.describe(
+      "Path to the corresponding field in the sub-resource blueprint.",
+    ),
+    mapKey: z
+      .literal(true)
+      .describe(
+        "Use the key of the map entry instead of its value. Set only when `parent` names the map that contains the sub-resources.",
+      )
+      .optional(),
+  })
+  .meta({
+    id: "subResourceMapping",
+    description: "A field shared by the parent and sub-resource blueprints.",
+  });
+
+const subResource = z
+  .strictObject({
+    blueprintId: resourceId.describe("The ID of the sub-resource blueprint."),
+    mappings: nonEmpty(subResourceMapping).describe(
+      "Map each field of the sub-resource's identity and any other properties the parent supplies. Map each child field once.",
+    ),
+  })
+  .meta({
+    id: "subResource",
+    description:
+      "The resource represented by this field or by each entry in a list or map. Each parent links to the same blueprint when the provider uses the same calls to manage the sub-resource.",
+  });
+
 const field = withRules(
   z.strictObject({
     name: z
@@ -480,6 +513,11 @@ const field = withRules(
       .string()
       .describe(
         "Validation rules on the value, such as length, pattern, range, or item count.",
+      )
+      .optional(),
+    subResource: subResource
+      .describe(
+        "Link to the blueprint for the sub-resource this field contains. Describe how the parent accepts and returns the field here. Describe calls that manage the sub-resource in its own blueprint.",
       )
       .optional(),
     references: z
