@@ -14,7 +14,7 @@ import {
   resources,
   settled,
   withSuffix,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const { create, store } = resources();
 // AWS sends no message, for which the SDK gives this one.

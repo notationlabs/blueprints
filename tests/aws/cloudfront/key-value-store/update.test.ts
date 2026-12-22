@@ -11,7 +11,7 @@ import {
   listed,
   missingMember,
   resources,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const { store } = resources();
 const invalidVersion = {

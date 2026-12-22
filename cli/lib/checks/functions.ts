@@ -135,6 +135,8 @@ export const containerAgreesWithMembers: Check = ({ blueprint }) => {
             (send): send is Mapping =>
               "field" in send &&
               isInside(send.path, container.path) &&
+              // An entry can require a member in a list that can be left out.
+              !send.path.slice(container.path.length).includes("[]") &&
               asArray(fields.get(send.field)?.requiredBy).some(
                 (r) => r.call === call.name,
               ),

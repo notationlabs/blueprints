@@ -56,6 +56,19 @@ test("the SDK of the CloudWatch Logs package is read from its installed SDK pack
   });
 });
 
+test("the client of a package that depends on the SigV4A signer imports it", () => {
+  const { pkg, load } = sdkPackage("@aws-sdk/client-sfn", fakeSdk("SFN"));
+  const signer = "@aws-sdk/signature-v4a";
+  const dependencies = { ...pkg.dependencies, [signer]: "^3.0.0" };
+  expect(
+    awsSdk("blueprints/aws/fixture", { ...pkg, dependencies }, load),
+  ).toMatchObject({ client: "SFNClient", signer });
+  const client = (service: string) =>
+    fs.readFileSync(`blueprints/aws/${service}/index.ts`, "utf8");
+  expect(client("cloudfront-keyvaluestore")).toContain(`import "${signer}";`);
+  expect(client("cloudfront")).not.toContain(signer);
+});
+
 test("a package's SDK is refused unless the package depends on one installed SDK package that exports one client class", () => {
   const dir = "blueprints/aws/fixture";
   const { pkg, load } = sdkPackage("@aws-sdk/client-sfn", fakeSdk("SFN"));

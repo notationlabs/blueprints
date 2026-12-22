@@ -8,7 +8,7 @@ import {
   permitted,
   resources,
   withSuffix,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const { store, role } = resources();
 

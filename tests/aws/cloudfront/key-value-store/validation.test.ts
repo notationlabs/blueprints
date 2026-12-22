@@ -9,7 +9,7 @@ import {
   name,
   resources,
   violates,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const { create, store } = resources();
 const PATTERN = "[a-zA-Z0-9-_]{1,64}";

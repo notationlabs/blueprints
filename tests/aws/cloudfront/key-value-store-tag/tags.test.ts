@@ -16,7 +16,7 @@ import {
   resources,
   violates,
   withSuffix,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const { create, store } = resources();
 type Tag = { Key: string; Value?: string };

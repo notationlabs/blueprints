@@ -15,7 +15,7 @@ import {
   resources,
   settled,
   violates,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const MIB = 1024 * 1024;
 const data = (...entries: unknown[]) => JSON.stringify({ data: entries });

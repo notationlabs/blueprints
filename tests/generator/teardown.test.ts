@@ -337,6 +337,62 @@ test("a teardown never removes what a test wrote over, also when the test made s
   ]);
 });
 
+test("a teardown removes a CloudFront function with its current ETag, then the store that it refers to", async () => {
+  const { aws, lines } = recording();
+  const KeyValueStore = { Name: "bp-s", Id: "I", ARN: "arn/I" };
+  await aws(
+    "CloudFront.CreateKeyValueStore",
+    { Name: "bp-s" },
+    { KeyValueStore },
+  );
+  await aws("CloudFront.CreateFunction", { Name: "bp-f" }, {});
+  let attached = true;
+  const { left, calls } = await teardown(lines, (call, input) => {
+    if (call === "cloudfront.DescribeFunction") return { ETag: "F" };
+    if (call === "cloudfront.DescribeKeyValueStore")
+      return { ETag: "S", KeyValueStore };
+    if (call === "cloudfront.DeleteFunction") {
+      expect(input).toEqual({ Name: "bp-f", IfMatch: "F" });
+      attached = false;
+    }
+    if (call === "cloudfront.DeleteKeyValueStore") {
+      expect(input).toEqual({ Name: "bp-s", IfMatch: "S" });
+      if (attached) return refusal("CannotDeleteEntityWhileInUse", 409);
+    }
+    return {};
+  });
+  expect(await left()).toEqual([]);
+  expect(calls.filter((call) => call.includes("Delete"))).toEqual([
+    "cloudfront.DeleteFunction",
+    "cloudfront.DeleteKeyValueStore",
+  ]);
+});
+
+test.each([
+  ["another store took its name", { Name: "bp-s", Id: "J", ARN: "arn/J" }],
+  ["the answer has no ARN", { Name: "bp-s" }],
+])(
+  "a teardown keeps a store when %s, though the ETag fits",
+  async (_, current) => {
+    const { aws, lines } = recording();
+    await aws(
+      "CloudFront.CreateKeyValueStore",
+      { Name: "bp-s" },
+      { ETag: "S", KeyValueStore: { Name: "bp-s", Id: "I", ARN: "arn/I" } },
+    );
+    const { left, calls } = await teardown(lines, () => ({
+      ETag: "S",
+      KeyValueStore: current,
+    }));
+    expect(await left()).toEqual([
+      expect.stringMatching(/DescribeKeyValueStore gave ARN .*, not arn\/I/),
+    ]);
+    expect(new Set(calls)).toEqual(
+      new Set(["cloudfront.DescribeKeyValueStore"]),
+    );
+  },
+);
+
 test("a teardown reports a batch that recorded nothing, since its recorder didn't load", async () => {
   const { left } = await teardown([], () => ({}));
   const dir = path.join(process.env.XDG_CACHE_HOME!, "notation-blueprints");

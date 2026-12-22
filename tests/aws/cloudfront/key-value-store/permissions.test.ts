@@ -17,7 +17,7 @@ import {
   settled,
   until,
   withSuffix,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const { create, store, objects, role } = resources();
 const denied = async (call: Promise<unknown>, action: string, on: string) => {

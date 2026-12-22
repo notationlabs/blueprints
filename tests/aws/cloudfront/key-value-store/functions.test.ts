@@ -12,7 +12,7 @@ import {
   sdk,
   type Store,
   withSuffix,
-} from "../helpers.ts";
+} from "../kv-helpers.ts";
 
 const { create, store, createFunction } = resources();
 const code = Buffer.from("function handler(event) { return event.request; }");

@@ -484,6 +484,8 @@ async function serviceSource(
         ].join(", ")} } from "${client}";`,
       ]
     : [
+        // The SDK finds its SigV4A signer only once the package is imported.
+        ...(sdk.signer ? [`import "${sdk.signer}";`] : []),
         `import { ${[sdk.client, ...methods.map((m) => commandName(m.call))].join(", ")} } from "${sdk.package}";`,
         `import type { ErrorEntry } from "@notation/blueprints-core";`,
         `import { AwsClient, type AwsClientOptions, sdkOptions, serviceMethod } from "${client}";`,

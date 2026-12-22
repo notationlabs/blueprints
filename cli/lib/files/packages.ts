@@ -86,12 +86,18 @@ export type AwsSdk = {
   package: string;
   /** Such as `SFNClient`. */
   client: string;
+  /**
+   * The package that gives the SDK its SigV4A signer, for a service such as
+   * CloudFront KeyValueStore whose requests can't be signed with SigV4.
+   */
+  signer?: string;
 };
 
 /** Gives the exports of the package `name`, or undefined when it isn't installed. */
 export type LoadPackage = (name: string) => Record<string, unknown> | undefined;
 
 const SDK_PACKAGE = /^@aws-sdk\/client-/;
+const SIGV4A = "@aws-sdk/signature-v4a";
 
 // The `@aws-sdk/client-*` packages that `pkg` depends on.
 const sdkDependencies = (pkg: PackageJson) =>
@@ -140,7 +146,11 @@ export function awsSdk(
       `${sdk} exports ${clients.length === 0 ? "no client class" : `the client classes ${clients.join(", ")}`}, not one`,
     );
   }
-  return { package: sdk, client: clients[0]! };
+  return {
+    package: sdk,
+    client: clients[0]!,
+    ...(pkg.dependencies?.[SIGV4A] && { signer: SIGV4A }),
+  };
 }
 
 // Loads a package as the package in `dir` imports it, from the node_modules

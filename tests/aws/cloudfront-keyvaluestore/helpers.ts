@@ -1,6 +1,6 @@
-import { keys } from "../cloudfront/helpers.ts";
+import { keys } from "../cloudfront/kv-helpers.ts";
 
-export * from "../cloudfront/helpers.ts";
+export * from "../cloudfront/kv-helpers.ts";
 
 export const etagOf = async (KvsARN: string) =>
   (await keys.describeKeyValueStore({ KvsARN })).ETag;
