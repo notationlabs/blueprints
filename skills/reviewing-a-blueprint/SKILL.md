@@ -43,6 +43,7 @@ Compare the [schema definition](../../schema/index.d.ts) of each property with t
 
 - [ ] **Sub-resource** — Remove duplicate call definitions from the parent. Check that its fields [refer to the calls](../writing-a-blueprint/SKILL.md#shared-calls) that read or change them.
 - [ ] **Claim** — Limit the claim to the calls and inputs the evidence supports. Flag any assumptions presented as facts.
+- [ ] **Conflict** — Do the claims disagree under the same conditions? Check that each claim cites its own evidence and that the author explains the disagreement.
 - [ ] **Note** — Remove notes that repeat a fact recorded elsewhere or describe behaviour that makes no difference to how callers manage the resource.
 - [ ] **Test** — Remove a test if other tests catch every failure it detects under the same conditions. Identify any citations that would need to change.
 

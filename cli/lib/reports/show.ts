@@ -1,10 +1,12 @@
-import type { Blueprint, Test } from "../../../schema/index.d.ts";
+import type { Blueprint, Citation, Test } from "../../../schema/index.d.ts";
 import { walkObjects, type JsonObject } from "../../utils/json.ts";
 import { nestedFields } from "../queries/fields.ts";
 
 const WIDTH = 160;
 const ENVELOPE = /^(success|errors|messages)(\[\]\.(code|message))?$/;
-const PROOF_KEYS = ["source", "contradicts", "tests"];
+const SOURCES = ["source", "contradicts"];
+const CITATIONS = ["provider", "thirdParty"];
+const PROOF_KEYS = [...SOURCES, ...CITATIONS, "tests"];
 const TEST_KEYS = ["path", "name", "verifiedAt"];
 
 const hasOnly = (object: JsonObject, keys: string[]) =>
@@ -24,6 +26,9 @@ const isProof = (value: unknown): value is JsonObject =>
   isObject(value) &&
   Object.keys(value).length > 0 &&
   hasOnly(value, PROOF_KEYS) &&
+  CITATIONS.every(
+    (key) => value[key] === undefined || Array.isArray(value[key]),
+  ) &&
   (value.tests === undefined ||
     (Array.isArray(value.tests) &&
       value.tests.length > 0 &&
@@ -69,14 +74,21 @@ function splitRows(rows: unknown[]) {
   return parts;
 }
 
+function* sourcesOf(proof: JsonObject) {
+  for (const key of SOURCES)
+    if (proof[key] !== undefined) yield [key, proof[key] as string] as const;
+  for (const key of CITATIONS)
+    for (const { url, location, basis } of (proof[key] ?? []) as Citation[])
+      yield [key, JSON.stringify({ url, location, basis })] as const;
+}
+
 function references(blueprint: Blueprint) {
   const tests = ids<Test>("T");
   const sources = ids<string>("S");
   const envelopes = ids<unknown[]>("E");
   walkObjects(blueprint, (object) => {
     if (isProof(object.proof)) {
-      for (const key of ["source", "contradicts"])
-        if (object.proof[key] !== undefined) sources.add(object.proof[key]);
+      for (const [, source] of sourcesOf(object.proof)) sources.add(source);
       for (const test of object.proof.tests ?? []) tests.add(citation(test));
     }
   });
@@ -152,9 +164,8 @@ export function showBlueprint(
     const parts = (value.tests ?? []).map((test: Test) =>
       ref(tests.add(citation(test))),
     );
-    for (const key of ["source", "contradicts"])
-      if (value[key] !== undefined)
-        parts.push(`${key}=${ref(sources.add(value[key]))}`);
+    for (const [key, source] of sourcesOf(value))
+      parts.push(`${key}=${ref(sources.add(source))}`);
     return `<${parts.join(" ")}>`;
   }
 
@@ -208,7 +219,7 @@ export function showBlueprint(
   const lines = [
     `${blueprint.id} ${blueprint.version}`,
     scope,
-    "Proofs are written as <T1 T2 source=S1 contradicts=S2>. The IDs are listed at the end.",
+    "Proofs use IDs such as <T1 provider=S1 thirdParty=S2>. The IDs are listed at the end.",
   ];
   if (hidden)
     lines.push(

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { openApiProblems } from "../../cli/lib/reports/openapi.ts";
+import { blueprint } from "./fixtures.ts";
 import type { Blueprint } from "../../schema/index.d.ts";
 
 const url = "https://example.org/schema.json";
@@ -46,5 +47,28 @@ test("validates escaped OpenAPI fragments and normalizes route parameter names",
 test("reports missing OpenAPI permission groups", () => {
   expect(audit({ source }, "Items Read")).toEqual([
     expect.stringContaining("missing permission Items Write"),
+  ]);
+});
+
+test("checks OpenAPI citations on individual claims", () => {
+  const bp = blueprint("cloudflare/items/item", {
+    evidence: {
+      claims: {
+        lookup: {
+          statement: "Items can be read by ID.",
+          proof: {
+            provider: [
+              { url: source, location: "GET" },
+              { url: url + "#/missing", location: "response" },
+            ],
+          },
+        },
+      },
+    },
+  });
+  expect(openApiProblems([bp], url, doc)).toEqual([
+    expect.stringContaining(
+      "evidence.claims.lookup.proof.provider[1].url: invalid OpenAPI pointer",
+    ),
   ]);
 });

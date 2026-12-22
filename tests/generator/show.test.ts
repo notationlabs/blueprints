@@ -19,7 +19,11 @@ function restore(text: string) {
         name: JSON.parse(rest.slice(11)),
         verifiedAt: rest.slice(0, 10),
       });
-    else known.set(id, id.startsWith("S") ? rest : JSON.parse(rest));
+    else
+      known.set(
+        id,
+        id.startsWith("S") && !rest.startsWith("{") ? rest : JSON.parse(rest),
+      );
   }
   const get = (id: string) => {
     if (!known.has(id)) throw new Error("Unlisted ID: " + id);
@@ -41,7 +45,10 @@ function restore(text: string) {
       if (tests.length) proof.tests = tests.map(get);
       for (const part of parts.filter((part) => part.includes("="))) {
         const [name, id] = part.split("=");
-        proof[name!] = get(id!);
+        if (name === "provider" || name === "thirdParty") {
+          const citations = (proof[name] ??= []) as unknown[];
+          citations.push(get(id!));
+        } else proof[name!] = get(id!);
       }
       return JSON.stringify(proof);
     },
@@ -143,4 +150,40 @@ test("unknown selections fail and list the choices", () => {
   expect(() =>
     showBlueprint(example, { section: "calls", field: "rules" }),
   ).toThrow(/not both/);
+});
+
+test("claim citations retain their role, location and basis in a field selection", () => {
+  const bp = structuredClone(example);
+  const url = "https://example.net/api";
+  bp.fields[0]!.evidence = {
+    claims: {
+      accepted: {
+        statement: "The API accepts a single rule.",
+        proof: {
+          tests: [day("2026-01-01")],
+          provider: [
+            { url, location: "rules" },
+            { url, location: "Example", basis: "example" },
+          ],
+          thirdParty: [
+            {
+              url: "https://example.com",
+              location: "create",
+              basis: "implementation",
+            },
+          ],
+        },
+      },
+      rejected: { statement: "The API requires at least two rules." },
+    },
+    conflicts: [
+      {
+        between: ["accepted", "rejected"],
+        reason: "A single rule was accepted.",
+      },
+    ],
+  };
+  const text = showBlueprint(bp, { field: "rules" });
+  expect(restore(text)).toEqual({ fields: bp.fields });
+  expect(text).toContain("provider=S3 provider=S4 thirdParty=S5");
 });

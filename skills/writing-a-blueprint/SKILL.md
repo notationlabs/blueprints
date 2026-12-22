@@ -54,6 +54,26 @@ Use notes to document behaviours that are not covered by the schema. For each no
 | `assumed` | Cites the partial evidence and explains what you inferred. |
 | `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `proof` and `appliesTo`. |
 
+#### Evidence for individual claims
+
+Use `proof` directly on a property when the same evidence supports the whole statement. If a source or test could support part of the statement and contradict another part, separate the claims.
+
+For example, a provider may correctly document that a call requires an input but name the wrong error for omitting it. Cite the requirement on the `requiredBy` entry. Record the conflicting claims about the error on that entry's `error` object.
+
+Give each claim a key in `evidence.claims`. In `statement`, say what happens and under which conditions. Include all the evidence for that claim in its `proof`. Omit `proof` if you have no evidence.
+
+| Evidence | Where to record it |
+|---|---|
+| Provider documentation or API model | `proof.provider` |
+| Third-party material | `proof.thirdParty` |
+| Observed behaviour | `proof.tests` |
+
+For each source, give the `url` and the `location` of the claim within it. Use `basis` to distinguish a specification, an example and an implementation.
+
+If claims disagree, put them in the same `claims` object. In `evidence.conflicts`, list the pair of keys once in `between` and explain the disagreement in `reason`.
+
+If the provider doesn't mention the behaviour, there is no provider claim to contradict.
+
 #### Links between resources
 
 | What the field contains | How to link it |

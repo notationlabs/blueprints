@@ -40,7 +40,7 @@ export function openApiProblems(
   const problems: string[] = [];
   for (const bp of blueprints) {
     walkObjects(bp, (value, location) => {
-      for (const key of ["source", "contradicts"]) {
+      for (const key of ["source", "contradicts", "url"]) {
         const parts = pointer(value[key], url);
         if (parts === null || (parts && !resolves(doc, parts)))
           problems.push(

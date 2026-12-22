@@ -1,4 +1,4 @@
-import type { Blueprint, Test } from "../../../schema/index.d.ts";
+import type { Blueprint, Evidence, Test } from "../../../schema/index.d.ts";
 import { walkObjects } from "../../utils/json.ts";
 import { listCitations } from "../queries/citations.ts";
 import { uncitedTests } from "../checks/proofs.ts";
@@ -10,14 +10,35 @@ export function evidenceSummary(bp: Blueprint) {
   );
   let assumed = 0,
     unverified = 0,
-    sourceOnly = 0;
+    sourceOnly = 0,
+    unprovedClaims = 0,
+    conflicts = 0;
   walkObjects(bp, (obj) => {
     if (obj.status === "assumed") assumed++;
     if (obj.status === "unverified") unverified++;
-    if (obj.proof?.source && !obj.proof.tests?.length) sourceOnly++;
+    const { proof } = obj;
+    if (
+      (proof?.source || proof?.provider || proof?.thirdParty) &&
+      !proof.tests?.length
+    )
+      sourceOnly++;
+    const evidence: Evidence | undefined = obj.evidence;
+    if (evidence?.claims) {
+      for (const claim of Object.values(evidence.claims))
+        if (!claim.proof) unprovedClaims++;
+      conflicts += evidence.conflicts?.length ?? 0;
+    }
   });
   const uncited = uncitedTests(bp);
-  return { tests: tests.size, sourceOnly, assumed, unverified, uncited };
+  return {
+    tests: tests.size,
+    sourceOnly,
+    assumed,
+    unverified,
+    unprovedClaims,
+    conflicts,
+    uncited,
+  };
 }
 
 export function reconcile(

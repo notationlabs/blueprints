@@ -94,6 +94,6 @@ Use `pok wait <name>` to wait for a [queued batch](runs.md#queue-a-batch) to fin
 
 For a new citation, copy the object containing `path`, `name` and `verifiedAt` into `proof.tests`. In the alias example, the citation belongs in the `UpdateStateMachineAlias` call alongside `onOmittedFields`.
 
-If the test disproves a statement in the provider's documentation, put the document URL in `proof.contradicts`.
+If a test contradicts the documentation, record [separate claims](../writing-a-blueprint/SKILL.md#evidence-for-individual-claims) for the documented rule and the observed exception. Cite the test on the observation. If the same test establishes several claims, cite it on each.
 
 For existing citations, `--record` updates `verifiedAt` for tests that ran or whose results came from the shared cache. For locally reused results, keep the date shown by `--evidence`.
