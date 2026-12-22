@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront-keyvaluestore/key",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "AWS",
   "service": "CloudFront KeyValueStore",
   "name": "Key",
@@ -171,7 +171,7 @@
           "evidence": {
             "claims": {
               "documentedError": {
-                "statement": "ResourceNotFoundException has status 404, and the API model lists it for PutKey and UpdateKeys.",
+                "statement": "PutKey and UpdateKeys answer ResourceNotFoundException with status 404 if the store isn't found.",
                 "proof": {
                   "provider": [
                     {
@@ -184,12 +184,7 @@
                       "location": "PutKey and UpdateKeys, errors",
                       "basis": "specification"
                     }
-                  ]
-                }
-              },
-              "refused": {
-                "statement": "All six calls failed with this ResourceNotFoundException error for an Id that no store had.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
@@ -231,14 +226,21 @@
                   ]
                 }
               },
-              "conflictReport": {
-                "statement": "The KeyValueStore API reports ConflictException for deleted stores.",
+              "conflictAfterDelete": {
+                "statement": "The KeyValueStore API can answer ConflictException for a store that has been deleted.",
                 "proof": {
                   "thirdParty": [
                     {
                       "url": "https://github.com/alchemy-run/alchemy/blob/dcfcb24b3ada848ae54df54cbb72deee9a065b05/packages/aws/src/CloudFront/KvRoutesUpdate.ts",
                       "location": "Lines 295–296, comment on ConflictException",
                       "basis": "implementation"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+                      "name": "Once its store is deleted, a pair can't be read or written, and DescribeKeyValueStore answers ConflictException for at least a minute",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -255,13 +257,7 @@
                   ]
                 }
               }
-            },
-            "conflicts": [
-              {
-                "between": ["conflictReport", "pairCallsNotFound"],
-                "reason": "The Alchemy provider's source reports ConflictException for deleted stores in general. In the test, only DescribeKeyValueStore answered it. The source doesn't say how long after the deletion."
-              }
-            ]
+            }
           }
         }
       },
@@ -288,13 +284,20 @@
             }
           },
           "arnEndsInId": {
-            "statement": "The ARN of a store ends in its UUID.",
+            "statement": "The ARN of a store ends in its Id, which is a UUID.",
             "proof": {
               "provider": [
                 {
                   "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-kvp.html",
                   "location": "Work with key-value pairs (API), Get a reference to a key value store",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+                  "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -332,13 +335,20 @@
                 }
               },
               "arnEndsInId": {
-                "statement": "The ARN of a store ends in its UUID.",
+                "statement": "The ARN of a store ends in its Id, which is a UUID.",
                 "proof": {
                   "provider": [
                     {
                       "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-kvp.html",
                       "location": "Work with key-value pairs (API), Get a reference to a key value store",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+                      "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -373,6 +383,25 @@
           "status": "verified",
           "evidence": {
             "claims": {
+              "refusedForArn": {
+                "statement": "A KvsARN that isn't the ARN of a CloudFront resource is refused before a request is sent.",
+                "proof": {
+                  "provider": [
+                    {
+                      "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+                      "location": "CloudFrontKeyValueStore, endpointRuleSet",
+                      "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+                      "name": "The SDK refuses a KvsARN that isn't the ARN of a KeyValueStore, without a call",
+                      "verifiedAt": "2026-12-21"
+                    }
+                  ]
+                }
+              },
               "endpointRules": {
                 "statement": "The endpoint is resolved from KvsARN. The endpoint rules give the errors `KVS ARN must be a valid ARN` and `Provided ARN is not a valid CloudFront Service ARN`.",
                 "proof": {
@@ -499,6 +528,13 @@
                       "location": "PutKeyRequestListItem and DeleteKeyRequestListItem, Key, required",
                       "basis": "specification"
                     }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "Writes refuse a missing key or value",
+                      "verifiedAt": "2026-12-21"
+                    }
                   ]
                 }
               }
@@ -623,7 +659,7 @@
           "evidence": {
             "claims": {
               "minimum": {
-                "statement": "A key has at least 1 character.",
+                "statement": "A key in Puts has at least 1 character.",
                 "proof": {
                   "provider": [
                     {
@@ -635,6 +671,13 @@
                       "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                       "location": "PutKeyRequestListItem, Key",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+                      "name": "An empty key is refused by the writes, and GetKey succeeds with an answer that has none of its fields",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -665,7 +708,7 @@
           "evidence": {
             "claims": {
               "minimum": {
-                "statement": "A key has at least 1 character.",
+                "statement": "A key in Deletes has at least 1 character.",
                 "proof": {
                   "provider": [
                     {
@@ -677,6 +720,13 @@
                       "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                       "location": "DeleteKeyRequestListItem, Key",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+                      "name": "An empty key is refused by the writes, and GetKey succeeds with an answer that has none of its fields",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -707,13 +757,20 @@
           "evidence": {
             "claims": {
               "uniqueItems": {
-                "statement": "The entries of Puts must be unique, and so must the entries of Deletes. A put entry is a key and a value, so this doesn't cover two puts of a key with different values.",
+                "statement": "UpdateKeys doesn't allow two identical entries in Puts or two identical entries in Deletes.",
                 "proof": {
                   "provider": [
                     {
                       "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                       "location": "PutKeyRequestsList and DeleteKeyRequestsList, uniqueItems",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "UpdateKeys applies puts and deletes together, and refuses a repeated key without applying the rest",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -731,7 +788,7 @@
                 }
               },
               "differentValues": {
-                "statement": "UpdateKeys refuses two puts of the same key with different values."
+                "statement": "UpdateKeys refuses two puts of the same key with different values. The uniqueness rule of the API model doesn't cover this case."
               }
             }
           }
@@ -766,15 +823,22 @@
               ]
             }
           },
-          "whitespaceRefused": {
-            "statement": "Writes with a key of one space or one line break failed. Keys with spaces around or between letters were stored.",
+          "onlyWhitespaceRefused": {
+            "statement": "PutKey, DeleteKey and UpdateKeys with a put failed for a key of one space and a key of one line break.",
             "proof": {
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
                   "name": "Every write answers a key of only whitespace with InternalServerException and applies nothing",
                   "verifiedAt": "2026-12-21"
-                },
+                }
+              ]
+            }
+          },
+          "spacesStored": {
+            "statement": "The keys ` k ` and `a b` were stored with their spaces.",
+            "proof": {
+              "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
                   "name": "Keys and values keep case, spaces, path and escape characters, control characters and Unicode form",
@@ -941,6 +1005,13 @@
                       "location": "PutKeyRequest, Value, required",
                       "basis": "specification"
                     }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "Writes refuse a missing key or value",
+                      "verifiedAt": "2026-12-21"
+                    }
                   ]
                 }
               }
@@ -980,6 +1051,13 @@
                       "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                       "location": "PutKeyRequestListItem, Value, required",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "Writes refuse a missing key or value",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -1100,7 +1178,26 @@
           "evidence": {
             "claims": {
               "formats": {
-                "statement": "A value can be a string, a byte-encoded string or JSON.",
+                "statement": "A value can be a string or JSON.",
+                "proof": {
+                  "provider": [
+                    {
+                      "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions.html",
+                      "location": "Supported formats for values",
+                      "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+                      "name": "Keys and values keep case, spaces, path and escape characters, control characters and Unicode form",
+                      "verifiedAt": "2026-12-21"
+                    }
+                  ]
+                }
+              },
+              "byteEncoded": {
+                "statement": "A value can be a byte-encoded string.",
                 "proof": {
                   "provider": [
                     {
@@ -1192,6 +1289,13 @@
                       "location": "PutKeyRequest, IfMatch, required",
                       "basis": "specification"
                     }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                      "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                      "verifiedAt": "2026-12-21"
+                    }
                   ]
                 }
               }
@@ -1231,6 +1335,13 @@
                       "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                       "location": "DeleteKeyRequest, IfMatch, required",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                      "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -1272,6 +1383,13 @@
                       "location": "UpdateKeysRequest, IfMatch, required",
                       "basis": "specification"
                     }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                      "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                      "verifiedAt": "2026-12-21"
+                    }
                   ]
                 }
               }
@@ -1296,6 +1414,13 @@
                     "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                     "location": "PutKeyRequest, DeleteKeyRequest and UpdateKeysRequest, IfMatch, documentation",
                     "basis": "specification"
+                  }
+                ],
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                    "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                    "verifiedAt": "2026-12-21"
                   }
                 ]
               }
@@ -1356,6 +1481,13 @@
                   "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-kvp.html",
                   "location": "About the CloudFront KeyValueStore, Notes",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                  "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -1531,12 +1663,7 @@
                       "location": "Response Elements, ItemCount",
                       "basis": "specification"
                     }
-                  ]
-                }
-              },
-              "counted": {
-                "statement": "ItemCount was 0 for an empty store and 1 after a pair was put.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -1615,6 +1742,13 @@
                       "location": "Response Elements, LastModified",
                       "basis": "specification"
                     }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
+                      "verifiedAt": "2026-12-21"
+                    }
                   ]
                 }
               },
@@ -1640,7 +1774,7 @@
           "evidence": {
             "claims": {
               "readyExample": {
-                "statement": "In the developer guide's example, Status is `READY`.",
+                "statement": "`READY` is a value of Status.",
                 "proof": {
                   "provider": [
                     {
@@ -1648,24 +1782,7 @@
                       "location": "Work with key-value pairs (AWS CLI), Describe a key value store",
                       "basis": "example"
                     }
-                  ]
-                }
-              },
-              "failureExample": {
-                "statement": "In an example of the API model, Status is `IMPORT_FAILURE`.",
-                "proof": {
-                  "provider": [
-                    {
-                      "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
-                      "location": "DescribeKeyValueStore, examples",
-                      "basis": "example"
-                    }
-                  ]
-                }
-              },
-              "ready": {
-                "statement": "Status was READY for a new store.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -1675,9 +1792,16 @@
                   ]
                 }
               },
-              "failed": {
-                "statement": "Status was IMPORT_FAILURE for a store whose import had failed.",
+              "failureExample": {
+                "statement": "`IMPORT_FAILURE` is a value of Status.",
                 "proof": {
+                  "provider": [
+                    {
+                      "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+                      "location": "DescribeKeyValueStore, examples",
+                      "basis": "example"
+                    }
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
@@ -1710,13 +1834,20 @@
                 }
               },
               "readyExample": {
-                "statement": "In the developer guide's example of a store that is READY, there is no FailureReason.",
+                "statement": "DescribeKeyValueStore leaves out FailureReason for a store that is READY.",
                 "proof": {
                   "provider": [
                     {
                       "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-kvp.html",
                       "location": "Work with key-value pairs (AWS CLI), Describe a key value store",
                       "basis": "example"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -1728,18 +1859,6 @@
                     {
                       "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
                       "name": "A source with an oversized key or value is accepted, then the store stays in IMPORT_FAILURE without pairs and keeps its name",
-                      "verifiedAt": "2026-12-21"
-                    }
-                  ]
-                }
-              },
-              "omitted": {
-                "statement": "The answer had no FailureReason for a new store without an import.",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
-                      "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
                       "verifiedAt": "2026-12-21"
                     }
                   ]
@@ -1758,7 +1877,7 @@
         "evidence": {
           "claims": {
             "documentedError": {
-              "statement": "ResourceNotFoundException has status 404, and the API model lists it for DescribeKeyValueStore.",
+              "statement": "DescribeKeyValueStore answers ResourceNotFoundException with status 404 if the store isn't found.",
               "proof": {
                 "provider": [
                   {
@@ -1771,12 +1890,7 @@
                     "location": "DescribeKeyValueStore, errors",
                     "basis": "specification"
                   }
-                ]
-              }
-            },
-            "refused": {
-              "statement": "DescribeKeyValueStore answered ResourceNotFoundException for an Id that no store had.",
-              "proof": {
+                ],
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
@@ -1813,16 +1927,16 @@
                   "location": "Response Elements",
                   "basis": "specification"
                 }
-              ]
-            }
-          },
-          "observedAnswer": {
-            "statement": "For a new store, DescribeKeyValueStore returned every member except FailureReason.",
-            "proof": {
+              ],
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
                   "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                  "name": "A source with an oversized key or value is accepted, then the store stays in IMPORT_FAILURE without pairs and keeps its name",
                   "verifiedAt": "2026-12-21"
                 }
               ]
@@ -1849,6 +1963,13 @@
                   "location": "API operations defined by Amazon CloudFront KeyValueStore, DescribeKeyValueStore",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -1860,6 +1981,13 @@
                   "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
                   "location": "Resource types defined by Amazon CloudFront KeyValueStore, key-value-store",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -2062,12 +2190,7 @@
                       "location": "GetKeyResponse, ItemCount",
                       "basis": "specification"
                     }
-                  ]
-                }
-              },
-              "counted": {
-                "statement": "GetKey returned an ItemCount of 1 for a store with one pair.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -2132,7 +2255,7 @@
         "evidence": {
           "claims": {
             "documentedError": {
-              "statement": "ResourceNotFoundException has status 404, and the API model lists it for GetKey.",
+              "statement": "GetKey can fail with ResourceNotFoundException and status 404.",
               "proof": {
                 "provider": [
                   {
@@ -2144,6 +2267,18 @@
                     "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                     "location": "GetKey, errors",
                     "basis": "specification"
+                  }
+                ],
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+                    "name": "Every call reports a store that never existed as not found, but a write with a malformed ETag is refused for the ETag first",
+                    "verifiedAt": "2026-12-21"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                    "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
+                    "verifiedAt": "2026-12-21"
                   }
                 ]
               }
@@ -2192,12 +2327,7 @@
                   "location": "Response Syntax",
                   "basis": "specification"
                 }
-              ]
-            }
-          },
-          "observedAnswer": {
-            "statement": "GetKey returned the key, its value, the number of pairs and the total size.",
-            "proof": {
+              ],
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -2216,6 +2346,13 @@
                   "location": "API operations defined by Amazon CloudFront KeyValueStore, GetKey",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -2227,6 +2364,13 @@
                   "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
                   "location": "Resource types defined by Amazon CloudFront KeyValueStore, key-value-store",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -2267,6 +2411,13 @@
                       "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                       "location": "ListKeysRequest, NextToken, documentation",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
+                      "name": "ListKeys returns pairs in key order, 10 a page by default and up to 50, with a token that reads later changes",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -2313,37 +2464,13 @@
                       "location": "ListKeysRequest, MaxResults, default and range",
                       "basis": "specification"
                     }
-                  ]
-                }
-              },
-              "defaultUsed": {
-                "statement": "ListKeys without MaxResults returned 10 of 24 pairs.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
                       "name": "ListKeys returns pairs in key order, 10 a page by default and up to 50, with a token that reads later changes",
                       "verifiedAt": "2026-12-21"
-                    }
-                  ]
-                }
-              },
-              "fiftyAccepted": {
-                "statement": "ListKeys accepted a MaxResults of 50.",
-                "proof": {
-                  "tests": [
-                    {
-                      "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
-                      "name": "ListKeys returns pairs in key order, 10 a page by default and up to 50, with a token that reads later changes",
-                      "verifiedAt": "2026-12-21"
-                    }
-                  ]
-                }
-              },
-              "outsideRefused": {
-                "statement": "ListKeys refused page sizes of 0, -1 and 51.",
-                "proof": {
-                  "tests": [
+                    },
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
                       "name": "ListKeys refuses a page size outside 1 to 50, a malformed token and a token of another store",
@@ -2379,6 +2506,13 @@
                       "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                       "location": "ListKeysResponse, NextToken, documentation",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
+                      "name": "ListKeys returns pairs in key order, 10 a page by default and up to 50, with a token that reads later changes",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -2429,12 +2563,7 @@
                   "location": "ListKeysResponse and ListKeysResponseListItem, members",
                   "basis": "specification"
                 }
-              ]
-            }
-          },
-          "observedPages": {
-            "statement": "ListKeys returned the keys and values of a store over three pages that were linked by NextToken.",
-            "proof": {
+              ],
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
@@ -2465,6 +2594,13 @@
                   "location": "API operations defined by Amazon CloudFront KeyValueStore, ListKeys",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -2476,6 +2612,13 @@
                   "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
                   "location": "Resource types defined by Amazon CloudFront KeyValueStore, key-value-store",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -2581,12 +2724,7 @@
                       "location": "PutKeyResponse, ItemCount",
                       "basis": "specification"
                     }
-                  ]
-                }
-              },
-              "counted": {
-                "statement": "PutKey returned an ItemCount of 1 after it put the only pair of a store.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -2673,6 +2811,13 @@
                   "location": "Response Elements",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -2685,12 +2830,7 @@
                   "location": "Introduction",
                   "basis": "specification"
                 }
-              ]
-            }
-          },
-          "observed": {
-            "statement": "PutKey added a pair, replaced its value, and returned a new ETag, the number of pairs and the total size.",
-            "proof": {
+              ],
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -2721,6 +2861,18 @@
                   "location": "API operations defined by Amazon CloudFront KeyValueStore, PutKey",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "UpdateKeys puts and deletes pairs for a principal that is denied PutKey and DeleteKey, and can continue from the ETag it returns",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -2732,6 +2884,18 @@
                   "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
                   "location": "Resource types defined by Amazon CloudFront KeyValueStore, key-value-store",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "UpdateKeys puts and deletes pairs for a principal that is denied PutKey and DeleteKey, and can continue from the ETag it returns",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -2811,12 +2975,7 @@
                       "location": "DeleteKeyResponse, ItemCount",
                       "basis": "specification"
                     }
-                  ]
-                }
-              },
-              "counted": {
-                "statement": "DeleteKey returned an ItemCount of 0 after it removed the only pair of a store.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -2920,6 +3079,13 @@
                   "location": "Response Elements",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "PutKey adds or replaces a pair, DeleteKey removes it, and each write shows in every read by ARN at once",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -2932,12 +3098,7 @@
                   "location": "Introduction",
                   "basis": "specification"
                 }
-              ]
-            }
-          },
-          "observed": {
-            "statement": "DeleteKey removed a pair and returned a new ETag, the number of pairs and the total size.",
-            "proof": {
+              ],
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -2968,6 +3129,18 @@
                   "location": "API operations defined by Amazon CloudFront KeyValueStore, DeleteKey",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "UpdateKeys puts and deletes pairs for a principal that is denied PutKey and DeleteKey, and can continue from the ETag it returns",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -2979,6 +3152,13 @@
                   "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
                   "location": "Resource types defined by Amazon CloudFront KeyValueStore, key-value-store",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -3065,6 +3245,13 @@
                       "location": "DeleteKeyRequestListItem, Key, required",
                       "basis": "specification"
                     }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "Writes refuse a missing key or value",
+                      "verifiedAt": "2026-12-21"
+                    }
                   ]
                 }
               },
@@ -3105,12 +3292,7 @@
                       "location": "UpdateKeysResponse, ItemCount",
                       "basis": "specification"
                     }
-                  ]
-                }
-              },
-              "counted": {
-                "statement": "UpdateKeys returned an ItemCount of 2 after it put a pair and deleted another in a store with two pairs.",
-                "proof": {
+                  ],
                   "tests": [
                     {
                       "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -3211,6 +3393,13 @@
                   "location": "Response Elements",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "UpdateKeys applies puts and deletes together, and refuses a repeated key without applying the rest",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
@@ -3228,16 +3417,16 @@
                   "location": "Change key-value pairs in a key value store",
                   "basis": "specification"
                 }
-              ]
-            }
-          },
-          "observed": {
-            "statement": "UpdateKeys put one pair and deleted another in the same call, and returned a new ETag, the number of pairs and the total size.",
-            "proof": {
+              ],
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
                   "name": "UpdateKeys applies puts and deletes together, and refuses a repeated key without applying the rest",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+                  "name": "An empty key is refused by the writes, and GetKey succeeds with an answer that has none of its fields",
                   "verifiedAt": "2026-12-21"
                 }
               ]
@@ -3256,13 +3445,25 @@
             }
           },
           "listsOptional": {
-            "statement": "Puts and Deletes are both optional in the API model.",
+            "statement": "An UpdateKeys request can leave out Puts or Deletes.",
             "proof": {
               "provider": [
                 {
                   "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                   "location": "UpdateKeysRequest, Puts and Deletes",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                  "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "Deleting an absent key succeeds and keeps the ETag, alone or in a batch",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -3279,30 +3480,6 @@
               ]
             }
           },
-          "putsAlone": {
-            "statement": "UpdateKeys with only Puts succeeded.",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
-                  "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
-                  "verifiedAt": "2026-12-21"
-                }
-              ]
-            }
-          },
-          "deletesAlone": {
-            "statement": "UpdateKeys with only Deletes succeeded.",
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
-                  "name": "Deleting an absent key succeeds and keeps the ETag, alone or in a batch",
-                  "verifiedAt": "2026-12-21"
-                }
-              ]
-            }
-          },
           "action": {
             "statement": "UpdateKeys is authorized by the IAM action cloudfront-keyvaluestore:UpdateKeys.",
             "proof": {
@@ -3311,6 +3488,18 @@
                   "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
                   "location": "API operations defined by Amazon CloudFront KeyValueStore, UpdateKeys",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "UpdateKeys puts and deletes pairs for a principal that is denied PutKey and DeleteKey, and can continue from the ETag it returns",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -3323,6 +3512,18 @@
                   "url": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront-keyvaluestore.html",
                   "location": "Resource types defined by Amazon CloudFront KeyValueStore, key-value-store",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "UpdateKeys puts and deletes pairs for a principal that is denied PutKey and DeleteKey, and can continue from the ETag it returns",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -3404,6 +3605,18 @@
                       "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-kvp.html",
                       "location": "Change key-value pairs in a key value store",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                      "name": "UpdateKeys applies puts and deletes together, and refuses a repeated key without applying the rest",
+                      "verifiedAt": "2026-12-21"
+                    },
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+                      "name": "An empty key is refused by the writes, and GetKey succeeds with an answer that has none of its fields",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -3488,13 +3701,7 @@
                   ]
                 }
               }
-            },
-            "conflicts": [
-              {
-                "between": ["payloadLimit", "largerAccepted"],
-                "reason": "The body was larger than 3 MB, but the call succeeded. The statements agree if AWS counts only the keys and values as payload."
-              }
-            ]
+            }
           }
         }
       ]
@@ -3519,12 +3726,7 @@
                         "location": "PutKeyRequest, DeleteKeyRequest and UpdateKeysRequest, IfMatch, documentation",
                         "basis": "specification"
                       }
-                    ]
-                  }
-                },
-                "describedEtagAccepted": {
-                  "statement": "The first write to a new store accepted the ETag that DescribeKeyValueStore returned.",
-                  "proof": {
+                    ],
                     "tests": [
                       {
                         "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
@@ -3574,12 +3776,7 @@
                     "location": "Change key-value pairs in a key value store",
                     "basis": "specification"
                   }
-                ]
-              }
-            },
-            "putReplaced": {
-              "statement": "PutKey with an existing key and another value replaced the value.",
-              "proof": {
+                ],
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
@@ -3662,6 +3859,13 @@
                       "location": "Associate a key value store with a function, Notes",
                       "basis": "specification"
                     }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/function-read.test.ts",
+                      "name": "TestFunction goes on reading the previous value for a while after GetKey returns a new one, then reads it without an update of the function",
+                      "verifiedAt": "2026-12-21"
+                    }
                   ]
                 }
               },
@@ -3693,6 +3897,13 @@
                       "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/functions-custom-methods.html",
                       "location": "get() method, Error handling",
                       "basis": "specification"
+                    }
+                  ],
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront-keyvaluestore/key/function-read.test.ts",
+                      "name": "TestFunction goes on reading the previous value for a while after GetKey returns a new one, then reads it without an update of the function",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -3741,12 +3952,7 @@
                         "location": "PutKeyRequest, DeleteKeyRequest and UpdateKeysRequest, IfMatch, documentation",
                         "basis": "specification"
                       }
-                    ]
-                  }
-                },
-                "describedEtagAccepted": {
-                  "statement": "The first write to a new store accepted the ETag that DescribeKeyValueStore returned.",
-                  "proof": {
+                    ],
                     "tests": [
                       {
                         "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
@@ -3841,12 +4047,7 @@
                         "location": "PutKeyRequest, DeleteKeyRequest and UpdateKeysRequest, IfMatch, documentation",
                         "basis": "specification"
                       }
-                    ]
-                  }
-                },
-                "describedEtagAccepted": {
-                  "statement": "The first write to a new store accepted the ETag that DescribeKeyValueStore returned.",
-                  "proof": {
+                    ],
                     "tests": [
                       {
                         "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
@@ -3934,7 +4135,7 @@
         "evidence": {
           "claims": {
             "modelledForAll": {
-              "statement": "The API model lists AccessDeniedException, with status 403, for each of the six calls.",
+              "statement": "Each of the six calls can fail with AccessDeniedException and status 403.",
               "proof": {
                 "provider": [
                   {
@@ -3947,12 +4148,7 @@
                     "location": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                     "basis": "specification"
                   }
-                ]
-              }
-            },
-            "observedForAll": {
-              "statement": "Each of the six calls failed with AccessDeniedException for a role whose policy named another ARN.",
-              "proof": {
+                ],
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
@@ -3968,7 +4164,7 @@
       "evidence": {
         "claims": {
           "modelled": {
-            "statement": "The API model lists AccessDeniedException, with status 403, for each of the six calls.",
+            "statement": "Each of the six calls can fail with AccessDeniedException and status 403.",
             "proof": {
               "provider": [
                 {
@@ -3980,6 +4176,13 @@
                   "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                   "location": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/permissions.test.ts",
+                  "name": "Each call needs its own action on the store's ARN with the Id",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -4007,7 +4210,7 @@
         "evidence": {
           "claims": {
             "modelledForAll": {
-              "statement": "The API model lists ResourceNotFoundException, with status 404, for each of the six calls.",
+              "statement": "Each of the six calls can fail with ResourceNotFoundException and status 404.",
               "proof": {
                 "provider": [
                   {
@@ -4020,12 +4223,7 @@
                     "location": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                     "basis": "specification"
                   }
-                ]
-              }
-            },
-            "observedForAll": {
-              "statement": "Each of the six calls failed with ResourceNotFoundException for a store that didn't exist.",
-              "proof": {
+                ],
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
@@ -4041,7 +4239,7 @@
       "evidence": {
         "claims": {
           "modelled": {
-            "statement": "The API model lists ResourceNotFoundException, with status 404, for each of the six calls.",
+            "statement": "Each of the six calls can fail with ResourceNotFoundException and status 404.",
             "proof": {
               "provider": [
                 {
@@ -4053,6 +4251,13 @@
                   "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                   "location": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+                  "name": "Every call reports a store that never existed as not found, but a write with a malformed ETag is refused for the ETag first",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -4128,7 +4333,7 @@
         "evidence": {
           "claims": {
             "modelledForAll": {
-              "statement": "The API model lists ConflictException, with status 409, for each of the six calls.",
+              "statement": "Each of the six calls can fail with ConflictException and status 409.",
               "proof": {
                 "provider": [
                   {
@@ -4141,12 +4346,7 @@
                     "location": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                     "basis": "specification"
                   }
-                ]
-              }
-            },
-            "observedForAll": {
-              "statement": "Each of the six calls failed with ConflictException while an import ran.",
-              "proof": {
+                ],
                 "tests": [
                   {
                     "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
@@ -4174,7 +4374,7 @@
             }
           },
           "modelled": {
-            "statement": "The API model lists ConflictException, with status 409, for each of the six calls.",
+            "statement": "Each of the six calls can fail with ConflictException and status 409.",
             "proof": {
               "provider": [
                 {
@@ -4186,6 +4386,13 @@
                   "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
                   "location": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                   "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+                  "name": "While a large import runs, every call answers ConflictException",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -4285,7 +4492,7 @@
       "evidence": {
         "claims": {
           "modelled": {
-            "statement": "ValidationException has status 400, and the API model lists it for ListKeys, PutKey, DeleteKey and UpdateKeys.",
+            "statement": "PutKey, DeleteKey and UpdateKeys can fail with ValidationException and status 400.",
             "proof": {
               "provider": [
                 {
@@ -4298,12 +4505,26 @@
                   "location": "ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                  "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
           "staleRefused": {
-            "statement": "PutKey, DeleteKey and UpdateKeys failed with ValidationException, status 400 and this message for an ETag that earlier writes had replaced.",
+            "statement": "A write with a stale ETag fails with a ValidationException whose message contains `Pre-Condition failed`.",
             "proof": {
+              "thirdParty": [
+                {
+                  "url": "https://github.com/alchemy-run/alchemy/blob/dcfcb24b3ada848ae54df54cbb72deee9a065b05/packages/aws/src/CloudFront/common.ts",
+                  "location": "Lines 55–56, isKvsPreconditionFailed",
+                  "basis": "implementation"
+                }
+              ],
               "tests": [
                 {
                   "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
@@ -4321,18 +4542,6 @@
                   "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
                   "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
                   "verifiedAt": "2026-12-21"
-                }
-              ]
-            }
-          },
-          "clientMatch": {
-            "statement": "The provider treats a ValidationException whose message contains `Pre-Condition failed` as a stale ETag.",
-            "proof": {
-              "thirdParty": [
-                {
-                  "url": "https://github.com/alchemy-run/alchemy/blob/dcfcb24b3ada848ae54df54cbb72deee9a065b05/packages/aws/src/CloudFront/common.ts",
-                  "location": "Lines 55–56, isKvsPreconditionFailed",
-                  "basis": "implementation"
                 }
               ]
             }
@@ -4356,7 +4565,7 @@
               }
             },
             "losersNotApplied": {
-              "statement": "After three concurrent writes, the store had only the pair of the one that succeeded.",
+              "statement": "Of three concurrent PutKey calls with different keys, one succeeded, and the store then had exactly one pair.",
               "proof": {
                 "tests": [
                   {
@@ -4413,7 +4622,7 @@
       "evidence": {
         "claims": {
           "modelled": {
-            "statement": "ValidationException has status 400, and the API model lists it for ListKeys, PutKey, DeleteKey and UpdateKeys.",
+            "statement": "ListKeys, PutKey, DeleteKey and UpdateKeys can fail with ValidationException and status 400.",
             "proof": {
               "provider": [
                 {
@@ -4426,11 +4635,57 @@
                   "location": "ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
                   "basis": "specification"
                 }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/etag.test.ts",
+                  "name": "Every write takes the ETag that any write returned, and refuses a missing, malformed, stale or store ETag",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "Writes refuse a missing key or value",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "UpdateKeys applies puts and deletes together, and refuses a repeated key without applying the rest",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
+                  "name": "ListKeys refuses a page size outside 1 to 50, a malformed token and a token of another store",
+                  "verifiedAt": "2026-12-21"
+                }
               ]
             }
           },
-          "onMissingMembers": {
-            "statement": "PutKey and UpdateKeys failed with ValidationException and status 400 without a required key or value.",
+          "putWithoutValue": {
+            "statement": "PutKey failed with ValidationException and status 400 without a value.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "Writes refuse a missing key or value",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "updateWithoutValue": {
+            "statement": "UpdateKeys failed with ValidationException and status 400 for a put without a value.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "Writes refuse a missing key or value",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "updateWithoutKey": {
+            "statement": "UpdateKeys failed with ValidationException and status 400 for a put and for a delete without a key.",
             "proof": {
               "tests": [
                 {
@@ -4453,8 +4708,8 @@
               ]
             }
           },
-          "onUpdateKeys": {
-            "statement": "UpdateKeys failed with ValidationException and status 400 for a repeated key and for a request without changes.",
+          "updateRepeatedKey": {
+            "statement": "UpdateKeys failed with ValidationException and status 400 for a repeated key.",
             "proof": {
               "tests": [
                 {
@@ -4465,8 +4720,32 @@
               ]
             }
           },
-          "onListKeys": {
-            "statement": "ListKeys failed with ValidationException and status 400 for page sizes outside 1 to 50 and for invalid tokens.",
+          "updateWithoutChanges": {
+            "statement": "UpdateKeys failed with ValidationException and status 400 for a request without changes.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                  "name": "UpdateKeys applies puts and deletes together, and refuses a repeated key without applying the rest",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "listPageSize": {
+            "statement": "ListKeys failed with ValidationException and status 400 for page sizes of 0, -1 and 51.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/list.test.ts",
+                  "name": "ListKeys refuses a page size outside 1 to 50, a malformed token and a token of another store",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "listToken": {
+            "statement": "ListKeys failed with ValidationException and status 400 for the token `bogus` and for a token of another store.",
             "proof": {
               "tests": [
                 {
@@ -4488,7 +4767,41 @@
       "evidence": {
         "claims": {
           "modelled": {
-            "statement": "ServiceQuotaExceededException has status 402, and the API model lists it for PutKey, DeleteKey and UpdateKeys.",
+            "statement": "PutKey and UpdateKeys can fail with ServiceQuotaExceededException and status 402.",
+            "proof": {
+              "provider": [
+                {
+                  "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+                  "location": "ServiceQuotaExceededException, httpError",
+                  "basis": "specification"
+                },
+                {
+                  "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+                  "location": "PutKey, DeleteKey and UpdateKeys, errors",
+                  "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+                  "name": "Keys have up to 512 and values up to 1,024 UTF-16 code units, in single and batch writes",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+                  "name": "UpdateKeys takes 50 puts and deletes in total, and refuses 51 without applying any",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+                  "name": "A store has up to 5,242,880 UTF-16 code units of keys and values, counted after a batch's deletes",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "modelledForDelete": {
+            "statement": "DeleteKey can fail with ServiceQuotaExceededException and status 402.",
             "proof": {
               "provider": [
                 {
@@ -4605,7 +4918,31 @@
       "evidence": {
         "claims": {
           "modelled": {
-            "statement": "The API model lists InternalServerException, with status 500, for each of the six calls.",
+            "statement": "PutKey, DeleteKey and UpdateKeys can fail with InternalServerException and status 500.",
+            "proof": {
+              "provider": [
+                {
+                  "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+                  "location": "InternalServerException, httpError",
+                  "basis": "specification"
+                },
+                {
+                  "url": "https://github.com/aws/api-models-aws/blob/fb6d69ae26df239994b063525a94519af8ef1392/models/cloudfront-keyvaluestore/service/2022-07-26/cloudfront-keyvaluestore-2022-07-26.json",
+                  "location": "DescribeKeyValueStore, GetKey, ListKeys, PutKey, DeleteKey and UpdateKeys, errors",
+                  "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/characters.test.ts",
+                  "name": "Every write answers a key of only whitespace with InternalServerException and applies nothing",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "modelledForReads": {
+            "statement": "DescribeKeyValueStore, GetKey and ListKeys can fail with InternalServerException and status 500.",
             "proof": {
               "provider": [
                 {
@@ -4898,7 +5235,26 @@
       "evidence": {
         "claims": {
           "documentedMaximum": {
-            "statement": "An UpdateKeys request can have 50 keys or a payload of 3 MB, whichever is reached first.",
+            "statement": "An UpdateKeys request can have up to 50 keys.",
+            "proof": {
+              "provider": [
+                {
+                  "url": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
+                  "location": "Quotas on key value stores, Maximum key values pairs that you can update in a single API request",
+                  "basis": "specification"
+                }
+              ],
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront-keyvaluestore/key/limits.test.ts",
+                  "name": "UpdateKeys takes 50 puts and deletes in total, and refuses 51 without applying any",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "payloadMaximum": {
+            "statement": "An UpdateKeys request can have a payload of up to 3 MB.",
             "proof": {
               "provider": [
                 {
