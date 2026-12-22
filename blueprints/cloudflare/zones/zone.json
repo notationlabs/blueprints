@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/zones/zone",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "provider": "Cloudflare",
   "service": "Zones",
   "name": "Zone",
@@ -169,12 +169,24 @@
       "values": ["initializing", "pending", "active", "moved"],
       "notes": [
         {
-          "behaviour": "A zone created with the API is `pending` until its domain has the name servers in `name_servers`. A Free zone that is `pending` for 28 days, or `moved` for 7, is deleted.",
+          "behaviour": "API-created zones start as `pending`. For a standard `full` setup, delegate only to the assigned `name_servers`. A multi-provider or `secondary` setup can also list other providers’ nameservers. For `partial`, keep the current nameservers and publish the verification TXT record at the authoritative DNS provider. Cloudflare deletes a Free zone after 28 days pending or 7 days moved.",
           "status": "assumed",
           "claims": {
             "pending": {
-              "statement": "A zone created with the API is `pending` until its domain has the name servers in `name_servers`.",
+              "statement": "Cloudflare creates zones in pending status when added through the API.",
               "provider": ["S2"]
+            },
+            "full": {
+              "statement": "For full setup without multi-provider DNS, Cloudflare checks that the registrar or parent zone lists only the assigned Cloudflare nameservers.",
+              "provider": ["S15"]
+            },
+            "shared": {
+              "statement": "With multi-provider DNS or secondary setup, delegation must include the assigned Cloudflare nameservers and may include others.",
+              "provider": ["S15"]
+            },
+            "partial": {
+              "statement": "For partial setup, Cloudflare verifies a TXT record at the authoritative provider without a nameserver change.",
+              "provider": ["S15"]
             },
             "deletion": {
               "statement": "A Free zone that is `pending` for 28 days, or `moved` for 7, is deleted.",
@@ -186,7 +198,7 @@
     },
     {
       "name": "name_servers",
-      "description": "The name servers that the domain needs at its registrar.",
+      "description": "The nameservers Cloudflare assigns to the zone.",
       "type": "list<string>",
       "role": "output",
       "returnedBy": [
@@ -600,7 +612,7 @@
     },
     {
       "name": "activated_on",
-      "description": "When Cloudflare last found that the domain uses the zone's name servers.",
+      "description": "When Cloudflare last verified ownership and activated the zone.",
       "type": "timestamp",
       "role": "output",
       "returnedBy": [
@@ -1762,7 +1774,7 @@
   "nonLifecycleCalls": [
     {
       "call": "PUT /zones/{zone_id}/activation_check",
-      "description": "Makes Cloudflare look again whether the domain uses the zone's name servers."
+      "description": "Request another activation check for a pending zone."
     }
   ],
   "errors": [
@@ -1807,9 +1819,10 @@
       "url": "https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/",
       "basis": "specification",
       "locations": {
-        "S2": "Pending zones and nameserver activation",
+        "S2": "Zone status, note on API creation below the status diagram",
         "S3": "Automatic deletion of pending and moved zones",
-        "S14": "Re-adding deleted zones"
+        "S14": "Re-adding deleted zones",
+        "S15": "Pending, Causes, activation requirements by zone setup"
       }
     },
     {

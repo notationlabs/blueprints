@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers-routing/custom-domain",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "provider": "Cloudflare",
   "service": "Workers Routing",
   "name": "CustomDomain",
@@ -766,11 +766,23 @@
       "permission": "Workers Editor or Workers Admin or Workers Scripts Write",
       "notes": [
         {
-          "behaviour": "PUT creates or updates an attachment. Only `hostname` and `service` are required. The earlier API model marked additional fields as required, but PUT succeeded without `id`, `cert_id` or `zone_id`. Resend both routing flags to preserve nondefault values.",
+          "behaviour": "To attach a hostname, PUT succeeded with only `hostname` and `service` in the body. Cloudflare inferred the zone and used the default routing flags. Resend both flags on update to preserve nondefault values.",
           "status": "verified",
           "claims": {
+            "model": {
+              "statement": "Through allOf, the PUT body inherits required writable fields zone_id, zone_name, enabled and previews_enabled in addition to hostname and service.",
+              "provider": ["S8", "S9"]
+            },
             "minimal": {
-              "statement": "PUT attached a domain without id, cert_id or zone_id.",
+              "statement": "PUT succeeded without zone_id, zone_name, enabled or previews_enabled. Cloudflare returned the matching zone with enabled true and previews_enabled false.",
+              "tests": ["T14"]
+            },
+            "readOnly": {
+              "statement": "The required properties id, cert_id and environment are read-only in workers_Domain. Their required status applies to responses.",
+              "provider": ["S9", "S10"]
+            },
+            "assigned": {
+              "statement": "The PUT response included an ID, a certificate ID and an empty environment string even though the request omitted all three.",
               "tests": ["T14"]
             },
             "required": {
@@ -781,7 +793,13 @@
               "statement": "PUT reset omitted flags to their defaults and preserved the ID and certificate.",
               "tests": ["T17"]
             }
-          }
+          },
+          "conflicts": [
+            {
+              "between": ["model", "minimal"],
+              "reason": "The model requires both zone fields and both routing flags in the request. The API accepted a body containing just the hostname and service."
+            }
+          ]
         }
       ],
       "claims": {
@@ -1449,6 +1467,15 @@
       "basis": "specification",
       "locations": {
         "S7": "Custom domains of one zone"
+      }
+    },
+    {
+      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json",
+      "basis": "specification",
+      "locations": {
+        "S8": "PUT /accounts/{account_id}/workers/domains requestBody, application/json schema.allOf[0] and allOf[1].required",
+        "S9": "components.schemas.workers_Domain.required",
+        "S10": "components.schemas.workers_Domain.properties, readOnly on id, cert_id and environment"
       }
     }
   ],
