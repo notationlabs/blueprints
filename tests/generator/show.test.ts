@@ -106,11 +106,14 @@ test("the text restores every blueprint in the repository", () => {
   const files = readBlueprints();
   expect(files.length).toBeGreaterThan(0);
   for (const { filePath, blueprint } of files)
-    expect(restore(showBlueprint(blueprint)), filePath).toEqual(blueprint);
+    expect(
+      restore(showBlueprint(blueprint, { details: true })),
+      filePath,
+    ).toEqual(blueprint);
 });
 
 test("citations with different dates stay apart, and sources keep their role", () => {
-  const text = showBlueprint(example);
+  const text = showBlueprint(example, { details: true });
   expect(restore(text)).toEqual(example);
   expect(text).toContain("<T1>");
   expect(text).toContain("<T2 provider=S1 thirdParty=S2>");
@@ -127,11 +130,17 @@ test("only plain envelope rows are hidden, and the text counts and lists them", 
 });
 
 test("a selection says what it leaves out and keeps the IDs of the whole", () => {
-  const section = showBlueprint(example, { section: "identity" });
+  const section = showBlueprint(example, {
+    section: "identity",
+    details: true,
+  });
   expect(section).toContain("Not shown: id, version, fields, calls.");
   expect(restore(section)).toEqual({ identity: example.identity });
 
-  const field = showBlueprint(example, { field: "rules[].kind" });
+  const field = showBlueprint(example, {
+    field: "rules[].kind",
+    details: true,
+  });
   expect(restore(field)).toEqual({ fields: example.fields[0]!.fields });
   expect(field).toContain("Conditions on the fields that contain it");
   expect(field).toContain("T2 2026-02-02");
@@ -181,7 +190,95 @@ test("claim citations retain their role, location and basis in a field selection
       },
     ],
   };
-  const text = showBlueprint(bp, { field: "rules" });
+  const text = showBlueprint(bp, { field: "rules", details: true });
   expect(restore(text)).toEqual({ fields: bp.fields });
   expect(text).toContain("provider=S3 provider=S4 thirdParty=S5");
+});
+
+test("the default view keeps group IDs across selections and expands weak and disputed claims", () => {
+  const bp = structuredClone(example);
+  const source = { url: "https://example.org", location: "Reference" };
+  const specification = { ...source, basis: "specification" as const };
+  bp.fields[0]!.fields![0]!.evidence = {
+    claims: {
+      documented: {
+        statement: "Documented.",
+        proof: { provider: [specification] },
+      },
+      observed: {
+        statement: "Observed.",
+        proof: { tests: [day("2026-02-04")] },
+      },
+      confirmed: {
+        statement: "Confirmed.",
+        proof: { provider: [specification], tests: [day("2026-02-04")] },
+      },
+      other: {
+        statement: "Third party only.",
+        proof: { thirdParty: [specification] },
+      },
+      unknown: { statement: "Basis missing.", proof: { provider: [source] } },
+      sample: {
+        statement: "Sample only.",
+        proof: { provider: [{ ...source, basis: "example" }] },
+      },
+      implementation: {
+        statement: "Implementation only.",
+        proof: { provider: [{ ...source, basis: "implementation" }] },
+      },
+      unsupported: { statement: "No citation." },
+      allowed: { statement: "Allowed.", proof: { provider: [specification] } },
+      refused: { statement: "Refused.", proof: { tests: [day("2026-02-04")] } },
+    },
+    conflicts: [
+      { between: ["allowed", "refused"], reason: "Observed refusal." },
+    ],
+  };
+  for (const selection of [
+    {},
+    { section: "fields" },
+    { field: "rules[].kind" },
+  ]) {
+    const view = showBlueprint(bp, selection);
+    expect(view).toContain("pok show example/service/thing @ID");
+    expect(view).toContain("--details");
+    expect(view).toContain(
+      "@2 specification(documented) tested(observed) specification+tested(confirmed)",
+    );
+    expect(view).not.toMatch(
+      /Documented\.|Observed\.|Confirmed\.|https:|verifiedAt/,
+    );
+    for (const phrase of [
+      "[third-party specification] Third party only.",
+      "[unspecified] Basis missing.",
+      "[example] Sample only.",
+      "[implementation] Implementation only.",
+      "[unproved] No citation.",
+      "[specification] Allowed.",
+      "[tested] Refused.",
+      'between:["allowed","refused"]',
+      "Observed refusal.",
+    ])
+      expect(view).toContain(phrase);
+  }
+  const group = showBlueprint(bp, { section: "@2" });
+  expect(group).toContain("@2 fields[0].fields[0]");
+  expect(group).toContain(
+    "confirmed [specification+tested] Confirmed. <T3 provider=S3>",
+  );
+  expect(group).toContain("allowed vs refused — Observed refusal.");
+  expect(group).not.toContain("https:");
+  const details = showBlueprint(bp, { section: "@2", details: true });
+  expect(restore(details)).toEqual(bp.fields[0]!.fields![0]!.evidence);
+  expect(details).toContain("T3 2026-02-04");
+  expect(details).not.toContain("T1 2026-01-01");
+});
+
+test("unknown claim groups and mixed selections fail", () => {
+  expect(() => showBlueprint(example, { section: "@9" })).toThrow(
+    /Unknown claim group @9/,
+  );
+  expect(() =>
+    showBlueprint(example, { section: "@1", field: "rules" }),
+  ).toThrow(/not both/);
 });

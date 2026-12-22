@@ -1,4 +1,10 @@
-import type { Blueprint, Citation, Test } from "../../../schema/index.d.ts";
+import type {
+  Blueprint,
+  Citation,
+  Claim,
+  Evidence,
+  Test,
+} from "../../../schema/index.d.ts";
 import { walkObjects, type JsonObject } from "../../utils/json.ts";
 import { nestedFields } from "../queries/fields.ts";
 
@@ -83,7 +89,13 @@ function references(blueprint: Blueprint) {
   const tests = ids<Test>("T");
   const sources = ids<string>("S");
   const envelopes = ids<unknown[]>("E");
-  walkObjects(blueprint, (object) => {
+  const groups = new Map<Evidence, { id: string; pointer: string }>();
+  walkObjects(blueprint, (object, pointer) => {
+    if (object.evidence?.claims)
+      groups.set(object.evidence, {
+        id: "@" + (groups.size + 1),
+        pointer: pointer || blueprint.id,
+      });
     if (isProof(object.proof)) {
       for (const [, source] of sourcesOf(object.proof)) sources.add(source);
       for (const test of object.proof.tests ?? []) tests.add(citation(test));
@@ -92,7 +104,7 @@ function references(blueprint: Blueprint) {
   for (const call of blueprint.calls)
     for (const part of splitRows(call.returns))
       if (part.envelope) envelopes.add(part.rows);
-  return { tests, sources, envelopes };
+  return { tests, sources, envelopes, groups };
 }
 
 /**
@@ -139,22 +151,84 @@ function select(blueprint: Blueprint, section?: string, field?: string) {
   return { value: blueprint, scope: "The whole blueprint." };
 }
 
-/**
- * Renders a blueprint as compact text in which each test, source and plain
- * response envelope is an ID, followed by what each ID stands for. An ID stands
- * for the same thing in every selection from the same version of the file.
- */
+function support({ proof }: Claim) {
+  const kinds = new Set<string>();
+  for (const source of proof?.provider ?? [])
+    kinds.add(source.basis ?? "unspecified");
+  for (const source of proof?.thirdParty ?? [])
+    kinds.add("third-party " + (source.basis ?? "unspecified"));
+  if (proof?.tests?.length) kinds.add("tested");
+  return {
+    label: [...kinds].join("+") || "unproved",
+    expand: !kinds.has("specification") && !kinds.has("tested"),
+  };
+}
+
+function summarize({ claims, conflicts }: Evidence, id: string) {
+  const disputed = new Set(conflicts?.flatMap((pair) => pair.between));
+  const labels = new Map<string, string[]>();
+  const statements: [string, string][] = [];
+  for (const [name, claim] of Object.entries(claims)) {
+    const { label, expand } = support(claim);
+    if (expand || disputed.has(name))
+      statements.push([name, `[${label}] ${claim.statement}`]);
+    else {
+      const names = labels.get(label) ?? [];
+      names.push(name);
+      labels.set(label, names);
+    }
+  }
+  const hints = [...labels].map(
+    ([label, names]) => label + "(" + names.join(",") + ")",
+  );
+  return {
+    claims: [id, ...hints].join(" "),
+    ...(statements.length && { statements: Object.fromEntries(statements) }),
+    ...(conflicts && { conflicts }),
+  };
+}
+
+/** Keeps IDs stable across selections from the same file. */
 export function showBlueprint(
   blueprint: Blueprint,
-  { section, field }: { section?: string; field?: string } = {},
+  {
+    section,
+    field,
+    details,
+  }: { section?: string; field?: string; details?: boolean } = {},
 ) {
-  const { value, scope } = select(blueprint, section, field);
-  const { tests, sources, envelopes } = references(blueprint);
+  const { tests, sources, envelopes, groups } = references(blueprint);
+  const title = `${blueprint.id} ${blueprint.version}`;
+  const usage = `Run pok show ${blueprint.id} @ID for statements and citation IDs. Add --details to any selection for all statements and citations.`;
   const used = new Set<string>();
   const ref = (id: string) => {
     used.add(id);
     return id;
   };
+  let selection;
+  if (section?.startsWith("@")) {
+    if (field !== undefined)
+      throw new Error("Give a claim group or --field, not both");
+    const group = [...groups].find(([, { id }]) => id === section);
+    if (!group)
+      throw new Error(
+        `Unknown claim group ${section}. Run pok show ${blueprint.id} to find group IDs.`,
+      );
+    const [evidence, { pointer }] = group;
+    selection = { value: evidence, scope: `${section} ${pointer}` };
+    if (!details) {
+      const lines = [title, selection.scope, usage, ""];
+      for (const [name, claim] of Object.entries(evidence.claims))
+        lines.push(
+          `${name} [${support(claim).label}] ${claim.statement}` +
+            (claim.proof ? " " + proof(claim.proof) : ""),
+        );
+      for (const conflict of evidence.conflicts ?? [])
+        lines.push(conflict.between.join(" vs ") + " — " + conflict.reason);
+      return lines.join("\n");
+    }
+  } else selection = select(blueprint, section, field);
+  const { value, scope } = selection;
   let hidden = 0;
 
   function proof(value: JsonObject) {
@@ -175,10 +249,13 @@ export function showBlueprint(
     });
   }
 
-  // Each child is rendered again on its own lines when the parent doesn't fit.
   function render(value: unknown, isReturns = false): string {
     if (value === null || typeof value !== "object")
       return JSON.stringify(value);
+    if (!details) {
+      const group = groups.get(value as Evidence);
+      if (group) return render(summarize(value as Evidence, group.id));
+    }
     const [open, close, children] = Array.isArray(value)
       ? [
           "[",
@@ -214,9 +291,19 @@ export function showBlueprint(
   const shownEnvelopes = legend(envelopes.list());
 
   const lines = [
-    `${blueprint.id} ${blueprint.version}`,
+    title,
     scope,
-    "Proofs use IDs such as <T1 provider=S1 thirdParty=S2>. The IDs are listed at the end.",
+    ...(details || !groups.size
+      ? []
+      : [
+          usage,
+          "Disputed statements and those without a provider specification or test appear inline. A test alone does not establish a provider guarantee.",
+        ]),
+    ...(shownTests.length || shownSources.length
+      ? [
+          "Proofs use IDs such as <T1 provider=S1 thirdParty=S2>. The IDs are listed at the end.",
+        ]
+      : []),
   ];
   if (hidden)
     lines.push(

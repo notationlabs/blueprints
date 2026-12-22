@@ -10,7 +10,12 @@ export const command = defineCommand({
       from: "args",
       schema: z.array(z.string()).default([]),
       description:
-        "Blueprint ID and optional section, such as cloudflare/r2/bucket calls",
+        "Blueprint ID and optional section or claim group, such as aws/cloudfront/key-value-store @1",
+    },
+    details: {
+      from: "flag",
+      schema: z.boolean().optional(),
+      description: "Include all statements and citations in the selection",
     },
     field: {
       from: "flag",
@@ -22,7 +27,7 @@ export const command = defineCommand({
   run: async (_r, { context }) => {
     const [id, section] = context.args;
     if (!id || context.args.length > 2)
-      throw new Error("Expected a blueprint ID and an optional section");
+      throw new Error("Expected a blueprint ID and an optional section or @ID");
     const files = readBlueprints(id);
     const file = files.find(({ filePath }) => idFromPath(filePath) === id);
     if (!file)
@@ -30,7 +35,11 @@ export const command = defineCommand({
         `${id} is a service. Give one of its blueprints: ${files.map((f) => idFromPath(f.filePath)).join(", ")}`,
       );
     console.log(
-      showBlueprint(file.blueprint, { section, field: context.field }),
+      showBlueprint(file.blueprint, {
+        section,
+        field: context.field,
+        details: context.details,
+      }),
     );
   },
 });
