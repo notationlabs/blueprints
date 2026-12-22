@@ -9,11 +9,11 @@ Give each reviewer the task, the [scoping skill](../scoping-a-blueprint/SKILL.md
 
 ### Completeness prompt
 
-> Which resources or calls are missing? Where could the order of calls or a change to a related resource affect the outcome? For each missing behaviour, give the starting state, the calls to make, what to check and which decision depends on the result.
+> Which resources or calls are missing? Use the [oracle questions](../scoping-a-blueprint/SKILL.md#choosing-what-to-investigate) to look for assumptions the tests leave unchallenged. For each missing behaviour, give the starting state, the calls to make, what to check and which decision depends on the result.
 
 ### Correctness prompt
 
-> Which blueprints should be combined or split? Flag misplaced calls, predictions that conflict with the evidence and questions the sources already answer. If a proposed test could give the same result for two different behaviours, name both behaviours and suggest a check that distinguishes them.
+> Which blueprints should be combined or split? Flag misplaced calls, predictions that misrepresent a source and tests whose outcome would make no difference to the caller. If a proposed test could give the same result for two different behaviours, name both behaviours and suggest a check that distinguishes them.
 
 ## Implementation review
 

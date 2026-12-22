@@ -14,7 +14,7 @@ Complete the following documents in `<provider>/<service>/scope/`.
 
 If the service has prepared evidence, start with `<provider>/<service>/evidence/README.md`. The source documents are in the adjacent `sources/` directory.
 
-Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call.
+Read all sources to form the full picture of the resource. Fields of a resource may be exposed by more than one API call. Compare the sources with the [blueprint schema](../../schema/index.d.ts) to find properties the sources omit or disagree about.
 
 Verify first-party claims, because they are sometimes wrong. Only trust a third-party claim once you have verified it.
 
@@ -59,15 +59,30 @@ A behavioural oracle describes what to test against the live API and how to tell
 
 ### Choosing what to investigate
 
-Use the [blueprint schema](../../schema/index.d.ts) to find gaps in the evidence. For each property, ask whether the sources agree on a value, disagree or leave the question open.
+For each assumption that a caller needs to make – whether implicit or explicit – design a test that could falsify it. Only include tests that could change how the caller manages the resource.
 
-A provider may document individual calls without explaining how they interact. For example, does the order of the calls matter? What happens to the resource if a caller deletes a resource it references?
-
-Include an unresolved question in the oracle if the answer would change how a developer or tool manages the resource.
+| Question | Example |
+|---|---|
+| What must be true for a call to succeed? | A caller can create an SQS queue but lacks permission to tag it. What happens if the caller supplies tags during creation? If the request fails, does the queue exist? |
+| How does the provider interpret an input? | Vectorize accepts indexes with 32 and 36 dimensions. Does it accept 33, 34 and 35? |
+| Where and for how long is an identifier valid? | Two Step Functions state machines each have an alias named `live`. If the caller deletes one alias, can it still use the other? |
+| What can a caller learn from a read? | If a caller loses the response that created a Cloudflare account token, can it recover the token value by reading the token or listing tokens? |
+| What happens when changes interact? | If the second of two Cloudflare DNS changes in a batch is invalid, does the first take effect? |
+| When does a change take effect? | Can a caller update a Lambda event source mapping as soon as Lambda accepts the creation request, or must it wait until the mapping is enabled? |
+| What else changes? | When a caller deletes a Cloudflare workflow, do the Worker and its deployed version still exist? |
+| What changes when a request fails? | A request to rename a Cloudflare account token also supplies an invalid policy. Does the name change despite the error? |
+| Is it safe to retry? | SQS creates a queue but the caller loses the response. If the caller repeats the request, does it get the original queue URL? Do any attributes change? |
 
 ### Recording an investigation
 
-Group the questions by blueprint ID and behaviour. For each case, give the starting conditions, the calls to make, what to observe and any predicted outcomes. Use `—` if you have no prediction.
+Group the test cases by blueprint ID and behaviour.
+
+| Column | What to record |
+|---|---|
+| Condition | How to establish and confirm the starting state. |
+| Action | Which calls to make, with which inputs and in what order. |
+| Observations | What to check to distinguish the possible outcomes. For a write, include what changed and what stayed the same, even if the request failed. |
+| Predictions | The outcome the provider documents. If sources disagree, include each prediction. Use `—` if there is no prediction. |
 
 ### Example — `aws/sfn/state-machine-alias`
 
