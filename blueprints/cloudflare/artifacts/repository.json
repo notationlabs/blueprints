@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/artifacts/repository",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "provider": "Cloudflare",
   "service": "Artifacts",
   "name": "Repository",
@@ -630,16 +630,31 @@
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}/repos/{name}"
       ],
       "claims": {
-        "avoidDots": {
-          "statement": "Creation accepts `..`, but REST paths then block reads and deletion. The Workers binding can delete the repository.",
-          "tests": ["T13"]
-        },
         "boundary": {
           "statement": "Creation accepted names of 1 and 256 characters and names ending in a hyphen or `.git`.",
           "tests": ["T10"]
         }
       },
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "Avoid consecutive dots in repository names. Creation accepted `a..b`, but REST reads and deletes returned HTTP 403. Deletion through the Workers binding remains unconfirmed.",
+          "status": "verified",
+          "claims": {
+            "accepted": {
+              "statement": "Creation returned the name `a..b`.",
+              "tests": ["T13"]
+            },
+            "blockedPath": {
+              "statement": "Reading and deleting `a..b` through REST returned HTML with status 403.",
+              "tests": ["T13"]
+            },
+            "bindingCleanup": {
+              "statement": "The test checked that the Workers binding returned true for deletion of `plain`. It attempted cleanup of `a..b` without checking the return value.",
+              "tests": ["T13"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "id",
@@ -896,7 +911,7 @@
       ],
       "notes": [
         {
-          "behaviour": "Give readers tokens with read scope to prevent pushes.",
+          "behaviour": "Do not rely on `read_only` to block writes. A write token could still push, and a shallow fork could populate an empty read-only repository. Give readers tokens with `read` scope to prevent pushes.",
           "status": "verified",
           "claims": {
             "push": {
@@ -2395,20 +2410,14 @@
           "tests": ["T78"]
         },
         "documentedTypes": {
-          "statement": "The model includes `text/html` and `application/json` among the response types.",
+          "statement": "The model lists `text/plain`, `text/html`, `application/json` and `application/octet-stream` as possible response types.",
           "provider": ["S99"]
         },
         "plainText": {
           "statement": "HTML, SVG, JSON and JavaScript files were served as `text/plain; charset=utf-8`.",
           "tests": ["T77"]
         }
-      },
-      "conflicts": [
-        {
-          "between": ["documentedTypes", "plainText"],
-          "reason": "The tested HTML and JSON files returned plain text instead of the corresponding listed media types."
-        }
-      ]
+      }
     }
   ],
   "operations": [
@@ -3090,8 +3099,12 @@
           "provider": ["S9", "S31", "S41"]
         },
         "dailyReset": {
-          "statement": "On Workers Free, `Retry-After` gives the seconds until the daily quota resets at midnight UTC. The wait can last hours.",
+          "statement": "The `Retry-After` header gives the seconds until the daily quota resets at midnight UTC. The wait can last hours.",
           "provider": ["S10", "S32", "S42"]
+        },
+        "freePlan": {
+          "statement": "The daily Artifacts operations quota applies to Workers Free accounts.",
+          "provider": ["S105"]
         }
       }
     },

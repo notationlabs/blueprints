@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/artifacts/namespace",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "provider": "Cloudflare",
   "service": "Artifacts",
   "name": "Namespace",
@@ -187,16 +187,23 @@
         "GET /accounts/{account_id}/artifacts/namespaces/{namespace}"
       ],
       "claims": {
-        "avoidDots": {
-          "statement": "Avoid consecutive dots. REST cannot read or delete a namespace with `..` in its name.",
-          "tests": ["T5"]
-        },
         "boundary": {
           "statement": "Creation accepted names of 2 and 63 characters and names ending with a dot or underscore.",
           "tests": ["T9"]
         }
       },
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "Avoid consecutive dots in namespace names. REST reads and deletes returned HTTP 403 for a name containing `..` even though the namespace had never been created.",
+          "status": "verified",
+          "claims": {
+            "blockedPath": {
+              "statement": "GET and DELETE returned HTML with status 403 for an unused namespace name containing `..`. The test did not attempt creation.",
+              "tests": ["T5"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "jurisdiction",
@@ -636,7 +643,7 @@
           "tests": ["T7", "T10", "T18"]
         },
         "pointer": {
-          "statement": "Validation errors usually identify the property in `source.pointer`, for example `/namespace`.",
+          "statement": "When creation failed for the one-character name `a`, the error included `source.pointer` set to `/namespace`.",
           "tests": ["T7"]
         }
       }
@@ -828,8 +835,12 @@
           "provider": ["S8"]
         },
         "dailyReset": {
-          "statement": "On Workers Free, `Retry-After` gives the seconds until the daily quota resets at midnight UTC. The wait can last hours.",
-          "provider": ["S9", "S32"]
+          "statement": "The `Retry-After` header gives the seconds until the daily quota resets at midnight UTC. The wait can last hours.",
+          "provider": ["S9"]
+        },
+        "freePlan": {
+          "statement": "The daily Artifacts operations quota applies to Workers Free accounts.",
+          "provider": ["S36"]
         }
       }
     },
@@ -941,7 +952,10 @@
     {
       "url": "https://developers.cloudflare.com/artifacts/platform/limits/",
       "basis": "specification",
-      "locations": { "S22": "Control-plane requests to a namespace" }
+      "locations": {
+        "S22": "Control-plane requests to a namespace",
+        "S36": "Artifacts operations in an account"
+      }
     },
     {
       "url": "https://developers.cloudflare.com/artifacts/api/errors/",
@@ -957,11 +971,6 @@
         "S30": "Error code 10307",
         "S31": "Error code 10401"
       }
-    },
-    {
-      "url": "https://raw.githubusercontent.com/cloudflare/api-schemas/main/openapi.json#/paths/~1accounts~1%7Baccount_id%7D~1artifacts~1namespaces~1%7Bnamespace%7D~1repos/post",
-      "basis": "specification",
-      "locations": { "S32": "responses, 429, headers, Retry-After" }
     },
     {
       "url": "https://developers.cloudflare.com/artifacts/guides/data-localization/",
