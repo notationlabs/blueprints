@@ -9,7 +9,7 @@ const UPDATE = "PATCH /things/{id}";
 
 const immutable: NonNullable<Field["immutable"]> = {
   note: "A PATCH keeps it.",
-  evidence,
+  ...evidence,
 };
 
 const input = (parts: Partial<Field>) => field("name", parts);
@@ -56,7 +56,7 @@ test("an input is refused the properties of an output, and an output those of an
 
 test("immutable needs evidence", () => {
   expect(errors(output({ immutable: {} as never }))).toEqual([
-    expect.stringMatching(/^fields\[1\]\.immutable\.evidence: /),
+    expect.stringMatching(/^fields\[1\]\.immutable\.claims: /),
   ]);
   expect(errors(output({ immutable: true as never }))).toEqual([
     expect.stringMatching(/^fields\[1\]\.immutable: /),

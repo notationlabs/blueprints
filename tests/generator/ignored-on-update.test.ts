@@ -48,13 +48,13 @@ const thing = (tags: Partial<Field>) =>
   });
 
 const ignoredBy = (calls: [string, ...string[]]) => ({
-  ignoredOnUpdateBy: { calls, evidence },
+  ignoredOnUpdateBy: { calls, ...evidence },
 });
 
 test("ignoredOnUpdateBy requires evidence", () => {
   expect(
     schemaErrors(thing({ ignoredOnUpdateBy: { calls: [PUT] } as never })),
-  ).toContainEqual(expect.stringContaining("ignoredOnUpdateBy.evidence"));
+  ).toContainEqual(expect.stringContaining("ignoredOnUpdateBy.claims"));
 });
 
 test("ignoredOnUpdateByFits requires each call to be in setOnCreateBy and not in updatedBy or clearedBy", () => {

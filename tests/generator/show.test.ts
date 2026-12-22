@@ -9,17 +9,9 @@ function restore(text: string) {
   const end = text.indexOf("\n\n", start);
   const body = text.slice(start, end === -1 ? undefined : end);
   const known = new Map<string, unknown>();
-  let path = "";
   for (const line of end === -1 ? [] : text.slice(end).split("\n")) {
-    const [, id, rest] = /^([TSE]\d+) (.+)$/.exec(line) ?? [];
-    if (!id || !rest) path = line;
-    else if (id.startsWith("T"))
-      known.set(id, {
-        path,
-        name: JSON.parse(rest.slice(11)),
-        verifiedAt: rest.slice(0, 10),
-      });
-    else known.set(id, JSON.parse(rest));
+    const [, id, rest] = /^(E\d+) (.+)$/.exec(line) ?? [];
+    if (id && rest) known.set(id, JSON.parse(rest));
   }
   const get = (id: string) => {
     if (!known.has(id)) throw new Error("Unlisted ID: " + id);
@@ -31,20 +23,9 @@ function restore(text: string) {
       if (key) return JSON.stringify(key);
       if (!marker) return match;
       const parts = marker.split(" ");
-      if (parts[0]!.startsWith("E")) {
-        const rows = get(parts[0]!) as unknown[];
-        expect(Number(parts[1])).toBe(rows.length);
-        return rows.map((row) => JSON.stringify(row)).join(",");
-      }
-      const proof: Record<string, unknown> = {};
-      const tests = parts.filter((part) => !part.includes("="));
-      if (tests.length) proof.tests = tests.map(get);
-      for (const part of parts.filter((part) => part.includes("="))) {
-        const [name, id] = part.split("=");
-        const citations = (proof[name!] ??= []) as unknown[];
-        citations.push(get(id!));
-      }
-      return JSON.stringify(proof);
+      const rows = get(parts[0]!) as unknown[];
+      expect(Number(parts[1])).toBe(rows.length);
+      return rows.map((row) => JSON.stringify(row)).join(",");
     },
   );
   return JSON.parse(json);
@@ -58,30 +39,31 @@ const day = (verifiedAt: string) => ({
 const note = (behaviour: string, proof: object) => ({
   behaviour,
   status: "verified",
-  evidence: { claims: { result: { statement: behaviour, proof } } },
+  claims: { result: { statement: behaviour, ...proof } },
 });
 const example = {
   id: "example/service/thing",
   version: "1.0.0",
+  tests: { T1: day("2026-01-01"), T2: day("2026-02-02") },
+  sources: [
+    { url: "https://example.org/a", locations: { S1: "Reference" } },
+    { url: "https://example.org/b", locations: { S2: "Example" } },
+  ],
   identity: { fields: ["id"], notes: [] },
   fields: [
     {
       name: "rules",
       type: "list<object>",
-      notes: [note("older: <T9>", { tests: [day("2026-01-01")] })],
+      notes: [note("older: <T9>", { tests: ["T1"] })],
       fields: [
         {
           name: "kind",
           type: "string",
           notes: [
             note("newer", {
-              provider: [
-                { url: "https://example.org/a", location: "Reference" },
-              ],
-              thirdParty: [
-                { url: "https://example.org/b", location: "Example" },
-              ],
-              tests: [day("2026-02-02")],
+              provider: ["S1"],
+              thirdParty: ["S2"],
+              tests: ["T2"],
             }),
             { behaviour: "untested", status: "unverified", testBlockedBy: "x" },
           ],
@@ -115,10 +97,9 @@ test("the text restores every blueprint in the repository", () => {
 test("citations with different dates stay apart, and sources keep their role", () => {
   const text = showBlueprint(example, { details: true });
   expect(restore(text)).toEqual(example);
-  expect(text).toContain("<T1>");
-  expect(text).toContain("<T2 provider=S1 thirdParty=S2>");
-  expect(text).toContain('T1 2026-01-01 "says \\"T1\\" <S1>"');
-  expect(text).toContain("T2 2026-02-02");
+  expect(text).toContain('provider:["S1"],thirdParty:["S2"],tests:["T2"]');
+  expect(text).toContain('verifiedAt:"2026-01-01"');
+  expect(text).toContain('verifiedAt:"2026-02-02"');
 });
 
 test("only plain envelope rows are hidden, and the text counts and lists them", () => {
@@ -134,22 +115,28 @@ test("a selection says what it leaves out and keeps the IDs of the whole", () =>
     section: "identity",
     details: true,
   });
-  expect(section).toContain("Not shown: id, version, fields, calls.");
+  expect(section).toContain(
+    "Not shown: id, version, tests, sources, fields, calls.",
+  );
   expect(restore(section)).toEqual({ identity: example.identity });
 
   const field = showBlueprint(example, {
     field: "rules[].kind",
     details: true,
   });
-  expect(restore(field)).toEqual({ fields: example.fields[0]!.fields });
+  expect(restore(field)).toEqual({
+    fields: example.fields[0]!.fields,
+    tests: { T2: example.tests!.T2 },
+    sources: example.sources,
+  });
   expect(field).toContain("Conditions on the fields that contain it");
-  expect(field).toContain("T2 2026-02-02");
-  expect(field).not.toContain("T1 2026-01-01");
+  expect(field).toContain("2026-02-02");
+  expect(field).not.toContain("2026-01-01");
 });
 
 test("unknown selections fail and list the choices", () => {
   expect(() => showBlueprint(example, { section: "field" })).toThrow(
-    /Sections: id, version, identity, fields, calls/,
+    /Sections: id, version, tests, sources, identity, fields, calls/,
   );
   expect(() => showBlueprint(example, { field: "kind" })).toThrow(
     /Did you mean rules\[\]\.kind/,
@@ -162,78 +149,82 @@ test("unknown selections fail and list the choices", () => {
 test("claim citations retain their role, location and basis in a field selection", () => {
   const bp = structuredClone(example);
   const url = "https://example.net/api";
-  bp.fields[0]!.evidence = {
-    claims: {
-      accepted: {
-        statement: "The API accepts a single rule.",
-        proof: {
-          tests: [day("2026-01-01")],
-          provider: [
-            { url, location: "rules" },
-            { url, location: "Example", basis: "example" },
-          ],
-          thirdParty: [
-            {
-              url: "https://example.com",
-              location: "create",
-              basis: "implementation",
-            },
-          ],
-        },
-      },
-      rejected: { statement: "The API requires at least two rules." },
-    },
-    conflicts: [
-      {
-        between: ["accepted", "rejected"],
-        reason: "A single rule was accepted.",
-      },
-    ],
+  bp.sources!.push({
+    url,
+    basis: "example",
+    locations: { S3: "Example", S4: "Unused" },
+  });
+  bp.fields[0]!.claims = {
+    accepted: { statement: "The API accepts a single rule.", provider: ["S3"] },
   };
   const text = showBlueprint(bp, { field: "rules", details: true });
-  expect(restore(text)).toEqual({ fields: bp.fields });
-  expect(text).toContain("provider=S3 provider=S4 thirdParty=S5");
+  expect(restore(text)).toEqual({
+    fields: bp.fields,
+    tests: bp.tests,
+    sources: [
+      ...example.sources!,
+      { url, basis: "example", locations: { S3: "Example" } },
+    ],
+  });
 });
 
 test("the default view keeps group IDs across selections and expands weak and disputed claims", () => {
   const bp = structuredClone(example);
-  const source = { url: "https://example.org", location: "Reference" };
-  const specification = { ...source, basis: "specification" as const };
-  bp.fields[0]!.fields![0]!.evidence = {
+  bp.tests!.T3 = day("2026-02-04");
+  bp.sources!.push(
+    {
+      url: "https://example.org",
+      locations: { S3: "Reference" },
+      basis: "specification",
+    },
+    {
+      url: "https://example.org",
+      locations: { S4: "Example" },
+      basis: "example",
+    },
+    {
+      url: "https://example.org",
+      locations: { S5: "Code" },
+      basis: "implementation",
+    },
+  );
+  const groupData = {
     claims: {
       documented: {
         statement: "Documented.",
-        proof: { provider: [specification] },
+        provider: ["S3"],
       },
       observed: {
         statement: "Observed.",
-        proof: { tests: [day("2026-02-04")] },
+        tests: ["T3"],
       },
       confirmed: {
         statement: "Confirmed.",
-        proof: { provider: [specification], tests: [day("2026-02-04")] },
+        provider: ["S3"],
+        tests: ["T3"],
       },
       other: {
         statement: "Third party only.",
-        proof: { thirdParty: [specification] },
+        thirdParty: ["S3"],
       },
-      unknown: { statement: "Basis missing.", proof: { provider: [source] } },
+      unknown: { statement: "Basis missing.", provider: ["S1"] },
       sample: {
         statement: "Sample only.",
-        proof: { provider: [{ ...source, basis: "example" }] },
+        provider: ["S4"],
       },
       implementation: {
         statement: "Implementation only.",
-        proof: { provider: [{ ...source, basis: "implementation" }] },
+        provider: ["S5"],
       },
       unsupported: { statement: "No citation." },
-      allowed: { statement: "Allowed.", proof: { provider: [specification] } },
-      refused: { statement: "Refused.", proof: { tests: [day("2026-02-04")] } },
+      allowed: { statement: "Allowed.", provider: ["S3"] },
+      refused: { statement: "Refused.", tests: ["T3"] },
     },
     conflicts: [
       { between: ["allowed", "refused"], reason: "Observed refusal." },
     ],
   };
+  Object.assign(bp.fields[0]!.fields![0]!, groupData);
   for (const selection of [
     {},
     { section: "fields" },
@@ -270,9 +261,11 @@ test("the default view keeps group IDs across selections and expands weak and di
   expect(group).toContain("allowed vs refused — Observed refusal.");
   expect(group).not.toContain("https:");
   const details = showBlueprint(bp, { section: "@2", details: true });
-  expect(restore(details)).toEqual(bp.fields[0]!.fields![0]!.evidence);
-  expect(details).toContain("T3 2026-02-04");
-  expect(details).not.toContain("T1 2026-01-01");
+  expect(restore(details)).toEqual({
+    ...groupData,
+    tests: { T3: bp.tests!.T3 },
+    sources: bp.sources!.filter((_, i) => i !== 1),
+  });
 });
 
 test("unknown claim groups and mixed selections fail", () => {

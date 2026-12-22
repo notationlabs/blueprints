@@ -41,7 +41,7 @@ const thing = (description: Partial<Field>) =>
     ],
   });
 
-const cannotClear = { evidence };
+const cannotClear = evidence;
 const message =
   "`cannotClear` says that no call removes the field's value, so a field with it has no `clearedBy`.";
 

@@ -91,7 +91,7 @@ test("dependsOn may name any call of a step's list, and each call of the list de
     checked([
       del([
         { oneOfCalls: [DELETE, DELETE_MANY] },
-        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], evidence } },
+        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], ...evidence } },
       ]),
     ]),
   ).toEqual([]);
@@ -100,9 +100,9 @@ test("dependsOn may name any call of a step's list, and each call of the list de
       del([
         {
           oneOfCalls: [DELETE, DELETE_MANY],
-          dependsOn: { calls: [TAG], evidence },
+          dependsOn: { calls: [TAG], ...evidence },
         },
-        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], evidence } },
+        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], ...evidence } },
       ]),
     ]),
   ).toEqual([

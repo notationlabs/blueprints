@@ -19,20 +19,19 @@ function audit(
   permission = "Items Read or Items Write",
 ) {
   const bp = blueprint("cloudflare/items/item", {
+    sources: extra
+      ? [
+          { url: reference, locations: { S1: "GET" } },
+          { url: extra, locations: { S2: "Schema" } },
+        ]
+      : [{ url: reference, locations: { S1: "GET" } }],
     calls: [
       call("GET /items/{item}", {
         permission,
-        evidence: {
-          claims: {
-            read: {
-              statement: "Reads an item.",
-              proof: {
-                provider: [
-                  { url: reference, location: "GET" },
-                  ...(extra ? [{ url: extra, location: "Schema" }] : []),
-                ],
-              },
-            },
+        claims: {
+          read: {
+            statement: "Reads an item.",
+            provider: extra ? ["S1", "S2"] : ["S1"],
           },
         },
       }),
@@ -66,23 +65,15 @@ test("reports missing OpenAPI permission groups", () => {
 
 test("checks OpenAPI citations on individual claims", () => {
   const bp = blueprint("cloudflare/items/item", {
-    evidence: {
-      claims: {
-        lookup: {
-          statement: "Items can be read by ID.",
-          proof: {
-            provider: [
-              { url: source, location: "GET" },
-              { url: url + "#/missing", location: "response" },
-            ],
-          },
-        },
-      },
+    sources: [
+      { url: source, locations: { S1: "GET" } },
+      { url: url + "#/missing", locations: { S2: "response" } },
+    ],
+    claims: {
+      lookup: { statement: "Items can be read by ID.", provider: ["S1", "S2"] },
     },
   });
   expect(openApiProblems([bp], url, doc)).toEqual([
-    expect.stringContaining(
-      "evidence.claims.lookup.proof.provider[1].url: invalid OpenAPI pointer",
-    ),
+    expect.stringContaining("sources[1].url: invalid OpenAPI pointer"),
   ]);
 });

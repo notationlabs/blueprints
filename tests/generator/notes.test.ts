@@ -19,8 +19,8 @@ const errors = (note: Partial<Note>) =>
   schemaErrors(thing(note)).filter((error) => error.startsWith("fields[0]"));
 
 test("a note says whether it is verified, assumed or unverified", () => {
-  expect(errors({ status: "verified", evidence })).toEqual([]);
-  expect(errors({ status: "assumed", evidence })).toEqual([]);
+  expect(errors({ status: "verified", ...evidence })).toEqual([]);
+  expect(errors({ status: "assumed", ...evidence })).toEqual([]);
   expect(
     errors({
       status: "unverified",
@@ -28,7 +28,7 @@ test("a note says whether it is verified, assumed or unverified", () => {
       testBlockReason: "It takes a month.",
     }),
   ).toEqual([]);
-  expect(errors({ evidence })).not.toEqual([]);
+  expect(errors(evidence)).not.toEqual([]);
 });
 
 test("a verified or assumed note needs evidence", () => {
@@ -41,21 +41,21 @@ test("a verified or assumed note needs evidence", () => {
 
 test("an unverified note says what blocks its test, and has no evidence", () => {
   const message =
-    "fields[0].notes[0]: An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `evidence`.";
+    "fields[0].notes[0]: An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `claims`.";
   const blocked = {
     status: "unverified",
     testBlockedBy: "needs-long-wait",
     testBlockReason: "It takes a month.",
   } as const;
   expect(errors({ status: "unverified" })).toEqual([message]);
-  expect(errors({ ...blocked, evidence })).toEqual([message]);
+  expect(errors({ ...blocked, ...evidence })).toEqual([message]);
   expect(errors({ ...blocked, appliesTo: "constraints" })).toEqual([message]);
 });
 
 test("a note's appliesTo names a property beside the note", () => {
   const problems = (appliesTo: string) => {
     const subject = toSubject(
-      file(thing({ appliesTo, status: "verified", evidence })),
+      file(thing({ appliesTo, status: "verified", ...evidence })),
     );
     return noteTargetsExist(subject, [subject]);
   };

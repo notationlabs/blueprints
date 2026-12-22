@@ -72,13 +72,13 @@ const lookup = {
   unique: false,
   mutable: true,
   normalization: "trim-or-null" as const,
-  evidence,
+  ...evidence,
 };
 
 const issuance = {
   propagation: "eventual" as const,
   onlyReturnedBy: true,
-  evidence,
+  ...evidence,
 };
 
 const rotation = {
@@ -86,7 +86,7 @@ const rotation = {
   preservesIdentity: true,
   invalidatesPrevious: true,
   propagation: "eventual" as const,
-  evidence,
+  ...evidence,
 };
 
 test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with evidence", () => {
@@ -97,7 +97,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         {
           name: "create",
           steps: [{ oneOfCalls: [POST] }],
-          onCreateIfExists: { sameInput: "duplicate", evidence },
+          onCreateIfExists: { sameInput: "duplicate", ...evidence },
           notes: [],
         },
         { name: "read", steps: [{ oneOfCalls: [GET] }], notes: [] },
@@ -118,7 +118,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         },
       }),
     ),
-  ).toContainEqual(expect.stringContaining("identity.lookups[0].evidence"));
+  ).toContainEqual(expect.stringContaining("identity.lookups[0].claims"));
 
   expect(
     schemaErrors(
@@ -129,7 +129,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         },
       ),
     ),
-  ).toContainEqual(expect.stringContaining("issuance.evidence"));
+  ).toContainEqual(expect.stringContaining("issuance.claims"));
 
   expect(
     schemaErrors(
@@ -144,7 +144,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         },
       ),
     ),
-  ).toContainEqual(expect.stringContaining("rotation.evidence"));
+  ).toContainEqual(expect.stringContaining("rotation.claims"));
 });
 
 test("issuance and rotation are only allowed on sensitive output fields", () => {
@@ -238,7 +238,7 @@ test("capability metadata does not change generated client code", async () => {
         {
           name: "create",
           steps: [{ oneOfCalls: [POST] }],
-          onCreateIfExists: { sameInput: "duplicate", evidence },
+          onCreateIfExists: { sameInput: "duplicate", ...evidence },
           notes: [],
         },
         { name: "read", steps: [{ oneOfCalls: [GET] }], notes: [] },

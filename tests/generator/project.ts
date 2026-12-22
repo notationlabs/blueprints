@@ -19,6 +19,23 @@ export const OTHER = "tests/generator/timeout/timeout.other.test.ts";
 export const HELPERS = "tests/generator/timeout/helpers.ts";
 export const BLUEPRINT = "blueprints/cloudflare/kv/namespace.json";
 export const SECRET = "cfut_Zx81hunter2SECRET";
+
+export function citeTest(
+  file: string,
+  path: string,
+  name: string,
+  verifiedAt = "2026-01-01",
+) {
+  const blueprint = readJson(file);
+  blueprint.tests = { ...blueprint.tests, T999: { path, name, verifiedAt } };
+  blueprint.claims = {
+    ...blueprint.claims,
+    observed: { statement: "The fixture ran.", tests: ["T999"] },
+  };
+  fs.writeFileSync(file, JSON.stringify(blueprint, null, 2));
+  return () => readJson(file).tests.T999.verifiedAt;
+}
+
 /** A day on which evidence can still be reused today. */
 export const EARLIER = new Date(Date.now() - 3 * 86_400_000)
   .toISOString()

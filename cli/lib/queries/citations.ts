@@ -7,7 +7,10 @@ import type {
 } from "../../../schema/index.d.ts";
 import { childPointer, type JsonObject } from "../../utils/json.ts";
 
-export type ClaimGroup = { claims: Claims; conflicts?: Conflict[] };
+export type ClaimGroup = {
+  claims: Claims;
+  conflicts?: [Conflict, ...Conflict[]];
+};
 
 export function* claimGroups(
   value: unknown,

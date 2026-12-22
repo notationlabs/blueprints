@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { readJson } from "../../cli/utils/json.ts";
-import { BLUEPRINT, project } from "./project.ts";
+import { BLUEPRINT, citeTest, project } from "./project.ts";
 
 const DIR = "tests/cloudflare/kv";
 const FIRST = `${DIR}/first.test.ts`;
@@ -53,19 +53,7 @@ afterAll(async () => void (await routes.get(scope)));
 test("second", async () => void (await routes.list(scope)));
 `,
   );
-  const cite = (verifiedAt = "2026-01-01") => {
-    const blueprint = readJson(copy.at(BLUEPRINT));
-    const text = JSON.stringify(blueprint).replace(
-      /\{"path":"[^"]+","name":"[^"]+","verifiedAt":"[^"]+"\}/,
-      JSON.stringify({ path: FIRST, name: "first", verifiedAt }),
-    );
-    write(BLUEPRINT, JSON.stringify(JSON.parse(text), null, 2));
-  };
-  const cited = () =>
-    fs
-      .readFileSync(copy.at(BLUEPRINT), "utf8")
-      .match(/"name": "first",\s+"verifiedAt": "([^"]+)"/)?.[1];
-  return { ...copy, write, cite, cited };
+  return { ...copy, write };
 }
 
 test("--plan explains a batch without changing anything, and --force-file runs only its file again", async () => {
@@ -118,8 +106,8 @@ test("--plan explains a batch without changing anything, and --force-file runs o
 }, 120_000);
 
 test("a file whose inputs change during the batch gives no citations", async () => {
-  const { at, pok, command, record, edit, cite, cited } = kv();
-  cite();
+  const { at, pok, command, record, edit } = kv();
+  const cited = citeTest(at(BLUEPRINT), FIRST, "first");
   edit(
     FIRST,
     'test("first", async () => void',

@@ -41,13 +41,15 @@ test("a field has returnedBy, neverReturned, or neither when its reads aren't re
     "fields[1]: `neverReturned` says that no call returns the field, so a field with it has no `returnedBy`, `readWhenNeverSet` or `omittedFromResponseWhen`.";
   expect(of({})).toEqual([]);
   expect(of({ returnedBy: [GET] })).toEqual([]);
-  expect(of({ neverReturned: { note: "Its hash is.", evidence } })).toEqual([]);
+  expect(of({ neverReturned: { note: "Its hash is.", ...evidence } })).toEqual(
+    [],
+  );
   for (const read of [
     { returnedBy: [GET] as [string] },
     { readWhenNeverSet: { omitted: true as const } },
     { omittedFromResponseWhen: "While it is made." },
   ]) {
-    expect(of({ neverReturned: { evidence }, ...read })).toEqual([message]);
+    expect(of({ neverReturned: evidence, ...read })).toEqual([message]);
   }
 });
 
@@ -55,7 +57,7 @@ test("neverReturned, everyCall, everySetter and withoutCode need evidence", () =
   const claim = {} as never;
   expect(
     errorsAt("fields[1]", thing(field("a", { neverReturned: claim }))),
-  ).toEqual([expect.stringMatching(/^fields\[1\]\.neverReturned\.evidence: /)]);
+  ).toEqual([expect.stringMatching(/^fields\[1\]\.neverReturned\.claims: /)]);
   expect(
     errorsAt(
       "fields[1]",
@@ -73,7 +75,7 @@ test("neverReturned, everyCall, everySetter and withoutCode need evidence", () =
     ),
   ).toEqual([
     expect.stringMatching(
-      /^fields\[1\]\.rejectedInputs\[0\]\.everySetter\.evidence: /,
+      /^fields\[1\]\.rejectedInputs\[0\]\.everySetter\.claims: /,
     ),
   ]);
   for (const key of ["everyCall", "withoutCode"]) {
@@ -83,7 +85,7 @@ test("neverReturned, everyCall, everySetter and withoutCode need evidence", () =
         thing(field("a"), [{ kind: "retry", status: 503, [key]: claim }]),
       ),
     ).toEqual([
-      expect.stringMatching(new RegExp(`^errors\\[0\\]\\.${key}\\.evidence: `)),
+      expect.stringMatching(new RegExp(`^errors\\[0\\]\\.${key}\\.claims: `)),
     ]);
   }
 });
@@ -96,19 +98,19 @@ test("an error has calls, everyCall, or neither when its calls aren't recorded, 
     );
   expect(of({ code: "1" })).toEqual([]);
   expect(of({ code: "1", calls: [GET] })).toEqual([]);
-  expect(of({ code: "1", everyCall: { evidence } })).toEqual([]);
-  expect(of({ code: "1", calls: [GET], everyCall: { evidence } })).toEqual([
+  expect(of({ code: "1", everyCall: evidence })).toEqual([]);
+  expect(of({ code: "1", calls: [GET], everyCall: evidence })).toEqual([
     "errors[0]: An error has `calls` or `everyCall`, or neither when it isn't recorded which calls can return it.",
   ]);
-  expect(of({ message: "Busy.", withoutCode: { evidence } })).toEqual([]);
-  expect(of({ code: "1", withoutCode: { evidence } })).toEqual([
+  expect(of({ message: "Busy.", withoutCode: evidence })).toEqual([]);
+  expect(of({ code: "1", withoutCode: evidence })).toEqual([
     "errors[0]: An error with `withoutCode` has no `code`.",
   ]);
 });
 
 test("an error can match an answer of any call when its calls aren't recorded, as when it has everyCall", () => {
   const unscoped = { code: "1", kind: "retry" } as const;
-  for (const error of [unscoped, { ...unscoped, everyCall: { evidence } }]) {
+  for (const error of [unscoped, { ...unscoped, everyCall: evidence }]) {
     const b = thing(field("a"), [error]);
     for (const c of b.calls) {
       expect(callErrors(b, c)).toMatchObject([{ code: "1", kind: "retry" }]);
@@ -120,7 +122,7 @@ test("neverReturned is refused on a field that a call's returns map, or that has
   const secret = field("secret", {
     type: "object",
     fields: [field("key")],
-    neverReturned: { evidence },
+    neverReturned: evidence,
   });
   const returning = (mapped: string) => {
     const b = thing(secret);
@@ -140,7 +142,7 @@ test("everySetter is refused on a field without a recorded call that sets it or 
       {
         valueOrPattern: "x",
         error: { kind: "invalid input" },
-        everySetter: { evidence },
+        everySetter: evidence,
       },
     ],
   };
