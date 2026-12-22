@@ -1,27 +1,82 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/key-value-store",
-  "version": "1.3.0",
+  "version": "1.0.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "KeyValueStore",
   "title": "CloudFront KeyValueStore",
-  "summary": "A global store of key-value pairs that CloudFront functions and connection functions associated with it can read at the edge. Its keys are managed through the cloudfront-keyvaluestore API.",
+  "summary": "A global store of key-value pairs that CloudFront Functions read at the edge.",
   "identity": {
-    "fields": ["Name"],
-    "reuseDelay": {
-      "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-            "name": "DeleteKeyValueStore deletes the store, after which DescribeKeyValueStore is refused with EntityNotFound and a new store can take the name at once, with a new Id",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
+    "fields": ["ARN"],
+    "lookups": [
+      {
+        "fields": ["Name"],
+        "via": "read",
+        "unique": true,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Creating a store with a name in use is refused for the same and for changed input, before and after it is READY",
+              "verifiedAt": "2026-12-21"
+            },
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Store names are case-sensitive and calls by name take neither the Id nor the ARN",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
       }
-    },
-    "notes": []
+    ],
+    "notes": [
+      {
+        "behaviour": "The ARN ends in the Id, which CloudFront assigns. A name can be used again as soon as its store is deleted, and the new store has another Id and ARN. Compare the Id to tell a store from another that took its name.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "The store calls take the name, and neither the Id nor the ARN. The tag calls and the CloudFront KeyValueStore API take the ARN. A store can have the Id of another store as its name, so don't use one in place of the other.",
+        "status": "verified",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Store names are case-sensitive and calls by name take neither the Id nor the ARN",
+              "verifiedAt": "2026-12-21"
+            },
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "A store can have the Id of another store as its name, and calls by ARN still reach the store with that Id",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
+      {
+        "behaviour": "An ARN that ends in the name, as in an example of the API guide and in the IAM reference, is not found.",
+        "status": "verified",
+        "proof": {
+          "contradicts": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/kvs-with-functions-get-reference.html",
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "A store can have the Id of another store as its name, and calls by ARN still reach the store with that Id",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      }
+    ]
   },
   "referencedResources": [
     {
@@ -32,10 +87,9 @@
   "fields": [
     {
       "name": "Name",
-      "description": "The key value store's name, unique in the account.",
       "type": "string",
-      "constraints": "1 to 64 characters of a-z, A-Z, 0-9, - and _.",
       "role": "input",
+      "constraints": "1 to 64 ASCII letters, digits, hyphens and underscores. Case-sensitive, and unique in the account.",
       "requiredBy": [
         {
           "call": "CreateKeyValueStore",
@@ -48,8 +102,8 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                "name": "CreateKeyValueStore without Name, or with a Name that is longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, is refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
+                "name": "A name is required, has up to 64 characters and takes only ASCII letters, digits, hyphens and underscores",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -75,122 +129,130 @@
       ],
       "rejectedInputs": [
         {
-          "valueOrPattern": "a name longer than 64 characters, or with a character other than a-z, A-Z, 0-9, - and _",
+          "valueOrPattern": "A character other than an ASCII letter, a digit, a hyphen or an underscore",
           "calls": ["CreateKeyValueStore"],
           "error": {
             "code": "MalformedXML",
             "kind": "invalid input",
-            "message": "{count} validation error{s} detected: Value '{name}' at 'name' failed to satisfy constraint: {constraint}"
+            "message": "1 validation error detected: Value '{name}' at 'name' failed to satisfy constraint: Member must satisfy regular expression pattern: [a-zA-Z0-9-_]{1,64}"
           },
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                "name": "CreateKeyValueStore without Name, or with a Name that is longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, is refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
+                "name": "A name is required, has up to 64 characters and takes only ASCII letters, digits, hyphens and underscores",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
         },
         {
-          "valueOrPattern": "a name with a character other than a-z, A-Z, 0-9, - and _",
-          "calls": [
-            "DescribeKeyValueStore",
-            "UpdateKeyValueStore",
-            "DeleteKeyValueStore"
-          ],
+          "valueOrPattern": "More than 64 characters",
+          "calls": ["CreateKeyValueStore"],
           "error": {
-            "code": "InvalidArgument",
+            "code": "MalformedXML",
             "kind": "invalid input",
-            "message": "Invalid parameter received."
+            "message": "2 validation errors detected: Value '{name}' at 'name' failed to satisfy constraint: Member must have length less than or equal to 64; Value '{name}' at 'name' failed to satisfy constraint: Member must satisfy regular expression pattern: [a-zA-Z0-9-_]{1,64}"
           },
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/not-found.test.ts",
-                "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+                "name": "A name is required, has up to 64 characters and takes only ASCII letters, digits, hyphens and underscores",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
         }
       ],
       "setOnCreateBy": ["CreateKeyValueStore"],
+      "createOnly": true,
       "returnedBy": [
-        "CreateKeyValueStore",
         "DescribeKeyValueStore",
+        "CreateKeyValueStore",
         "UpdateKeyValueStore",
         "ListKeyValueStores"
       ],
-      "notes": [],
-      "createOnly": true
+      "notes": []
     },
     {
       "name": "Id",
-      "description": "The key value store's ID, a UUID.",
       "type": "string",
       "role": "output",
+      "description": "The UUID at the end of the ARN.",
       "immutable": {
-        "note": "The test reads the Id before and after UpdateKeyValueStore and after the store becomes READY.",
         "proof": {
           "tests": [
             {
               "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-              "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
-              "verifiedAt": "2026-12-13"
+              "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+              "verifiedAt": "2026-12-21"
             },
             {
-              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-              "name": "UpdateKeyValueStore sets Comment and answers it with a new ETag and LastModifiedTime, keeps Name, Id and Arn, and Comment '' leaves an empty Comment that the reads return",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
       "returnedBy": [
-        "CreateKeyValueStore",
         "DescribeKeyValueStore",
+        "CreateKeyValueStore",
         "UpdateKeyValueStore",
         "ListKeyValueStores"
       ],
       "notes": []
     },
     {
-      "name": "Arn",
-      "description": "The key value store's ARN, `arn:aws:cloudfront::{account}:key-value-store/{Id}`.",
+      "name": "ARN",
       "type": "string",
       "role": "output",
+      "constraints": "`arn:aws:cloudfront::{account}:key-value-store/{Id}`",
       "immutable": {
-        "note": "The test reads the ARN before and after UpdateKeyValueStore and after the store becomes READY.",
         "proof": {
           "tests": [
             {
               "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-              "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
-              "verifiedAt": "2026-12-13"
+              "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+              "verifiedAt": "2026-12-21"
             },
             {
-              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-              "name": "UpdateKeyValueStore sets Comment and answers it with a new ETag and LastModifiedTime, keeps Name, Id and Arn, and Comment '' leaves an empty Comment that the reads return",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
       "returnedBy": [
-        "CreateKeyValueStore",
         "DescribeKeyValueStore",
+        "CreateKeyValueStore",
         "UpdateKeyValueStore",
         "ListKeyValueStores"
       ],
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "IAM policies must name this ARN, also for the calls that take the store's name. A policy with an ARN that ends in the name doesn't match.",
+          "status": "verified",
+          "proof": {
+            "contradicts": "https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html",
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+                "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Comment",
-      "description": "A comment that describes the key value store.",
       "type": "string",
-      "constraints": "0 to 128 characters.",
       "role": "input",
+      "constraints": "Up to 128 Unicode code points.",
       "requiredBy": [
         {
           "call": "UpdateKeyValueStore",
@@ -202,9 +264,9 @@
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                "name": "CreateKeyValueStore and UpdateKeyValueStore with a Comment longer than 128 characters are refused with MalformedXML 400, and UpdateKeyValueStore without Comment too",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "UpdateKeyValueStore refuses a request without a comment and keeps the stored comment",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -212,14 +274,14 @@
       ],
       "rejectedInputs": [
         {
-          "valueOrPattern": "more than 128 characters",
+          "valueOrPattern": "More than 128 code points",
           "everySetter": {
             "proof": {
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                  "name": "CreateKeyValueStore and UpdateKeyValueStore with a Comment longer than 128 characters are refused with MalformedXML 400, and UpdateKeyValueStore without Comment too",
-                  "verifiedAt": "2026-12-13"
+                  "name": "Create and update accept a comment of 128 code points and refuse a longer one or a control character",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -233,8 +295,36 @@
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                "name": "CreateKeyValueStore and UpdateKeyValueStore with a Comment longer than 128 characters are refused with MalformedXML 400, and UpdateKeyValueStore without Comment too",
-                "verifiedAt": "2026-12-13"
+                "name": "Create and update accept a comment of 128 code points and refuse a longer one or a control character",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "valueOrPattern": "A control character that XML 1.0 doesn't allow, such as U+0001",
+          "everySetter": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+                  "name": "Create and update accept a comment of 128 code points and refuse a longer one or a control character",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "error": {
+            "code": "MalformedInput",
+            "kind": "invalid input",
+            "message": "Could not parse XML"
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+                "name": "Create and update accept a comment of 128 code points and refuse a longer one or a control character",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -242,64 +332,66 @@
       ],
       "setOnCreateBy": ["CreateKeyValueStore"],
       "updatedBy": ["UpdateKeyValueStore"],
+      "returnedBy": [
+        "DescribeKeyValueStore",
+        "CreateKeyValueStore",
+        "UpdateKeyValueStore"
+      ],
       "clearedBy": ["UpdateKeyValueStore"],
       "clearRequest": {
         "value": "\"\"",
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-              "name": "UpdateKeyValueStore sets Comment and answers it with a new ETag and LastModifiedTime, keeps Name, Id and Arn, and Comment '' leaves an empty Comment that the reads return",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
-      "returnedBy": [
-        "CreateKeyValueStore",
-        "DescribeKeyValueStore",
-        "UpdateKeyValueStore"
-      ],
       "readWhenNeverSet": {
         "omitted": true,
+        "note": "After it is cleared, or set to an empty string on create, reads return an empty string.",
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-              "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
+              "verifiedAt": "2026-12-21"
+            },
+            {
+              "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+              "name": "Create and update store whitespace, markup and decomposed characters in a comment unchanged",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
       "notes": [
         {
-          "behaviour": "ListKeyValueStores leaves Comment out of each store, although the API model gives it as a required member of KeyValueStore.",
+          "behaviour": "ListKeyValueStores leaves out the comment even when it is set, although the API model requires it. Call DescribeKeyValueStore to read it.",
           "status": "verified",
           "proof": {
+            "contradicts": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-                "name": "ListKeyValueStores answers each store without its Comment",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
         },
         {
-          "behaviour": "A Comment that was set, even to an empty string, is answered as it was set, so a store whose Comment UpdateKeyValueStore cleared answers `\"\"` where a store created without one leaves Comment out.",
+          "behaviour": "Surrounding spaces, line breaks, markup and decomposed characters are stored unchanged.",
           "status": "verified",
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "UpdateKeyValueStore sets Comment and answers it with a new ETag and LastModifiedTime, keeps Name, Id and Arn, and Comment '' leaves an empty Comment that the reads return",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+                "name": "Create and update store whitespace, markup and decomposed characters in a comment unchanged",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -308,12 +400,25 @@
     },
     {
       "name": "ImportSource",
-      "description": "The S3 object whose key-value pairs the key value store starts with. The object is UTF-8 JSON of the form `{\"data\": [{\"key\": \"...\", \"value\": \"...\"}]}`.",
       "type": "object",
+      "role": "input",
+      "description": "The S3 object whose pairs CloudFront copies into the new store. The caller owns it.",
+      "setOnCreateBy": ["CreateKeyValueStore"],
+      "createOnly": true,
+      "neverReturned": {
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+              "name": "No store call returns the import source or the tags sent on create",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
       "fields": [
         {
           "name": "SourceType",
-          "description": "Where the data is imported from.",
           "type": "enum",
           "values": ["S3"],
           "role": "input",
@@ -328,9 +433,9 @@
               "proof": {
                 "tests": [
                   {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore with an ImportSource without SourceType or SourceARN, or with a SourceType other than S3, is refused with MalformedXML 400",
-                    "verifiedAt": "2026-12-13"
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                    "verifiedAt": "2026-12-21"
                   }
                 ]
               }
@@ -338,55 +443,45 @@
           ],
           "rejectedInputs": [
             {
-              "valueOrPattern": "a value other than `S3`",
+              "valueOrPattern": "Any other type",
               "calls": ["CreateKeyValueStore"],
               "error": {
                 "code": "MalformedXML",
                 "kind": "invalid input",
-                "message": "1 validation error detected: Value '{value}' at 'importSource.sourceType' failed to satisfy constraint: Member must satisfy enum value set: [S3]"
+                "message": "1 validation error detected: Value '{SourceType}' at 'importSource.sourceType' failed to satisfy constraint: Member must satisfy enum value set: [S3]"
               },
               "proof": {
                 "tests": [
                   {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore with an ImportSource without SourceType or SourceARN, or with a SourceType other than S3, is refused with MalformedXML 400",
-                    "verifiedAt": "2026-12-13"
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                    "verifiedAt": "2026-12-21"
                   }
                 ]
               }
             }
           ],
           "setOnCreateBy": ["CreateKeyValueStore"],
-          "notes": [],
-          "createOnly": true
+          "createOnly": true,
+          "neverReturned": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                  "name": "No store call returns the import source or the tags sent on create",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
+          "notes": []
         },
         {
           "name": "SourceARN",
-          "description": "The ARN of the S3 object, `arn:aws:s3:::{bucket}/{key}`.",
           "type": "string",
-          "references": {
-            "resource": "aws/s3/object",
-            "field": "Arn",
-            "whenMissing": {
-              "result": "refused",
-              "calls": ["CreateKeyValueStore"],
-              "error": {
-                "code": "InvalidArgument",
-                "kind": "invalid input",
-                "message": "The parameter SourceARN is inaccessible or does not exist."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
-              }
-            }
-          },
           "role": "input",
+          "description": "The ARN of the object, such as `arn:aws:s3:::bucket/pairs.json`.",
+          "constraints": "An object of up to 5 MiB with the form `{\"data\":[{\"key\":\"a\",\"value\":\"b\"}]}`. It has at least one pair, no repeated key and no other members.",
           "requiredBy": [
             {
               "call": "CreateKeyValueStore",
@@ -398,17 +493,52 @@
               "proof": {
                 "tests": [
                   {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore with an ImportSource without SourceType or SourceARN, or with a SourceType other than S3, is refused with MalformedXML 400",
-                    "verifiedAt": "2026-12-13"
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                    "verifiedAt": "2026-12-21"
                   }
                 ]
               }
             }
           ],
+          "references": {
+            "resource": "aws/s3/object",
+            "field": "ARN",
+            "whenMissing": {
+              "result": "refused",
+              "calls": ["CreateKeyValueStore"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The parameter SourceARN is inaccessible or does not exist."
+              },
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                    "verifiedAt": "2026-12-21"
+                  }
+                ]
+              }
+            },
+            "whenDeleted": {
+              "behaviour": "The store keeps its pairs if the object is deleted after the store is READY. Deleting the object right after CreateKeyValueStore makes the import fail.",
+              "status": "verified",
+              "proof": {
+                "tests": [
+                  {
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Removing the source object right after create makes the import fail, and removing it after READY keeps the pairs",
+                    "verifiedAt": "2026-12-21"
+                  }
+                ]
+              }
+            }
+          },
           "rejectedInputs": [
             {
-              "valueOrPattern": "a value that isn't an ARN",
+              "valueOrPattern": "A value that isn't the ARN of an S3 object, such as the ARN of a bucket",
               "calls": ["CreateKeyValueStore"],
               "error": {
                 "code": "InvalidArgument",
@@ -418,51 +548,15 @@
               "proof": {
                 "tests": [
                   {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-                    "verifiedAt": "2026-12-13"
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                    "verifiedAt": "2026-12-21"
                   }
                 ]
               }
             },
             {
-              "valueOrPattern": "the ARN of an object that isn't UTF-8 JSON in the import format",
-              "calls": ["CreateKeyValueStore"],
-              "error": {
-                "code": "InvalidArgument",
-                "kind": "invalid input",
-                "message": "The parameter ImportSource does not satisfy the json schema constraints; Source file is invalid. Check the specifications of the datasource file {details}"
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
-              }
-            },
-            {
-              "valueOrPattern": "the ARN of an object that has a key more than once",
-              "calls": ["CreateKeyValueStore"],
-              "error": {
-                "code": "InvalidArgument",
-                "kind": "invalid input",
-                "message": "The parameter ImportSource does not satisfy the json schema constraints; Source has duplicate keys {details}"
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-                    "verifiedAt": "2026-12-13"
-                  }
-                ]
-              }
-            },
-            {
-              "valueOrPattern": "the ARN of an S3 object larger than 5,242,880 bytes",
+              "valueOrPattern": "An object larger than 5 MiB",
               "calls": ["CreateKeyValueStore"],
               "error": {
                 "code": "InvalidArgument",
@@ -472,174 +566,200 @@
               "proof": {
                 "tests": [
                   {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-                    "verifiedAt": "2026-12-13"
-                  },
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                    "verifiedAt": "2026-12-21"
+                  }
+                ]
+              }
+            },
+            {
+              "valueOrPattern": "An object with invalid JSON, no pairs, a repeated or empty key, a value that is missing or not a string, or another member",
+              "calls": ["CreateKeyValueStore"],
+              "error": {
+                "code": "InvalidArgument",
+                "kind": "invalid input",
+                "message": "The parameter ImportSource does not satisfy the json schema constraints; {reason}"
+              },
+              "proof": {
+                "tests": [
                   {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "CreateKeyValueStore accepts a 5242880-byte S3 object and refuses one extra byte of JSON whitespace with InvalidArgument 400",
-                    "verifiedAt": "2026-12-16"
+                    "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                    "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                    "verifiedAt": "2026-12-21"
                   }
                 ]
               }
             }
           ],
           "setOnCreateBy": ["CreateKeyValueStore"],
-          "notes": [
-            {
-              "behaviour": "CloudFront imports key-value pairs from an S3 bucket in eu-west-2.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                    "name": "a store created with ImportSource has the key-value pairs of the S3 object, which a function associated with the store reads",
-                    "verifiedAt": "2026-12-15"
-                  }
-                ]
-              }
+          "createOnly": true,
+          "neverReturned": {
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                  "name": "No store call returns the import source or the tags sent on create",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
             }
-          ],
-          "createOnly": true
+          },
+          "notes": []
         }
       ],
-      "role": "input",
-      "setOnCreateBy": ["CreateKeyValueStore"],
-      "neverReturned": {
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-              "name": "no call answers the ImportSource that the store was created with",
-              "verifiedAt": "2026-12-13"
-            }
-          ]
-        }
-      },
       "notes": [
         {
-          "behaviour": "CreateKeyValueStore reads the object while it handles the request, and refuses it when the object can't be imported. Once the store is READY, it has the object's key-value pairs.",
+          "behaviour": "The create call checks that the object can be read, its size and its JSON. Keys over 512 and values over 1,024 UTF-16 code units are found only later, when the store's Status becomes IMPORT_FAILURE.",
           "status": "verified",
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                "name": "a store created with ImportSource has the key-value pairs of the S3 object, which a function associated with the store reads",
-                "verifiedAt": "2026-12-15"
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                "verifiedAt": "2026-12-21"
               },
               {
-                "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "A source with an oversized key or value is accepted, then the store stays in IMPORT_FAILURE without pairs and keeps its name",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "An import counts emoji as two code units, refuses a key of only whitespace, and replaces bytes that aren't UTF-8",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Bytes that aren't valid UTF-8 don't make the import fail. They are stored as the replacement character U+FFFD.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "An import counts emoji as two code units, refuses a key of only whitespace, and replaces bytes that aren't UTF-8",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "Imported pairs are ordinary resources of the blueprint `aws/cloudfront-keyvaluestore/key`.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "An import copies the pairs of an S3 object of up to 5 MiB, with keys of 512 and values of 1,024 UTF-16 code units",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A caller who lacks `s3:GetObject` or `s3:GetBucketLocation` on the source gets the same error as for a missing object, which doesn't name the permission.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+                "name": "An import needs both s3:GetObject and s3:GetBucketLocation on the source, and is refused as if the source didn't exist",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
         }
-      ],
-      "createOnly": true
+      ]
     },
     {
       "name": "Tags",
-      "description": "The key value store's tags.",
       "type": "object",
+      "role": "input",
+      "description": "Tags to add as the store is created.",
+      "setOnCreateBy": ["CreateKeyValueStore"],
+      "neverReturned": {
+        "note": "`ListTagsForResource` returns the tags, which are resources of the blueprint `aws/cloudfront/key-value-store-tag`.",
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+              "name": "No store call returns the import source or the tags sent on create",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
       "fields": [
         {
           "name": "Items",
-          "description": "The tags.",
           "type": "list<object>",
+          "role": "input",
+          "setOnCreateBy": ["CreateKeyValueStore"],
+          "neverReturned": {
+            "note": "`ListTagsForResource` returns the tags, which are resources of the blueprint `aws/cloudfront/key-value-store-tag`.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                  "name": "No store call returns the import source or the tags sent on create",
+                  "verifiedAt": "2026-12-21"
+                }
+              ]
+            }
+          },
           "fields": [
             {
               "name": "Key",
-              "description": "The tag's key.",
               "type": "string",
-              "constraints": "1 to 128 characters. Matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`.",
               "role": "input",
-              "rejectedInputs": [
-                {
-                  "valueOrPattern": "a key with a character outside the pattern, such as `*`",
-                  "calls": ["CreateKeyValueStore"],
-                  "error": {
-                    "code": "MalformedXML",
-                    "kind": "invalid input",
-                    "message": "1 validation error detected: Value '{key}' at 'tags.items.{index}.member.key' failed to satisfy constraint: Member must satisfy regular expression pattern: {pattern}"
-                  },
-                  "proof": {
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                        "name": "CreateKeyValueStore with a tag key that has a character outside the tag pattern is refused with MalformedXML 400",
-                        "verifiedAt": "2026-12-13"
-                      }
-                    ]
-                  }
-                }
-              ],
-              "setOnCreateBy": ["CreateKeyValueStore"],
-              "updatedBy": [
-                {
-                  "blueprintId": "aws/cloudfront/distribution",
-                  "call": "TagResource"
-                },
-                {
-                  "blueprintId": "aws/cloudfront/distribution",
-                  "call": "UntagResource"
-                }
-              ],
-              "returnedBy": [
-                {
-                  "blueprintId": "aws/cloudfront/distribution",
-                  "call": "ListTagsForResource"
-                }
-              ],
-              "notes": [],
               "requiredBy": [
                 {
                   "call": "CreateKeyValueStore",
-                  "proof": {
-                    "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
-                    "tests": [
-                      {
-                        "path": "tests/aws/cloudfront/key-value-store/required.test.ts",
-                        "name": "CreateKeyValueStore without a tag Key returns InternalFailure 500 and creates no resource",
-                        "verifiedAt": "2026-12-14"
-                      }
-                    ]
-                  },
                   "error": {
                     "code": "InternalFailure",
-                    "kind": "invalid input"
+                    "kind": "unknown"
+                  },
+                  "proof": {
+                    "tests": [
+                      {
+                        "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+                        "name": "Create and TagResource refuse the same invalid tags, and TagResource applies none of a request that has one",
+                        "verifiedAt": "2026-12-21"
+                      }
+                    ]
                   }
                 }
-              ]
-            },
-            {
-              "name": "Value",
-              "description": "The tag's value.",
-              "type": "string",
-              "constraints": "0 to 256 characters. Matches `^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$`.",
-              "role": "input",
+              ],
               "setOnCreateBy": ["CreateKeyValueStore"],
-              "updatedBy": [
-                {
-                  "blueprintId": "aws/cloudfront/distribution",
-                  "call": "TagResource"
-                }
-              ],
-              "returnedBy": [
-                {
-                  "blueprintId": "aws/cloudfront/distribution",
-                  "call": "ListTagsForResource"
-                }
-              ],
-              "readWhenNeverSet": {
-                "value": "\"\"",
+              "neverReturned": {
+                "note": "`ListTagsForResource` returns the tags, which are resources of the blueprint `aws/cloudfront/key-value-store-tag`.",
                 "proof": {
                   "tests": [
                     {
-                      "path": "tests/aws/cloudfront/key-value-store/tags.test.ts",
-                      "name": "the Tags sent with CreateKeyValueStore are answered by ListTagsForResource, and TagResource and UntagResource change them",
-                      "verifiedAt": "2026-12-13"
+                      "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                      "name": "No store call returns the import source or the tags sent on create",
+                      "verifiedAt": "2026-12-21"
+                    }
+                  ]
+                }
+              },
+              "notes": []
+            },
+            {
+              "name": "Value",
+              "type": "string",
+              "role": "input",
+              "setOnCreateBy": ["CreateKeyValueStore"],
+              "neverReturned": {
+                "note": "`ListTagsForResource` returns the tags, which are resources of the blueprint `aws/cloudfront/key-value-store-tag`.",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                      "name": "No store call returns the import source or the tags sent on create",
+                      "verifiedAt": "2026-12-21"
                     }
                   ]
                 }
@@ -647,99 +767,102 @@
               "notes": []
             }
           ],
-          "role": "input",
-          "setOnCreateBy": ["CreateKeyValueStore"],
-          "updatedBy": [
-            {
-              "blueprintId": "aws/cloudfront/distribution",
-              "call": "TagResource"
-            },
-            {
-              "blueprintId": "aws/cloudfront/distribution",
-              "call": "UntagResource"
-            }
-          ],
-          "returnedBy": [
-            {
-              "blueprintId": "aws/cloudfront/distribution",
-              "call": "ListTagsForResource"
-            }
-          ],
           "notes": []
         }
       ],
-      "role": "input",
-      "setOnCreateBy": ["CreateKeyValueStore"],
-      "updatedBy": [
+      "notes": [
         {
-          "blueprintId": "aws/cloudfront/distribution",
-          "call": "TagResource"
-        },
-        {
-          "blueprintId": "aws/cloudfront/distribution",
-          "call": "UntagResource"
+          "behaviour": "The blueprint `aws/cloudfront/key-value-store-tag` has the constraints on tags and the calls that change them. An invalid tag prevents the store from being created.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+                "name": "Create and TagResource refuse the same invalid tags, and TagResource applies none of a request that has one",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+                "name": "TagResource merges tags into those set on create, and replaces a value or empties it when the value is omitted",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
         }
-      ],
-      "returnedBy": [
-        {
-          "blueprintId": "aws/cloudfront/distribution",
-          "call": "ListTagsForResource"
-        }
-      ],
-      "notes": []
+      ]
     },
     {
       "name": "Status",
-      "description": "`PROVISIONING` after the store is created, and `READY` once CloudFront has provisioned it.",
-      "type": "string",
+      "type": "enum",
+      "values": ["PROVISIONING", "READY", "IMPORT_FAILURE"],
       "role": "output",
       "returnedBy": [
-        "CreateKeyValueStore",
         "DescribeKeyValueStore",
+        "CreateKeyValueStore",
         "UpdateKeyValueStore",
         "ListKeyValueStores"
       ],
       "notes": [
         {
-          "behaviour": "CloudFront changes a new store’s status from PROVISIONING to READY without a call. The test observed this after about 9 seconds.",
+          "behaviour": "A new store is PROVISIONING at first. It then becomes READY, or IMPORT_FAILURE if the source has a pair that is too large, has a key of only whitespace, or can no longer be read.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
-                "verifiedAt": "2026-12-13"
+                "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+                "verifiedAt": "2026-12-21"
               },
               {
-                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "A source with an oversized key or value is accepted, then the store stays in IMPORT_FAILURE without pairs and keeps its name",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "An import counts emoji as two code units, refuses a key of only whitespace, and replaces bytes that aren't UTF-8",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "Removing the source object right after create makes the import fail, and removing it after READY keeps the pairs",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
         },
         {
-          "behaviour": "UpdateKeyValueStore and DeleteKeyValueStore accept a store that is still PROVISIONING.",
+          "behaviour": "A store in IMPORT_FAILURE has no pairs, refuses writes to its keys and keeps its name in use. It can't be repaired by another create. Delete it, then create it again.",
           "status": "verified",
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "UpdateKeyValueStore and DeleteKeyValueStore accept a store that is still PROVISIONING",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "A source with an oversized key or value is accepted, then the store stays in IMPORT_FAILURE without pairs and keeps its name",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront-keyvaluestore/key/store-state.test.ts",
+                "name": "A store whose import failed refuses every call on its pairs with ConflictException",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
         },
         {
-          "behaviour": "A function can't be associated with the store until it is READY. CreateFunction is refused with InvalidArgument 400 'The parameter KeyValueStoreAssociationArn is invalid; {arn} cannot be associated before the resource is provisioned.'",
+          "behaviour": "A store that is PROVISIONING can be updated, tagged and deleted, but a function can't be associated with it.",
           "status": "verified",
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/in-use.test.ts",
-                "name": "a function can't be associated with a store until the store is READY",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+                "name": "A store can be updated, tagged and deleted while it is PROVISIONING",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store/functions.test.ts",
+                "name": "CreateFunction and UpdateFunction refuse a PROVISIONING, absent or second store and an ARN that ends in the name, and an update keeps the association",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -748,26 +871,43 @@
     },
     {
       "name": "LastModifiedTime",
-      "description": "When the key value store was last changed.",
       "type": "timestamp",
       "role": "output",
       "changedBy": ["UpdateKeyValueStore"],
       "returnedBy": [
-        "CreateKeyValueStore",
         "DescribeKeyValueStore",
+        "CreateKeyValueStore",
         "UpdateKeyValueStore",
         "ListKeyValueStores"
       ],
       "notes": [
         {
-          "behaviour": "LastModifiedTime also changes without a call when the store becomes READY.",
+          "behaviour": "The answer of UpdateKeyValueStore gives a time some milliseconds earlier than later reads do, so don't compare the two for equality.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "UpdateKeyValueStore moves LastModifiedTime, and returns it some milliseconds earlier than DescribeKeyValueStore does",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "The time also changes when provisioning ends. Writes to keys don't change it.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
-                "verifiedAt": "2026-12-13"
+                "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                "name": "Writes to keys leave the store's own ETag and LastModifiedTime unchanged",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -776,9 +916,9 @@
     },
     {
       "name": "ETag",
-      "description": "The version of the key value store, which UpdateKeyValueStore and DeleteKeyValueStore take as IfMatch.",
       "type": "string",
       "role": "output",
+      "description": "The version of the store's configuration.",
       "requiredBy": [
         {
           "call": "UpdateKeyValueStore",
@@ -790,9 +930,9 @@
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/etag.test.ts",
-                "name": "UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the store is unchanged",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -807,29 +947,9 @@
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/etag.test.ts",
-                "name": "UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the store is unchanged",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ],
-      "rejectedInputs": [
-        {
-          "valueOrPattern": "a value that isn't in the form of an ETag",
-          "calls": ["UpdateKeyValueStore", "DeleteKeyValueStore"],
-          "error": {
-            "code": "InvalidIfMatchVersion",
-            "kind": "invalid input",
-            "message": "The If-Match version is missing or not valid for the resource."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-value-store/etag.test.ts",
-                "name": "UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the store is unchanged",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -845,52 +965,87 @@
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/key-value-store/etag.test.ts",
-              "name": "UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the store is unchanged",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+              "verifiedAt": "2026-12-21"
             },
             {
-              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-              "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "Of concurrent updates with the same ETag, only one is applied",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
       "changedBy": ["UpdateKeyValueStore"],
       "returnedBy": [
-        "CreateKeyValueStore",
         "DescribeKeyValueStore",
+        "CreateKeyValueStore",
         "UpdateKeyValueStore"
+      ],
+      "rejectedInputs": [
+        {
+          "valueOrPattern": "An empty or malformed value, a quoted ETag, `*`, or an ETag of the store's contents, which starts with `KV`",
+          "calls": ["UpdateKeyValueStore", "DeleteKeyValueStore"],
+          "error": {
+            "code": "InvalidIfMatchVersion",
+            "kind": "invalid input",
+            "message": "The If-Match version is missing or not valid for the resource."
+          },
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        }
       ],
       "notes": [
         {
-          "behaviour": "Every new store has the ETag ETVPDKIKX0DER, including one that takes the name of a deleted store.",
+          "behaviour": "The ETag also changes when provisioning ends, so read it again after the store is READY. An update that writes the same comment changes it. Writes to keys, tags and function associations don't.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
-                "verifiedAt": "2026-12-13"
+                "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+                "verifiedAt": "2026-12-21"
               },
               {
-                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "DeleteKeyValueStore deletes the store, after which DescribeKeyValueStore is refused with EntityNotFound and a new store can take the name at once, with a new Id",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "Writing the same comment again changes the ETag, and restoring an earlier comment doesn't restore its ETag",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront-keyvaluestore/key/lifecycle.test.ts",
+                "name": "Writes to keys leave the store's own ETag and LastModifiedTime unchanged",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+                "name": "TagResource merges tags into those set on create, and replaces a value or empties it when the value is omitted",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store/functions.test.ts",
+                "name": "A function that refers to a store in its DEVELOPMENT or LIVE stage blocks deletion until both stages stop referring to it",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
         },
         {
-          "behaviour": "The ETag also changes without a call when the store becomes READY, so the ETag that CreateKeyValueStore answered is refused once the store is READY. Read the ETag again before UpdateKeyValueStore or DeleteKeyValueStore.",
+          "behaviour": "The ETag doesn't identify the store. Two new stores have the same ETag, and an ETag saved from a deleted store can update or delete a store that took its name. Compare the Id before each write.",
           "status": "verified",
           "proof": {
             "tests": [
               {
                 "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
-                "verifiedAt": "2026-12-13"
+                "name": "Stores with the same number of changes have the same ETag, so the ETag of a deleted store updates and deletes its replacement",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -929,12 +1084,12 @@
           "field": "Id"
         },
         {
-          "path": "KeyValueStore.Comment",
-          "field": "Comment"
+          "path": "KeyValueStore.ARN",
+          "field": "ARN"
         },
         {
-          "path": "KeyValueStore.ARN",
-          "field": "Arn"
+          "path": "KeyValueStore.Comment",
+          "field": "Comment"
         },
         {
           "path": "KeyValueStore.Status",
@@ -951,21 +1106,37 @@
         {
           "path": "Location",
           "type": "string",
-          "text": "The URL of the key value store in the CloudFront API, `https://cloudfront.amazonaws.com/2020-05-31/key-value-store/{Arn}`."
+          "text": "A URL that ends in the ARN. DescribeKeyValueStore takes the name, and not the ARN."
         }
       ],
-      "permission": "cloudfront:CreateKeyValueStore",
+      "permission": "cloudfront:CreateKeyValueStore on every store of the account. Sending tags also needs cloudfront:TagResource. An import also needs s3:GetObject and s3:GetBucketLocation on the source.",
       "proof": {
+        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateKeyValueStore.html",
         "tests": [
           {
             "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-            "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
-            "verifiedAt": "2026-12-13"
+            "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+            "verifiedAt": "2026-12-21"
           },
           {
-            "path": "tests/aws/cloudfront/key-value-store/permission.test.ts",
-            "name": "each key value store call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+            "name": "Store names are case-sensitive and calls by name take neither the Id nor the ARN",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "Creating a store with tags also needs cloudfront:TagResource, and a refusal creates no store",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "An import needs both s3:GetObject and s3:GetBucketLocation on the source, and is refused as if the source didn't exist",
+            "verifiedAt": "2026-12-21"
           }
         ]
       }
@@ -988,12 +1159,12 @@
           "field": "Id"
         },
         {
-          "path": "KeyValueStore.Comment",
-          "field": "Comment"
+          "path": "KeyValueStore.ARN",
+          "field": "ARN"
         },
         {
-          "path": "KeyValueStore.ARN",
-          "field": "Arn"
+          "path": "KeyValueStore.Comment",
+          "field": "Comment"
         },
         {
           "path": "KeyValueStore.Status",
@@ -1017,28 +1188,124 @@
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/key-value-store/not-found.test.ts",
-              "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+              "verifiedAt": "2026-12-21"
+            },
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Store names are case-sensitive and calls by name take neither the Id nor the ARN",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
       "permission": "cloudfront:DescribeKeyValueStore",
       "proof": {
+        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_DescribeKeyValueStore.html",
         "tests": [
           {
             "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-            "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
-            "verifiedAt": "2026-12-13"
+            "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+            "verifiedAt": "2026-12-21"
           },
           {
-            "path": "tests/aws/cloudfront/key-value-store/permission.test.ts",
-            "name": "each key value store call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+            "verifiedAt": "2026-12-21"
           }
         ]
       }
+    },
+    {
+      "name": "ListKeyValueStores",
+      "sends": [
+        {
+          "path": "Marker",
+          "type": "string",
+          "text": "NextMarker of the previous page, which also works with another page size or status. A value that CloudFront didn't return gets an InternalError with status 500."
+        },
+        {
+          "path": "MaxItems",
+          "type": "integer",
+          "text": "Stores per page. 100 is the default, and a larger value has the same effect."
+        },
+        {
+          "path": "Status",
+          "type": "enum",
+          "values": ["PROVISIONING", "READY", "IMPORT_FAILURE"],
+          "text": "Return only stores with this status."
+        }
+      ],
+      "returns": [
+        {
+          "path": "KeyValueStoreList.Items[].Name",
+          "field": "Name"
+        },
+        {
+          "path": "KeyValueStoreList.Items[].Id",
+          "field": "Id"
+        },
+        {
+          "path": "KeyValueStoreList.Items[].ARN",
+          "field": "ARN"
+        },
+        {
+          "path": "KeyValueStoreList.Items[].Status",
+          "field": "Status"
+        },
+        {
+          "path": "KeyValueStoreList.Items[].LastModifiedTime",
+          "field": "LastModifiedTime"
+        },
+        {
+          "path": "KeyValueStoreList.NextMarker",
+          "type": "string",
+          "omittedFromResponseWhen": "There is no next page."
+        },
+        {
+          "path": "KeyValueStoreList.MaxItems",
+          "type": "integer",
+          "text": "The page size that was used."
+        },
+        {
+          "path": "KeyValueStoreList.Quantity",
+          "type": "integer",
+          "text": "The number of stores on this page."
+        }
+      ],
+      "pageParameter": "Marker",
+      "permission": "cloudfront:ListKeyValueStores on every store of the account",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_ListKeyValueStores.html",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
+            "name": "ListKeyValueStores pages by an opaque marker, filters by status, and caps pages at 100",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+            "verifiedAt": "2026-12-21"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "Another Status is refused with the message of an invalid marker, and a page size below 1 is refused.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
+                "name": "ListKeyValueStores refuses other statuses, a page size below 1 and a marker that it didn't return",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "UpdateKeyValueStore",
@@ -1048,12 +1315,12 @@
           "field": "Name"
         },
         {
-          "path": "IfMatch",
-          "field": "ETag"
-        },
-        {
           "path": "Comment",
           "field": "Comment"
+        },
+        {
+          "path": "IfMatch",
+          "field": "ETag"
         }
       ],
       "returns": [
@@ -1066,12 +1333,12 @@
           "field": "Id"
         },
         {
-          "path": "KeyValueStore.Comment",
-          "field": "Comment"
+          "path": "KeyValueStore.ARN",
+          "field": "ARN"
         },
         {
-          "path": "KeyValueStore.ARN",
-          "field": "Arn"
+          "path": "KeyValueStore.Comment",
+          "field": "Comment"
         },
         {
           "path": "KeyValueStore.Status",
@@ -1095,25 +1362,31 @@
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/key-value-store/not-found.test.ts",
-              "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
       "permission": "cloudfront:UpdateKeyValueStore",
       "proof": {
+        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_UpdateKeyValueStore.html",
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-            "name": "UpdateKeyValueStore sets Comment and answers it with a new ETag and LastModifiedTime, keeps Name, Id and Arn, and Comment '' leaves an empty Comment that the reads return",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+            "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
+            "verifiedAt": "2026-12-21"
           },
           {
-            "path": "tests/aws/cloudfront/key-value-store/permission.test.ts",
-            "name": "each key value store call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+            "name": "UpdateKeyValueStore moves LastModifiedTime, and returns it some milliseconds earlier than DescribeKeyValueStore does",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+            "verifiedAt": "2026-12-21"
           }
         ]
       }
@@ -1140,109 +1413,26 @@
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/key-value-store/not-found.test.ts",
-              "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
       "permission": "cloudfront:DeleteKeyValueStore",
       "proof": {
+        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_DeleteKeyValueStore.html",
         "tests": [
           {
             "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-            "name": "DeleteKeyValueStore deletes the store, after which DescribeKeyValueStore is refused with EntityNotFound and a new store can take the name at once, with a new Id",
-            "verifiedAt": "2026-12-13"
+            "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+            "verifiedAt": "2026-12-21"
           },
           {
-            "path": "tests/aws/cloudfront/key-value-store/permission.test.ts",
-            "name": "each key value store call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      }
-    },
-    {
-      "name": "ListKeyValueStores",
-      "sends": [
-        {
-          "path": "Marker",
-          "type": "string",
-          "text": "The NextMarker of the previous page."
-        },
-        {
-          "path": "MaxItems",
-          "type": "integer",
-          "text": "The most key value stores to return, at least 1."
-        },
-        {
-          "path": "Status",
-          "type": "string",
-          "text": "Only list the key value stores with this status, `PROVISIONING` or `READY`."
-        }
-      ],
-      "returns": [
-        {
-          "path": "KeyValueStoreList.Items[].Name",
-          "field": "Name"
-        },
-        {
-          "path": "KeyValueStoreList.Items[].Id",
-          "field": "Id"
-        },
-        {
-          "path": "KeyValueStoreList.Items[].ARN",
-          "field": "Arn"
-        },
-        {
-          "path": "KeyValueStoreList.Items[].Status",
-          "field": "Status"
-        },
-        {
-          "path": "KeyValueStoreList.Items[].LastModifiedTime",
-          "field": "LastModifiedTime"
-        },
-        {
-          "path": "KeyValueStoreList.NextMarker",
-          "type": "string",
-          "text": "The Marker of the next page.",
-          "omittedFromResponseWhen": "the page is the last"
-        },
-        {
-          "path": "KeyValueStoreList.MaxItems",
-          "type": "integer",
-          "text": "The MaxItems of the request, or 100."
-        },
-        {
-          "path": "KeyValueStoreList.Quantity",
-          "type": "integer",
-          "text": "The number of key value stores on the page."
-        }
-      ],
-      "pageParameter": "Marker",
-      "permission": "cloudfront:ListKeyValueStores",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-            "name": "ListKeyValueStores pages with MaxItems and NextMarker, and leaves NextMarker out of the last page",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-            "name": "ListKeyValueStores with Status lists only the stores with that status",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-            "name": "ListKeyValueStores answers each store without its Comment",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/permission.test.ts",
-            "name": "each key value store call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+            "verifiedAt": "2026-12-21"
           }
         ]
       }
@@ -1258,12 +1448,18 @@
             "call": "DescribeKeyValueStore",
             "field": "Status",
             "succeedsWhen": ["READY"],
+            "failsWhen": ["IMPORT_FAILURE"],
             "proof": {
               "tests": [
                 {
                   "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
-                  "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
-                  "verifiedAt": "2026-12-13"
+                  "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+                  "verifiedAt": "2026-12-21"
+                },
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                  "name": "A source with an oversized key or value is accepted, then the store stays in IMPORT_FAILURE without pairs and keeps its name",
+                  "verifiedAt": "2026-12-21"
                 }
               ]
             }
@@ -1280,14 +1476,50 @@
         "proof": {
           "tests": [
             {
-              "path": "tests/aws/cloudfront/key-value-store/already-exists.test.ts",
-              "name": "CreateKeyValueStore with the name of an existing store is refused with EntityAlreadyExists 409, whether or not its other fields match, and the store is unchanged",
-              "verifiedAt": "2026-12-13"
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Creating a store with a name in use is refused for the same and for changed input, before and after it is READY",
+              "verifiedAt": "2026-12-21"
+            },
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Of concurrent creates with the same name, only one makes a store",
+              "verifiedAt": "2026-12-21"
             }
           ]
         }
       },
-      "notes": []
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "After a create whose answer was lost, repeating it is refused if the store was made. The answer doesn't tell whose store has the name, so read the store and compare what you sent, except for the import source, which can't be read.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+                "name": "Creating a store with a name in use is refused for the same and for changed input, before and after it is READY",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "No store call returns the import source or the tags sent on create",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "read",
@@ -1305,7 +1537,38 @@
           "oneOfCalls": ["UpdateKeyValueStore"]
         }
       ],
-      "notes": []
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "Only the comment can be updated. Use the current ETag, and if the answer is lost, read the store before you repeat the call.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "Writing the same comment again changes the ETag, and restoring an earlier comment doesn't restore its ETag",
+                "verifiedAt": "2026-12-21"
+              },
+              {
+                "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+                "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "delete",
@@ -1314,7 +1577,46 @@
           "oneOfCalls": ["DeleteKeyValueStore"]
         }
       ],
-      "notes": []
+      "readLag": {
+        "seconds": 0,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "A store is deleted together with its pairs and tags. It doesn't need to be empty.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+                "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A function that refers to the store in its DEVELOPMENT or LIVE stage blocks the deletion. Update the function, publish it, then delete the store at once.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/functions.test.ts",
+                "name": "A function that refers to a store in its DEVELOPMENT or LIVE stage blocks deletion until both stages stop referring to it",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "list",
@@ -1331,33 +1633,74 @@
       "code": "AccessDenied",
       "kind": "permission",
       "status": 403,
-      "message": "User: {principal} is not authorized to perform: {action} on resource: {resource} because no identity-based policy allows the {action} action",
-      "calls": [
-        "CreateKeyValueStore",
-        "DescribeKeyValueStore",
-        "UpdateKeyValueStore",
-        "DeleteKeyValueStore",
-        "ListKeyValueStores"
-      ],
+      "everyCall": {
+        "proof": {
+          "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+              "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      },
       "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/permission.test.ts",
-            "name": "each key value store call made with credentials that CloudFront doesn't allow is refused with AccessDenied 403",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "Creating a store with tags also needs cloudfront:TagResource, and a refusal creates no store",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+            "name": "A grant conditioned on a resource tag allows calls by name while the store has the tag, and stops some time after its removal",
+            "verifiedAt": "2026-12-21"
           }
         ]
       },
       "notes": [
         {
-          "behaviour": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has answer EntityNotFound even to credentials that aren't allowed the call.",
+          "behaviour": "A caller without permission gets EntityNotFound, not AccessDenied, when a read, update or delete names a store that doesn't exist.",
           "status": "verified",
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/permission.test.ts",
-                "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has, made with credentials that CloudFront doesn't allow, are refused with EntityNotFound 404, not AccessDenied",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+                "name": "IAM matches the ARN with the Id on calls that name the store, and creating and listing need a grant on every store",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "A policy with a condition on a resource tag stops allowing calls after the tag is removed, so a principal can lock itself out of a store.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+                "name": "A grant conditioned on a resource tag allows calls by name while the store has the tag, and stops some time after its removal",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        },
+        {
+          "behaviour": "After a tag is removed, a policy that depends on it can go on allowing calls for some minutes, also after a first refusal. Don't rely on removing a tag to stop access immediately.",
+          "status": "assumed",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/permissions.test.ts",
+                "name": "A grant conditioned on a resource tag allows calls by name while the store has the tag, and stops some time after its removal",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -1368,201 +1711,39 @@
       "code": "EntityAlreadyExists",
       "kind": "already exists",
       "status": 409,
-      "message": "UnknownError",
-      "calls": ["CreateKeyValueStore"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-value-store/already-exists.test.ts",
-            "name": "CreateKeyValueStore with the name of an existing store is refused with EntityAlreadyExists 409, whether or not its other fields match, and the store is unchanged",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      }
-    },
-    {
-      "code": "EntityLimitExceeded",
-      "kind": "quota",
-      "status": 400,
       "calls": ["CreateKeyValueStore"],
       "proof": {
         "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/account-quota.slow.test.ts",
-            "name": "CreateKeyValueStore refuses the 201st store with EntityLimitExceeded 400",
-            "verifiedAt": "2026-12-16"
+            "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+            "name": "Creating a store with a name in use is refused for the same and for changed input, before and after it is READY",
+            "verifiedAt": "2026-12-21"
           }
         ]
       },
-      "notes": [
-        {
-          "behaviour": "CreateKeyValueStore refuses the 201st store with EntityLimitExceeded 400.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-value-store/account-quota.slow.test.ts",
-                "name": "CreateKeyValueStore refuses the 201st store with EntityLimitExceeded 400",
-                "verifiedAt": "2026-12-16"
-              }
-            ]
-          }
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+              "name": "Creating a store with a name in use is refused for the same and for changed input, before and after it is READY",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
         }
-      ]
-    },
-    {
-      "code": "EntitySizeLimitExceeded",
-      "kind": "invalid input",
-      "status": 413,
-      "calls": ["CreateKeyValueStore"],
-      "proof": {
-        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
       },
       "notes": [
         {
-          "behaviour": "The CloudFront API model lists EntitySizeLimitExceeded 413 for CreateKeyValueStore. The input that triggers it is unknown.",
-          "status": "unverified",
-          "testBlockedBy": "provider-error-not-reproducible",
-          "testBlockReason": "An S3 import object one byte above the 5 MiB limit returned InvalidArgument 400. A larger file with 5,300 key-value pairs returned the same error."
-        }
-      ]
-    },
-    {
-      "code": "InvalidArgument",
-      "kind": "invalid input",
-      "status": 400,
-      "calls": [
-        "CreateKeyValueStore",
-        "DescribeKeyValueStore",
-        "UpdateKeyValueStore",
-        "DeleteKeyValueStore",
-        "ListKeyValueStores"
-      ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-            "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/not-found.test.ts",
-            "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-            "name": "ListKeyValueStores with a Status that isn't a status is refused with InvalidArgument 400, and with MaxItems 0 with MalformedXML 400",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-            "name": "CreateKeyValueStore accepts a 5242880-byte S3 object and refuses one extra byte of JSON whitespace with InvalidArgument 400",
-            "verifiedAt": "2026-12-16"
-          }
-        ]
-      },
-      "notes": [
-        {
-          "behaviour": "DeleteKeyValueStore answers InvalidArgument for a name that isn't valid, although the API model doesn't list InvalidArgument for it.",
+          "behaviour": "The answer has no message.",
           "status": "verified",
           "proof": {
             "tests": [
               {
-                "path": "tests/aws/cloudfront/key-value-store/not-found.test.ts",
-                "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "ListKeyValueStores with a Status other than PROVISIONING or READY is refused with InvalidArgument 'The request contains an invalid KeyValueStore marker.'",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-                "name": "ListKeyValueStores with a Status that isn't a status is refused with InvalidArgument 400, and with MaxItems 0 with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              }
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "code": "MalformedXML",
-      "kind": "invalid input",
-      "status": 400,
-      "missingFromApiModel": true,
-      "message": "{count} validation error{s} detected: {details}",
-      "calls": [
-        "CreateKeyValueStore",
-        "UpdateKeyValueStore",
-        "DeleteKeyValueStore",
-        "ListKeyValueStores"
-      ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-            "name": "CreateKeyValueStore without Name, or with a Name that is longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, is refused with MalformedXML 400",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-            "name": "CreateKeyValueStore and UpdateKeyValueStore with a Comment longer than 128 characters are refused with MalformedXML 400, and UpdateKeyValueStore without Comment too",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-            "name": "CreateKeyValueStore with a tag key that has a character outside the tag pattern is refused with MalformedXML 400",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/etag.test.ts",
-            "name": "UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the store is unchanged",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-            "name": "CreateKeyValueStore with an ImportSource without SourceType or SourceARN, or with a SourceType other than S3, is refused with MalformedXML 400",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-            "name": "ListKeyValueStores with a Status that isn't a status is refused with InvalidArgument 400, and with MaxItems 0 with MalformedXML 400",
-            "verifiedAt": "2026-12-13"
-          }
-        ]
-      },
-      "notes": [
-        {
-          "behaviour": "CloudFront answers a request that breaks a constraint of the API model, such as a missing required member, a value outside its pattern, length or enum, or MaxItems 0, with MalformedXML, although the API model doesn't list it.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                "name": "CreateKeyValueStore without Name, or with a Name that is longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, is refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
-                "name": "CreateKeyValueStore and UpdateKeyValueStore with a Comment longer than 128 characters are refused with MalformedXML 400, and UpdateKeyValueStore without Comment too",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-                "name": "CreateKeyValueStore with an ImportSource without SourceType or SourceARN, or with a SourceType other than S3, is refused with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
-              },
-              {
-                "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
-                "name": "ListKeyValueStores with a Status that isn't a status is refused with InvalidArgument 400, and with MaxItems 0 with MalformedXML 400",
-                "verifiedAt": "2026-12-13"
+                "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+                "name": "Creating a store with a name in use is refused for the same and for changed input, before and after it is READY",
+                "verifiedAt": "2026-12-21"
               }
             ]
           }
@@ -1580,13 +1761,67 @@
         "DeleteKeyValueStore"
       ],
       "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/not-found.test.ts",
-            "name": "DescribeKeyValueStore, UpdateKeyValueStore and DeleteKeyValueStore of a name that no store has are refused with EntityNotFound 404, and of a name that isn't valid with InvalidArgument 400 'Invalid parameter received.'",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
+            "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
+            "verifiedAt": "2026-12-21"
           }
         ]
+      }
+    },
+    {
+      "code": "CannotDeleteEntityWhileInUse",
+      "kind": "refused",
+      "reason": "A function refers to the store in its DEVELOPMENT or LIVE stage.",
+      "status": 409,
+      "message": "Cannot delete KeyValueStore {name} because it is associated with a function",
+      "calls": ["DeleteKeyValueStore"],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/key-value-store/functions.test.ts",
+            "name": "A function that refers to a store in its DEVELOPMENT or LIVE stage blocks deletion until both stages stop referring to it",
+            "verifiedAt": "2026-12-21"
+          }
+        ]
+      }
+    },
+    {
+      "code": "PreconditionFailed",
+      "kind": "refused",
+      "reason": "The store has changed since the ETag was read.",
+      "status": 412,
+      "message": "The request failed because it didn't meet the preconditions in one or more request-header fields.",
+      "calls": ["UpdateKeyValueStore", "DeleteKeyValueStore"],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+            "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+            "verifiedAt": "2026-12-21"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+              "verifiedAt": "2026-12-21"
+            },
+            {
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "Of concurrent updates with the same ETag, only one is applied",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
       }
     },
     {
@@ -1596,48 +1831,183 @@
       "message": "The If-Match version is missing or not valid for the resource.",
       "calls": ["UpdateKeyValueStore", "DeleteKeyValueStore"],
       "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/etag.test.ts",
-            "name": "UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the store is unchanged",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+            "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+            "verifiedAt": "2026-12-21"
+          }
+        ]
+      },
+      "callMayHaveApplied": {
+        "value": false,
+        "proof": {
+          "tests": [
+            {
+              "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+              "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+              "verifiedAt": "2026-12-21"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "code": "InvalidArgument",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": [
+        "CreateKeyValueStore",
+        "DeleteKeyValueStore",
+        "DescribeKeyValueStore",
+        "ListKeyValueStores",
+        "UpdateKeyValueStore"
+      ],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json",
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+            "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
+            "name": "ListKeyValueStores refuses other statuses, a page size below 1 and a marker that it didn't return",
+            "verifiedAt": "2026-12-21"
+          }
+        ]
+      },
+      "notes": [
+        {
+          "behaviour": "The API reference lists this error for DeleteKeyValueStore, and the API model doesn't.",
+          "status": "verified",
+          "proof": {
+            "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_DeleteKeyValueStore.html"
+          }
+        }
+      ]
+    },
+    {
+      "code": "MalformedXML",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": [
+        "CreateKeyValueStore",
+        "ListKeyValueStores",
+        "UpdateKeyValueStore",
+        "DeleteKeyValueStore"
+      ],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+            "name": "A name is required, has up to 64 characters and takes only ASCII letters, digits, hyphens and underscores",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+            "name": "Create and update accept a comment of 128 code points and refuse a longer one or a control character",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
+            "name": "ListKeyValueStores refuses other statuses, a page size below 1 and a marker that it didn't return",
+            "verifiedAt": "2026-12-21"
+          },
+          {
+            "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
+            "name": "Update and delete refuse a missing, malformed or stale ETag and change nothing",
+            "verifiedAt": "2026-12-21"
           }
         ]
       }
     },
     {
-      "code": "PreconditionFailed",
-      "kind": "refused",
-      "status": 412,
-      "message": "The request failed because it didn't meet the preconditions in one or more request-header fields.",
-      "reason": "The IfMatch isn't the store's current ETag.",
-      "calls": ["UpdateKeyValueStore", "DeleteKeyValueStore"],
+      "code": "MalformedInput",
+      "kind": "invalid input",
+      "status": 400,
+      "message": "Could not parse XML",
+      "calls": ["CreateKeyValueStore", "UpdateKeyValueStore"],
+      "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/etag.test.ts",
-            "name": "UpdateKeyValueStore and DeleteKeyValueStore without IfMatch are refused with MalformedXML, with a value that isn't an ETag with InvalidIfMatchVersion, and with an earlier ETag with PreconditionFailed, and the store is unchanged",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
+            "name": "Create and update accept a comment of 128 code points and refuse a longer one or a control character",
+            "verifiedAt": "2026-12-21"
           }
         ]
       }
     },
     {
-      "code": "CannotDeleteEntityWhileInUse",
-      "kind": "refused",
-      "status": 409,
-      "message": "Cannot delete KeyValueStore {name} because it is associated with a function",
-      "reason": "A function is associated with the store.",
-      "calls": ["DeleteKeyValueStore"],
+      "code": "InvalidTagging",
+      "kind": "invalid input",
+      "status": 400,
+      "calls": ["CreateKeyValueStore"],
+      "missingFromApiModel": true,
       "proof": {
+        "source": "https://docs.aws.amazon.com/cloudfront/latest/APIReference/API_CreateKeyValueStore.html",
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/in-use.test.ts",
-            "name": "DeleteKeyValueStore of a store that a function is associated with is refused with CannotDeleteEntityWhileInUse 409, and the store is kept",
-            "verifiedAt": "2026-12-13"
+            "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+            "name": "Create and TagResource refuse the same invalid tags, and TagResource applies none of a request that has one",
+            "verifiedAt": "2026-12-21"
           }
         ]
       }
+    },
+    {
+      "code": "InvalidTagging",
+      "kind": "quota",
+      "status": 400,
+      "message": "Too many tags.",
+      "calls": ["CreateKeyValueStore"],
+      "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+            "name": "A store has at most 50 tags, and a slot is free as soon as a key is removed",
+            "verifiedAt": "2026-12-21"
+          }
+        ]
+      }
+    },
+    {
+      "code": "EntityLimitExceeded",
+      "kind": "quota",
+      "status": 400,
+      "calls": ["CreateKeyValueStore"],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      }
+    },
+    {
+      "code": "EntitySizeLimitExceeded",
+      "kind": "quota",
+      "status": 413,
+      "calls": ["CreateKeyValueStore"],
+      "proof": {
+        "source": "https://github.com/aws/api-models-aws/blob/main/models/cloudfront/service/2020-05-31/cloudfront-2020-05-31.json"
+      },
+      "notes": [
+        {
+          "behaviour": "An import source over the size limit gets InvalidArgument instead.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/import.test.ts",
+                "name": "Create refuses an unreadable, oversized or malformed source and leaves the name free",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
+        }
+      ]
     },
     {
       "code": "UnsupportedOperation",
@@ -1650,115 +2020,117 @@
       }
     },
     {
-      "code": "Throttling",
-      "kind": "retry",
-      "status": 400,
-      "message": "Rate exceeded",
+      "code": "InternalError",
+      "kind": "unknown",
+      "status": 500,
+      "calls": ["ListKeyValueStores"],
       "missingFromApiModel": true,
+      "proof": {
+        "tests": [
+          {
+            "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
+            "name": "ListKeyValueStores refuses other statuses, a page size below 1 and a marker that it didn't return",
+            "verifiedAt": "2026-12-21"
+          }
+        ]
+      },
       "notes": [
         {
-          "behaviour": "CloudFront can return Throttling 400 `Rate exceeded` during concurrent requests. The SDK can retry a throttled request. The exact rate and which operations share a limit remain unverified.",
-          "status": "unverified",
-          "testBlockedBy": "would-exhaust-shared-rate-limit",
-          "testBlockReason": "The observed error came from CreateFunction during a store test. Forcing throttling on store operations could interfere with other tests."
+          "behaviour": "A Marker that CloudFront didn't return causes this error. The answer has no message, and a retry doesn't help.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
+                "name": "ListKeyValueStores refuses other statuses, a page size below 1 and a marker that it didn't return",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
         }
       ]
     },
     {
       "code": "InternalFailure",
-      "kind": "invalid input",
-      "message": "UnknownError",
+      "kind": "unknown",
       "status": 500,
       "calls": ["CreateKeyValueStore"],
       "missingFromApiModel": true,
       "proof": {
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/required.test.ts",
-            "name": "CreateKeyValueStore without a tag Key returns InternalFailure 500 and creates no resource",
-            "verifiedAt": "2026-12-14"
+            "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+            "name": "Create and TagResource refuse the same invalid tags, and TagResource applies none of a request that has one",
+            "verifiedAt": "2026-12-21"
           }
         ]
       },
-      "callMayHaveApplied": {
-        "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/aws/cloudfront/key-value-store/required.test.ts",
-              "name": "CreateKeyValueStore without a tag Key returns InternalFailure 500 and creates no resource",
-              "verifiedAt": "2026-12-14"
-            }
-          ]
+      "notes": [
+        {
+          "behaviour": "A tag without a key causes this error, which has no message. No store is created, and a retry doesn't help.",
+          "status": "verified",
+          "proof": {
+            "tests": [
+              {
+                "path": "tests/aws/cloudfront/key-value-store-tag/tags.test.ts",
+                "name": "Create and TagResource refuse the same invalid tags, and TagResource applies none of a request that has one",
+                "verifiedAt": "2026-12-21"
+              }
+            ]
+          }
         }
-      }
+      ]
+    },
+    {
+      "code": "Throttling",
+      "kind": "retry",
+      "message": "Rate exceeded",
+      "missingFromApiModel": true,
+      "notes": [
+        {
+          "behaviour": "CloudFront returned this error during about 30 concurrent creates and reads. The rate that causes it isn't known.",
+          "status": "unverified",
+          "testBlockedBy": "would-exhaust-shared-rate-limit",
+          "testBlockReason": "Reaching the rate on purpose would throttle other CloudFront work in the account."
+        }
+      ]
     }
   ],
   "limits": [
     {
       "scope": "resource",
-      "measure": "key value stores in an account",
+      "measure": "stores per account",
       "max": "200",
+      "adjustable": true,
       "error": {
         "code": "EntityLimitExceeded",
         "kind": "quota"
       },
-      "adjustable": true,
+      "proof": {
+        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "functions associated with a store",
+      "max": "100",
+      "proof": {
+        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
+      }
+    },
+    {
+      "scope": "resource",
+      "measure": "stores associated with a function",
+      "max": "1",
       "proof": {
         "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html",
         "tests": [
           {
-            "path": "tests/aws/cloudfront/key-value-store/account-quota.test.ts",
-            "name": "AWS Service Quotas reports the default limit for key value stores",
-            "verifiedAt": "2026-12-14"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/account-quota.slow.test.ts",
-            "name": "CreateKeyValueStore refuses the 201st store with EntityLimitExceeded 400",
-            "verifiedAt": "2026-12-16"
+            "path": "tests/aws/cloudfront/key-value-store/functions.test.ts",
+            "name": "CreateFunction and UpdateFunction refuse a PROVISIONING, absent or second store and an ARN that ends in the name, and an update keeps the association",
+            "verifiedAt": "2026-12-21"
           }
         ]
-      }
-    },
-    {
-      "scope": "resource",
-      "measure": "size of a key value store",
-      "max": "5 MB",
-      "adjustable": false,
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
-      }
-    },
-    {
-      "scope": "call",
-      "measure": "size of the ImportSource object of CreateKeyValueStore",
-      "max": "5242880 bytes",
-      "error": {
-        "code": "InvalidArgument",
-        "kind": "invalid input",
-        "message": "The parameter ImportSource exceeds the allowed size for import."
-      },
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-            "name": "CreateKeyValueStore is refused with InvalidArgument 400 when the object isn't in the import format, has duplicate keys or is larger than 5 MB, when no object has the SourceARN, or when the SourceARN isn't an ARN",
-            "verifiedAt": "2026-12-13"
-          },
-          {
-            "path": "tests/aws/cloudfront/key-value-store/import-source.test.ts",
-            "name": "CreateKeyValueStore accepts a 5242880-byte S3 object and refuses one extra byte of JSON whitespace with InvalidArgument 400",
-            "verifiedAt": "2026-12-16"
-          }
-        ]
-      }
-    },
-    {
-      "scope": "resource",
-      "measure": "functions associated with a key value store",
-      "max": "100",
-      "proof": {
-        "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cloudfront-limits.html"
       }
     }
   ]
