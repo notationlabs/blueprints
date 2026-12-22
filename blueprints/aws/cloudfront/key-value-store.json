@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "aws/cloudfront/key-value-store",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "provider": "AWS",
   "service": "CloudFront",
   "name": "KeyValueStore",
@@ -101,6 +101,11 @@
                     "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
                     "name": "Deleting a store with pairs and tags frees its name at once for a store with another Id and none of them",
                     "verifiedAt": "2026-12-21"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront/key-value-store/provisioning.test.ts",
+                    "name": "DeleteKeyValueStore deletes the store, after which DescribeKeyValueStore is refused with EntityNotFound and a new store can take the name at once, with a new Id",
+                    "verifiedAt": "2026-12-13"
                   }
                 ]
               }
@@ -302,6 +307,11 @@
                         "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
                         "name": "A name is required, has up to 64 characters and takes only ASCII letters, digits, hyphens and underscores",
                         "verifiedAt": "2026-12-21"
+                      },
+                      {
+                        "path": "tests/aws/cloudfront/key-value-store/input-limits.test.ts",
+                        "name": "CreateKeyValueStore without Name, or with a Name that is longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, is refused with MalformedXML 400",
+                        "verifiedAt": "2026-12-13"
                       }
                     ]
                   }
@@ -493,6 +503,11 @@
                       "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
                       "name": "A name is required, has up to 64 characters and takes only ASCII letters, digits, hyphens and underscores",
                       "verifiedAt": "2026-12-21"
+                    },
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/input-limits.test.ts",
+                      "name": "CreateKeyValueStore without Name, or with a Name that is longer than 64 characters or has a character other than a-z, A-Z, 0-9, - and _, is refused with MalformedXML 400",
+                      "verifiedAt": "2026-12-13"
                     }
                   ]
                 }
@@ -851,6 +866,11 @@
                         "path": "tests/aws/cloudfront/key-value-store/validation.test.ts",
                         "name": "Create and update accept a comment of 128 code points and refuse a longer one or a control character",
                         "verifiedAt": "2026-12-21"
+                      },
+                      {
+                        "path": "tests/aws/cloudfront/key-value-store/input-limits.test.ts",
+                        "name": "CreateKeyValueStore and UpdateKeyValueStore with a Comment longer than 128 characters are refused with MalformedXML 400, and UpdateKeyValueStore without Comment too",
+                        "verifiedAt": "2026-12-13"
                       }
                     ]
                   }
@@ -998,6 +1018,11 @@
                     "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
                     "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
                     "verifiedAt": "2026-12-21"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront/key-value-store/provisioning.test.ts",
+                    "name": "UpdateKeyValueStore sets Comment and answers it with a new ETag and LastModifiedTime, keeps Name, Id and Arn, and Comment '' leaves an empty Comment that the reads return",
+                    "verifiedAt": "2026-12-13"
                   }
                 ]
               }
@@ -1035,6 +1060,11 @@
                     "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
                     "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
                     "verifiedAt": "2026-12-21"
+                  },
+                  {
+                    "path": "tests/aws/cloudfront/key-value-store/provisioning.test.ts",
+                    "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
+                    "verifiedAt": "2026-12-13"
                   }
                 ]
               }
@@ -1167,6 +1197,18 @@
                       "path": "tests/aws/cloudfront/key-value-store/update.test.ts",
                       "name": "UpdateKeyValueStore replaces a comment or empties it, and ListKeyValueStores never returns it",
                       "verifiedAt": "2026-12-21"
+                    }
+                  ]
+                }
+              },
+              "listedWithoutComment": {
+                "statement": "The list omitted Comment for a store whose Comment was `listed`.",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/pagination.test.ts",
+                      "name": "ListKeyValueStores answers each store without its Comment",
+                      "verifiedAt": "2026-12-13"
                     }
                   ]
                 }
@@ -2401,6 +2443,23 @@
           "type": "list<object>",
           "role": "input",
           "setOnCreateBy": ["CreateKeyValueStore"],
+          "subResource": {
+            "blueprintId": "aws/cloudfront/key-value-store-tag",
+            "mappings": [
+              {
+                "parent": "ARN",
+                "child": "Resource"
+              },
+              {
+                "parent": "Tags.Items[].Key",
+                "child": "Key"
+              },
+              {
+                "parent": "Tags.Items[].Value",
+                "child": "Value"
+              }
+            ]
+          },
           "neverReturned": {
             "note": "`ListTagsForResource` returns the tags, which are resources of the blueprint `aws/cloudfront/key-value-store-tag`.",
             "evidence": {
@@ -2642,6 +2701,18 @@
                     {
                       "path": "tests/aws/cloudfront/key-value-store/tags.test.ts",
                       "name": "the Tags sent with CreateKeyValueStore are answered by ListTagsForResource, and TagResource and UntagResource change them",
+                      "verifiedAt": "2026-12-13"
+                    }
+                  ]
+                }
+              },
+              "asteriskRefused": {
+                "statement": "CreateKeyValueStore rejected the tag key `bad*key` with MalformedXML and HTTP 400.",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/input-limits.test.ts",
+                      "name": "CreateKeyValueStore with a tag key that has a character outside the tag pattern is refused with MalformedXML 400",
                       "verifiedAt": "2026-12-13"
                     }
                   ]
@@ -2946,6 +3017,18 @@
                       "path": "tests/aws/cloudfront/key-value-store/functions.test.ts",
                       "name": "CreateFunction and UpdateFunction refuse a PROVISIONING, absent or second store and an ARN that ends in the name, and an update keeps the association",
                       "verifiedAt": "2026-12-21"
+                    }
+                  ]
+                }
+              },
+              "updateAndDelete": {
+                "statement": "UpdateKeyValueStore and DeleteKeyValueStore both succeeded during provisioning.",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/provisioning.test.ts",
+                      "name": "UpdateKeyValueStore and DeleteKeyValueStore accept a store that is still PROVISIONING",
+                      "verifiedAt": "2026-12-13"
                     }
                   ]
                 }
@@ -3336,7 +3419,7 @@
       ],
       "rejectedInputs": [
         {
-          "valueOrPattern": "An empty or malformed value, a quoted ETag, `*`, or an ETag of the store's contents, which starts with `KV`",
+          "valueOrPattern": "An empty or malformed value, a quoted ETag, `*`, or the current store ETag prefixed with `KV`",
           "calls": ["UpdateKeyValueStore", "DeleteKeyValueStore"],
           "error": {
             "code": "InvalidIfMatchVersion",
@@ -3509,6 +3592,11 @@
                       "path": "tests/aws/cloudfront/key-value-store/lifecycle.test.ts",
                       "name": "A new store is PROVISIONING, then READY with another ETag and timestamp but the same name, Id and ARN",
                       "verifiedAt": "2026-12-21"
+                    },
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/provisioning.test.ts",
+                      "name": "the store becomes READY without a call, which changes its ETag and LastModifiedTime, so that the ETag that CreateKeyValueStore answered is refused with PreconditionFailed",
+                      "verifiedAt": "2026-12-13"
                     }
                   ]
                 }
@@ -3757,7 +3845,7 @@
             }
           },
           "response": {
-            "statement": "CreateKeyValueStore returns the store's name, Id, ARN, comment, status and last-modified time, and the headers ETag and Location.",
+            "statement": "CreateKeyValueStore returns the store's name, Id, ARN, status and last-modified time, and the headers ETag and Location. The response can include Comment.",
             "proof": {
               "provider": [
                 {
@@ -3894,6 +3982,18 @@
                 }
               ]
             }
+          },
+          "commentOmitted": {
+            "statement": "When the request omitted Comment, the response omitted it too.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/provisioning.test.ts",
+                  "name": "CreateKeyValueStore answers the store with Status PROVISIONING, a UUID Id, its ARN, its Location and the ETag ETVPDKIKX0DER, and without Comment when none was sent, and DescribeKeyValueStore answers the same",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
           }
         }
       }
@@ -3992,7 +4092,7 @@
             }
           },
           "response": {
-            "statement": "DescribeKeyValueStore returns the store's name, Id, ARN, comment, status and last-modified time, and its ETag.",
+            "statement": "DescribeKeyValueStore returns the store's name, Id, ARN, status and last-modified time, and its ETag. The response can include Comment.",
             "proof": {
               "provider": [
                 {
@@ -4258,15 +4358,18 @@
                 }
               },
               "omittedOnLastPage": {
-                "statement": "The answer leaves out NextMarker when there is no next page."
+                "statement": "With MaxItems set to 1, the last page omitted NextMarker. Every preceding page included a nonempty marker.",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/pagination.test.ts",
+                      "name": "ListKeyValueStores pages with MaxItems and NextMarker, and leaves NextMarker out of the last page",
+                      "verifiedAt": "2026-12-13"
+                    }
+                  ]
+                }
               }
-            },
-            "conflicts": [
-              {
-                "between": ["emptyExample", "omittedOnLastPage"],
-                "reason": "The example returns an empty NextMarker where the blueprint records that it is left out. No test settles which is right."
-              }
-            ]
+            }
           }
         },
         {
@@ -4360,7 +4463,7 @@
             }
           },
           "response": {
-            "statement": "ListKeyValueStores returns Items, MaxItems, NextMarker and Quantity.",
+            "statement": "ListKeyValueStores returns Items, MaxItems and Quantity. The response can include NextMarker.",
             "proof": {
               "provider": [
                 {
@@ -4451,6 +4554,18 @@
                 }
               ]
             }
+          },
+          "filteredPages": {
+            "statement": "The READY and PROVISIONING filters each returned only stores with the requested status.",
+            "proof": {
+              "tests": [
+                {
+                  "path": "tests/aws/cloudfront/key-value-store/pagination.test.ts",
+                  "name": "ListKeyValueStores with Status lists only the stores with that status",
+                  "verifiedAt": "2026-12-13"
+                }
+              ]
+            }
           }
         }
       },
@@ -4480,6 +4595,18 @@
                       "path": "tests/aws/cloudfront/key-value-store/list.test.ts",
                       "name": "ListKeyValueStores refuses other statuses, a page size below 1 and a marker that it didn't return",
                       "verifiedAt": "2026-12-21"
+                    }
+                  ]
+                }
+              },
+              "deletedFilter": {
+                "statement": "A Status of `DELETED` caused InvalidArgument with HTTP 400.",
+                "proof": {
+                  "tests": [
+                    {
+                      "path": "tests/aws/cloudfront/key-value-store/pagination.test.ts",
+                      "name": "ListKeyValueStores with a Status that isn't a status is refused with InvalidArgument 400, and with MaxItems 0 with MalformedXML 400",
+                      "verifiedAt": "2026-12-13"
                     }
                   ]
                 }
@@ -5000,7 +5127,7 @@
                 }
               },
               "emptyAnswer": {
-                "statement": "The answer of AWS had no message, and the SDK supplied `UnknownError`. The tests read only the SDK error, not the answer."
+                "statement": "The SDK supplied `UnknownError` because AWS omitted the error message. The tests did not inspect the raw response."
               },
               "sourceNotReturned": {
                 "statement": "No store call returned the import source.",
@@ -5523,7 +5650,7 @@
       },
       "notes": [
         {
-          "behaviour": "The answer has no message.",
+          "behaviour": "The SDK reported `UnknownError` as the message for a duplicate store name.",
           "status": "verified",
           "evidence": {
             "claims": {
@@ -5545,7 +5672,7 @@
                 }
               },
               "emptyAnswer": {
-                "statement": "The answer of AWS had no message, and the SDK supplied `UnknownError`. The tests read only the SDK error, not the answer."
+                "statement": "The SDK supplied `UnknownError` because AWS omitted the error message. The tests did not inspect the raw response."
               }
             }
           }
@@ -6387,7 +6514,7 @@
       },
       "notes": [
         {
-          "behaviour": "A Marker that CloudFront didn't return causes this error. The answer has no message, and a retry doesn't help.",
+          "behaviour": "With the marker `bogus`, the SDK reported InternalError with the message `UnknownError`.",
           "status": "verified",
           "evidence": {
             "claims": {
@@ -6416,7 +6543,7 @@
                 }
               },
               "emptyAnswer": {
-                "statement": "The answer of AWS had no message, and the SDK supplied `UnknownError`. The tests read only the SDK error, not the answer."
+                "statement": "The SDK supplied `UnknownError` because AWS omitted the error message. The tests did not inspect the raw response."
               },
               "retryFails": {
                 "statement": "Repeating the call with the same marker gives the same error."
@@ -6479,7 +6606,7 @@
       },
       "notes": [
         {
-          "behaviour": "A tag without a key causes this error, which has no message. No store is created, and a retry doesn't help.",
+          "behaviour": "A tag without a key caused InternalFailure. The SDK reported `UnknownError` as the message. The store was not created.",
           "status": "verified",
           "evidence": {
             "claims": {
@@ -6518,7 +6645,7 @@
                 }
               },
               "emptyAnswer": {
-                "statement": "The answer of AWS had no message, and the SDK supplied `UnknownError`. The tests read only the SDK error, not the answer."
+                "statement": "The SDK supplied `UnknownError` because AWS omitted the error message. The tests did not inspect the raw response."
               },
               "retryFails": {
                 "statement": "Repeating the call with the same tag gives the same error."
