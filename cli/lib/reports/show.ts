@@ -217,7 +217,12 @@ export function showBlueprint(
     const [evidence, { pointer }] = group;
     selection = { value: evidence, scope: `${section} ${pointer}` };
     if (!details) {
-      const lines = [title, selection.scope, usage, ""];
+      const lines = [
+        title,
+        selection.scope,
+        `Run pok show ${blueprint.id} ${section} --details for the cited sources and tests.`,
+        "",
+      ];
       for (const [name, claim] of Object.entries(evidence.claims))
         lines.push(
           `${name} [${support(claim).label}] ${claim.statement}` +

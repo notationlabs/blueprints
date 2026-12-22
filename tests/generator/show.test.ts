@@ -263,6 +263,7 @@ test("the default view keeps group IDs across selections and expands weak and di
   }
   const group = showBlueprint(bp, { section: "@2" });
   expect(group).toContain("@2 fields[0].fields[0]");
+  expect(group).toContain("pok show example/service/thing @2 --details");
   expect(group).toContain(
     "confirmed [specification+tested] Confirmed. <T3 provider=S3>",
   );

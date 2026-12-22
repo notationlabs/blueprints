@@ -16,19 +16,9 @@ Use `pok show <blueprint-id>` to inspect the current claims and citations.
 ```sh
 pok show cloudflare/r2/bucket calls         ## narrow output to just calls
 pok show cloudflare/r2/bucket --field name  ## narrow output to just the `name` field
-pok show aws/cloudfront/key-value-store @1
-pok show aws/cloudfront/key-value-store @1 --details
+pok show aws/cloudfront/key-value-store @1            ## read the group's statements and citation IDs
+pok show aws/cloudfront/key-value-store @1 --details  ## include the cited sources and tests
 ```
-
-For named claims, read disputed statements and statements without a provider
-specification or test inline. For other claims, look for the name under its
-evidence type, such as `tested(caseSensitive)`. Tests describe observations
-under the conditions tested.
-
-Use the group's `@ID` to read all its statements and citation IDs. The IDs
-stay the same across sections and fields but can change after edits. Add
-`--details` to see all statements and citations for a group, field, section
-or the whole blueprint.
 
 ### New blueprints
 
