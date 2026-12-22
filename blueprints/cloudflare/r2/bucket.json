@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/r2/bucket",
-  "version": "2.11.0",
+  "version": "2.11.1",
   "provider": "Cloudflare",
   "service": "R2",
   "name": "Bucket",
@@ -2841,11 +2841,15 @@
           ],
           "notes": [
             {
-              "behaviour": "Public requests to the r2.dev domain start to succeed, or start to fail with status 401, within 60 seconds of the change.",
+              "behaviour": "After changing public access, poll an existing object on the r2.dev domain to check when the change takes effect. The test saw HTTP 200 after enabling access and HTTP 401 after disabling it.",
               "status": "verified",
               "claims": {
-                "observed": {
-                  "statement": "Public requests to the r2.dev domain start to succeed, or start to fail with status 401, within 60 seconds of the change.",
+                "enabled": {
+                  "statement": "The public object request returned HTTP 200 after access was enabled.",
+                  "tests": ["T69"]
+                },
+                "disabled": {
+                  "statement": "The same request returned HTTP 401 after access was disabled again.",
                   "tests": ["T69"]
                 }
               }
@@ -6198,7 +6202,22 @@
           }
         }
       },
-      "notes": []
+      "notes": [
+        {
+          "behaviour": "The first 100,000 buckets per account are included across all storage classes. Cloudflare bills for each additional bucket.",
+          "status": "verified",
+          "claims": {
+            "allowance": {
+              "statement": "The account shares an allowance of 100,000 buckets across storage classes.",
+              "provider": ["S85"]
+            },
+            "billing": {
+              "statement": "Cloudflare charges for each bucket above the included allowance.",
+              "provider": ["S84", "S85"]
+            }
+          }
+        }
+      ]
     },
     {
       "name": "read",
@@ -6856,31 +6875,9 @@
       "kind": "quota",
       "status": 400,
       "calls": ["POST /accounts/{account_id}/r2/buckets"],
-      "notes": [
-        {
-          "behaviour": "The error codes page gives a default of 1,000,000 buckets. The limits page gives 100,000.",
-          "status": "verified",
-          "claims": {
-            "errors": {
-              "statement": "The error codes page gives a default of 1,000,000 buckets.",
-              "provider": ["S83"]
-            },
-            "limits": {
-              "statement": "The limits page gives a default of 100,000 buckets.",
-              "provider": ["S84"]
-            }
-          },
-          "conflicts": [
-            {
-              "between": ["errors", "limits"],
-              "reason": "The pages give different default bucket quotas."
-            }
-          ]
-        }
-      ],
       "claims": {
         "response": {
-          "statement": "HTTP 400 carried code 10009 for a quota violation.",
+          "statement": "R2 returns HTTP 400 with code 10009 when the account exceeds its bucket quota.",
           "provider": ["S82"]
         }
       }
@@ -6950,7 +6947,7 @@
     {
       "scope": "resource",
       "measure": "buckets per account",
-      "max": "100,000 by default; each bucket above that is billed",
+      "max": "1,000,000 by default",
       "error": {
         "code": "10009",
         "kind": "quota",
@@ -6964,8 +6961,8 @@
       "adjustable": true,
       "claims": {
         "limit": {
-          "statement": "Buckets per account — 100,000 by default; each bucket above that is billed.",
-          "provider": ["S85"]
+          "statement": "Cloudflare allows up to 1,000,000 buckets per account by default.",
+          "provider": ["S84", "S82"]
         }
       }
     },
@@ -7298,18 +7295,23 @@
       "basis": "specification",
       "locations": {
         "S81": "10073 BucketConflict",
-        "S82": "Error 10009",
-        "S83": "10009 bucket quota"
+        "S82": "Bucket errors, 10009 TooManyBuckets"
       }
     },
     {
       "url": "https://developers.cloudflare.com/r2/platform/limits/",
       "basis": "specification",
       "locations": {
-        "S84": "Buckets per account",
-        "S85": "buckets per account",
+        "S84": "Maximum number of buckets per account",
         "S86": "bucket management calls per bucket: create, delete, list and configuration",
         "S87": "R2 REST API calls per account"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/r2/pricing/",
+      "basis": "specification",
+      "locations": {
+        "S85": "Buckets per account and shared allowance across storage classes"
       }
     }
   ],
