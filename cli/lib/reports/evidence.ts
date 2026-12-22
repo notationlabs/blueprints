@@ -17,10 +17,7 @@ export function evidenceSummary(bp: Blueprint) {
     if (obj.status === "assumed") assumed++;
     if (obj.status === "unverified") unverified++;
     const { proof } = obj;
-    if (
-      (proof?.source || proof?.provider || proof?.thirdParty) &&
-      !proof.tests?.length
-    )
+    if ((proof?.provider || proof?.thirdParty) && !proof.tests?.length)
       sourceOnly++;
     const evidence: Evidence | undefined = obj.evidence;
     if (evidence?.claims) {

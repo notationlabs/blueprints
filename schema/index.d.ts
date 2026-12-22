@@ -63,8 +63,7 @@ export interface Blueprint {
          */
         normalization?:
           "preserve-whitespace" | "trim-or-null" | "reject-uppercase";
-        evidence?: Evidence;
-        proof: Proof;
+        evidence: SupportedEvidence;
       },
       ...{
         /**
@@ -85,8 +84,7 @@ export interface Blueprint {
          */
         normalization?:
           "preserve-whitespace" | "trim-or-null" | "reject-uppercase";
-        evidence?: Evidence;
-        proof: Proof;
+        evidence: SupportedEvidence;
       }[],
     ];
     /**
@@ -102,7 +100,6 @@ export interface Blueprint {
        */
       error?: ErrorRef;
       evidence?: Evidence;
-      proof?: Proof;
     };
     /**
      * Other behaviours of the resource's identity.
@@ -245,27 +242,11 @@ export interface Conflict {
 export type FieldPath = string;
 
 /**
- * Sources and tests that prove a behaviour.
+ * Each claim describes the enclosing object. Cite the evidence for each claim separately.
  *
- * - A proof must include `source` or `tests`.
- * - A proof with `contradicts` must include `tests`.
+ * - At least one claim must cite a source or test.
  */
-export interface Proof {
-  source?: Source;
-  /**
-   * Tests that prove the behaviour.
-   */
-  tests?: [Test, ...Test[]];
-  /**
-   * Source whose claim is disproved by a test.
-   */
-  contradicts?: Source;
-}
-
-/**
- * URL of the provider's docs, API model, or source code.
- */
-export type Source = string;
+export type SupportedEvidence = Evidence;
 
 /**
  * The kind of error.
@@ -299,8 +280,8 @@ export interface ErrorRef {
 /**
  * A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.
  *
- * - A `verified` or `assumed` note must include `proof`.
- * - An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `proof`.
+ * - A `verified` or `assumed` note must include a claim with supporting evidence.
+ * - An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `evidence`.
  */
 export interface Note {
   /**
@@ -316,7 +297,6 @@ export interface Note {
    */
   status: "verified" | "assumed" | "unverified";
   evidence?: Evidence;
-  proof?: Proof;
   /**
    * Why the behaviour couldn't be tested.
    */
@@ -382,14 +362,12 @@ export interface Field {
      */
     values: [string, ...string[]];
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Send and read back every variant before making this claim. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.
    */
   preservesVariantsOnRead?: {
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Validation rules on the value, such as length, pattern, range, or item count.
@@ -428,15 +406,13 @@ export interface Field {
        * Every call that sets the field has this behaviour. The proof shows it for each of them.
        */
       everySetter?: {
-        evidence?: Evidence;
-        proof: Proof;
+        evidence: SupportedEvidence;
       };
       /**
        * Error returned when the call is refused.
        */
       error?: ErrorRef;
       evidence?: Evidence;
-      proof?: Proof;
     };
     /**
      * How the resource behaves after the referenced resource is deleted.
@@ -465,7 +441,6 @@ export interface Field {
        */
       error?: ErrorRef;
       evidence?: Evidence;
-      proof?: Proof;
     },
     ...{
       /**
@@ -477,7 +452,6 @@ export interface Field {
        */
       error?: ErrorRef;
       evidence?: Evidence;
-      proof?: Proof;
     }[],
   ];
   /**
@@ -498,7 +472,6 @@ export interface Field {
        */
       error?: ErrorRef;
       evidence?: Evidence;
-      proof?: Proof;
     },
     ...{
       /**
@@ -510,7 +483,6 @@ export interface Field {
        */
       error?: ErrorRef;
       evidence?: Evidence;
-      proof?: Proof;
     }[],
   ];
   /**
@@ -541,11 +513,10 @@ export interface Field {
      * Calls in `setOnCreateBy` that ignore this field on update.
      */
     calls: Calls;
-    evidence?: Evidence;
     /**
      * Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.
      */
-    proof: Proof;
+    evidence: SupportedEvidence;
   };
   /**
    * Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an output field that can't change has `immutable` instead.
@@ -560,8 +531,7 @@ export interface Field {
      * The recorded returnedBy calls are exhaustive for this credential.
      */
     onlyReturnedBy: boolean;
-    evidence?: Evidence;
-    proof: Proof;
+    evidence: SupportedEvidence;
   };
   /**
    * Effect of rotating this sensitive output. Omission means unknown.
@@ -574,8 +544,7 @@ export interface Field {
     preservesIdentity: boolean;
     invalidatesPrevious: boolean;
     propagation?: "eventual" | "immediate";
-    evidence?: Evidence;
-    proof: Proof;
+    evidence: SupportedEvidence;
   };
   /**
    * The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an input field that can't be changed has `createOnly` instead.
@@ -585,11 +554,10 @@ export interface Field {
      * What the proof covers, such as the calls that the test makes between its reads.
      */
     note?: string;
-    evidence?: Evidence;
     /**
      * Sources and tests that show that the value doesn't change. Change the resource through every update call and compare the field before and after each change. For an identity field, finding the resource by the same key also counts. Rule out changes to any underlying value elsewhere. Omit this claim for resources without updates or values assigned after creation.
      */
-    proof: Proof;
+    evidence: SupportedEvidence;
   };
   /**
    * What the calls in `updatedBy` do to map or list entries omitted from the request.
@@ -597,7 +565,6 @@ export interface Field {
   onOmittedEntries?: {
     entries: "kept" | "removed";
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Calls that support optimistic concurrency using this field. The provider rejects the call if the sent value doesn't match the resource's current value.
@@ -612,7 +579,6 @@ export interface Field {
      */
     error?: ErrorRef;
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Calls that remove this field's value.
@@ -637,14 +603,12 @@ export interface Field {
      */
     removes?: true;
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. Test every removal method the API suggests, including omission, null or an empty string where applicable. Record side effects in a note. A field with `clearedBy` has no `cannotClear`.
    */
   cannotClear?: {
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. Note: a field that no call returns has `neverReturned` instead.
@@ -658,11 +622,10 @@ export interface Field {
      * Where an answer shows the value in another form, such as a queue's name inside its URL.
      */
     note?: string;
-    evidence?: Evidence;
     /**
      * Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource. Set a distinct value and check that each response omits both the field name and its value.
      */
-    proof: Proof;
+    evidence: SupportedEvidence;
   };
   /**
    * What reads return when the field was never set.
@@ -684,7 +647,6 @@ export interface Field {
     assigned?: true;
     note?: string;
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * When a read's answer leaves the field out although the field has a value, such as while the resource is being created. Note: the field keeps its `readWhenNeverSet`, which says what reads return when no caller has set it.
@@ -707,7 +669,6 @@ export interface Field {
      */
     calls: string[];
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Other behaviours of the field.
@@ -742,7 +703,6 @@ export interface Condition {
    */
   unset?: true;
   evidence?: Evidence;
-  proof?: Proof;
 }
 
 /**
@@ -819,7 +779,6 @@ export interface RequiredCondition {
    */
   unset?: true;
   evidence?: Evidence;
-  proof?: Proof;
   /**
    * Error returned when the field is omitted.
    */
@@ -849,15 +808,13 @@ export interface RejectedInput {
    * Every call that sets the field rejects these values. Send the values through each call in `setOnCreateBy` and `updatedBy` to prove this.
    */
   everySetter?: {
-    evidence?: Evidence;
-    proof: Proof;
+    evidence: SupportedEvidence;
   };
   /**
    * Error returned by the provider.
    */
   error: ErrorRef;
   evidence?: Evidence;
-  proof?: Proof;
 }
 
 /**
@@ -960,17 +917,12 @@ export interface Call {
      */
     succeeds?: true;
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`.
    */
   permission?: string;
   evidence?: Evidence;
-  /**
-   * Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `inputChoices`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.
-   */
-  proof?: Proof;
   /**
    * Other behaviours of the call.
    */
@@ -1187,7 +1139,6 @@ export interface Operation {
      */
     error?: ErrorRef;
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * How long after the operation a read can still return stale state.
@@ -1198,7 +1149,6 @@ export interface Operation {
      */
     seconds: number;
     evidence?: Evidence;
-    proof?: Proof;
   };
   /**
    * Other behaviours of the operation.
@@ -1229,8 +1179,7 @@ export interface Step {
      * - Prerequisite calls must be unique.
      */
     calls: [string, ...string[]];
-    evidence?: Evidence;
-    proof: Proof;
+    evidence: SupportedEvidence;
   };
   /**
    * Read call to poll after this step until a field reaches a target value or is absent. Record measured delays in a note. The caller chooses the timeout.
@@ -1260,7 +1209,6 @@ export interface Step {
      */
     failsWhen?: string[];
     evidence?: Evidence;
-    proof?: Proof;
   };
 }
 
@@ -1290,8 +1238,7 @@ export type Error =
        * The provider's answer has no error code.
        */
       withoutCode?: {
-        evidence?: Evidence;
-        proof: Proof;
+        evidence: SupportedEvidence;
       };
       /**
        * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
@@ -1309,15 +1256,13 @@ export type Error =
        * Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient.
        */
       everyCall?: {
-        evidence?: Evidence;
-        proof: Proof;
+        evidence: SupportedEvidence;
       };
       /**
        * The error is returned by the provider but missing from its API model.
        */
       missingFromApiModel?: true;
       evidence?: Evidence;
-      proof?: Proof;
       /**
        * Whether the call may have modified the resource despite returning this error.
        */
@@ -1327,7 +1272,6 @@ export type Error =
          */
         value: boolean;
         evidence?: Evidence;
-        proof?: Proof;
       };
       /**
        * Other behaviours of the error.
@@ -1351,8 +1295,7 @@ export type Error =
        * The provider's answer has no error code.
        */
       withoutCode?: {
-        evidence?: Evidence;
-        proof: Proof;
+        evidence: SupportedEvidence;
       };
       /**
        * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
@@ -1370,15 +1313,13 @@ export type Error =
        * Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient.
        */
       everyCall?: {
-        evidence?: Evidence;
-        proof: Proof;
+        evidence: SupportedEvidence;
       };
       /**
        * The error is returned by the provider but missing from its API model.
        */
       missingFromApiModel?: true;
       evidence?: Evidence;
-      proof?: Proof;
       /**
        * Whether the call may have modified the resource despite returning this error.
        */
@@ -1388,7 +1329,6 @@ export type Error =
          */
         value: boolean;
         evidence?: Evidence;
-        proof?: Proof;
       };
       /**
        * Other behaviours of the error.
@@ -1421,5 +1361,4 @@ export interface Limit {
    */
   adjustable?: boolean;
   evidence?: Evidence;
-  proof?: Proof;
 }

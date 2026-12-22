@@ -11,7 +11,7 @@ import {
 } from "../../cli/lib/checks/references.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { callErrors } from "../../cli/lib/queries/errors.ts";
-import { blueprint, call, file } from "./fixtures.ts";
+import { evidence, blueprint, call, file } from "./fixtures.ts";
 
 // Fixture modeled on Secrets Store, which supports both single-item and batch
 // deletes.
@@ -87,12 +87,11 @@ test("a call is a step of an operation once, whether alone or in a step's list",
 });
 
 test("dependsOn may name any call of a step's list, and each call of the list depends on the step's dependsOn", () => {
-  const proof = { source: "https://example.com" };
   expect(
     checked([
       del([
         { oneOfCalls: [DELETE, DELETE_MANY] },
-        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], proof } },
+        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], evidence } },
       ]),
     ]),
   ).toEqual([]);
@@ -101,9 +100,9 @@ test("dependsOn may name any call of a step's list, and each call of the list de
       del([
         {
           oneOfCalls: [DELETE, DELETE_MANY],
-          dependsOn: { calls: [TAG], proof },
+          dependsOn: { calls: [TAG], evidence },
         },
-        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], proof } },
+        { oneOfCalls: [TAG], dependsOn: { calls: [DELETE_MANY], evidence } },
       ]),
     ]),
   ).toEqual([

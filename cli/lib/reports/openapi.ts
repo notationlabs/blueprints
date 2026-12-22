@@ -40,13 +40,11 @@ export function openApiProblems(
   const problems: string[] = [];
   for (const bp of blueprints) {
     walkObjects(bp, (value, location) => {
-      for (const key of ["source", "contradicts", "url"]) {
-        const parts = pointer(value[key], url);
-        if (parts === null || (parts && !resolves(doc, parts)))
-          problems.push(
-            `${bp.id} ${location}.${key}: invalid OpenAPI pointer ${value[key]}`,
-          );
-      }
+      const parts = pointer(value.url, url);
+      if (parts === null || (parts && !resolves(doc, parts)))
+        problems.push(
+          `${bp.id} ${location}.url: invalid OpenAPI pointer ${value.url}`,
+        );
     });
     for (const call of bp.calls) {
       if (call.missingFromApiModel) continue;
@@ -59,9 +57,13 @@ export function openApiProblems(
       const entry = actual && doc.paths[actual]?.[method];
       if (!entry || typeof entry !== "object") continue;
       const at = bp.id + " " + call.name;
-      const ref = pointer(call.proof?.source, url);
-      if (ref?.[0] === "paths" && (ref[1] !== actual || ref[2] !== method))
-        problems.push(at + ": proof points to another OpenAPI operation");
+      for (const claim of Object.values(call.evidence?.claims ?? {})) {
+        for (const citation of claim.proof?.provider ?? []) {
+          const ref = pointer(citation.url, url);
+          if (ref?.[0] === "paths" && (ref[1] !== actual || ref[2] !== method))
+            problems.push(at + ": proof points to another OpenAPI operation");
+        }
+      }
       const groups = "x-api-token-group" in entry && entry["x-api-token-group"];
       if (Array.isArray(groups)) {
         for (const group of groups) {

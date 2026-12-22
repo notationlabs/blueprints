@@ -52,11 +52,11 @@ Use notes to document behaviours that are not covered by the schema. For each no
 |---|---|
 | `verified` | Cites the test or source that directly establishes the behaviour. |
 | `assumed` | Cites the partial evidence and explains what you inferred. |
-| `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `proof` and `appliesTo`. |
+| `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `evidence` and `appliesTo`. |
 
 #### Evidence for individual claims
 
-Use `proof` directly on a property when the same evidence supports the whole statement. If a source or test could support part of the statement and contradict another part, separate the claims.
+Record each claim on the object it describes. Separate claims when a source or test could support one and contradict another.
 
 For example, a provider may correctly document that a call requires an input but name the wrong error for omitting it. Cite the requirement on the `requiredBy` entry. Record the conflicting claims about the error on that entry's `error` object.
 

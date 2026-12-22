@@ -101,10 +101,9 @@
                 ],
                 "description": "Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule."
               },
-              "evidence": { "$ref": "#/$defs/evidence" },
-              "proof": { "$ref": "#/$defs/proof" }
+              "evidence": { "$ref": "#/$defs/supportedEvidence" }
             },
-            "required": ["fields", "via", "unique", "proof"],
+            "required": ["fields", "via", "unique", "evidence"],
             "additionalProperties": false
           },
           "description": "Alternative ways to locate candidates without the canonical ID."
@@ -121,8 +120,7 @@
               "description": "Error returned when creating a resource during the reuse delay.",
               "$ref": "#/$defs/errorRef"
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "required": ["seconds"],
           "additionalProperties": false,
@@ -377,38 +375,42 @@
       "type": "string",
       "description": "Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`."
     },
-    "proof": {
+    "supportedEvidence": {
       "type": "object",
       "properties": {
-        "source": { "$ref": "#/$defs/source" },
-        "tests": {
+        "claims": {
+          "description": "Give each claim a stable name within this object. Start with a letter and use letters, digits, hyphens or underscores.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+          },
+          "additionalProperties": { "$ref": "#/$defs/claim" }
+        },
+        "conflicts": {
           "minItems": 1,
           "type": "array",
-          "items": { "$ref": "#/$defs/test" },
-          "description": "Tests that prove the behaviour."
-        },
-        "contradicts": {
-          "description": "Source whose claim is disproved by a test.",
-          "$ref": "#/$defs/source"
+          "items": { "$ref": "#/$defs/conflict" },
+          "description": "List each conflicting pair once. A missing citation is not a conflict."
         }
       },
+      "required": ["claims"],
       "additionalProperties": false,
-      "description": "Sources and tests that prove a behaviour.",
+      "description": "Each claim describes the enclosing object. Cite the evidence for each claim separately.",
+      "$ref": "#/$defs/evidence",
       "allOf": [
         {
-          "description": "A proof must include `source` or `tests`.",
-          "anyOf": [{ "required": ["source"] }, { "required": ["tests"] }]
-        },
-        {
-          "description": "A proof with `contradicts` must include `tests`.",
-          "dependentRequired": { "contradicts": ["tests"] }
+          "required": ["claims"],
+          "properties": {
+            "claims": {
+              "not": {
+                "additionalProperties": { "not": { "required": ["proof"] } }
+              }
+            }
+          },
+          "description": "At least one claim must cite a source or test."
         }
       ]
-    },
-    "source": {
-      "type": "string",
-      "pattern": "^https:\\/\\/",
-      "description": "URL of the provider's docs, API model, or source code."
     },
     "errorKind": {
       "anyOf": [
@@ -502,7 +504,6 @@
           "description": "How well the behaviour is proved. Use `verified` for direct evidence, `assumed` for partial support and `unverified` when the behaviour has no supporting evidence."
         },
         "evidence": { "$ref": "#/$defs/evidence" },
-        "proof": { "$ref": "#/$defs/proof" },
         "testBlockedBy": {
           "anyOf": [
             {
@@ -563,15 +564,31 @@
       "description": "A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.",
       "allOf": [
         {
-          "description": "A `verified` or `assumed` note must include `proof`.",
+          "description": "A `verified` or `assumed` note must include a claim with supporting evidence.",
           "if": {
             "required": ["status"],
             "not": { "properties": { "status": { "const": "unverified" } } }
           },
-          "then": { "required": ["proof"] }
+          "then": {
+            "required": ["evidence"],
+            "properties": {
+              "evidence": {
+                "required": ["claims"],
+                "properties": {
+                  "claims": {
+                    "not": {
+                      "additionalProperties": {
+                        "not": { "required": ["proof"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         },
         {
-          "description": "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `proof`.",
+          "description": "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `evidence`.",
           "if": {
             "required": ["status"],
             "properties": { "status": { "const": "unverified" } }
@@ -581,7 +598,7 @@
             "not": {
               "anyOf": [
                 { "required": ["appliesTo"] },
-                { "required": ["proof"] }
+                { "required": ["evidence"] }
               ]
             }
           }
@@ -626,8 +643,7 @@
               "items": { "type": "string" },
               "description": "Values in the field's `values` that requests can't send."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "required": ["values"],
           "additionalProperties": false,
@@ -635,10 +651,7 @@
         },
         "preservesVariantsOnRead": {
           "type": "object",
-          "properties": {
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
-          },
+          "properties": { "evidence": { "$ref": "#/$defs/evidence" } },
           "additionalProperties": false,
           "description": "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Send and read back every variant before making this claim. Note: the client's response types give the object the same union as its request types. Its resource type stays one type."
         },
@@ -691,10 +704,9 @@
                 "everySetter": {
                   "type": "object",
                   "properties": {
-                    "evidence": { "$ref": "#/$defs/evidence" },
-                    "proof": { "$ref": "#/$defs/proof" }
+                    "evidence": { "$ref": "#/$defs/supportedEvidence" }
                   },
-                  "required": ["proof"],
+                  "required": ["evidence"],
                   "additionalProperties": false,
                   "description": "Every call that sets the field has this behaviour. The proof shows it for each of them."
                 },
@@ -702,8 +714,7 @@
                   "description": "Error returned when the call is refused.",
                   "$ref": "#/$defs/errorRef"
                 },
-                "evidence": { "$ref": "#/$defs/evidence" },
-                "proof": { "$ref": "#/$defs/proof" }
+                "evidence": { "$ref": "#/$defs/evidence" }
               },
               "required": ["result"],
               "additionalProperties": false,
@@ -752,8 +763,7 @@
                 "description": "Error returned when the field is omitted.",
                 "$ref": "#/$defs/errorRef"
               },
-              "evidence": { "$ref": "#/$defs/evidence" },
-              "proof": { "$ref": "#/$defs/proof" }
+              "evidence": { "$ref": "#/$defs/evidence" }
             },
             "required": ["call"],
             "additionalProperties": false
@@ -780,8 +790,7 @@
                 "description": "Error returned on duplicate entries.",
                 "$ref": "#/$defs/errorRef"
               },
-              "evidence": { "$ref": "#/$defs/evidence" },
-              "proof": { "$ref": "#/$defs/proof" }
+              "evidence": { "$ref": "#/$defs/evidence" }
             },
             "required": ["fields"],
             "additionalProperties": false
@@ -817,13 +826,12 @@
               "description": "Calls in `setOnCreateBy` that ignore this field on update.",
               "$ref": "#/$defs/calls"
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": {
+            "evidence": {
               "description": "Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.",
-              "$ref": "#/$defs/proof"
+              "$ref": "#/$defs/supportedEvidence"
             }
           },
-          "required": ["calls", "proof"],
+          "required": ["calls", "evidence"],
           "additionalProperties": false,
           "description": "Calls that set this field on create and ignore it when updating an existing resource. The field stays unchanged on update whether it is sent or omitted, regardless of `onOmittedFields`. Each call must be in `setOnCreateBy`, not `updatedBy` or `clearedBy`."
         },
@@ -852,10 +860,9 @@
               "type": "boolean",
               "description": "The recorded returnedBy calls are exhaustive for this credential."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/supportedEvidence" }
           },
-          "required": ["propagation", "onlyReturnedBy", "proof"],
+          "required": ["propagation", "onlyReturnedBy", "evidence"],
           "additionalProperties": false,
           "description": "Availability of a sensitive output after create, independent of resource read lag."
         },
@@ -882,14 +889,13 @@
                 }
               ]
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/supportedEvidence" }
           },
           "required": [
             "call",
             "preservesIdentity",
             "invalidatesPrevious",
-            "proof"
+            "evidence"
           ],
           "additionalProperties": false,
           "description": "Effect of rotating this sensitive output. Omission means unknown."
@@ -901,13 +907,12 @@
               "type": "string",
               "description": "What the proof covers, such as the calls that the test makes between its reads."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": {
+            "evidence": {
               "description": "Sources and tests that show that the value doesn't change. Change the resource through every update call and compare the field before and after each change. For an identity field, finding the resource by the same key also counts. Rule out changes to any underlying value elsewhere. Omit this claim for resources without updates or values assigned after creation.",
-              "$ref": "#/$defs/proof"
+              "$ref": "#/$defs/supportedEvidence"
             }
           },
-          "required": ["proof"],
+          "required": ["evidence"],
           "additionalProperties": false,
           "description": "The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an input field that can't be changed has `createOnly` instead."
         },
@@ -928,8 +933,7 @@
                 }
               ]
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "required": ["entries"],
           "additionalProperties": false,
@@ -947,8 +951,7 @@
               "description": "Error returned when the precondition fails.",
               "$ref": "#/$defs/errorRef"
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "required": ["calls"],
           "additionalProperties": false,
@@ -975,8 +978,7 @@
               "const": true,
               "description": "The call itself deletes the value, such as deleting a policy."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "additionalProperties": false,
           "description": "How the calls in `clearedBy` are asked to remove the field's value.",
@@ -993,10 +995,7 @@
         },
         "cannotClear": {
           "type": "object",
-          "properties": {
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
-          },
+          "properties": { "evidence": { "$ref": "#/$defs/evidence" } },
           "additionalProperties": false,
           "description": "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. Test every removal method the API suggests, including omission, null or an empty string where applicable. Record side effects in a note. A field with `clearedBy` has no `cannotClear`."
         },
@@ -1011,13 +1010,12 @@
               "type": "string",
               "description": "Where an answer shows the value in another form, such as a queue's name inside its URL."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": {
+            "evidence": {
               "description": "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource. Set a distinct value and check that each response omits both the field name and its value.",
-              "$ref": "#/$defs/proof"
+              "$ref": "#/$defs/supportedEvidence"
             }
           },
-          "required": ["proof"],
+          "required": ["evidence"],
           "additionalProperties": false,
           "description": "No call returns this field as a value of its own, so a consumer can't read it back to compare it."
         },
@@ -1039,8 +1037,7 @@
               "description": "Provider assigns a dynamic value."
             },
             "note": { "type": "string" },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "additionalProperties": false,
           "description": "What reads return when the field was never set.",
@@ -1077,8 +1074,7 @@
               "items": { "type": "string" },
               "description": "Calls that fail."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "required": ["values", "calls"],
           "additionalProperties": false,
@@ -1215,8 +1211,7 @@
           "const": true,
           "description": "Matches when the field is unset."
         },
-        "evidence": { "$ref": "#/$defs/evidence" },
-        "proof": { "$ref": "#/$defs/proof" }
+        "evidence": { "$ref": "#/$defs/evidence" }
       },
       "required": ["field"],
       "additionalProperties": false,
@@ -1325,7 +1320,6 @@
           "description": "Matches when the field is unset."
         },
         "evidence": { "$ref": "#/$defs/evidence" },
-        "proof": { "$ref": "#/$defs/proof" },
         "error": {
           "description": "Error returned when the field is omitted.",
           "$ref": "#/$defs/errorRef"
@@ -1363,11 +1357,8 @@
         },
         "everySetter": {
           "type": "object",
-          "properties": {
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
-          },
-          "required": ["proof"],
+          "properties": { "evidence": { "$ref": "#/$defs/supportedEvidence" } },
+          "required": ["evidence"],
           "additionalProperties": false,
           "description": "Every call that sets the field rejects these values. Send the values through each call in `setOnCreateBy` and `updatedBy` to prove this."
         },
@@ -1375,8 +1366,7 @@
           "description": "Error returned by the provider.",
           "$ref": "#/$defs/errorRef"
         },
-        "evidence": { "$ref": "#/$defs/evidence" },
-        "proof": { "$ref": "#/$defs/proof" }
+        "evidence": { "$ref": "#/$defs/evidence" }
       },
       "required": ["valueOrPattern", "error"],
       "additionalProperties": false,
@@ -1389,8 +1379,24 @@
         {
           "description": "A rejected input proved by `tests` must include `error.message`.",
           "if": {
-            "required": ["proof"],
-            "properties": { "proof": { "required": ["tests"] } }
+            "required": ["evidence"],
+            "properties": {
+              "evidence": {
+                "required": ["claims"],
+                "properties": {
+                  "claims": {
+                    "not": {
+                      "additionalProperties": {
+                        "not": {
+                          "required": ["proof"],
+                          "properties": { "proof": { "required": ["tests"] } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "then": { "properties": { "error": { "required": ["message"] } } }
         }
@@ -1531,8 +1537,7 @@
               "const": true,
               "description": "The call succeeds."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "additionalProperties": false,
           "description": "What the call returns when the resource doesn't exist.",
@@ -1552,10 +1557,6 @@
           "description": "Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`."
         },
         "evidence": { "$ref": "#/$defs/evidence" },
-        "proof": {
-          "description": "Sources and tests that prove this call's `sends`, `requiresAtLeastOneOf`, `inputChoices`, `returns`, `pageParameter`, `onOmittedFields`, and `permission`.",
-          "$ref": "#/$defs/proof"
-        },
         "notes": {
           "type": "array",
           "items": { "$ref": "#/$defs/note" },
@@ -1859,8 +1860,7 @@
               "description": "Error returned when the request is refused.",
               "$ref": "#/$defs/errorRef"
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "additionalProperties": false,
           "description": "Provider behaviour when a create request matches an existing identifier or lookup.",
@@ -1879,8 +1879,7 @@
               "minimum": 0,
               "description": "Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "required": ["seconds"],
           "additionalProperties": false,
@@ -1922,10 +1921,9 @@
                 }
               ]
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/supportedEvidence" }
           },
-          "required": ["calls", "proof"],
+          "required": ["calls", "evidence"],
           "additionalProperties": false,
           "description": "Calls in the same operation that must complete before this step. Cite a test or source showing that this step fails or behaves differently when run first. Skipped conditional steps don't block this step. Omit when no required ordering is recorded."
         },
@@ -1960,8 +1958,7 @@
               "items": { "type": "string" },
               "description": "Field values that indicate the operation failed."
             },
-            "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" }
+            "evidence": { "$ref": "#/$defs/evidence" }
           },
           "required": ["call", "field", "succeedsWhen"],
           "additionalProperties": false,
@@ -2017,10 +2014,9 @@
             "withoutCode": {
               "type": "object",
               "properties": {
-                "evidence": { "$ref": "#/$defs/evidence" },
-                "proof": { "$ref": "#/$defs/proof" }
+                "evidence": { "$ref": "#/$defs/supportedEvidence" }
               },
-              "required": ["proof"],
+              "required": ["evidence"],
               "additionalProperties": false,
               "description": "The provider's answer has no error code."
             },
@@ -2043,10 +2039,9 @@
             "everyCall": {
               "type": "object",
               "properties": {
-                "evidence": { "$ref": "#/$defs/evidence" },
-                "proof": { "$ref": "#/$defs/proof" }
+                "evidence": { "$ref": "#/$defs/supportedEvidence" }
               },
-              "required": ["proof"],
+              "required": ["evidence"],
               "additionalProperties": false,
               "description": "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient."
             },
@@ -2056,7 +2051,6 @@
               "description": "The error is returned by the provider but missing from its API model."
             },
             "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" },
             "callMayHaveApplied": {
               "type": "object",
               "properties": {
@@ -2064,8 +2058,7 @@
                   "type": "boolean",
                   "description": "`true` if the call may have modified the resource, `false` if it had no effect."
                 },
-                "evidence": { "$ref": "#/$defs/evidence" },
-                "proof": { "$ref": "#/$defs/proof" }
+                "evidence": { "$ref": "#/$defs/evidence" }
               },
               "required": ["value"],
               "additionalProperties": false,
@@ -2129,10 +2122,9 @@
             "withoutCode": {
               "type": "object",
               "properties": {
-                "evidence": { "$ref": "#/$defs/evidence" },
-                "proof": { "$ref": "#/$defs/proof" }
+                "evidence": { "$ref": "#/$defs/supportedEvidence" }
               },
-              "required": ["proof"],
+              "required": ["evidence"],
               "additionalProperties": false,
               "description": "The provider's answer has no error code."
             },
@@ -2155,10 +2147,9 @@
             "everyCall": {
               "type": "object",
               "properties": {
-                "evidence": { "$ref": "#/$defs/evidence" },
-                "proof": { "$ref": "#/$defs/proof" }
+                "evidence": { "$ref": "#/$defs/supportedEvidence" }
               },
-              "required": ["proof"],
+              "required": ["evidence"],
               "additionalProperties": false,
               "description": "Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient."
             },
@@ -2168,7 +2159,6 @@
               "description": "The error is returned by the provider but missing from its API model."
             },
             "evidence": { "$ref": "#/$defs/evidence" },
-            "proof": { "$ref": "#/$defs/proof" },
             "callMayHaveApplied": {
               "type": "object",
               "properties": {
@@ -2176,8 +2166,7 @@
                   "type": "boolean",
                   "description": "`true` if the call may have modified the resource, `false` if it had no effect."
                 },
-                "evidence": { "$ref": "#/$defs/evidence" },
-                "proof": { "$ref": "#/$defs/proof" }
+                "evidence": { "$ref": "#/$defs/evidence" }
               },
               "required": ["value"],
               "additionalProperties": false,
@@ -2239,8 +2228,7 @@
           "type": "boolean",
           "description": "Whether the provider can raise the limit on request."
         },
-        "evidence": { "$ref": "#/$defs/evidence" },
-        "proof": { "$ref": "#/$defs/proof" }
+        "evidence": { "$ref": "#/$defs/evidence" }
       },
       "required": ["scope", "measure", "max"],
       "additionalProperties": false,

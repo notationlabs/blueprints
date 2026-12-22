@@ -19,11 +19,7 @@ function restore(text: string) {
         name: JSON.parse(rest.slice(11)),
         verifiedAt: rest.slice(0, 10),
       });
-    else
-      known.set(
-        id,
-        id.startsWith("S") && !rest.startsWith("{") ? rest : JSON.parse(rest),
-      );
+    else known.set(id, JSON.parse(rest));
   }
   const get = (id: string) => {
     if (!known.has(id)) throw new Error("Unlisted ID: " + id);
@@ -45,10 +41,8 @@ function restore(text: string) {
       if (tests.length) proof.tests = tests.map(get);
       for (const part of parts.filter((part) => part.includes("="))) {
         const [name, id] = part.split("=");
-        if (name === "provider" || name === "thirdParty") {
-          const citations = (proof[name] ??= []) as unknown[];
-          citations.push(get(id!));
-        } else proof[name!] = get(id!);
+        const citations = (proof[name!] ??= []) as unknown[];
+        citations.push(get(id!));
       }
       return JSON.stringify(proof);
     },
@@ -64,7 +58,7 @@ const day = (verifiedAt: string) => ({
 const note = (behaviour: string, proof: object) => ({
   behaviour,
   status: "verified",
-  proof,
+  evidence: { claims: { result: { statement: behaviour, proof } } },
 });
 const example = {
   id: "example/service/thing",
@@ -81,8 +75,12 @@ const example = {
           type: "string",
           notes: [
             note("newer", {
-              source: "https://example.org/a",
-              contradicts: "https://example.org/b",
+              provider: [
+                { url: "https://example.org/a", location: "Reference" },
+              ],
+              thirdParty: [
+                { url: "https://example.org/b", location: "Example" },
+              ],
               tests: [day("2026-02-02")],
             }),
             { behaviour: "untested", status: "unverified", testBlockedBy: "x" },
@@ -115,7 +113,7 @@ test("citations with different dates stay apart, and sources keep their role", (
   const text = showBlueprint(example);
   expect(restore(text)).toEqual(example);
   expect(text).toContain("<T1>");
-  expect(text).toContain("<T2 source=S1 contradicts=S2>");
+  expect(text).toContain("<T2 provider=S1 thirdParty=S2>");
   expect(text).toContain('T1 2026-01-01 "says \\"T1\\" <S1>"');
   expect(text).toContain("T2 2026-02-02");
 });

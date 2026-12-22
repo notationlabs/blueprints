@@ -4,9 +4,8 @@ import { nestedFields } from "../queries/fields.ts";
 
 const WIDTH = 160;
 const ENVELOPE = /^(success|errors|messages)(\[\]\.(code|message))?$/;
-const SOURCES = ["source", "contradicts"];
 const CITATIONS = ["provider", "thirdParty"];
-const PROOF_KEYS = [...SOURCES, ...CITATIONS, "tests"];
+const PROOF_KEYS = [...CITATIONS, "tests"];
 const TEST_KEYS = ["path", "name", "verifiedAt"];
 
 const hasOnly = (object: JsonObject, keys: string[]) =>
@@ -75,8 +74,6 @@ function splitRows(rows: unknown[]) {
 }
 
 function* sourcesOf(proof: JsonObject) {
-  for (const key of SOURCES)
-    if (proof[key] !== undefined) yield [key, proof[key] as string] as const;
   for (const key of CITATIONS)
     for (const { url, location, basis } of (proof[key] ?? []) as Citation[])
       yield [key, JSON.stringify({ url, location, basis })] as const;

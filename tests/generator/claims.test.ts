@@ -178,3 +178,61 @@ test("claims may lack proof, but evidence, citations and conflicts cannot be emp
       JSON.stringify(proof),
     ).not.toEqual([]);
 });
+
+test("a proof can appear only on a named claim", () => {
+  const bp = alias(evidence);
+  for (const proof of [
+    { tests: [observed] },
+    { source: source.url },
+    { provider: [source] },
+  ]) {
+    Object.assign(bp.fields[0]!, { requiredBy: [{ call: "Create", proof }] });
+    expect(schemaErrors(bp)).toEqual([expect.stringContaining("proof")]);
+  }
+});
+
+test("an unsupported hypothesis cannot establish a property that requires evidence", () => {
+  const bp = blueprint("aws/fixture/item", {
+    fields: [
+      field("id", {
+        neverReturned: {
+          evidence: {
+            claims: { absent: { statement: "The ID is never returned." } },
+          },
+        },
+      }),
+    ],
+  });
+  expect(schemaErrors(bp)).toEqual([expect.stringContaining("must cite")]);
+  bp.fields[0]!.neverReturned!.evidence.claims.reads = {
+    statement: "All calls omitted the ID.",
+    proof: { provider: [source] },
+  };
+  expect(schemaErrors(bp)).toEqual([]);
+});
+
+test("a tested rejection still requires the provider's error message", () => {
+  const bp = blueprint("aws/fixture/item", {
+    fields: [
+      field("id", {
+        rejectedInputs: [
+          {
+            valueOrPattern: "",
+            error: { kind: "invalid input" },
+            evidence: {
+              claims: {
+                empty: {
+                  statement: "An empty ID was rejected.",
+                  proof: { tests: [observed] },
+                },
+              },
+            },
+          },
+        ],
+      }),
+    ],
+  });
+  expect(schemaErrors(bp)).toEqual([expect.stringContaining("error.message")]);
+  bp.fields[0]!.rejectedInputs![0].error.message = "Invalid ID";
+  expect(schemaErrors(bp)).toEqual([]);
+});

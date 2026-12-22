@@ -107,7 +107,7 @@ function type(schema: JsonObject, indent = ""): string {
 }
 
 function declaration(name: string, schema: JsonObject) {
-  return schema.type === "object"
+  return schema.type === "object" && !schema.$ref
     ? `${docs(schema)}export interface ${name} ${type(schema)}\n`
     : `${docs(schema)}export type ${name} = ${type(schema)};\n`;
 }

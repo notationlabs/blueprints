@@ -6,14 +6,12 @@ import { referencesResolve } from "../../cli/lib/checks/references.ts";
 import { schemaErrors } from "../../cli/lib/checks/schema.ts";
 import { toSubject } from "../../cli/lib/checks/subject.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
-import { blueprint, call, field, file } from "./fixtures.ts";
+import { evidence, blueprint, call, field, file } from "./fixtures.ts";
 
 const POST = "POST /things";
 const GET = "GET /things/{id}";
 const LIST = "GET /things";
 const ROLL = "PUT /things/{id}/secret";
-
-const proof = { source: "https://example.com/model" };
 
 const base = (parts: Partial<Blueprint> = {}, secret: Partial<Field> = {}) =>
   blueprint("cloudflare/fixture/thing", {
@@ -74,13 +72,13 @@ const lookup = {
   unique: false,
   mutable: true,
   normalization: "trim-or-null" as const,
-  proof,
+  evidence,
 };
 
 const issuance = {
   propagation: "eventual" as const,
   onlyReturnedBy: true,
-  proof,
+  evidence,
 };
 
 const rotation = {
@@ -88,10 +86,10 @@ const rotation = {
   preservesIdentity: true,
   invalidatesPrevious: true,
   propagation: "eventual" as const,
-  proof,
+  evidence,
 };
 
-test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with proof", () => {
+test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with evidence", () => {
   const full = base(
     {
       identity: { fields: ["id"], lookups: [lookup], notes: [] },
@@ -99,7 +97,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         {
           name: "create",
           steps: [{ oneOfCalls: [POST] }],
-          onCreateIfExists: { sameInput: "duplicate", proof },
+          onCreateIfExists: { sameInput: "duplicate", evidence },
           notes: [],
         },
         { name: "read", steps: [{ oneOfCalls: [GET] }], notes: [] },
@@ -120,7 +118,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         },
       }),
     ),
-  ).toContainEqual(expect.stringContaining("identity.lookups[0].proof"));
+  ).toContainEqual(expect.stringContaining("identity.lookups[0].evidence"));
 
   expect(
     schemaErrors(
@@ -131,7 +129,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         },
       ),
     ),
-  ).toContainEqual(expect.stringContaining("issuance.proof"));
+  ).toContainEqual(expect.stringContaining("issuance.evidence"));
 
   expect(
     schemaErrors(
@@ -146,7 +144,7 @@ test("lookups, issuance, rotation, and duplicate onCreateIfExists validate with 
         },
       ),
     ),
-  ).toContainEqual(expect.stringContaining("rotation.proof"));
+  ).toContainEqual(expect.stringContaining("rotation.evidence"));
 });
 
 test("issuance and rotation are only allowed on sensitive output fields", () => {
@@ -240,7 +238,7 @@ test("capability metadata does not change generated client code", async () => {
         {
           name: "create",
           steps: [{ oneOfCalls: [POST] }],
-          onCreateIfExists: { sameInput: "duplicate", proof },
+          onCreateIfExists: { sameInput: "duplicate", evidence },
           notes: [],
         },
         { name: "read", steps: [{ oneOfCalls: [GET] }], notes: [] },

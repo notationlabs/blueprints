@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Field } from "../../schema/index.d.ts";
 import { schemaErrors } from "../../cli/lib/checks/schema.ts";
 import { clients } from "../../cli/lib/writers/clients.ts";
-import { blueprint, call, field, file } from "./fixtures.ts";
+import { evidence, blueprint, call, field, file } from "./fixtures.ts";
 
 const GET = "GET /things/{id}";
 const CREATE = "POST /things";
@@ -41,7 +41,7 @@ const thing = (description: Partial<Field>) =>
     ],
   });
 
-const cannotClear = { proof: { source: "https://example.com/model" } };
+const cannotClear = { evidence };
 const message =
   "`cannotClear` says that no call removes the field's value, so a field with it has no `clearedBy`.";
 

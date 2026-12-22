@@ -1,4 +1,4 @@
-import type { Blueprint, Call, Field } from "../../schema/index.d.ts";
+import type { Blueprint, Call, Evidence, Field } from "../../schema/index.d.ts";
 import type { BlueprintFile } from "../../cli/lib/files/blueprints.ts";
 
 /** A blueprint with only the parts that the generator reads. */
@@ -38,3 +38,14 @@ export const file = (b: Blueprint): BlueprintFile => ({
   filePath: `blueprints/${b.id}.json`,
   blueprint: b,
 });
+
+export const evidence: Evidence = {
+  claims: {
+    documented: {
+      statement: "The provider specifies this behaviour.",
+      proof: {
+        provider: [{ url: "https://example.org/api", location: "Reference" }],
+      },
+    },
+  },
+};
