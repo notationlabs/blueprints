@@ -1,5 +1,5 @@
 import type { Blueprint } from "../../../schema/index.d.ts";
-import { walkObjects } from "../../utils/json.ts";
+import { sourceIndex } from "../queries/citations.ts";
 import type { Document } from "../providers/openapi.ts";
 import { operationKey } from "../queries/calls.ts";
 
@@ -39,11 +39,12 @@ export function openApiProblems(
   );
   const problems: string[] = [];
   for (const bp of blueprints) {
-    walkObjects(bp, (value, location) => {
+    const sources = sourceIndex(bp);
+    bp.sources?.forEach((value, index) => {
       const parts = pointer(value.url, url);
       if (parts === null || (parts && !resolves(doc, parts)))
         problems.push(
-          `${bp.id} ${location}.url: invalid OpenAPI pointer ${value.url}`,
+          `${bp.id} sources[${index}].url: invalid OpenAPI pointer ${value.url}`,
         );
     });
     for (const call of bp.calls) {
@@ -57,9 +58,9 @@ export function openApiProblems(
       const entry = actual && doc.paths[actual]?.[method];
       if (!entry || typeof entry !== "object") continue;
       const at = bp.id + " " + call.name;
-      for (const claim of Object.values(call.evidence?.claims ?? {})) {
-        for (const citation of claim.proof?.provider ?? []) {
-          const ref = pointer(citation.url, url);
+      for (const claim of Object.values(call.claims ?? {})) {
+        for (const id of claim.provider ?? []) {
+          const ref = pointer(sources.get(id)?.url, url);
           if (ref?.[0] === "paths" && (ref[1] !== actual || ref[2] !== method))
             problems.push(at + ": proof points to another OpenAPI operation");
         }

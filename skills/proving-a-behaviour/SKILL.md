@@ -92,7 +92,7 @@ Use `pok wait <name>` to wait for a [queued batch](runs.md#queue-a-batch) to fin
 
 `--evidence` prints citations for passing tests. If a test or cleanup hook fails, you won't get citations for any test in that file.
 
-For a new citation, copy the object containing `path`, `name` and `verifiedAt` into `evidence.claims.<key>.proof.tests`. In the alias example, cite the test on the claim about omitted fields in the `UpdateStateMachineAlias` call.
+For a new citation, add the object containing `path`, `name` and `verifiedAt` to the blueprint’s `tests` under a unique ID such as `T1`. Include that ID in `claims.<key>.tests`. In the alias example, cite the test on the claim about omitted fields in the `UpdateStateMachineAlias` call.
 
 If a test contradicts the documentation, record [separate claims](../writing-a-blueprint/SKILL.md#evidence-for-individual-claims) for the documented rule and the observed exception. Cite the test on the observation. If the same test establishes several claims, cite it on each.
 

@@ -1,6 +1,6 @@
-import type { Blueprint, Evidence, Test } from "../../../schema/index.d.ts";
+import type { Blueprint, Test } from "../../../schema/index.d.ts";
 import { walkObjects } from "../../utils/json.ts";
-import { listCitations } from "../queries/citations.ts";
+import { claimGroups, listCitations } from "../queries/citations.ts";
 import { uncitedTests } from "../checks/proofs.ts";
 
 export function evidenceSummary(bp: Blueprint) {
@@ -16,16 +16,15 @@ export function evidenceSummary(bp: Blueprint) {
   walkObjects(bp, (obj) => {
     if (obj.status === "assumed") assumed++;
     if (obj.status === "unverified") unverified++;
-    const { proof } = obj;
-    if ((proof?.provider || proof?.thirdParty) && !proof.tests?.length)
-      sourceOnly++;
-    const evidence: Evidence | undefined = obj.evidence;
-    if (evidence?.claims) {
-      for (const claim of Object.values(evidence.claims))
-        if (!claim.proof) unprovedClaims++;
-      conflicts += evidence.conflicts?.length ?? 0;
-    }
   });
+  for (const { subject } of claimGroups(bp)) {
+    for (const claim of Object.values(subject.claims)) {
+      if (claim.tests) continue;
+      if (claim.provider || claim.thirdParty) sourceOnly++;
+      else unprovedClaims++;
+    }
+    conflicts += subject.conflicts?.length ?? 0;
+  }
   const uncited = uncitedTests(bp);
   return {
     tests: tests.size,

@@ -48,13 +48,13 @@ Record each fact only once.
 
 You may omit schema-defined properties from the blueprint where the behaviour is unknown. For example, omitting `cannotClear` leaves open whether a caller can clear the field.
 
-Use notes to document behaviours that are not covered by the schema. For each note, determine its status.
+Keep a note only if it could change how a consumer manages the resource and the structured data does not already explain why. Give each note a status.
 
 | Status | Contents of note |
 |---|---|
 | `verified` | Cites the test or source that directly establishes the behaviour. |
 | `assumed` | Cites the partial evidence and explains what you inferred. |
-| `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `evidence` and `appliesTo`. |
+| `unverified` | Explains what prevented verification in `testBlockedBy` and `testBlockReason`. Omits `claims` and `appliesTo`. |
 
 #### Evidence for individual claims
 
@@ -62,17 +62,19 @@ Record each claim on the object it describes. Separate claims when a source or t
 
 For example, a provider may correctly document that a call requires an input but name the wrong error for omitting it. Cite the requirement on the `requiredBy` entry. Record the conflicting claims about the error on that entry's `error` object.
 
-Give each claim a key in `evidence.claims`. In `statement`, say what happens and under which conditions. Include all the evidence for that claim in its `proof`. Omit `proof` if you have no evidence.
+Give each claim a key in `claims`. In `statement`, say what happens and under which conditions.
 
-| Evidence | Where to record it |
+At the root of the blueprint, group `sources` by URL and basis. Give each location a unique ID such as `S1`. Give each test in `tests` an ID such as `T1`. Reuse these IDs wherever the same evidence supports another claim.
+
+| Evidence | IDs to include on the claim |
 |---|---|
-| Provider documentation or API model | `proof.provider` |
-| Third-party material | `proof.thirdParty` |
-| Observed behaviour | `proof.tests` |
+| Provider documentation or API model | `provider: ["S1"]` |
+| Third-party material | `thirdParty: ["S2"]` |
+| Observed behaviour | `tests: ["T1"]` |
 
-For each source, give the `url` and the `location` of the claim within it. Use `basis` to distinguish a specification, an example and an implementation.
+Omit all three lists if the claim has no supporting evidence.
 
-If claims disagree, put them in the same `claims` object. In `evidence.conflicts`, list the pair of keys once in `between` and explain the disagreement in `reason`.
+If claims disagree, put them in the same `claims` object. In the adjacent `conflicts` array, list the pair of keys once in `between` and explain the disagreement in `reason`.
 
 If the provider doesn't mention the behaviour, there is no provider claim to contradict.
 

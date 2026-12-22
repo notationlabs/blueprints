@@ -4,8 +4,22 @@
  * How a resource is managed through its provider's API. When a property that records a behaviour is missing, the behaviour isn't recorded. It may not have been tested. A behaviour that is known not to occur has a property that says so, such as `neverReturned`, `createOnly`, `immutable` or `cannotClear`.
  */
 export interface Blueprint {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   $schema?: string;
+  /**
+   * Group source locations by URL and basis. Cite locations by ID on each claim.
+   */
+  sources?: [Source, ...Source[]];
+  /**
+   * Tests cited by ID in this blueprint. Reuse the ID wherever the same test supports another claim.
+   *
+   * - Include at least one test.
+   */
+  tests?: { [key: string]: Test };
   /**
    * The resource's identifier in this repository.
    */
@@ -35,7 +49,11 @@ export interface Blueprint {
    */
   summary: string;
   identity: {
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
     /**
      * Fields whose combined values uniquely identify a resource.
      */
@@ -63,7 +81,11 @@ export interface Blueprint {
          */
         normalization?:
           "preserve-whitespace" | "trim-or-null" | "reject-uppercase";
-        evidence: SupportedEvidence;
+        claims: SupportedClaims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       },
       ...{
         /**
@@ -84,7 +106,11 @@ export interface Blueprint {
          */
         normalization?:
           "preserve-whitespace" | "trim-or-null" | "reject-uppercase";
-        evidence: SupportedEvidence;
+        claims: SupportedClaims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       }[],
     ];
     /**
@@ -99,7 +125,11 @@ export interface Blueprint {
        * Error returned when creating a resource during the reuse delay.
        */
       error?: ErrorRef;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
     };
     /**
      * Other behaviours of the resource's identity.
@@ -155,19 +185,12 @@ export interface Blueprint {
 }
 
 /**
- * Each claim describes the enclosing object. Cite the evidence for each claim separately.
+ * Name each assertion about this object. Cite only the sources and tests supporting that assertion.
  *
  * - Include at least one claim.
  */
-export interface Evidence {
-  /**
-   * Give each claim a stable name within this object. Start with a letter and use letters, digits, hyphens or underscores.
-   */
-  claims: { [key: string]: Claim };
-  /**
-   * List each conflicting pair once. A missing citation is not a conflict.
-   */
-  conflicts?: [Conflict, ...Conflict[]];
+export interface Claims {
+  [key: string]: Claim;
 }
 
 export interface Claim {
@@ -176,18 +199,39 @@ export interface Claim {
    */
   statement: string;
   /**
-   * Omit if the claim has no supporting evidence.
+   * Location IDs for material published by the provider.
    */
-  proof?: ClaimProof;
+  provider?: [string, ...string[]];
+  /**
+   * Location IDs for material published by other authors.
+   */
+  thirdParty?: [string, ...string[]];
+  /**
+   * Test IDs for observations under the tested conditions. A passing test alone cannot establish a provider guarantee.
+   */
+  tests?: [string, ...string[]];
 }
 
-export interface Citation {
-  url: string;
+export interface Conflict {
   /**
-   * Section, property or lines that support the claim.
+   * Two distinct keys in the same claims object, in either order.
    */
-  location: string;
+  between: [string, string];
+  /**
+   * Why the statements disagree under the same conditions.
+   */
+  reason: string;
+}
+
+export interface Source {
+  url: string;
   basis?: "specification" | "example" | "implementation";
+  /**
+   * Map each source ID to the section, property or lines supporting the claim. Each ID must be unique across the blueprint.
+   *
+   * - Include at least one location.
+   */
+  locations: { [key: string]: string };
 }
 
 /**
@@ -209,44 +253,16 @@ export interface Test {
 }
 
 /**
- * Evidence for this statement alone. An observation establishes what happened under the tested conditions. It does not establish a provider guarantee.
- *
- * - Cite at least one source or test.
- */
-export interface ClaimProof {
-  /**
-   * Material published by the provider.
-   */
-  provider?: [Citation, ...Citation[]];
-  /**
-   * Material published by other authors.
-   */
-  thirdParty?: [Citation, ...Citation[]];
-  tests?: [Test, ...Test[]];
-}
-
-export interface Conflict {
-  /**
-   * Two distinct keys in the same claims object, in either order.
-   */
-  between: [string, string];
-  /**
-   * Why the statements disagree under the same conditions.
-   */
-  reason: string;
-}
-
-/**
  * Dot-separated path to a field, with `[]` for list or map entries, such as `cors.rules[].allowed.origins`.
  */
 export type FieldPath = string;
 
 /**
- * Each claim describes the enclosing object. Cite the evidence for each claim separately.
- *
  * - At least one claim must cite a source or test.
  */
-export type SupportedEvidence = Evidence;
+export interface SupportedClaims {
+  [key: string]: Claim;
+}
 
 /**
  * The kind of error.
@@ -265,7 +281,11 @@ export type ErrorKind =
  * Reference to an entry in `errors`.
  */
 export interface ErrorRef {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Provider error code.
    */
@@ -281,7 +301,7 @@ export interface ErrorRef {
  * A provider behaviour that callers need to handle and that isn't captured elsewhere in the blueprint.
  *
  * - A `verified` or `assumed` note must include a claim with supporting evidence.
- * - An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `evidence`.
+ * - An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `claims`.
  */
 export interface Note {
   /**
@@ -296,7 +316,11 @@ export interface Note {
    * How well the behaviour is proved. Use `verified` for direct evidence, `assumed` for partial support and `unverified` when the behaviour has no supporting evidence.
    */
   status: "verified" | "assumed" | "unverified";
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Why the behaviour couldn't be tested.
    */
@@ -332,7 +356,11 @@ export interface Note {
  * - A `string` field with fixed `values` must use type `enum`.
  */
 export interface Field {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * The property's name in the provider's API model.
    */
@@ -361,13 +389,21 @@ export interface Field {
      * Values in the field's `values` that requests can't send.
      */
     values: [string, ...string[]];
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Send and read back every variant before making this claim. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.
    */
   preservesVariantsOnRead?: {
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Validation rules on the value, such as length, pattern, range, or item count.
@@ -406,13 +442,21 @@ export interface Field {
        * Every call that sets the field has this behaviour. The proof shows it for each of them.
        */
       everySetter?: {
-        evidence: SupportedEvidence;
+        claims: SupportedClaims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       };
       /**
        * Error returned when the call is refused.
        */
       error?: ErrorRef;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
     };
     /**
      * How the resource behaves after the referenced resource is deleted.
@@ -440,7 +484,11 @@ export interface Field {
        * Error returned when the field is omitted.
        */
       error?: ErrorRef;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
     },
     ...{
       /**
@@ -451,7 +499,11 @@ export interface Field {
        * Error returned when the field is omitted.
        */
       error?: ErrorRef;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
     }[],
   ];
   /**
@@ -471,7 +523,11 @@ export interface Field {
        * Error returned on duplicate entries.
        */
       error?: ErrorRef;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
     },
     ...{
       /**
@@ -482,7 +538,11 @@ export interface Field {
        * Error returned on duplicate entries.
        */
       error?: ErrorRef;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
     }[],
   ];
   /**
@@ -514,9 +574,13 @@ export interface Field {
      */
     calls: Calls;
     /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
+    /**
      * Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.
      */
-    evidence: SupportedEvidence;
+    claims: SupportedClaims;
   };
   /**
    * Calls that change the value of this output field as a side effect. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an output field that can't change has `immutable` instead.
@@ -531,7 +595,11 @@ export interface Field {
      * The recorded returnedBy calls are exhaustive for this credential.
      */
     onlyReturnedBy: boolean;
-    evidence: SupportedEvidence;
+    claims: SupportedClaims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Effect of rotating this sensitive output. Omission means unknown.
@@ -544,7 +612,11 @@ export interface Field {
     preservesIdentity: boolean;
     invalidatesPrevious: boolean;
     propagation?: "eventual" | "immediate";
-    evidence: SupportedEvidence;
+    claims: SupportedClaims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * The output field is set when the resource is created, and keeps its value until the resource is deleted. No call changes it, and neither does a change made elsewhere, such as to a setting of the account. Omit when this isn't recorded. A consumer must then assume that any update of the resource may change the field. Note: an input field that can't be changed has `createOnly` instead.
@@ -555,16 +627,24 @@ export interface Field {
      */
     note?: string;
     /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
+    /**
      * Sources and tests that show that the value doesn't change. Change the resource through every update call and compare the field before and after each change. For an identity field, finding the resource by the same key also counts. Rule out changes to any underlying value elsewhere. Omit this claim for resources without updates or values assigned after creation.
      */
-    evidence: SupportedEvidence;
+    claims: SupportedClaims;
   };
   /**
    * What the calls in `updatedBy` do to map or list entries omitted from the request.
    */
   onOmittedEntries?: {
     entries: "kept" | "removed";
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Calls that support optimistic concurrency using this field. The provider rejects the call if the sent value doesn't match the resource's current value.
@@ -578,7 +658,11 @@ export interface Field {
      * Error returned when the precondition fails.
      */
     error?: ErrorRef;
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Calls that remove this field's value.
@@ -602,13 +686,21 @@ export interface Field {
      * The call itself deletes the value, such as deleting a policy.
      */
     removes?: true;
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. Test every removal method the API suggests, including omission, null or an empty string where applicable. Record side effects in a note. A field with `clearedBy` has no `cannotClear`.
    */
   cannotClear?: {
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Calls that return this field, with which a consumer can read it. Another call may return it too, when the call's `returns` map the field. Omit when this isn't recorded. Note: a field that no call returns has `neverReturned` instead.
@@ -623,9 +715,13 @@ export interface Field {
      */
     note?: string;
     /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
+    /**
      * Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource. Set a distinct value and check that each response omits both the field name and its value.
      */
-    evidence: SupportedEvidence;
+    claims: SupportedClaims;
   };
   /**
    * What reads return when the field was never set.
@@ -646,7 +742,11 @@ export interface Field {
      */
     assigned?: true;
     note?: string;
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * When a read's answer leaves the field out although the field has a value, such as while the resource is being created. Note: the field keeps its `readWhenNeverSet`, which says what reads return when no caller has set it.
@@ -668,7 +768,11 @@ export interface Field {
      * Calls that fail.
      */
     calls: string[];
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Other behaviours of the field.
@@ -702,7 +806,11 @@ export interface Condition {
    * Matches when the field is unset.
    */
   unset?: true;
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
 }
 
 /**
@@ -778,7 +886,11 @@ export interface RequiredCondition {
    * Matches when the field is unset.
    */
   unset?: true;
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Error returned when the field is omitted.
    */
@@ -808,13 +920,21 @@ export interface RejectedInput {
    * Every call that sets the field rejects these values. Send the values through each call in `setOnCreateBy` and `updatedBy` to prove this.
    */
   everySetter?: {
-    evidence: SupportedEvidence;
+    claims: SupportedClaims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Error returned by the provider.
    */
   error: ErrorRef;
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
 }
 
 /**
@@ -916,13 +1036,21 @@ export interface Call {
      * The call succeeds.
      */
     succeeds?: true;
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`.
    */
   permission?: string;
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Other behaviours of the call.
    */
@@ -933,7 +1061,11 @@ export interface Call {
  * A mapping between a call's request or response and a field.
  */
 export interface Mapping {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.
    */
@@ -984,7 +1116,11 @@ export type RequestPart = "path" | "query" | "header" | "part";
  * A property in a call's request or response that doesn't map to a field.
  */
 export interface Unmapped {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Path to the property in the request or response, using the same syntax as a mapping path. Use the API model or provider reference to identify the members. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.
    */
@@ -1031,7 +1167,11 @@ export interface Unmapped {
  * A mapping between a call's response and a field.
  */
 export interface AnswerMapping {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Path to the property in the request or response, such as `result.id` or `logGroups[].arn`. Use `$` for the whole body, `[]` for list items, `[n]` for a list index, and `{field}` for a response map keyed by a sent field. Note: a call that carries many resources, such as a call that deletes many at once, maps the identity fields inside the list, such as `ids[]` or `$[]`.
    */
@@ -1062,7 +1202,11 @@ export interface AnswerMapping {
  * A property in a call's response that doesn't map to a field. For a Cloudflare endpoint that returns either an octet stream or a JSON envelope, describe the stream as a binary `$` with `omittedFromResponseWhen` and the JSON response under `result`.
  */
 export interface AnswerUnmapped {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Path to the property in the request or response, using the same syntax as a mapping path. Use the API model or provider reference to identify the members. Extend an unmapped object or list path to describe its members, such as `dataSources[].name` or `QueueUrls[]`.
    */
@@ -1114,7 +1258,11 @@ export interface AnswerUnmapped {
 }
 
 export interface Operation {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   name: "create" | "read" | "update" | "delete" | "list";
   /**
    * Steps of the operation. Array order has no meaning. Use `dependsOn` to express required ordering.
@@ -1138,7 +1286,11 @@ export interface Operation {
      * Error returned when the request is refused.
      */
     error?: ErrorRef;
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * How long after the operation a read can still return stale state.
@@ -1148,7 +1300,11 @@ export interface Operation {
      * Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound.
      */
     seconds: number;
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Other behaviours of the operation.
@@ -1160,7 +1316,11 @@ export interface Operation {
  * A step in an operation.
  */
 export interface Step {
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
   /**
    * Calls that can perform this step. The caller makes one of them.
    */
@@ -1179,7 +1339,11 @@ export interface Step {
      * - Prerequisite calls must be unique.
      */
     calls: [string, ...string[]];
-    evidence: SupportedEvidence;
+    claims: SupportedClaims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
   /**
    * Read call to poll after this step until a field reaches a target value or is absent. Record measured delays in a note. The caller chooses the timeout.
@@ -1208,7 +1372,11 @@ export interface Step {
      * Field values that indicate the operation failed.
      */
     failsWhen?: string[];
-    evidence?: Evidence;
+    claims?: Claims;
+    /**
+     * List each conflicting pair once. A missing citation is not a conflict.
+     */
+    conflicts?: [Conflict, ...Conflict[]];
   };
 }
 
@@ -1238,7 +1406,11 @@ export type Error =
        * The provider's answer has no error code.
        */
       withoutCode?: {
-        evidence: SupportedEvidence;
+        claims: SupportedClaims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       };
       /**
        * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
@@ -1256,13 +1428,21 @@ export type Error =
        * Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient.
        */
       everyCall?: {
-        evidence: SupportedEvidence;
+        claims: SupportedClaims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       };
       /**
        * The error is returned by the provider but missing from its API model.
        */
       missingFromApiModel?: true;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
       /**
        * Whether the call may have modified the resource despite returning this error.
        */
@@ -1271,7 +1451,11 @@ export type Error =
          * `true` if the call may have modified the resource, `false` if it had no effect.
          */
         value: boolean;
-        evidence?: Evidence;
+        claims?: Claims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       };
       /**
        * Other behaviours of the error.
@@ -1295,7 +1479,11 @@ export type Error =
        * The provider's answer has no error code.
        */
       withoutCode?: {
-        evidence: SupportedEvidence;
+        claims: SupportedClaims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       };
       /**
        * Template of the provider's error message, such as `The bucket you tried to delete ({bucket_name}) is not empty (account {account_id}).`.
@@ -1313,13 +1501,21 @@ export type Error =
        * Every call in `calls` of the blueprint can return this error. The proof covers each of them, such as an API model that gives the error for each call. A service-wide list of possible errors is insufficient.
        */
       everyCall?: {
-        evidence: SupportedEvidence;
+        claims: SupportedClaims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       };
       /**
        * The error is returned by the provider but missing from its API model.
        */
       missingFromApiModel?: true;
-      evidence?: Evidence;
+      claims?: Claims;
+      /**
+       * List each conflicting pair once. A missing citation is not a conflict.
+       */
+      conflicts?: [Conflict, ...Conflict[]];
       /**
        * Whether the call may have modified the resource despite returning this error.
        */
@@ -1328,7 +1524,11 @@ export type Error =
          * `true` if the call may have modified the resource, `false` if it had no effect.
          */
         value: boolean;
-        evidence?: Evidence;
+        claims?: Claims;
+        /**
+         * List each conflicting pair once. A missing citation is not a conflict.
+         */
+        conflicts?: [Conflict, ...Conflict[]];
       };
       /**
        * Other behaviours of the error.
@@ -1360,5 +1560,9 @@ export interface Limit {
    * Whether the provider can raise the limit on request.
    */
   adjustable?: boolean;
-  evidence?: Evidence;
+  claims?: Claims;
+  /**
+   * List each conflicting pair once. A missing citation is not a conflict.
+   */
+  conflicts?: [Conflict, ...Conflict[]];
 }

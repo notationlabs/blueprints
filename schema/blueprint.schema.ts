@@ -63,61 +63,63 @@ const test = z
 
 const text = z.string().regex(/\S/);
 
-const citation = z
+const sourceId = z.string().regex(/^S[1-9][0-9]*$/);
+const testId = z.string().regex(/^T[1-9][0-9]*$/);
+const claimKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/);
+
+// Zod drops __proto__ from a record before it validates the keys.
+function dictionary<T extends z.ZodType>(key: z.ZodString, item: T) {
+  return z.preprocess(
+    (value, ctx) => {
+      if (
+        value &&
+        typeof value === "object" &&
+        Object.hasOwn(value, "__proto__")
+      )
+        ctx.addIssue({ code: "custom", message: "Invalid key: __proto__" });
+      return value;
+    },
+    z.record(key, item),
+  );
+}
+
+const source = z
   .strictObject({
     url: z.url().regex(/^https:\/\//),
-    location: text.describe(
-      "Section, property or lines that support the claim.",
-    ),
     basis: choice({
       specification: "A rule stated in the documentation or API model.",
       example: "A sample request, response or use of the API.",
       implementation: "Behaviour inferred from source code.",
     }).optional(),
+    locations: withRules(
+      dictionary(sourceId, text),
+      {
+        description:
+          "Map each source ID to the section, property or lines supporting the claim. Each ID must be unique across the blueprint.",
+      },
+      [{ minProperties: 1, description: "Include at least one location." }],
+    ),
   })
-  .meta({ id: "citation" });
-
-const claimProof = withRules(
-  z.strictObject({
-    provider: nonEmpty(citation)
-      .describe("Material published by the provider.")
-      .optional(),
-    thirdParty: nonEmpty(citation)
-      .describe("Material published by other authors.")
-      .optional(),
-    tests: nonEmpty(test).optional(),
-  }),
-  {
-    id: "claimProof",
-    description:
-      "Evidence for this statement alone. An observation establishes what happened under the tested conditions. It does not establish a provider guarantee.",
-  },
-  [{ description: "Cite at least one source or test.", minProperties: 1 }],
-);
+  .meta({ id: "source" });
 
 const claim = z
   .strictObject({
     statement: text.describe(
       "A single assertion and the conditions under which it applies.",
     ),
-    proof: claimProof
-      .describe("Omit if the claim has no supporting evidence.")
+    provider: nonEmpty(sourceId)
+      .describe("Location IDs for material published by the provider.")
+      .optional(),
+    thirdParty: nonEmpty(sourceId)
+      .describe("Location IDs for material published by other authors.")
+      .optional(),
+    tests: nonEmpty(testId)
+      .describe(
+        "Test IDs for observations under the tested conditions. A passing test alone cannot establish a provider guarantee.",
+      )
       .optional(),
   })
   .meta({ id: "claim" });
-
-const claimKey = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/);
-
-// Zod skips __proto__ on records before it validates the key. Reject the
-// input here so a successful parse cannot silently discard a claim.
-const claims = z.preprocess(
-  (value, ctx) => {
-    if (value && typeof value === "object" && Object.hasOwn(value, "__proto__"))
-      ctx.addIssue({ code: "custom", message: "Invalid claim key: __proto__" });
-    return value;
-  },
-  z.record(claimKey, claim),
-);
 
 const conflict = z
   .strictObject({
@@ -133,83 +135,45 @@ const conflict = z
   })
   .meta({ id: "conflict" });
 
-const evidenceObject = withRules(
-  z
-    .strictObject({
-      claims: claims.describe(
-        "Give each claim a stable name within this object. Start with a letter and use letters, digits, hyphens or underscores.",
-      ),
-      conflicts: nonEmpty(conflict)
-        .describe(
-          "List each conflicting pair once. A missing citation is not a conflict.",
-        )
-        .optional(),
-    })
-    .superRefine(({ claims, conflicts }, ctx) => {
-      const seen = new Set<string>();
-      conflicts?.forEach(({ between }, index) => {
-        const path = ["conflicts", index, "between"];
-        between.forEach((key, i) => {
-          if (!Object.hasOwn(claims, key))
-            ctx.addIssue({
-              code: "custom",
-              path: [...path, i],
-              message: `Unknown claim: ${key}`,
-            });
-        });
-        if (between[0] === between[1])
-          ctx.addIssue({
-            code: "custom",
-            path,
-            message: "A claim cannot conflict with itself.",
-          });
-        const pair = JSON.stringify([...between].sort());
-        if (seen.has(pair))
-          ctx.addIssue({
-            code: "custom",
-            path,
-            message: "This pair of claims already has a conflict.",
-          });
-        seen.add(pair);
-      });
-    }),
+const claims = withRules(
+  dictionary(claimKey, claim),
   {
-    id: "evidence",
+    id: "claims",
     description:
-      "Each claim describes the enclosing object. Cite the evidence for each claim separately.",
+      "Name each assertion about this object. Cite only the sources and tests supporting that assertion.",
   },
-  [
-    {
-      description: "Include at least one claim.",
-      properties: { claims: { minProperties: 1 } },
-    },
-  ],
+  [{ description: "Include at least one claim.", minProperties: 1 }],
 );
+const conflicts = nonEmpty(conflict)
+  .describe(
+    "List each conflicting pair once. A missing citation is not a conflict.",
+  )
+  .optional();
+const evidence = { claims: claims.optional(), conflicts };
 
-// A claim map has arbitrary keys. At least one claim must match the rule,
-// which means it cannot be true that every claim fails it.
-const hasClaim = (rule: Rule): Rule => ({
-  required: ["claims"],
-  properties: { claims: { not: { additionalProperties: { not: rule } } } },
+// At least one entry must satisfy the rule, so the map cannot consist
+// entirely of entries that fail it.
+const someClaim = (rule: Rule): Rule => ({
+  not: { additionalProperties: { not: rule } },
 });
-
-const hasProof = hasClaim({ required: ["proof"] });
-const supportedEvidence = withRules(
-  evidenceObject,
-  { id: "supportedEvidence" },
-  [
-    {
-      ...hasProof,
-      description: "At least one claim must cite a source or test.",
-    },
-  ],
+const cited = someClaim({
+  anyOf: ["provider", "thirdParty", "tests"].map((key) => ({
+    required: [key],
+  })),
+});
+const supportedClaims = withRules(
+  dictionary(claimKey, claim),
+  {
+    id: "supportedClaims",
+  },
+  [{ ...cited, description: "At least one claim must cite a source or test." }],
 );
-const evidence = evidenceObject.optional();
+const supportedEvidence = { claims: supportedClaims, conflicts };
 
 /** An explicit claim that a fact is true of every call in a scope. */
 const everyCall = (description: string) =>
   z
-    .strictObject({ evidence: supportedEvidence })
+    .strictObject({ ...supportedEvidence })
     .describe(description)
     .optional();
 
@@ -263,7 +227,7 @@ const note = withRules(
     }).describe(
       "How well the behaviour is proved. Use `verified` for direct evidence, `assumed` for partial support and `unverified` when the behaviour has no supporting evidence.",
     ),
-    evidence,
+    ...evidence,
     testBlockedBy: z
       .union([
         choice({
@@ -306,11 +270,11 @@ const note = withRules(
         required: ["status"],
         not: { properties: { status: { const: "unverified" } } },
       },
-      then: { required: ["evidence"], properties: { evidence: hasProof } },
+      then: { required: ["claims"], properties: { claims: cited } },
     },
     {
       description:
-        "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `evidence`.",
+        "An `unverified` note must include `testBlockedBy` and `testBlockReason`, and cannot include `appliesTo` or `claims`.",
       if: {
         required: ["status"],
         properties: { status: { const: "unverified" } },
@@ -318,7 +282,7 @@ const note = withRules(
       then: {
         required: ["testBlockedBy", "testBlockReason"],
         not: {
-          anyOf: [{ required: ["appliesTo"] }, { required: ["evidence"] }],
+          anyOf: [{ required: ["appliesTo"] }, { required: ["claims"] }],
         },
       },
     },
@@ -354,7 +318,7 @@ const errorMessage = z
 
 const errorRef = z
   .strictObject({
-    evidence,
+    ...evidence,
     code: errorCode.optional(),
     kind: errorKind,
     message: errorMessage.optional(),
@@ -369,7 +333,7 @@ const errorFields = {
     )
     .optional(),
   withoutCode: z
-    .strictObject({ evidence: supportedEvidence })
+    .strictObject({ ...supportedEvidence })
     .describe("The provider's answer has no error code.")
     .optional(),
   message: errorMessage.optional(),
@@ -388,7 +352,7 @@ const errorFields = {
       "The error is returned by the provider but missing from its API model.",
     )
     .optional(),
-  evidence,
+  ...evidence,
   callMayHaveApplied: z
     .strictObject({
       value: z
@@ -396,7 +360,7 @@ const errorFields = {
         .describe(
           "`true` if the call may have modified the resource, `false` if it had no effect.",
         ),
-      evidence,
+      ...evidence,
     })
     .describe(
       "Whether the call may have modified the resource despite returning this error.",
@@ -465,7 +429,7 @@ const conditionShape = {
     .literal(true)
     .describe("Matches when the field is unset.")
     .optional(),
-  evidence,
+  ...evidence,
 };
 
 const oneConditionKey = oneOfKeys(
@@ -521,7 +485,7 @@ const rejectedInput = withRules(
       "Every call that sets the field rejects these values. Send the values through each call in `setOnCreateBy` and `updatedBy` to prove this.",
     ),
     error: errorRef.describe("Error returned by the provider."),
-    evidence,
+    ...evidence,
   }),
   {
     id: "rejectedInput",
@@ -537,13 +501,8 @@ const rejectedInput = withRules(
       description:
         "A rejected input proved by `tests` must include `error.message`.",
       if: {
-        required: ["evidence"],
-        properties: {
-          evidence: hasClaim({
-            required: ["proof"],
-            properties: { proof: { required: ["tests"] } },
-          }),
-        },
+        required: ["claims"],
+        properties: { claims: someClaim({ required: ["tests"] }) },
       },
       then: { properties: { error: { required: ["message"] } } },
     },
@@ -607,7 +566,8 @@ const subResource = z
 
 const field = withRules(
   z.strictObject({
-    evidence,
+    claims: claims.optional(),
+    conflicts,
     name: z
       .string()
       .regex(/^[^.[\]]+$/)
@@ -637,14 +597,14 @@ const field = withRules(
         values: someStrings.describe(
           "Values in the field's `values` that requests can't send.",
         ),
-        evidence,
+        ...evidence,
       })
       .describe(
         "Values of an `enum` field that reads can return and requests can't send, such as a kind that only the provider gives. Show both a read returning the value and a rejected request that sends it. Record the refusal in `rejectedInputs`. Note: the client's request types leave them out, and its response and resource types keep them.",
       )
       .optional(),
     preservesVariantsOnRead: z
-      .strictObject({ evidence })
+      .strictObject({ ...evidence })
       .describe(
         "Each read returns the object that has this `enum` field as one of the variants that a request's type gives it: with the members that the field's value requires, and only those that it accepts. Send and read back every variant before making this claim. Note: the client's response types give the object the same union as its request types. Its resource type stays one type.",
       )
@@ -684,7 +644,7 @@ const field = withRules(
             error: errorRef
               .describe("Error returned when the call is refused.")
               .optional(),
-            evidence,
+            ...evidence,
           })
           .describe(
             "Provider behaviour when the referenced resource doesn't exist.",
@@ -714,7 +674,7 @@ const field = withRules(
         error: errorRef
           .describe("Error returned when the field is omitted.")
           .optional(),
-        evidence,
+        ...evidence,
       }),
     )
       .describe(
@@ -732,7 +692,7 @@ const field = withRules(
         error: errorRef
           .describe("Error returned on duplicate entries.")
           .optional(),
-        evidence,
+        ...evidence,
       }),
     )
       .describe(
@@ -765,7 +725,8 @@ const field = withRules(
         calls: calls.describe(
           "Calls in `setOnCreateBy` that ignore this field on update.",
         ),
-        evidence: supportedEvidence.describe(
+        conflicts,
+        claims: supportedClaims.describe(
           "Sources or tests proving each call ignores this field on update. A test sets the field on create, runs the call with a different value and again with the field omitted, and checks after each that the initial value is unchanged.",
         ),
       })
@@ -789,7 +750,7 @@ const field = withRules(
           .describe(
             "The recorded returnedBy calls are exhaustive for this credential.",
           ),
-        evidence: supportedEvidence,
+        ...supportedEvidence,
       })
       .describe(
         "Availability of a sensitive output after create, independent of resource read lag.",
@@ -807,7 +768,7 @@ const field = withRules(
             "Acceptance of the replacement and revocation of the previous value may lag independently. No bound or overlap is promised.",
           immediate: "Both effects are synchronous.",
         }).optional(),
-        evidence: supportedEvidence,
+        ...supportedEvidence,
       })
       .describe(
         "Effect of rotating this sensitive output. Omission means unknown.",
@@ -821,7 +782,8 @@ const field = withRules(
             "What the proof covers, such as the calls that the test makes between its reads.",
           )
           .optional(),
-        evidence: supportedEvidence.describe(
+        conflicts,
+        claims: supportedClaims.describe(
           "Sources and tests that show that the value doesn't change. Change the resource through every update call and compare the field before and after each change. For an identity field, finding the resource by the same key also counts. Rule out changes to any underlying value elsewhere. Omit this claim for resources without updates or values assigned after creation.",
         ),
       })
@@ -835,7 +797,7 @@ const field = withRules(
           kept: "Omitted entries remain.",
           removed: "Omitted entries are removed.",
         }),
-        evidence,
+        ...evidence,
       })
       .describe(
         "What the calls in `updatedBy` do to map or list entries omitted from the request.",
@@ -849,7 +811,7 @@ const field = withRules(
         error: errorRef
           .describe("Error returned when the precondition fails.")
           .optional(),
-        evidence,
+        ...evidence,
       })
       .describe(
         "Calls that support optimistic concurrency using this field. The provider rejects the call if the sent value doesn't match the resource's current value.",
@@ -874,7 +836,7 @@ const field = withRules(
             "The call itself deletes the value, such as deleting a policy.",
           )
           .optional(),
-        evidence,
+        ...evidence,
       }),
       {
         description:
@@ -888,7 +850,7 @@ const field = withRules(
       ],
     ).optional(),
     cannotClear: z
-      .strictObject({ evidence })
+      .strictObject({ ...evidence })
       .describe(
         "Once set, the field's value can't be removed by any call, so removing it needs the resource to be replaced. Test every removal method the API suggests, including omission, null or an empty string where applicable. Record side effects in a note. A field with `clearedBy` has no `cannotClear`.",
       )
@@ -906,7 +868,8 @@ const field = withRules(
             "Where an answer shows the value in another form, such as a queue's name inside its URL.",
           )
           .optional(),
-        evidence: supportedEvidence.describe(
+        conflicts,
+        claims: supportedClaims.describe(
           "Sources and tests that show that the answers leave the field out, for each call in `calls` that reads or changes the resource. Set a distinct value and check that each response omits both the field name and its value.",
         ),
       })
@@ -929,7 +892,7 @@ const field = withRules(
           .describe("Provider assigns a dynamic value.")
           .optional(),
         note: z.string().optional(),
-        evidence,
+        ...evidence,
       }),
       {
         description: "What reads return when the field was never set.",
@@ -957,7 +920,7 @@ const field = withRules(
       .strictObject({
         values: strings.describe("Values of this field that block the calls."),
         calls: strings.describe("Calls that fail."),
-        evidence,
+        ...evidence,
       })
       .describe(
         "Calls that fail while this output field has one of the listed values.",
@@ -1065,7 +1028,7 @@ const field = withRules(
 
 const step = z
   .strictObject({
-    evidence,
+    ...evidence,
     oneOfCalls: calls.describe(
       "Calls that can perform this step. The caller makes one of them.",
     ),
@@ -1087,7 +1050,7 @@ const step = z
             },
           ],
         ),
-        evidence: supportedEvidence,
+        ...supportedEvidence,
       })
       .describe(
         "Calls in the same operation that must complete before this step. Cite a test or source showing that this step fails or behaves differently when run first. Skipped conditional steps don't block this step. Omit when no required ordering is recorded.",
@@ -1112,7 +1075,7 @@ const step = z
         failsWhen: strings
           .describe("Field values that indicate the operation failed.")
           .optional(),
-        evidence,
+        ...evidence,
       })
       .describe(
         "Read call to poll after this step until a field reaches a target value or is absent. Record measured delays in a note. The caller chooses the timeout.",
@@ -1131,7 +1094,7 @@ const createResult = choice({
 
 const operation = z
   .strictObject({
-    evidence,
+    ...evidence,
     name: choice({
       create: "Creates the resource.",
       read: "Reads one resource.",
@@ -1155,7 +1118,7 @@ const operation = z
         error: errorRef
           .describe("Error returned when the request is refused.")
           .optional(),
-        evidence,
+        ...evidence,
       }),
       {
         description:
@@ -1176,7 +1139,7 @@ const operation = z
           .describe(
             "Reported delay in seconds. Zero can mean no lag was observed; a test is not a guaranteed upper bound.",
           ),
-        evidence,
+        ...evidence,
       })
       .describe(
         "How long after the operation a read can still return stale state.",
@@ -1201,7 +1164,7 @@ const limit = z
       .boolean()
       .describe("Whether the provider can raise the limit on request.")
       .optional(),
-    evidence,
+    ...evidence,
   })
   .meta({
     id: "limit",
@@ -1262,7 +1225,7 @@ const requestTemplates = nonEmpty(template)
 
 const mapping = z
   .strictObject({
-    evidence,
+    ...evidence,
     path: z
       .string()
       .describe(
@@ -1296,7 +1259,7 @@ const answerMapping = mapping
 
 const unmapped = z
   .strictObject({
-    evidence,
+    ...evidence,
     path: z
       .string()
       .describe(
@@ -1420,7 +1383,7 @@ const call = withRules(
           .describe("Response property that returns an empty list.")
           .optional(),
         succeeds: z.literal(true).describe("The call succeeds.").optional(),
-        evidence,
+        ...evidence,
       }),
       {
         description: "What the call returns when the resource doesn't exist.",
@@ -1438,7 +1401,7 @@ const call = withRules(
         "Permissions required to make the call, such as `events:PutRule; iam:PassRole with RoleArn`.",
       )
       .optional(),
-    evidence,
+    ...evidence,
     notes: z.array(note).describe("Other behaviours of the call.").optional(),
   }),
   { id: "call", description: "A call to the provider's API." },
@@ -1456,8 +1419,21 @@ const call = withRules(
 /** How a resource is managed through its provider's API. */
 export const blueprint = z
   .strictObject({
-    evidence,
+    ...evidence,
     $schema: z.string().optional(),
+    sources: nonEmpty(source)
+      .describe(
+        "Group source locations by URL and basis. Cite locations by ID on each claim.",
+      )
+      .optional(),
+    tests: withRules(
+      dictionary(testId, test),
+      {
+        description:
+          "Tests cited by ID in this blueprint. Reuse the ID wherever the same test supports another claim.",
+      },
+      [{ minProperties: 1, description: "Include at least one test." }],
+    ).optional(),
     id: resourceId.describe("The resource's identifier in this repository."),
     version: z
       .string()
@@ -1477,7 +1453,7 @@ export const blueprint = z
       .string()
       .describe("Short description of what the resource does."),
     identity: z.strictObject({
-      evidence,
+      ...evidence,
       fields: nonEmpty(fieldPath).describe(
         "Fields whose combined values uniquely identify a resource.",
       ),
@@ -1509,7 +1485,7 @@ export const blueprint = z
               "Observed behaviour of the lookup name or title on create, not an exhaustive equivalence rule.",
             )
             .optional(),
-          evidence: supportedEvidence,
+          ...supportedEvidence,
         }),
       )
         .describe(
@@ -1529,7 +1505,7 @@ export const blueprint = z
               "Error returned when creating a resource during the reuse delay.",
             )
             .optional(),
-          evidence,
+          ...evidence,
         })
         .describe(
           "How long after deletion before the same identifier can be reused.",
@@ -1577,6 +1553,77 @@ export const blueprint = z
     limits: z
       .array(limit)
       .describe("Provider limits that apply to the resource or its calls."),
+  })
+  .superRefine((bp, ctx) => {
+    const locations = new Set<string>();
+    for (const [index, source] of (bp.sources ?? []).entries()) {
+      for (const id of Object.keys(source.locations)) {
+        if (locations.has(id))
+          ctx.addIssue({
+            code: "custom",
+            path: ["sources", index, "locations", id],
+            message: "Duplicate source ID: " + id,
+          });
+        locations.add(id);
+      }
+    }
+
+    function visit(value: unknown, path: (string | number)[]) {
+      if (!value || typeof value !== "object") return;
+      if (Array.isArray(value)) {
+        value.forEach((item, i) => visit(item, [...path, i]));
+        return;
+      }
+      const { claims, conflicts, ...children } = value as {
+        claims?: Record<string, z.infer<typeof claim>>;
+        conflicts?: z.infer<typeof conflict>[];
+      };
+      for (const [name, c] of Object.entries(claims ?? {})) {
+        for (const category of ["provider", "thirdParty", "tests"] as const) {
+          c[category]?.forEach((id, index) => {
+            const found =
+              category === "tests"
+                ? Object.hasOwn(bp.tests ?? {}, id)
+                : locations.has(id);
+            if (!found)
+              ctx.addIssue({
+                code: "custom",
+                path: [...path, "claims", name, category, index],
+                message: "Unknown citation ID: " + id,
+              });
+          });
+        }
+      }
+      const seen = new Set<string>();
+      conflicts?.forEach(({ between }, index) => {
+        const at = [...path, "conflicts", index, "between"];
+        between.forEach((key, i) => {
+          if (!Object.hasOwn(claims ?? {}, key))
+            ctx.addIssue({
+              code: "custom",
+              path: [...at, i],
+              message: "Unknown claim: " + key,
+            });
+        });
+        if (between[0] === between[1])
+          ctx.addIssue({
+            code: "custom",
+            path: at,
+            message: "A claim cannot conflict with itself.",
+          });
+        const pair = JSON.stringify([...between].sort());
+        if (seen.has(pair))
+          ctx.addIssue({
+            code: "custom",
+            path: at,
+            message: "This pair of claims already has a conflict.",
+          });
+        seen.add(pair);
+      });
+      for (const [key, child] of Object.entries(children))
+        visit(child, [...path, key]);
+    }
+    visit(bp, []);
   })
   .meta({
     title: "Blueprint",

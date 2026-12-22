@@ -1,19 +1,14 @@
-import type {
-  Blueprint,
-  Citation,
-  Claim,
-  Evidence,
-  Test,
-} from "../../../schema/index.d.ts";
-import { walkObjects, type JsonObject } from "../../utils/json.ts";
+import type { Blueprint, Claim } from "../../../schema/index.d.ts";
+import type { JsonObject } from "../../utils/json.ts";
+import {
+  claimGroups,
+  sourceIndex,
+  type ClaimGroup,
+} from "../queries/citations.ts";
 import { nestedFields } from "../queries/fields.ts";
 
 const WIDTH = 160;
 const ENVELOPE = /^(success|errors|messages)(\[\]\.(code|message))?$/;
-const CITATIONS = ["provider", "thirdParty"];
-const PROOF_KEYS = [...CITATIONS, "tests"];
-const TEST_KEYS = ["path", "name", "verifiedAt"];
-
 const hasOnly = (object: JsonObject, keys: string[]) =>
   Object.keys(object).every((key) => keys.includes(key));
 const isObject = (value: unknown): value is JsonObject =>
@@ -26,23 +21,6 @@ const isEnvelopeRow = (row: unknown) =>
   hasOnly(row, ["path", "type"]) &&
   typeof row.type === "string" &&
   ENVELOPE.test(row.path);
-
-const isProof = (value: unknown): value is JsonObject =>
-  isObject(value) &&
-  Object.keys(value).length > 0 &&
-  hasOnly(value, PROOF_KEYS) &&
-  CITATIONS.every(
-    (key) => value[key] === undefined || Array.isArray(value[key]),
-  ) &&
-  (value.tests === undefined ||
-    (Array.isArray(value.tests) &&
-      value.tests.length > 0 &&
-      value.tests.every(
-        (test) =>
-          isObject(test) &&
-          hasOnly(test, TEST_KEYS) &&
-          TEST_KEYS.every((key) => typeof test[key] === "string"),
-      )));
 
 /** Gives each distinct value an ID, such as `T1`, in the order it is added. */
 function ids<T>(prefix: string) {
@@ -58,13 +36,6 @@ function ids<T>(prefix: string) {
   };
 }
 
-// Citations that differ only in their date are different evidence.
-const citation = ({ path, name, verifiedAt }: Test) => ({
-  path,
-  name,
-  verifiedAt,
-});
-
 /**
  * Splits `returns` into the rows to show and the runs of plain envelope rows.
  */
@@ -79,32 +50,18 @@ function splitRows(rows: unknown[]) {
   return parts;
 }
 
-function* sourcesOf(proof: JsonObject) {
-  for (const key of CITATIONS)
-    for (const { url, location, basis } of (proof[key] ?? []) as Citation[])
-      yield [key, JSON.stringify({ url, location, basis })] as const;
-}
-
 function references(blueprint: Blueprint) {
-  const tests = ids<Test>("T");
-  const sources = ids<string>("S");
+  const groups = new Map<ClaimGroup, { id: string; pointer: string }>();
+  for (const { subject, pointer } of claimGroups(blueprint))
+    groups.set(subject, {
+      id: "@" + (groups.size + 1),
+      pointer: pointer || blueprint.id,
+    });
   const envelopes = ids<unknown[]>("E");
-  const groups = new Map<Evidence, { id: string; pointer: string }>();
-  walkObjects(blueprint, (object, pointer) => {
-    if (object.evidence?.claims)
-      groups.set(object.evidence, {
-        id: "@" + (groups.size + 1),
-        pointer: pointer || blueprint.id,
-      });
-    if (isProof(object.proof)) {
-      for (const [, source] of sourcesOf(object.proof)) sources.add(source);
-      for (const test of object.proof.tests ?? []) tests.add(citation(test));
-    }
-  });
   for (const call of blueprint.calls)
     for (const part of splitRows(call.returns))
       if (part.envelope) envelopes.add(part.rows);
-  return { tests, sources, envelopes, groups };
+  return { sources: sourceIndex(blueprint), envelopes, groups };
 }
 
 /**
@@ -151,25 +108,31 @@ function select(blueprint: Blueprint, section?: string, field?: string) {
   return { value: blueprint, scope: "The whole blueprint." };
 }
 
-function support({ proof }: Claim) {
+type Sources = ReturnType<typeof sourceIndex>;
+
+function support(claim: Claim, sources: Sources) {
   const kinds = new Set<string>();
-  for (const source of proof?.provider ?? [])
-    kinds.add(source.basis ?? "unspecified");
-  for (const source of proof?.thirdParty ?? [])
-    kinds.add("third-party " + (source.basis ?? "unspecified"));
-  if (proof?.tests?.length) kinds.add("tested");
+  for (const id of claim.provider ?? [])
+    kinds.add(sources.get(id)?.basis ?? "unspecified");
+  for (const id of claim.thirdParty ?? [])
+    kinds.add("third-party " + (sources.get(id)?.basis ?? "unspecified"));
+  if (claim.tests?.length) kinds.add("tested");
   return {
     label: [...kinds].join("+") || "unproved",
     expand: !kinds.has("specification") && !kinds.has("tested"),
   };
 }
 
-function summarize({ claims, conflicts }: Evidence, id: string) {
+function summarize(
+  { claims, conflicts }: ClaimGroup,
+  id: string,
+  sources: Sources,
+) {
   const disputed = new Set(conflicts?.flatMap((pair) => pair.between));
   const labels = new Map<string, string[]>();
   const statements: [string, string][] = [];
   for (const [name, claim] of Object.entries(claims)) {
-    const { label, expand } = support(claim);
+    const { label, expand } = support(claim, sources);
     if (expand || disputed.has(name))
       statements.push([name, `[${label}] ${claim.statement}`]);
     else {
@@ -197,7 +160,7 @@ export function showBlueprint(
     details,
   }: { section?: string; field?: string; details?: boolean } = {},
 ) {
-  const { tests, sources, envelopes, groups } = references(blueprint);
+  const { sources, envelopes, groups } = references(blueprint);
   const title = `${blueprint.id} ${blueprint.version}`;
   const usage = `Run pok show ${blueprint.id} @ID for statements and citation IDs. Add --details to any selection for all statements and citations.`;
   const used = new Set<string>();
@@ -215,7 +178,11 @@ export function showBlueprint(
         `Unknown claim group ${section}. Run pok show ${blueprint.id} to find group IDs.`,
       );
     const [evidence, { pointer }] = group;
-    selection = { value: evidence, scope: `${section} ${pointer}` };
+    const { claims, conflicts } = evidence;
+    selection = {
+      value: { claims, ...(conflicts && { conflicts }) },
+      scope: `${section} ${pointer}`,
+    };
     if (!details) {
       const lines = [
         title,
@@ -225,8 +192,8 @@ export function showBlueprint(
       ];
       for (const [name, claim] of Object.entries(evidence.claims))
         lines.push(
-          `${name} [${support(claim).label}] ${claim.statement}` +
-            (claim.proof ? " " + proof(claim.proof) : ""),
+          `${name} [${support(claim, sources).label}] ${claim.statement}` +
+            proof(claim),
         );
       for (const conflict of evidence.conflicts ?? [])
         lines.push(conflict.between.join(" vs ") + " — " + conflict.reason);
@@ -236,13 +203,11 @@ export function showBlueprint(
   const { value, scope } = selection;
   let hidden = 0;
 
-  function proof(value: JsonObject) {
-    const parts = (value.tests ?? []).map((test: Test) =>
-      ref(tests.add(citation(test))),
-    );
-    for (const [key, source] of sourcesOf(value))
-      parts.push(`${key}=${ref(sources.add(source))}`);
-    return `<${parts.join(" ")}>`;
+  function proof(claim: Claim) {
+    const parts = [...(claim.tests ?? [])];
+    for (const key of ["provider", "thirdParty"] as const)
+      for (const id of claim[key] ?? []) parts.push(key + "=" + id);
+    return parts.length ? " <" + parts.join(" ") + ">" : "";
   }
 
   function returns(rows: unknown[]) {
@@ -258,8 +223,14 @@ export function showBlueprint(
     if (value === null || typeof value !== "object")
       return JSON.stringify(value);
     if (!details) {
-      const group = groups.get(value as Evidence);
-      if (group) return render(summarize(value as Evidence, group.id));
+      const group = groups.get(value as ClaimGroup);
+      if (group) {
+        const { claims, conflicts, ...rest } = value as ClaimGroup;
+        return render({
+          ...rest,
+          ...summarize({ claims, conflicts }, group.id, sources),
+        });
+      }
     }
     const [open, close, children] = Array.isArray(value)
       ? [
@@ -276,10 +247,10 @@ export function showBlueprint(
             const label = /^[A-Za-z_$][\w$]*$/.test(key)
               ? key
               : JSON.stringify(key);
-            const text =
-              key === "proof" && isProof(child)
-                ? proof(child)
-                : render(child, key === "returns" && Array.isArray(child));
+            const text = render(
+              child,
+              key === "returns" && Array.isArray(child),
+            );
             return `${label}:${text}`;
           }),
         ];
@@ -288,12 +259,43 @@ export function showBlueprint(
     return `${open}\n${children.join(",\n")}\n${close}`;
   }
 
-  const body = render(value);
-  const legend = <T>(entries: { id: string; value: T }[]) =>
-    entries.filter(({ id }) => used.has(id));
-  const shownTests = legend(tests.list());
-  const shownSources = legend(sources.list());
-  const shownEnvelopes = legend(envelopes.list());
+  function selected() {
+    if (section === "sources" || section === "tests") return value;
+    if (details && value === blueprint) return blueprint;
+    const { tests: _, sources: __, ...subject } = value as JsonObject;
+    if (!details) {
+      const group = groups.get(blueprint as ClaimGroup);
+      if (group && value === blueprint) {
+        const { claims, conflicts, ...rest } = subject;
+        return {
+          ...rest,
+          ...summarize(blueprint as ClaimGroup, group.id, sources),
+        };
+      }
+      return subject;
+    }
+    const used = new Set<string>();
+    for (const { subject: group } of claimGroups(subject)) {
+      for (const claim of Object.values(group.claims))
+        for (const key of ["provider", "thirdParty", "tests"] as const)
+          for (const id of claim[key] ?? []) used.add(id);
+    }
+    const keep = <T>(entries: Record<string, T>) =>
+      Object.fromEntries(
+        Object.entries(entries).filter(([id]) => used.has(id)),
+      );
+    const tests = keep(blueprint.tests ?? {});
+    const selectedSources = blueprint.sources
+      ?.map((s) => ({ ...s, locations: keep(s.locations) }))
+      .filter((s) => Object.keys(s.locations).length);
+    return {
+      ...subject,
+      ...(Object.keys(tests).length && { tests }),
+      ...(selectedSources?.length && { sources: selectedSources }),
+    };
+  }
+  const body = render(selected());
+  const shownEnvelopes = envelopes.list().filter(({ id }) => used.has(id));
 
   const lines = [
     title,
@@ -304,32 +306,12 @@ export function showBlueprint(
           usage,
           "Disputed statements and those without a provider specification or test appear inline. A test alone does not establish a provider guarantee.",
         ]),
-    ...(shownTests.length || shownSources.length
-      ? [
-          "Proofs use IDs such as <T1 provider=S1 thirdParty=S2>. The IDs are listed at the end.",
-        ]
-      : []),
   ];
   if (hidden)
     lines.push(
       `${hidden} plain envelope rows are hidden in returns. <E1 N rows hidden> marks where, and E1 is listed at the end.`,
     );
   lines.push("", body);
-  if (shownTests.length) {
-    lines.push("", `Tests (${shownTests.length}), with verifiedAt`);
-    for (const [path, group] of Map.groupBy(
-      shownTests,
-      ({ value }) => value.path,
-    )) {
-      lines.push(path);
-      for (const { id, value } of group)
-        lines.push(`${id} ${value.verifiedAt} ${JSON.stringify(value.name)}`);
-    }
-  }
-  if (shownSources.length) {
-    lines.push("", `Sources (${shownSources.length})`);
-    for (const { id, value } of shownSources) lines.push(`${id} ${value}`);
-  }
   if (shownEnvelopes.length) {
     lines.push("", `Envelopes (${shownEnvelopes.length})`);
     for (const { id, value } of shownEnvelopes)
