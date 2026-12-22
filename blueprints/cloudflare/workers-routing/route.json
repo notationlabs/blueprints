@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/workers-routing/route",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "Workers Routing",
   "name": "Route",
@@ -64,24 +64,21 @@
       ],
       "notes": [
         {
-          "behaviour": "When several patterns match a URL, the most specific one wins.",
+          "behaviour": "When several patterns match a URL, the most specific one wins. The query string is part of the URL that is matched, so only a pattern with `*` at its end matches a URL that has one. The path is case sensitive. The host name is too, but only in a route created before 15 October 2023.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
-          }
-        },
-        {
-          "behaviour": "The query string is part of the URL that is matched, so only a pattern with `*` at its end matches a URL that has one.",
-          "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
-          }
-        },
-        {
-          "behaviour": "The path is case sensitive. The host name is too, but only in a route created before 15 October 2023.",
-          "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
+          "claims": {
+            "precedence": {
+              "statement": "When several patterns match a URL, the most specific one wins.",
+              "provider": ["S1"]
+            },
+            "query": {
+              "statement": "The query string is part of the URL that is matched, so only a pattern with `*` at its end matches a URL that has one.",
+              "provider": ["S2"]
+            },
+            "case": {
+              "statement": "The path is case sensitive. The host name is too, but only in a route created before 15 October 2023.",
+              "provider": ["S3"]
+            }
           }
         }
       ]
@@ -107,8 +104,11 @@
         {
           "behaviour": "A route without a Worker turns off less specific routes for its URLs.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
+          "claims": {
+            "exclude": {
+              "statement": "A route without a Worker turns off less specific routes for its URLs.",
+              "provider": ["S4"]
+            }
           }
         }
       ]
@@ -176,8 +176,11 @@
         }
       ],
       "permission": "Workers Routes Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/create/"
+      "claims": {
+        "endpoint": {
+          "statement": "Create a Worker route with `POST /zones/{zone_id}/workers/routes`.",
+          "provider": ["S5"]
+        }
       }
     },
     {
@@ -241,28 +244,25 @@
         "error": {
           "code": "10007",
           "kind": "not found",
-          "message": "This Worker does not exist on your account."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-              "name": "a GET of an unknown route is refused with the error for an unknown Worker",
-              "verifiedAt": "2026-12-19"
+          "message": "This Worker does not exist on your account.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10007.",
+              "tests": ["T1"]
             }
-          ]
+          }
         }
       },
       "permission": "Workers Metadata Read-Only or Workers Routes Write or Workers Routes Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "a GET of an unknown route is refused with the error for an unknown Worker",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read a route by ID with `GET /zones/{zone_id}/workers/routes/{route_id}`.",
+          "provider": ["S6"]
+        },
+        "observed": {
+          "statement": "GET rejected an unknown route ID.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -322,15 +322,15 @@
         }
       ],
       "permission": "Workers Metadata Read-Only or Workers Routes Write or Workers Routes Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "the list returns the routes of the zone, each with its id and pattern",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "List routes in the zone with `GET /zones/{zone_id}/workers/routes`.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "The list returned the routes for the zone.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -399,9 +399,6 @@
         }
       ],
       "permission": "Workers Routes Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/update/"
-      },
       "notes": [
         {
           "behaviour": "Whether a PUT without `script` removes the Worker from the route isn't known.",
@@ -409,7 +406,13 @@
           "testBlockedBy": "credentials-lack-permission",
           "testBlockReason": "The test token can't create routes. The test needs a token with Workers Routes Write."
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Replace a route with `PUT /zones/{zone_id}/workers/routes/{route_id}`.",
+          "provider": ["S8"]
+        }
+      }
     },
     {
       "name": "DELETE /zones/{zone_id}/workers/routes/{route_id}",
@@ -461,8 +464,11 @@
         }
       ],
       "permission": "Workers Routes Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/delete/"
+      "claims": {
+        "endpoint": {
+          "statement": "Delete a route with `DELETE /zones/{zone_id}/workers/routes/{route_id}`.",
+          "provider": ["S9"]
+        }
       }
     }
   ],
@@ -484,15 +490,21 @@
         {
           "behaviour": "The host name needs a proxied DNS record. Without one, no request reaches the route.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
+          "claims": {
+            "proxy": {
+              "statement": "The host name needs a proxied DNS record. Without one, no request reaches the route.",
+              "provider": ["S10"]
+            }
           }
         },
         {
           "behaviour": "A route wins over a Workers custom domain of the same host name. Its Worker can reach the custom domain's Worker with `fetch()`.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/workers/configuration/routing/routes/"
+          "claims": {
+            "priority": {
+              "statement": "A route wins over a Workers custom domain of the same host name. Its Worker can reach the custom domain's Worker with `fetch()`.",
+              "provider": ["S11"]
+            }
           }
         },
         {
@@ -521,16 +533,13 @@
       ],
       "notes": [
         {
-          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "behaviour": "An unknown zone can look like a permission failure. Check the zone ID as well as the token if you get HTTP 403 with code 10000.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-                "name": "the list of an unknown zone is refused as a missing permission",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "unknownZone": {
+              "statement": "The request for an unknown zone returned HTTP 403 with authentication error 10000.",
+              "tests": ["T3"]
+            }
           }
         }
       ]
@@ -568,14 +577,11 @@
       "message": "This Worker does not exist on your account.",
       "status": 404,
       "calls": ["GET /zones/{zone_id}/workers/routes/{route_id}"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "a GET of an unknown route is refused with the error for an unknown Worker",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10007 for an unknown route ID.",
+          "tests": ["T1"]
+        }
       }
     },
     {
@@ -584,14 +590,11 @@
       "message": "Authentication error",
       "status": 403,
       "calls": ["GET /zones/{zone_id}/workers/routes"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/workers-routing/route/read.test.ts",
-            "name": "the list of an unknown zone is refused as a missing permission",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 10000 for an unknown zone.",
+          "tests": ["T3"]
+        }
       }
     }
   ],
@@ -600,9 +603,79 @@
       "scope": "resource",
       "measure": "Routes of one zone",
       "max": "1000",
-      "proof": {
-        "source": "https://developers.cloudflare.com/workers/platform/limits/"
+      "claims": {
+        "maximum": {
+          "statement": "Routes of one zone cannot exceed 1000.",
+          "provider": ["S12"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/workers/configuration/routing/routes/",
+      "basis": "specification",
+      "locations": {
+        "S1": "Matching behavior, most specific pattern",
+        "S2": "Matching behavior, query strings",
+        "S3": "Matching behavior, case sensitivity",
+        "S4": "Matching behavior, routes without scripts",
+        "S10": "Set up a route, proxied DNS records",
+        "S11": "Routes on Custom Domains"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/create/",
+      "basis": "specification",
+      "locations": {
+        "S5": "POST /zones/{zone_id}/workers/routes"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/",
+      "basis": "specification",
+      "locations": {
+        "S6": "GET /zones/{zone_id}/workers/routes/{route_id}",
+        "S7": "GET /zones/{zone_id}/workers/routes"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/update/",
+      "basis": "specification",
+      "locations": {
+        "S8": "PUT /zones/{zone_id}/workers/routes/{route_id}"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/workers/subresources/routes/methods/delete/",
+      "basis": "specification",
+      "locations": {
+        "S9": "DELETE /zones/{zone_id}/workers/routes/{route_id}"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/workers/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S12": "Routes of one zone"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+      "name": "a GET of an unknown route is refused with the error for an unknown Worker",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+      "name": "the list returns the routes of the zone, each with its id and pattern",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/workers-routing/route/read.test.ts",
+      "name": "the list of an unknown zone is refused as a missing permission",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }

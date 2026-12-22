@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/email-sending/message",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "Email Sending",
   "name": "Message",
@@ -44,7 +44,7 @@
     },
     {
       "name": "from",
-      "description": "The sender. Its domain has to be a sending domain of the account (`cloudflare/email-sending/sending-domain`).",
+      "description": "The sender. Its domain has to be a sending domain of the account (`cloudflare/email-sending/sending-domain`). You can send the address as a string.",
       "type": "object",
       "role": "input",
       "setOnCreateBy": ["POST /accounts/{account_id}/email/sending/send"],
@@ -66,25 +66,17 @@
           "notes": []
         }
       ],
-      "notes": [
-        {
-          "behaviour": "The API also accepts an address as a string, and a single recipient without a list.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a send with only cc, only bcc, only html, or addresses as strings is valid",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "sender": {
+          "statement": "A string passed sender address validation.",
+          "tests": ["T1"]
         }
-      ]
+      }
     },
     {
       "name": "to",
-      "description": "The recipients.",
+      "description": "The recipients. You can send a single address or a list, including addresses as strings. A message needs a recipient in `to`, `cc` or `bcc`.",
       "type": "list<object>",
       "role": "input",
       "setOnCreateBy": ["POST /accounts/{account_id}/email/sending/send"],
@@ -107,39 +99,21 @@
         }
       ],
       "constraints": "At most 50 recipients in `to`, `cc` and `bcc` together.",
-      "notes": [
-        {
-          "behaviour": "The API also accepts an address as a string, and a single recipient without a list.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a send with only cc, only bcc, only html, or addresses as strings is valid",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "recipient": {
+          "statement": "A single string or an array of strings passed recipient validation.",
+          "tests": ["T1"]
         },
-        {
-          "behaviour": "A message needs a recipient in `to`, `cc` or `bcc`.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a send without a recipient, a subject or a body is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a send with only cc, only bcc, only html, or addresses as strings is valid",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+        "missing": {
+          "statement": "Cloudflare rejected a message without recipients.",
+          "tests": ["T2"]
+        },
+        "destination": {
+          "statement": "A recipient in cc or bcc alone passed validation.",
+          "tests": ["T1"]
         }
-      ]
+      }
     },
     {
       "name": "cc",
@@ -232,16 +206,19 @@
           "error": {
             "code": "10001",
             "kind": "invalid input",
-            "message": "email.sending.error.invalid_request_schema"
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a send without a recipient, a subject or a body is refused",
-                "verifiedAt": "2026-12-19"
+            "message": "email.sending.error.invalid_request_schema",
+            "claims": {
+              "response": {
+                "statement": "Omitting `subject` returned code 10001.",
+                "tests": ["T2"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "POST requires `subject`.",
+              "tests": ["T2"]
+            }
           }
         }
       ],
@@ -249,30 +226,21 @@
     },
     {
       "name": "text",
-      "description": "The body as plain text.",
+      "description": "The body as plain text. A message needs `text` or `html`.",
       "type": "string",
       "role": "input",
       "setOnCreateBy": ["POST /accounts/{account_id}/email/sending/send"],
-      "notes": [
-        {
-          "behaviour": "A message needs `text` or `html`.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a send without a recipient, a subject or a body is refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a send with only cc, only bcc, only html, or addresses as strings is valid",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "missing": {
+          "statement": "Cloudflare rejected a message without a body.",
+          "tests": ["T2"]
+        },
+        "body": {
+          "statement": "HTML alone passed body validation.",
+          "tests": ["T1"]
         }
-      ]
+      }
     },
     {
       "name": "html",
@@ -449,26 +417,32 @@
         }
       ],
       "permission": "Email Sending Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a send without a recipient, a subject or a body is refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a send from a domain that isn't a sending domain is refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a send whose recipients are all suppressed is refused, whether or not the domain drops suppressed recipients",
-            "verifiedAt": "2026-12-19"
+      "claims": {
+        "endpoint": {
+          "statement": "Send a structured email with `POST /accounts/{account_id}/email/sending/send`.",
+          "provider": ["S1"]
+        },
+        "observed": {
+          "statement": "The structured send rejected a missing recipient, subject or body.",
+          "tests": ["T2"]
+        },
+        "sender": {
+          "statement": "Cloudflare refused a sender outside the account’s sending domains.",
+          "tests": ["T3"]
+        }
+      },
+      "notes": [
+        {
+          "behaviour": "If every recipient is suppressed, both structured and raw sends fail with code 10205 even with `drop_suppressed_recipients` enabled.",
+          "status": "verified",
+          "claims": {
+            "suppressed": {
+              "statement": "Cloudflare refused a send with all recipients suppressed even when configured to drop suppressed recipients.",
+              "tests": ["T4"]
+            }
           }
-        ]
-      }
+        }
+      ]
     },
     {
       "name": "POST /accounts/{account_id}/email/sending/send_raw",
@@ -553,15 +527,15 @@
         }
       ],
       "permission": "Email Sending Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a send whose recipients are all suppressed is refused, whether or not the domain drops suppressed recipients",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Send a raw MIME message with `POST /accounts/{account_id}/email/sending/send_raw`.",
+          "provider": ["S2"]
+        },
+        "observed": {
+          "statement": "The raw send failed because every recipient was suppressed.",
+          "tests": ["T4"]
+        }
       }
     },
     {
@@ -590,28 +564,25 @@
         "error": {
           "code": "10402",
           "kind": "not found",
-          "message": "email.message.error.message_not_found"
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-              "name": "a GET of an unknown message is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "email.message.error.message_not_found",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 10402.",
+              "tests": ["T5"]
             }
-          ]
+          }
         }
       },
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a GET of an unknown message is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read a message by ID with `GET /accounts/{account_id}/email/sending/messages/{message_id}`.",
+          "provider": ["S3"]
+        },
+        "observed": {
+          "statement": "GET rejected an unknown message ID.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -700,15 +671,15 @@
         }
       ],
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/account.test.ts",
-            "name": "the limits give the account's quota, its usage and which recipients it can send to",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read the sending limits and usage with `GET /accounts/{account_id}/email/sending/limits`.",
+          "provider": ["S4"]
+        },
+        "observed": {
+          "statement": "The response included usage and quota.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -846,15 +817,15 @@
         }
       ],
       "permission": "Email Sending Write or Email Sending Read",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/email_sending/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/account.test.ts",
-            "name": "the reputation gives the account's status and the policy that decides it",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read the sending reputation with `GET /accounts/{account_id}/email/sending/reputation`.",
+          "provider": ["S5"]
+        },
+        "observed": {
+          "statement": "The response included the account status.",
+          "tests": ["T7"]
+        }
       }
     }
   ],
@@ -873,18 +844,15 @@
         {
           "behaviour": "A send from a new sending domain is refused with code 10202 for a while, though the domain's DNS status is `ready`. A caller has to retry the send.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-                "name": "a new sending domain is refused as the sender for a while, though its DNS status is ready",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "retry": {
+              "statement": "A new sender initially failed with 10202 despite ready DNS status. Later attempts passed sender validation.",
+              "tests": ["T8"]
+            }
           }
         },
         {
-          "behaviour": "A send that succeeds wasn't tested: what it returns, how long the message takes to arrive, and which headers Cloudflare adds.",
+          "behaviour": "Successful sends were not tested. The response, delivery time and added headers are unknown. If a request times out, delivery is uncertain and retrying could send a duplicate. The API provides no documented way to make retries idempotent.",
           "status": "unverified",
           "testBlockedBy": "needs-owned-inbox",
           "testBlockReason": "The test sends real mail. It needs an inbox that its owner offers."
@@ -892,15 +860,12 @@
         {
           "behaviour": "A message can't be changed, deleted or listed.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/email_sending/"
+          "claims": {
+            "lifecycle": {
+              "statement": "The API lists no operations to change, delete or list sent messages.",
+              "provider": ["S6"]
+            }
           }
-        },
-        {
-          "behaviour": "Nothing in the API makes a repeated send safe. Whether a send that got no answer was made isn't known.",
-          "status": "unverified",
-          "testBlockedBy": "needs-owned-inbox",
-          "testBlockReason": "The test sends real mail. It needs an inbox that its owner offers."
         }
       ]
     },
@@ -940,14 +905,11 @@
       "message": "email.sending.error.invalid_request_schema",
       "status": 400,
       "calls": ["POST /accounts/{account_id}/email/sending/send"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a send without a recipient, a subject or a body is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10001 for a missing recipient, subject or body.",
+          "tests": ["T2"]
+        }
       }
     },
     {
@@ -956,21 +918,17 @@
       "message": "email.sending.error.email.invalid",
       "status": 400,
       "calls": ["POST /accounts/{account_id}/email/sending/send"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a send from a domain that isn't a sending domain is refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a new sending domain is refused as the sender for a while, though its DNS status is ready",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "The sender's domain isn't a sending domain of the account, or it was created a moment ago."
+      "reason": "The sender's domain isn't a sending domain of the account, or it was created a moment ago.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 10202 for a sender outside the configured sending domains.",
+          "tests": ["T3"]
+        },
+        "newDomain": {
+          "statement": "A new sending domain initially produced code 10202 even with DNS ready.",
+          "tests": ["T8"]
+        }
+      }
     },
     {
       "code": "10205",
@@ -981,16 +939,13 @@
         "POST /accounts/{account_id}/email/sending/send",
         "POST /accounts/{account_id}/email/sending/send_raw"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a send whose recipients are all suppressed is refused, whether or not the domain drops suppressed recipients",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "Every recipient is suppressed."
+      "reason": "Every recipient is suppressed.",
+      "claims": {
+        "response": {
+          "statement": "Both send methods returned HTTP 400 with code 10205 when every recipient was suppressed, regardless of drop_suppressed_recipients.",
+          "tests": ["T4"]
+        }
+      }
     },
     {
       "code": "10402",
@@ -1000,14 +955,11 @@
       "calls": [
         "GET /accounts/{account_id}/email/sending/messages/{message_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
-            "name": "a GET of an unknown message is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 10402 for an unknown message ID.",
+          "tests": ["T5"]
+        }
       }
     }
   ],
@@ -1016,17 +968,87 @@
       "scope": "call",
       "measure": "Recipients of one message",
       "max": "50",
-      "proof": {
-        "source": "https://developers.cloudflare.com/email-service/platform/limits/"
+      "claims": {
+        "maximum": {
+          "statement": "Recipients of one message cannot exceed 50.",
+          "provider": ["S7"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Size of one message with its attachments",
       "max": "25 MiB",
-      "proof": {
-        "source": "https://developers.cloudflare.com/email-service/platform/limits/"
+      "claims": {
+        "maximum": {
+          "statement": "Size of one message with its attachments cannot exceed 25 MiB.",
+          "provider": ["S8"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/api/resources/email_sending/",
+      "basis": "specification",
+      "locations": {
+        "S1": "POST /accounts/{account_id}/email/sending/send",
+        "S2": "POST /accounts/{account_id}/email/sending/send_raw",
+        "S3": "GET /accounts/{account_id}/email/sending/messages/{message_id}",
+        "S4": "GET /accounts/{account_id}/email/sending/limits",
+        "S5": "GET /accounts/{account_id}/email/sending/reputation",
+        "S6": "Available message operations"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/email-service/platform/limits/",
+      "basis": "specification",
+      "locations": {
+        "S7": "Recipients of one message",
+        "S8": "Size of one message with its attachments"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
+      "name": "a send with only cc, only bcc, only html, or addresses as strings is valid",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
+      "name": "a send without a recipient, a subject or a body is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
+      "name": "a send from a domain that isn't a sending domain is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T4": {
+      "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
+      "name": "a send whose recipients are all suppressed is refused, whether or not the domain drops suppressed recipients",
+      "verifiedAt": "2026-12-19"
+    },
+    "T5": {
+      "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
+      "name": "a GET of an unknown message is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T6": {
+      "path": "tests/cloudflare/email-sending/message/account.test.ts",
+      "name": "the limits give the account's quota, its usage and which recipients it can send to",
+      "verifiedAt": "2026-12-19"
+    },
+    "T7": {
+      "path": "tests/cloudflare/email-sending/message/account.test.ts",
+      "name": "the reputation gives the account's status and the policy that decides it",
+      "verifiedAt": "2026-12-19"
+    },
+    "T8": {
+      "path": "tests/cloudflare/email-sending/message/refusals.test.ts",
+      "name": "a new sending domain is refused as the sender for a while, though its DNS status is ready",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }

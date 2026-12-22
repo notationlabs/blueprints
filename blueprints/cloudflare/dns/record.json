@@ -1,7 +1,7 @@
 {
   "$schema": "../../../schema/blueprint.schema.json",
   "id": "cloudflare/dns/record",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "provider": "Cloudflare",
   "service": "DNS",
   "name": "Record",
@@ -15,37 +15,21 @@
         "via": "list",
         "unique": true,
         "mutable": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-              "name": "a record with the type, name and content of another is refused, even with another TTL",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-              "name": "MX, URI and SRV records of the same name and content coexist when their priorities differ",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/dns/record/list.test.ts",
-              "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "lookup": {
+            "statement": "Records in a zone can be distinguished by name, type, content and priority.",
+            "tests": ["T1", "T2", "T3"]
+          }
         }
       }
     ],
     "reuseDelay": {
       "seconds": 0,
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "a batch deletes, patches, puts and posts in that order, and can change a record twice",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "immediate": {
+          "statement": "The deleted record could be reused immediately.",
+          "tests": ["T4"]
+        }
       }
     },
     "notes": []
@@ -88,24 +72,11 @@
       ],
       "immutable": {
         "note": "The calls that the tests make between the reads: PATCH and PUT, with changes of the name, the type and the content.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a PATCH and a PUT can change the type, and the response says that this is deprecated",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "stable": {
+            "statement": "The record ID survived PATCH and PUT changes to name, type and content.",
+            "tests": ["T5", "T6", "T7"]
+          }
         }
       },
       "notes": []
@@ -156,16 +127,19 @@
           "error": {
             "code": "9002",
             "kind": "invalid input",
-            "message": "DNS record type \"{type}\" is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/data.test.ts",
-                "name": "a structured type is refused without its data, and data wins over content",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS record type \"{type}\" is invalid.",
+            "claims": {
+              "response": {
+                "statement": "Omitting `type` returned code 9002.",
+                "tests": ["T8"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "POST requires `type`.",
+              "tests": ["T8"]
+            }
           }
         },
         {
@@ -173,16 +147,19 @@
           "error": {
             "code": "9002",
             "kind": "invalid input",
-            "message": "DNS record type \"{type}\" is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-                "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS record type \"{type}\" is invalid.",
+            "claims": {
+              "response": {
+                "statement": "Omitting `type` returned code 9002.",
+                "tests": ["T6"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "PUT requires `type`.",
+              "tests": ["T6"]
+            }
           }
         }
       ],
@@ -197,21 +174,19 @@
           "error": {
             "code": "9002",
             "kind": "invalid input",
-            "message": "DNS record type \"{type}\" is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/data.test.ts",
-                "name": "a structured type is refused without its data, and data wins over content",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS record type \"{type}\" is invalid.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9002.",
+                "tests": ["T8", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected an unsupported record type.",
+              "tests": ["T8", "T9"]
+            }
           }
         }
       ],
@@ -219,14 +194,11 @@
         {
           "behaviour": "A PATCH or a PUT can change the type. The response then has a message that says that this is deprecated.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-                "name": "a PATCH and a PUT can change the type, and the response says that this is deprecated",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "change": {
+              "statement": "A PATCH or a PUT can change the type. The response then has a message that says that this is deprecated.",
+              "tests": ["T7"]
+            }
           }
         }
       ]
@@ -255,16 +227,19 @@
           "error": {
             "code": "9000",
             "kind": "invalid input",
-            "message": "DNS name is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/names.test.ts",
-                "name": "a missing name, a label over 63 characters and a space are refused",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS name is invalid.",
+            "claims": {
+              "response": {
+                "statement": "Omitting `name` returned code 9000.",
+                "tests": ["T10"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "POST requires `name`.",
+              "tests": ["T10"]
+            }
           }
         },
         {
@@ -272,16 +247,19 @@
           "error": {
             "code": "9000",
             "kind": "invalid input",
-            "message": "DNS name is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-                "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS name is invalid.",
+            "claims": {
+              "response": {
+                "statement": "Omitting `name` returned code 9000.",
+                "tests": ["T6"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "required": {
+              "statement": "PUT requires `name`.",
+              "tests": ["T6"]
+            }
           }
         }
       ],
@@ -296,49 +274,35 @@
           "error": {
             "code": "9000",
             "kind": "invalid input",
-            "message": "DNS name is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/names.test.ts",
-                "name": "a missing name, a label over 63 characters and a space are refused",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS name is invalid.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9000.",
+                "tests": ["T10", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a DNS name containing a space or a label over 63 characters.",
+              "tests": ["T10", "T9"]
+            }
           }
         }
       ],
       "notes": [
         {
-          "behaviour": "A name without the zone's name at its end gets it. So a name in another zone isn't refused: `a.example.com` becomes `a.example.com.{zone}`.",
+          "behaviour": "Cloudflare appends the zone name if missing, even for a name in another zone. For example, `a.example.com` becomes `a.example.com.{zone}`. For lookups, use the stored name in lowercase Punycode without a trailing dot.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/names.test.ts",
-                "name": "a name is stored whole, in lower case and Punycode, and a name outside the zone is put below it",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "The name is stored in lower case and in Punycode, without a dot at its end. A list or a later read has to look for the stored name.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/names.test.ts",
-                "name": "a name is stored whole, in lower case and Punycode, and a name outside the zone is put below it",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "suffix": {
+              "statement": "A name without the zone's name at its end gets it. So a name in another zone isn't refused: `a.example.com` becomes `a.example.com.{zone}`.",
+              "tests": ["T11"]
+            },
+            "canonical": {
+              "statement": "The name is stored in lower case and in Punycode, without a dot at its end. A list or a later read has to look for the stored name.",
+              "tests": ["T11"]
+            }
           }
         }
       ]
@@ -363,14 +327,11 @@
       "requiredWhen": {
         "field": "type",
         "is": ["A", "AAAA", "CNAME", "MX", "NS", "OPENPGPKEY", "PTR", "TXT"],
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/content.test.ts",
-              "name": "a record without content is refused with the error of its type",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "required": {
+            "statement": "`content` is required when `type` is among `A`, `AAAA`, `CNAME`, `MX`, `NS`, `OPENPGPKEY`, `PTR`, `TXT`.",
+            "tests": ["T12"]
+          }
         }
       },
       "rejectedInputs": [
@@ -384,21 +345,19 @@
           "error": {
             "code": "9005",
             "kind": "invalid input",
-            "message": "Content for A record must be a valid IPv4 address."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/content.test.ts",
-                "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "Content for A record must be a valid IPv4 address.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9005.",
+                "tests": ["T13", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected an A record without a valid IPv4 address.",
+              "tests": ["T13", "T9"]
+            }
           }
         },
         {
@@ -407,16 +366,19 @@
           "error": {
             "code": "9007",
             "kind": "invalid input",
-            "message": "Content for {type} record is invalid."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/content.test.ts",
-                "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
-                "verifiedAt": "2026-12-19"
+            "message": "Content for {type} record is invalid.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9007.",
+                "tests": ["T14"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected empty TXT content on creation.",
+              "tests": ["T14"]
+            }
           }
         },
         {
@@ -425,16 +387,19 @@
           "error": {
             "code": "9015",
             "kind": "invalid input",
-            "message": "Record content exceeds the allowed length of 4096 wire format bytes."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/content.test.ts",
-                "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
-                "verifiedAt": "2026-12-19"
+            "message": "Record content exceeds the allowed length of 4096 wire format bytes.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9015.",
+                "tests": ["T14"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a TXT value of 4081 unquoted characters, exceeding the 4096-byte wire limit.",
+              "tests": ["T14"]
+            }
           }
         },
         {
@@ -443,16 +408,19 @@
           "error": {
             "code": "9039",
             "kind": "invalid input",
-            "message": "CNAME content cannot reference itself."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/content.test.ts",
-                "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-                "verifiedAt": "2026-12-19"
+            "message": "CNAME content cannot reference itself.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9039.",
+                "tests": ["T13"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a CNAME pointing to itself.",
+              "tests": ["T13"]
+            }
           }
         },
         {
@@ -465,21 +433,19 @@
           "error": {
             "code": "9003",
             "kind": "invalid input",
-            "message": "Target {content} is not allowed for a proxied record."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/proxied.test.ts",
-                "name": "only A, AAAA and CNAME records with a public target can be proxied",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "Target {content} is not allowed for a proxied record.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9003.",
+                "tests": ["T15", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a private target such as `10.0.0.1` for a proxied A record.",
+              "tests": ["T15", "T9"]
+            }
           }
         }
       ],
@@ -487,47 +453,36 @@
         {
           "behaviour": "A host name is stored in lower case without a dot at its end, and an IPv6 address in its short form.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/content.test.ts",
-                "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "targets": {
+              "statement": "Cloudflare lowercased hostname targets and removed the trailing dot.",
+              "tests": ["T13"]
+            },
+            "ipv6": {
+              "statement": "Cloudflare shortened IPv6 addresses.",
+              "tests": ["T13"]
+            }
           }
         },
         {
-          "behaviour": "A TXT record is stored as it is sent, with quotes or without them. A text sent without quotes is read back without them.",
+          "behaviour": "Cloudflare preserves TXT content with or without quotes. Sending an empty string in PATCH leaves the old content in place.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/content.test.ts",
-                "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "A PATCH of a TXT record with an empty string doesn't change the content.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH of a TXT record with an empty content is ignored",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "quotes": {
+              "statement": "A TXT record is stored as it is sent, with quotes or without them. A text sent without quotes is read back without them.",
+              "tests": ["T14"]
+            },
+            "emptyPatch": {
+              "statement": "A PATCH of a TXT record with an empty string doesn't change the content.",
+              "tests": ["T16"]
+            }
           }
         }
       ]
     },
     {
       "name": "data",
-      "description": "The parts of a record of a structured type.",
+      "description": "The parts of a record of a structured type. A records ignore this field.",
       "type": "object",
       "role": "input",
       "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -562,16 +517,19 @@
         "error": {
           "code": "9101",
           "kind": "invalid input",
-          "message": "{member} is a required data field."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/data.test.ts",
-              "name": "a structured type is refused without its data, and data wins over content",
-              "verifiedAt": "2026-12-19"
+          "message": "{member} is a required data field.",
+          "claims": {
+            "response": {
+              "statement": "Omitting CAA data returned code 9101.",
+              "tests": ["T8"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "required": {
+            "statement": "Cloudflare required data for CAA even with explicit content. The other listed structured types were not individually tested for omission.",
+            "tests": ["T8"]
+          }
         }
       },
       "fields": [
@@ -596,7 +554,7 @@
         },
         {
           "name": "tag",
-          "description": "The property, such as `issue`, `issuewild` or `iodef`. For CAA records.",
+          "description": "The property, such as `issue`, `issuewild` or `iodef`. For CAA records. Cloudflare also accepts other tags.",
           "type": "string",
           "role": "input",
           "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -611,21 +569,13 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": [
-            {
-              "behaviour": "Another tag is accepted.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/data.test.ts",
-                    "name": "a structured type is refused without its data, and data wins over content",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
-              }
+          "notes": [],
+          "claims": {
+            "tag": {
+              "statement": "Cloudflare accepted a CAA tag outside the standard examples.",
+              "tests": ["T8"]
             }
-          ]
+          }
         },
         {
           "name": "value",
@@ -844,7 +794,7 @@
         },
         {
           "name": "digest",
-          "description": "The key's digest, in hexadecimal. For DS records.",
+          "description": "The key's digest, in hexadecimal. For DS records. DS digests were returned in uppercase.",
           "type": "string",
           "role": "input",
           "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -859,21 +809,13 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": [
-            {
-              "behaviour": "It is stored in upper case.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/data.test.ts",
-                    "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
-              }
+          "notes": [],
+          "claims": {
+            "digest": {
+              "statement": "DS digests were returned in uppercase.",
+              "tests": ["T17"]
             }
-          ]
+          }
         },
         {
           "name": "digest_type",
@@ -897,7 +839,7 @@
         },
         {
           "name": "fingerprint",
-          "description": "The key's fingerprint, in hexadecimal. For SSHFP records.",
+          "description": "The key's fingerprint, in hexadecimal. For SSHFP records. SSHFP fingerprints were returned in uppercase.",
           "type": "string",
           "role": "input",
           "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -912,21 +854,13 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": [
-            {
-              "behaviour": "It is stored in upper case.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/data.test.ts",
-                    "name": "each structured type takes data and returns it with the content built from it",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
-              }
+          "notes": [],
+          "claims": {
+            "fingerprint": {
+              "statement": "SSHFP fingerprints were returned in uppercase.",
+              "tests": ["T18"]
             }
-          ]
+          }
         },
         {
           "name": "usage",
@@ -1068,7 +1002,7 @@
         },
         {
           "name": "replacement",
-          "description": "The replacement name. For NAPTR records.",
+          "description": "The replacement name. For NAPTR records. NAPTR replacement names gained a trailing dot.",
           "type": "string",
           "role": "input",
           "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -1083,21 +1017,13 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": [
-            {
-              "behaviour": "It is stored with a dot at its end.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/data.test.ts",
-                    "name": "each structured type takes data and returns it with the content built from it",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
-              }
+          "notes": [],
+          "claims": {
+            "replacement": {
+              "statement": "NAPTR replacement names gained a trailing dot.",
+              "tests": ["T18"]
             }
-          ]
+          }
         },
         {
           "name": "lat_degrees",
@@ -1342,47 +1268,17 @@
       ],
       "notes": [
         {
-          "behaviour": "Cloudflare builds the `content` of a CAA record from `data`, and ignores the `content` that a request sends. Other structured types weren't tested with both.",
+          "behaviour": "For CAA, send `data`. Cloudflare builds `content` from it and ignores explicit `content`. PATCH keeps omitted members of `data`, while PUT requires all members. These precedence and update rules were tested only for CAA.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/data.test.ts",
-                "name": "a structured type is refused without its data, and data wins over content",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "A PATCH of a CAA record can change some members of `data`, and keeps those that it omits. A PUT needs them all. Other types weren't tested.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
-        },
-        {
-          "behaviour": "An A record ignores `data`.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/data.test.ts",
-                "name": "an A record ignores data",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "generated": {
+              "statement": "Cloudflare generated CAA content from data even when the request supplied content.",
+              "tests": ["T8", "T19"]
+            },
+            "partial": {
+              "statement": "CAA PATCH preserved omitted data members and PUT required them all.",
+              "tests": ["T19"]
+            }
           }
         },
         {
@@ -1391,11 +1287,17 @@
           "testBlockedBy": "shared-account",
           "testBlockReason": "It has to be at the zone's apex, which others use. The test needs a zone of its own."
         }
-      ]
+      ],
+      "claims": {
+        "ignored": {
+          "statement": "A records ignored data.",
+          "tests": ["T20"]
+        }
+      }
     },
     {
       "name": "priority",
-      "description": "The priority of an MX or URI record. Lower is preferred.",
+      "description": "The priority of an MX or URI record. Lower is preferred. A records ignore it. SRV records also return `data.priority` here.",
       "type": "integer",
       "role": "input",
       "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -1417,50 +1319,36 @@
         "error": {
           "code": "9100",
           "kind": "invalid input",
-          "message": "priority is a required field."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/content.test.ts",
-              "name": "MX and URI records need a priority, and an A record ignores it",
-              "verifiedAt": "2026-12-19"
+          "message": "priority is a required field.",
+          "claims": {
+            "response": {
+              "statement": "Omitting `priority` under this condition returned code 9100.",
+              "tests": ["T21"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "required": {
+            "statement": "`priority` is required when `type` is among `MX`, `URI`.",
+            "tests": ["T21"]
+          }
         }
       },
-      "notes": [
-        {
-          "behaviour": "An A record ignores it.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/content.test.ts",
-                "name": "MX and URI records need a priority, and an A record ignores it",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "irrelevant": {
+          "statement": "A records ignored priority.",
+          "tests": ["T21"]
         },
-        {
-          "behaviour": "An SRV record returns its `data.priority` here too.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/data.test.ts",
-                "name": "each structured type takes data and returns it with the content built from it",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+        "srv": {
+          "statement": "SRV records returned data.priority as priority too.",
+          "tests": ["T18"]
         }
-      ]
+      }
     },
     {
       "name": "ttl",
-      "description": "How long resolvers keep the record, in seconds. 1 means automatic.",
+      "description": "How long resolvers keep the record, in seconds. 1 means automatic. Cloudflare stores 0 as 1.",
       "type": "integer",
       "role": "input",
       "setOnCreateBy": ["POST /zones/{zone_id}/dns_records"],
@@ -1487,64 +1375,49 @@
           "error": {
             "code": "9021",
             "kind": "invalid input",
-            "message": "TTL must be between 60 and 86400 seconds, or 1 for Automatic."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/ttl.test.ts",
-                "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "TTL must be between 60 and 86400 seconds, or 1 for Automatic.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9021.",
+                "tests": ["T22", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected TTL values from 2 through 59 or above 86400 on the test zone.",
+              "tests": ["T22", "T9"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "1",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `1` for `ttl` when unset.",
+            "tests": ["T23"]
+          }
         }
       },
       "notes": [
         {
-          "behaviour": "0 is stored as 1.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/ttl.test.ts",
-                "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
-        },
-        {
           "behaviour": "A proxied record has the TTL 1, and ignores the one that is sent. When it stops being proxied it keeps 1, and doesn't return to an earlier TTL.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/proxied.test.ts",
-                "name": "a proxied record has the TTL 1 whatever it sends, and keeps it when it stops being proxied",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "proxy": {
+              "statement": "A proxied record has the TTL 1, and ignores the one that is sent. When it stops being proxied it keeps 1, and doesn't return to an earlier TTL.",
+              "tests": ["T24"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "zero": {
+          "statement": "Cloudflare stored TTL 0 as 1.",
+          "tests": ["T22"]
+        }
+      }
     },
     {
       "name": "proxied",
@@ -1570,29 +1443,29 @@
           "error": {
             "code": "9004",
             "kind": "invalid input",
-            "message": "This record type cannot be proxied."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/proxied.test.ts",
-                "name": "only A, AAAA and CNAME records with a public target can be proxied",
-                "verifiedAt": "2026-12-19"
+            "message": "This record type cannot be proxied.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9004.",
+                "tests": ["T15"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected proxying record types outside A, AAAA and CNAME.",
+              "tests": ["T15"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "false",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `false` for `proxied` when unset.",
+            "tests": ["T23"]
+          }
         }
       },
       "notes": []
@@ -1632,14 +1505,11 @@
       "clearedBy": ["PATCH /zones/{zone_id}/dns_records/{dns_record_id}"],
       "clearRequest": {
         "value": "null",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "clear": {
+            "statement": "Sending `null` cleared `comment`.",
+            "tests": ["T5"]
+          }
         }
       },
       "rejectedInputs": [
@@ -1653,21 +1523,19 @@
           "error": {
             "code": "9313",
             "kind": "invalid input",
-            "message": "DNS record comment exceeds the maximum length of 100 characters."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS record comment exceeds the maximum length of 100 characters.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9313.",
+                "tests": ["T25", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a comment longer than 100 characters on a Free zone.",
+              "tests": ["T25", "T9"]
+            }
           }
         },
         {
@@ -1680,41 +1548,36 @@
           "error": {
             "code": "9311",
             "kind": "invalid input",
-            "message": "DNS record comment must only contain graphic characters."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS record comment must only contain graphic characters.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9311.",
+                "tests": ["T25", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected a comment containing a line break.",
+              "tests": ["T25", "T9"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "null",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `null` for `comment` when unset.",
+            "tests": ["T23"]
+          }
         }
       },
       "notes": []
     },
     {
       "name": "comment_modified_on",
-      "description": "When the comment was last changed.",
+      "description": "When the comment was last changed. Cloudflare returns it only while the comment exists.",
       "type": "timestamp",
       "role": "output",
       "returnedBy": [
@@ -1726,31 +1589,20 @@
       ],
       "readWhenNeverSet": {
         "omitted": true,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
-        }
-      },
-      "notes": [
-        {
-          "behaviour": "It is returned only while the record has a comment.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare omitted `comment_modified_on` when unset.",
+            "tests": ["T23"]
           }
         }
-      ]
+      },
+      "notes": [],
+      "claims": {
+        "comment": {
+          "statement": "Cloudflare returned comment_modified_on only while a comment existed.",
+          "tests": ["T25"]
+        }
+      }
     },
     {
       "name": "tags",
@@ -1781,34 +1633,29 @@
           "error": {
             "code": "9300",
             "kind": "quota",
-            "message": "DNS record has {count} tags, exceeding the quota of {quota}."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "DNS record has {count} tags, exceeding the quota of {quota}.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9300.",
+                "tests": ["T26", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected tags on a Free zone.",
+              "tests": ["T26", "T9"]
+            }
           }
         }
       ],
       "readWhenNeverSet": {
         "value": "[]",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "Cloudflare returned `[]` for `tags` when unset.",
+            "tests": ["T23"]
+          }
         }
       },
       "notes": []
@@ -1833,19 +1680,15 @@
       "readWhenNeverSet": {
         "value": "{}",
         "note": "A CNAME record has `flatten_cname` false.",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/dns/record/content.test.ts",
-              "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unset": {
+            "statement": "The new A record had empty settings.",
+            "tests": ["T23"]
+          },
+          "cname": {
+            "statement": "The new CNAME had flatten_cname set to false.",
+            "tests": ["T13"]
+          }
         }
       },
       "fields": [
@@ -1858,8 +1701,11 @@
           "acceptedWhen": {
             "field": "type",
             "is": ["A", "AAAA", "CNAME"],
-            "proof": {
-              "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+            "claims": {
+              "accepted": {
+                "statement": "`settings.ipv4_only` is accepted when `type` is among `A`, `AAAA`, `CNAME`.",
+                "provider": ["S1"]
+              }
             }
           },
           "rejectedInputs": [
@@ -1873,21 +1719,19 @@
               "error": {
                 "code": "9227",
                 "kind": "refused",
-                "message": "The IPv4 Only and IPv6 Only settings are not available to this zone."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                    "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-                    "verifiedAt": "2026-12-19"
-                  },
-                  {
-                    "path": "tests/cloudflare/dns/record/updates.test.ts",
-                    "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                    "verifiedAt": "2026-12-19"
+                "message": "The IPv4 Only and IPv6 Only settings are not available to this zone.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9227.",
+                    "tests": ["T26", "T9"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected IPv4-only mode on a Free zone.",
+                  "tests": ["T26", "T9"]
+                }
               }
             }
           ],
@@ -1902,8 +1746,11 @@
           "acceptedWhen": {
             "field": "type",
             "is": ["A", "AAAA", "CNAME"],
-            "proof": {
-              "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+            "claims": {
+              "accepted": {
+                "statement": "`settings.ipv6_only` is accepted when `type` is among `A`, `AAAA`, `CNAME`.",
+                "provider": ["S2"]
+              }
             }
           },
           "rejectedInputs": [
@@ -1913,16 +1760,19 @@
               "error": {
                 "code": "9227",
                 "kind": "refused",
-                "message": "The IPv4 Only and IPv6 Only settings are not available to this zone."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                    "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-                    "verifiedAt": "2026-12-19"
+                "message": "The IPv4 Only and IPv6 Only settings are not available to this zone.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9227.",
+                    "tests": ["T26"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected IPv6-only mode on a Free zone.",
+                  "tests": ["T26"]
+                }
               }
             }
           ],
@@ -1937,8 +1787,11 @@
           "acceptedWhen": {
             "field": "type",
             "is": ["CNAME"],
-            "proof": {
-              "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+            "claims": {
+              "accepted": {
+                "statement": "`settings.flatten_cname` is accepted when `type` is among `CNAME`.",
+                "provider": ["S3"]
+              }
             }
           },
           "rejectedInputs": [
@@ -1948,16 +1801,19 @@
               "error": {
                 "code": "9226",
                 "kind": "refused",
-                "message": "CNAME flattening is not available to this zone."
-              },
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                    "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-                    "verifiedAt": "2026-12-19"
+                "message": "CNAME flattening is not available to this zone.",
+                "claims": {
+                  "response": {
+                    "statement": "The request failed with code 9226.",
+                    "tests": ["T26"]
                   }
-                ]
+                }
+              },
+              "claims": {
+                "invalid": {
+                  "statement": "Cloudflare rejected CNAME flattening on a Free zone.",
+                  "tests": ["T26"]
+                }
               }
             }
           ],
@@ -1986,8 +1842,11 @@
       "acceptedWhen": {
         "field": "type",
         "is": ["A", "AAAA"],
-        "proof": {
-          "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/"
+        "claims": {
+          "accepted": {
+            "statement": "`private_routing` is accepted when `type` is among `A`, `AAAA`.",
+            "provider": ["S4"]
+          }
         }
       },
       "rejectedInputs": [
@@ -2001,21 +1860,19 @@
           "error": {
             "code": "9231",
             "kind": "refused",
-            "message": "Private routing is not available to this account."
-          },
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/attributes.test.ts",
-                "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/updates.test.ts",
-                "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-                "verifiedAt": "2026-12-19"
+            "message": "Private routing is not available to this account.",
+            "claims": {
+              "response": {
+                "statement": "The request failed with code 9231.",
+                "tests": ["T26", "T9"]
               }
-            ]
+            }
+          },
+          "claims": {
+            "invalid": {
+              "statement": "Cloudflare rejected private routing without the account feature.",
+              "tests": ["T26", "T9"]
+            }
           }
         }
       ],
@@ -2055,45 +1912,33 @@
               "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
               "POST /zones/{zone_id}/dns_records/batch"
             ],
-            "proof": {
-              "tests": [
-                {
-                  "path": "tests/cloudflare/dns/record/managed.test.ts",
-                  "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
-                  "verifiedAt": "2026-12-19"
-                },
-                {
-                  "path": "tests/cloudflare/dns/record/managed.test.ts",
-                  "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
-                  "verifiedAt": "2026-12-19"
-                }
-              ]
+            "claims": {
+              "locked": {
+                "statement": "Cloudflare refused PATCH, PUT, DELETE and batch changes to read-only records.",
+                "tests": ["T27", "T28"]
+              }
             }
           },
           "notes": [
             {
-              "behaviour": "The record of a Workers custom domain and the records of a sending domain, other than its DMARC record, have it.",
+              "behaviour": "Workers custom domain records and managed sending domain records are read-only. The sending domain’s DMARC record remains editable.",
               "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/managed.test.ts",
-                    "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
-                    "verifiedAt": "2026-12-19"
-                  },
-                  {
-                    "path": "tests/cloudflare/dns/record/managed.test.ts",
-                    "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
+              "claims": {
+                "workers": {
+                  "statement": "Workers custom domain records had read_only set.",
+                  "tests": ["T27"]
+                },
+                "sending": {
+                  "statement": "The locked sending domain records had read_only set.",
+                  "tests": ["T28"]
+                }
               }
             }
           ]
         },
         {
           "name": "origin_worker_id",
-          "description": "The id of the Workers custom domain that the record belongs to.",
+          "description": "The Workers custom domain ID. Only custom domain records returned this field in the tests.",
           "type": "string",
           "role": "output",
           "missingFromApiModel": true,
@@ -2108,25 +1953,17 @@
             "resource": "cloudflare/workers-routing/custom-domain",
             "field": "id"
           },
-          "notes": [
-            {
-              "behaviour": "Only the record of a custom domain has it.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/managed.test.ts",
-                    "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
-              }
+          "notes": [],
+          "claims": {
+            "origin": {
+              "statement": "Only the Workers custom domain record had origin_worker_id in the tested records.",
+              "tests": ["T27"]
             }
-          ]
+          }
         },
         {
           "name": "email_routing",
-          "description": "Whether the record belongs to a sending domain or to Email Routing.",
+          "description": "Whether the record belongs to a sending domain or Email Routing. Cloudflare set this flag on the managed sending domain records, excluding DMARC.",
           "type": "boolean",
           "role": "output",
           "missingFromApiModel": true,
@@ -2137,46 +1974,30 @@
             "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
             "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
           ],
-          "notes": [
-            {
-              "behaviour": "Only such a record has it.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/managed.test.ts",
-                    "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
-              }
+          "notes": [],
+          "claims": {
+            "email": {
+              "statement": "The managed sending domain records had email_routing set.",
+              "tests": ["T28"]
             }
-          ]
+          }
         },
         {
           "name": "shadowed_by",
-          "description": "The ids of the NS records that hide the record from DNS answers.",
+          "description": "The ids of the NS records that hide the record from DNS answers. Cloudflare returned shadowed_by only with include_shadow_metadata.",
           "type": "list<string>",
           "role": "output",
           "returnedBy": [
             "GET /zones/{zone_id}/dns_records/{dns_record_id}",
             "GET /zones/{zone_id}/dns_records"
           ],
-          "notes": [
-            {
-              "behaviour": "It is returned only for a request with `include_shadow_metadata`.",
-              "status": "verified",
-              "proof": {
-                "tests": [
-                  {
-                    "path": "tests/cloudflare/dns/record/list.test.ts",
-                    "name": "a record below an NS record is listed as shadowed by it",
-                    "verifiedAt": "2026-12-19"
-                  }
-                ]
-              }
+          "notes": [],
+          "claims": {
+            "shadow": {
+              "statement": "Cloudflare returned shadowed_by only with include_shadow_metadata.",
+              "tests": ["T29"]
             }
-          ]
+          }
         },
         {
           "name": "shadowed_records_count",
@@ -2208,7 +2029,7 @@
     },
     {
       "name": "modified_on",
-      "description": "When the record was last changed.",
+      "description": "When the record was last changed. A no-op PATCH leaves this timestamp unchanged.",
       "type": "timestamp",
       "role": "output",
       "returnedBy": [
@@ -2222,21 +2043,13 @@
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "notes": [
-        {
-          "behaviour": "A PATCH that changes nothing keeps it.",
-          "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-                "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
-          }
+      "notes": [],
+      "claims": {
+        "unchanged": {
+          "statement": "A no-op PATCH kept modified_on unchanged.",
+          "tests": ["T5"]
         }
-      ]
+      }
     }
   ],
   "calls": [
@@ -2546,20 +2359,19 @@
         }
       ],
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/data.test.ts",
-            "name": "each structured type takes data and returns it with the content built from it",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Create a DNS record with `POST /zones/{zone_id}/dns_records`.",
+          "provider": ["S5"]
+        },
+        "observed": {
+          "statement": "POST returned the new record.",
+          "tests": ["T23"]
+        },
+        "structured": {
+          "statement": "Cloudflare built content from data for the structured types tested.",
+          "tests": ["T18"]
+        }
       }
     },
     {
@@ -2838,28 +2650,25 @@
         "error": {
           "code": "81044",
           "kind": "not found",
-          "message": "Record does not exist."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a DELETE returns the id, and every later call on the id is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Record does not exist.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 81044.",
+              "tests": ["T30"]
             }
-          ]
+          }
         }
       },
       "permission": "DNS Read or DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read a record by ID with `GET /zones/{zone_id}/dns_records/{dns_record_id}`.",
+          "provider": ["S6"]
+        },
+        "observed": {
+          "statement": "GET returned the new record immediately.",
+          "tests": ["T23"]
+        }
       }
     },
     {
@@ -3379,75 +3188,62 @@
       "pageParameter": "cursor",
       "notFound": {
         "emptyListAt": "result",
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/list.test.ts",
-              "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "empty": {
+            "statement": "The list returned an empty `result` for a query with no matches.",
+            "tests": ["T3"]
+          }
         }
       },
       "permission": "DNS Read or DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "offset pages count every record, and a page past the end is empty",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "a record below an NS record is listed as shadowed by it",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "The SOA record and the NS records of Cloudflare's name servers at the zone's apex aren't in the list.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/import-export.test.ts",
-                "name": "an export gives a zone file of the matching records, with the SOA and NS records unless it leaves them out",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "apex": {
+              "statement": "The SOA record and the NS records of Cloudflare's name servers at the zone's apex aren't in the list.",
+              "tests": ["T33"]
+            }
           }
         },
         {
           "behaviour": "To read every page with `cursor`, send an empty `cursor` first. A request without it uses page numbers and returns no `result_info.cursor`, so a caller that waits for a cursor would stop after the first page.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/list.test.ts",
-                "name": "offset pages count every record, and a page past the end is empty",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/list.test.ts",
-                "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "offset": {
+              "statement": "A request without cursor used numbered pages and returned no cursor.",
+              "tests": ["T31"]
+            },
+            "cursor": {
+              "statement": "Starting with an empty cursor allowed traversal of all pages.",
+              "tests": ["T32"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "List records in the zone with `GET /zones/{zone_id}/dns_records`.",
+          "provider": ["S7"]
+        },
+        "observed": {
+          "statement": "The list filtered by name, type, content, proxy status and comment.",
+          "tests": ["T3"]
+        },
+        "pages": {
+          "statement": "Pages beyond the last result were empty.",
+          "tests": ["T31"]
+        },
+        "cursor": {
+          "statement": "Cursor traversal returned each record once.",
+          "tests": ["T32"]
+        },
+        "shadow": {
+          "statement": "The list identified records shadowed by an NS record.",
+          "tests": ["T29"]
+        }
+      }
     },
     {
       "name": "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
@@ -3764,28 +3560,25 @@
         "error": {
           "code": "81044",
           "kind": "not found",
-          "message": "Record does not exist."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a DELETE returns the id, and every later call on the id is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Record does not exist.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 81044.",
+              "tests": ["T30"]
             }
-          ]
+          }
         }
       },
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Patch a DNS record with `PATCH /zones/{zone_id}/dns_records/{dns_record_id}`.",
+          "provider": ["S8"]
+        },
+        "observed": {
+          "statement": "PATCH kept omitted fields.",
+          "tests": ["T5"]
+        }
       }
     },
     {
@@ -4103,28 +3896,25 @@
         "error": {
           "code": "81044",
           "kind": "not found",
-          "message": "Record does not exist."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a DELETE returns the id, and every later call on the id is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Record does not exist.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 81044.",
+              "tests": ["T30"]
             }
-          ]
+          }
         }
       },
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Replace a DNS record with `PUT /zones/{zone_id}/dns_records/{dns_record_id}`.",
+          "provider": ["S9"]
+        },
+        "observed": {
+          "statement": "PUT reset omitted fields to their defaults.",
+          "tests": ["T6"]
+        }
       }
     },
     {
@@ -4180,28 +3970,25 @@
         "error": {
           "code": "81044",
           "kind": "not found",
-          "message": "Record does not exist."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a DELETE returns the id, and every later call on the id is refused",
-              "verifiedAt": "2026-12-19"
+          "message": "Record does not exist.",
+          "claims": {
+            "response": {
+              "statement": "The request for a missing resource returned code 81044.",
+              "tests": ["T30"]
             }
-          ]
+          }
         }
       },
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a DELETE returns the id, and every later call on the id is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Delete a record by ID with `DELETE /zones/{zone_id}/dns_records/{dns_record_id}`.",
+          "provider": ["S10"]
+        },
+        "observed": {
+          "statement": "DELETE returned the deleted ID.",
+          "tests": ["T30"]
+        }
       }
     },
     {
@@ -4296,58 +4083,54 @@
       ],
       "requiresAtLeastOneOf": ["deletes", "patches", "puts", "posts"],
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "a batch deletes, patches, puts and posts in that order, and can change a record twice",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "a batch with only deletes, patches, puts or posts is accepted",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "a batch with one refused change changes nothing",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "an empty batch, and one that deletes an unknown record, are refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
         {
-          "behaviour": "The changes are made in the order deletes, patches, puts, posts, whatever their order in the request. All of them are made or none.",
+          "behaviour": "Cloudflare applies deletes, patches, puts and posts in that order regardless of request order. If a change fails, the whole batch rolls back.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/batch.test.ts",
-                "name": "a batch deletes, patches, puts and posts in that order, and can change a record twice",
-                "verifiedAt": "2026-12-19"
-              },
-              {
-                "path": "tests/cloudflare/dns/record/batch.test.ts",
-                "name": "a batch with one refused change changes nothing",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "order": {
+              "statement": "The batch ran deletes, patches, puts and posts in that order.",
+              "tests": ["T4"]
+            },
+            "rollback": {
+              "statement": "A failed change left the whole batch unapplied.",
+              "tests": ["T35"]
+            }
           }
         },
         {
           "behaviour": "DNS answers don't change all at once.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/dns/manage-dns-records/how-to/batch-record-changes/"
+          "claims": {
+            "propagation": {
+              "statement": "DNS answers don't change all at once.",
+              "provider": ["S12"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Apply a batch of changes with `POST /zones/{zone_id}/dns_records/batch`.",
+          "provider": ["S11"]
+        },
+        "observed": {
+          "statement": "A batch applied multiple changes in a single request.",
+          "tests": ["T4"]
+        },
+        "single": {
+          "statement": "A batch could contain a single kind of change.",
+          "tests": ["T34"]
+        },
+        "atomic": {
+          "statement": "A refused change prevented all writes.",
+          "tests": ["T35"]
+        },
+        "validation": {
+          "statement": "An empty batch and a deletion of an unknown ID both failed.",
+          "tests": ["T36"]
+        }
+      }
     },
     {
       "name": "POST /zones/{zone_id}/dns_records/import",
@@ -4418,36 +4201,32 @@
         }
       ],
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/import-export.test.ts",
-            "name": "an import adds the records of a zone file with their comments, skips identical ones and reports them",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/import-export.test.ts",
-            "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "A record that exists is skipped. `messages` then has an entry with code 81058 for it, and the call still succeeds.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/import-export.test.ts",
-                "name": "an import adds the records of a zone file with their comments, skips identical ones and reports them",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "duplicate": {
+              "statement": "A record that exists is skipped. `messages` then has an entry with code 81058 for it, and the call still succeeds.",
+              "tests": ["T37"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Import a zone file with `POST /zones/{zone_id}/dns_records/import`.",
+          "provider": ["S13"]
+        },
+        "observed": {
+          "statement": "The import added records from a zone file.",
+          "tests": ["T37"]
+        },
+        "invalid": {
+          "statement": "A missing file or a file with a malformed line caused the entire import to fail.",
+          "tests": ["T38"]
+        }
+      }
     },
     {
       "name": "GET /zones/{zone_id}/dns_records/export",
@@ -4636,31 +4415,28 @@
         }
       ],
       "permission": "DNS Read or DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/import-export.test.ts",
-            "name": "an export gives a zone file of the matching records, with the SOA and NS records unless it leaves them out",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "Each A, AAAA and CNAME record has the comment `cf_tags=cf-proxied:` with `true` or `false`.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/import-export.test.ts",
-                "name": "an export gives a zone file of the matching records, with the SOA and NS records unless it leaves them out",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "export": {
+              "statement": "Each A, AAAA and CNAME record has the comment `cf_tags=cf-proxied:` with `true` or `false`.",
+              "tests": ["T33"]
+            }
           }
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Export records as a zone file with `GET /zones/{zone_id}/dns_records/export`.",
+          "provider": ["S14"]
+        },
+        "observed": {
+          "statement": "The export returned matching records in zone file format.",
+          "tests": ["T33"]
+        }
+      }
     },
     {
       "name": "GET /zones/{zone_id}/dns_records/usage",
@@ -4714,15 +4490,15 @@
         }
       ],
       "permission": "Zone DNS Settings Write or Zone DNS Settings Read or DNS Read or DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "the usage counts the zone's records against its quota",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "Read record usage and quota with `GET /zones/{zone_id}/dns_records/usage`.",
+          "provider": ["S15"]
+        },
+        "observed": {
+          "statement": "The response included the record count and quota.",
+          "tests": ["T39"]
+        }
       }
     },
     {
@@ -4766,15 +4542,15 @@
         }
       ],
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/scan_trigger/"
-      },
       "notes": [
         {
           "behaviour": "Cloudflare looks up common names of the domain at its current DNS provider, and returns before the scan ends.",
           "status": "assumed",
-          "proof": {
-            "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/scan_trigger/"
+          "claims": {
+            "scan": {
+              "statement": "Cloudflare looks up common names of the domain at its current DNS provider, and returns before the scan ends.",
+              "provider": ["S17"]
+            }
           }
         },
         {
@@ -4783,7 +4559,13 @@
           "testBlockedBy": "shared-account",
           "testBlockReason": "The scan would add records to review to a zone that others use. The test needs a zone of its own."
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Start a DNS scan with `POST /zones/{zone_id}/dns_records/scan/trigger`.",
+          "provider": ["S16"]
+        }
+      }
     },
     {
       "name": "GET /zones/{zone_id}/dns_records/scan/review",
@@ -4839,15 +4621,15 @@
         }
       ],
       "permission": "DNS Read or DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/scan.test.ts",
-            "name": "the list of scanned records gives the records that wait for a review, and their number",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "endpoint": {
+          "statement": "List records awaiting review with `GET /zones/{zone_id}/dns_records/scan/review`.",
+          "provider": ["S18"]
+        },
+        "observed": {
+          "statement": "The reported count matched the number of records awaiting review.",
+          "tests": ["T40"]
+        }
       }
     },
     {
@@ -4916,28 +4698,15 @@
         }
       ],
       "permission": "DNS Write",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/scan.test.ts",
-            "name": "a review without a record, or of an unknown one, is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "notes": [
         {
           "behaviour": "A request with neither `accepts` nor `rejects`, or with both empty, is refused.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/scan.test.ts",
-                "name": "a review without a record, or of an unknown one, is refused",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "review": {
+              "statement": "A request with neither `accepts` nor `rejects`, or with both empty, is refused.",
+              "tests": ["T41"]
+            }
           }
         },
         {
@@ -4946,7 +4715,17 @@
           "testBlockedBy": "shared-account",
           "testBlockReason": "It needs a scan, which would add records to review to a zone that others use."
         }
-      ]
+      ],
+      "claims": {
+        "endpoint": {
+          "statement": "Accept or reject scanned records with `POST /zones/{zone_id}/dns_records/scan/review`.",
+          "provider": ["S19"]
+        },
+        "observed": {
+          "statement": "Review rejected empty input and an unknown record.",
+          "tests": ["T41"]
+        }
+      }
     }
   ],
   "operations": [
@@ -4964,41 +4743,41 @@
         {
           "behaviour": "DNS answers have a new record, or a change of one, some seconds after the call returns. The test allows two minutes.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/serving.test.ts",
-                "name": "the zone's name server answers with a new record, and with its changed content, within two minutes",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "serving": {
+              "statement": "The authoritative server returned the new and updated record within the two-minute test window.",
+              "tests": ["T42"]
+            }
           }
         },
         {
           "behaviour": "Cloudflare's docs say that an NS record can't share its name with a record of another type. The API accepts an A record at the name of an NS record.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-                "name": "an NS record can share its name with an A record",
-                "verifiedAt": "2026-12-19"
-              }
-            ],
-            "contradicts": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/create/"
-          }
+          "claims": {
+            "exclusive": {
+              "statement": "An NS record cannot share a name with any other record type.",
+              "provider": ["S20"]
+            },
+            "coexist": {
+              "statement": "An A record was created alongside an existing NS record.",
+              "tests": ["T43"]
+            }
+          },
+          "conflicts": [
+            {
+              "between": ["exclusive", "coexist"],
+              "reason": "The documented exclusion would prevent this A record."
+            }
+          ]
         },
         {
           "behaviour": "A Workers custom domain's record refuses an A record of its name, but not a TXT record.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/record/managed.test.ts",
-                "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "worker": {
+              "statement": "A Workers custom domain's record refuses an A record of its name, but not a TXT record.",
+              "tests": ["T27"]
+            }
           }
         }
       ],
@@ -5008,38 +4787,36 @@
         "error": {
           "code": "81058",
           "kind": "already exists",
-          "message": "An identical record already exists."
-        },
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-              "name": "a record with the type, name and content of another is refused, even with another TTL",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-              "name": "MX, URI and SRV records of the same name and content coexist when their priorities differ",
-              "verifiedAt": "2026-12-19"
-            },
-            {
-              "path": "tests/cloudflare/dns/record/content.test.ts",
-              "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-              "verifiedAt": "2026-12-19"
+          "message": "An identical record already exists.",
+          "claims": {
+            "response": {
+              "statement": "An identical record returned code 81058.",
+              "tests": ["T1", "T2"]
             }
-          ]
+          }
+        },
+        "claims": {
+          "duplicate": {
+            "statement": "Cloudflare rejected the same name, type and content even with a different TTL.",
+            "tests": ["T1"]
+          },
+          "priorities": {
+            "statement": "MX, URI and SRV records with different priorities coexisted.",
+            "tests": ["T2"]
+          },
+          "content": {
+            "statement": "A records with different addresses could share the same name.",
+            "tests": ["T1"]
+          }
         }
       },
       "readLag": {
         "seconds": 0,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-              "name": "a create returns the record with its defaults, and the GET and the list return it at once",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "immediate": {
+            "statement": "The API returned the resource immediately after creation.",
+            "tests": ["T23"]
+          }
         }
       }
     },
@@ -5061,16 +4838,13 @@
       ],
       "notes": [
         {
-          "behaviour": "A zone that doesn't exist gives the same error as a token without the permission.",
+          "behaviour": "An unknown zone can look like a permission failure. Check the zone ID as well as the token if you get HTTP 403 with code 10000.",
           "status": "verified",
-          "proof": {
-            "tests": [
-              {
-                "path": "tests/cloudflare/dns/zone.test.ts",
-                "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
-                "verifiedAt": "2026-12-19"
-              }
-            ]
+          "claims": {
+            "unknownZone": {
+              "statement": "The request for an unknown zone returned HTTP 403 with authentication error 10000.",
+              "tests": ["T44"]
+            }
           }
         }
       ]
@@ -5139,14 +4913,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "DELETE /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a DELETE returns the id, and every later call on the id is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 81044 for an unknown record ID.",
+          "tests": ["T30"]
+        }
       }
     },
     {
@@ -5158,19 +4929,15 @@
         "POST /zones/{zone_id}/dns_records/batch",
         "POST /zones/{zone_id}/dns_records/scan/review"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "an empty batch, and one that deletes an unknown record, are refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/scan.test.ts",
-            "name": "a review without a record, or of an unknown one, is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 404 with code 81044 for a batch deletion of an unknown ID.",
+          "tests": ["T36"]
+        },
+        "review": {
+          "statement": "Rejecting an unknown scanned record returned HTTP 404 with code 81044.",
+          "tests": ["T41"]
+        }
       }
     },
     {
@@ -5183,24 +4950,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/names.test.ts",
-            "name": "a missing name, a label over 63 characters and a space are refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9000 for a missing or invalid name.",
+          "tests": ["T10", "T6", "T9"]
+        }
       }
     },
     {
@@ -5214,29 +4968,11 @@
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
         "GET /zones/{zone_id}/dns_records"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/data.test.ts",
-            "name": "a structured type is refused without its data, and data wins over content",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9002 for a missing or invalid record type.",
+          "tests": ["T8", "T6", "T9", "T3"]
+        }
       }
     },
     {
@@ -5249,19 +4985,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-            "name": "a record with the type, name and content of another is refused, even with another TTL",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "an update that would make a record identical to another, or a CNAME beside an A record, is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 81058 for an identical record.",
+          "tests": ["T1", "T45"]
+        }
       }
     },
     {
@@ -5270,25 +4998,19 @@
       "message": "failed to {method} record with name {name} and type {type}. The error was: An identical record already exists.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records/batch"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "a batch with one refused change changes nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/batch.test.ts",
-              "name": "a batch with one refused change changes nothing",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T35"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 81058 for a duplicate in a batch.",
+          "tests": ["T35"]
         }
       }
     },
@@ -5301,19 +5023,11 @@
         "POST /zones/{zone_id}/dns_records",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-            "name": "a CNAME record can't share its name with an A, AAAA or CNAME record",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "an update that would make a record identical to another, or a CNAME beside an A record, is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 81053 for a CNAME at an existing A or CNAME name.",
+          "tests": ["T46", "T45"]
+        }
       }
     },
     {
@@ -5322,14 +5036,11 @@
       "message": "A CNAME record with that host already exists. For more details, refer to <{url}>.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/conflicts.test.ts",
-            "name": "a CNAME record can't share its name with an A, AAAA or CNAME record",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 81054 for an address at an existing CNAME name.",
+          "tests": ["T46"]
+        }
       }
     },
     {
@@ -5342,16 +5053,13 @@
         "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
         "POST /zones/{zone_id}/dns_records/batch"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/managed.test.ts",
-            "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "The record belongs to a Workers custom domain."
+      "reason": "The record belongs to a Workers custom domain.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 1043 for changes to a Workers custom domain record.",
+          "tests": ["T27"]
+        }
+      }
     },
     {
       "code": "1046",
@@ -5363,16 +5071,13 @@
         "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
         "POST /zones/{zone_id}/dns_records/batch"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/managed.test.ts",
-            "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "The record belongs to a sending domain."
+      "reason": "The record belongs to a sending domain.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 1046 for changes to locked sending domain records.",
+          "tests": ["T28"]
+        }
+      }
     },
     {
       "code": "81062",
@@ -5380,14 +5085,11 @@
       "message": "A DNS record managed by Workers already exists on that host.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/managed.test.ts",
-            "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 81062 for an A record at a Workers custom domain name.",
+          "tests": ["T27"]
+        }
       }
     },
     {
@@ -5400,19 +5102,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/ttl.test.ts",
-            "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9021 for an invalid TTL.",
+          "tests": ["T22", "T9"]
+        }
       }
     },
     {
@@ -5421,14 +5115,11 @@
       "message": "This record type cannot be proxied.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/proxied.test.ts",
-            "name": "only A, AAAA and CNAME records with a public target can be proxied",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9004 for proxying an unsupported type.",
+          "tests": ["T15"]
+        }
       }
     },
     {
@@ -5441,19 +5132,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/proxied.test.ts",
-            "name": "only A, AAAA and CNAME records with a public target can be proxied",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9003 for a private proxy target.",
+          "tests": ["T15", "T9"]
+        }
       }
     },
     {
@@ -5466,29 +5149,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "a record without content is refused with the error of its type",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
-            "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9005 for missing or invalid A content.",
+          "tests": ["T13", "T12", "T6", "T9"]
+        }
       }
     },
     {
@@ -5497,14 +5162,11 @@
       "message": "Content for AAAA record must be a valid IPv6 address.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "a record without content is refused with the error of its type",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9006 for missing AAAA content.",
+          "tests": ["T12"]
+        }
       }
     },
     {
@@ -5513,14 +5175,11 @@
       "message": "Change the content of your MX record to be a hostname (and not an IP address). For more details, refer to <{url}>.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "a record without content is refused with the error of its type",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9009 for missing MX content.",
+          "tests": ["T12"]
+        }
       }
     },
     {
@@ -5529,19 +5188,11 @@
       "message": "Content for {type} record is invalid.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "a record without content is refused with the error of its type",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9007 for invalid record content.",
+          "tests": ["T14", "T12"]
+        }
       }
     },
     {
@@ -5550,14 +5201,11 @@
       "message": "Record content exceeds the allowed length of 4096 wire format bytes.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9015 for oversized TXT content.",
+          "tests": ["T14"]
+        }
       }
     },
     {
@@ -5566,14 +5214,11 @@
       "message": "CNAME content cannot reference itself.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9039 for a self-referential CNAME.",
+          "tests": ["T13"]
+        }
       }
     },
     {
@@ -5582,14 +5227,11 @@
       "message": "priority is a required field.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/content.test.ts",
-            "name": "MX and URI records need a priority, and an A record ignores it",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9100 for missing MX or URI priority.",
+          "tests": ["T21"]
+        }
       }
     },
     {
@@ -5601,19 +5243,11 @@
         "POST /zones/{zone_id}/dns_records",
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/data.test.ts",
-            "name": "a structured type is refused without its data, and data wins over content",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9101 for missing structured record data.",
+          "tests": ["T8", "T19"]
+        }
       }
     },
     {
@@ -5622,16 +5256,13 @@
       "message": "DS record must have a corresponding NS record at {name}.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/data.test.ts",
-            "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "DNS needs the NS record for the DS record to have a meaning."
+      "reason": "DNS needs the NS record for the DS record to have a meaning.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9210 for a DS without a matching NS.",
+          "tests": ["T17"]
+        }
+      }
     },
     {
       "code": "9222",
@@ -5639,14 +5270,11 @@
       "message": "DNSKEY records must appear at a zone apex.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/data.test.ts",
-            "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9222 for a DNSKEY outside the apex.",
+          "tests": ["T17"]
+        }
       }
     },
     {
@@ -5659,19 +5287,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/attributes.test.ts",
-            "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9313 for an oversized comment.",
+          "tests": ["T25", "T9"]
+        }
       }
     },
     {
@@ -5684,19 +5304,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/attributes.test.ts",
-            "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9311 for a line break in a comment.",
+          "tests": ["T25", "T9"]
+        }
       }
     },
     {
@@ -5709,19 +5321,11 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/attributes.test.ts",
-            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9300 for tags on a Free zone.",
+          "tests": ["T26", "T9"]
+        }
       }
     },
     {
@@ -5734,21 +5338,13 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/attributes.test.ts",
-            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "The zone's plan doesn't have the setting."
+      "reason": "The zone's plan doesn't have the setting.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9227 for single address family settings on a Free zone.",
+          "tests": ["T26", "T9"]
+        }
+      }
     },
     {
       "code": "9226",
@@ -5756,16 +5352,13 @@
       "message": "CNAME flattening is not available to this zone.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/attributes.test.ts",
-            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "The zone's plan doesn't have the setting."
+      "reason": "The zone's plan doesn't have the setting.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9226 for CNAME flattening on a Free zone.",
+          "tests": ["T26"]
+        }
+      }
     },
     {
       "code": "9231",
@@ -5777,21 +5370,13 @@
         "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
         "PATCH /zones/{zone_id}/dns_records/{dns_record_id}"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/attributes.test.ts",
-            "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/updates.test.ts",
-            "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
-      "reason": "The account doesn't have the feature."
+      "reason": "The account doesn't have the feature.",
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9231 for private routing without the feature.",
+          "tests": ["T26", "T9"]
+        }
+      }
     },
     {
       "code": "9241",
@@ -5799,14 +5384,11 @@
       "message": "Supply either cursor or a nonempty prev_cursor once, without page.",
       "status": 400,
       "calls": ["GET /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9241 for a cursor combined with a page number.",
+          "tests": ["T32"]
+        }
       }
     },
     {
@@ -5815,14 +5397,11 @@
       "message": "Cursor does not match the account, zone, filters, or ordering.",
       "status": 400,
       "calls": ["GET /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9240 for a cursor reused with different filters.",
+          "tests": ["T32"]
+        }
       }
     },
     {
@@ -5831,14 +5410,11 @@
       "message": "Invalid cursor. Start a new traversal with an empty cursor parameter.",
       "status": 400,
       "calls": ["GET /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9238 for an invalid cursor.",
+          "tests": ["T32"]
+        }
       }
     },
     {
@@ -5847,14 +5423,11 @@
       "message": "per_page must be a number between 1 and 5000000.",
       "status": 400,
       "calls": ["GET /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "offset pages count every record, and a page past the end is empty",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9205 for an invalid page size.",
+          "tests": ["T31"]
+        }
       }
     },
     {
@@ -5863,14 +5436,11 @@
       "message": "shadowed_by_name requires include_shadow_metadata=true.",
       "status": 400,
       "calls": ["GET /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "a record below an NS record is listed as shadowed by it",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9236 for shadowed_by_name without shadow metadata.",
+          "tests": ["T29"]
+        }
       }
     },
     {
@@ -5882,19 +5452,15 @@
         "POST /zones/{zone_id}/dns_records/batch",
         "POST /zones/{zone_id}/dns_records/scan/review"
       ],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "an empty batch, and one that deletes an unknown record, are refused",
-            "verifiedAt": "2026-12-19"
-          },
-          {
-            "path": "tests/cloudflare/dns/record/scan.test.ts",
-            "name": "a review without a record, or of an unknown one, is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9207 for an empty batch.",
+          "tests": ["T36"]
+        },
+        "review": {
+          "statement": "An empty scan review returned HTTP 400 with code 9207.",
+          "tests": ["T41"]
+        }
       }
     },
     {
@@ -5903,14 +5469,11 @@
       "message": "batch size surpasses max batch size of {max}",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records/batch"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "a batch of 200 changes is accepted, and one of 201 is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 1057 for a batch above the zone limit.",
+          "tests": ["T47"]
+        }
       }
     },
     {
@@ -5919,25 +5482,19 @@
       "message": "Error while parsing zone file: {reason}",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records/import"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/import-export.test.ts",
-            "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
-      },
       "callMayHaveApplied": {
         "value": false,
-        "proof": {
-          "tests": [
-            {
-              "path": "tests/cloudflare/dns/record/import-export.test.ts",
-              "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
-              "verifiedAt": "2026-12-19"
-            }
-          ]
+        "claims": {
+          "unchanged": {
+            "statement": "The rejected request left the existing state unchanged.",
+            "tests": ["T38"]
+          }
+        }
+      },
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9209 for a malformed zone file.",
+          "tests": ["T38"]
         }
       }
     },
@@ -5947,14 +5504,11 @@
       "message": "Failed to read zone file; submitted form must contain a part named 'file'.",
       "status": 400,
       "calls": ["POST /zones/{zone_id}/dns_records/import"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/import-export.test.ts",
-            "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 400 with code 9225 for a missing zone file.",
+          "tests": ["T38"]
+        }
       }
     },
     {
@@ -5963,14 +5517,11 @@
       "message": "Authentication error",
       "status": 403,
       "calls": ["GET /zones/{zone_id}/dns_records"],
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/zone.test.ts",
-            "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "response": {
+          "statement": "Cloudflare returned HTTP 403 with code 10000 for an unknown or inaccessible zone.",
+          "tests": ["T44"]
+        }
       }
     }
   ],
@@ -5979,38 +5530,329 @@
       "scope": "resource",
       "measure": "Records of a Free zone",
       "max": "1000 in the test zone. `GET /zones/{zone_id}/dns_records/usage` returns the quota of each zone.",
-      "proof": {
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/list.test.ts",
-            "name": "the usage counts the zone's records against its quota",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "quota": {
+          "statement": "The usage endpoint reported a quota of 1000 records for the Free test zone.",
+          "tests": ["T39"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Changes in one batch",
       "max": "200 on a Free zone, and 3500 on other plans",
-      "proof": {
-        "source": "https://developers.cloudflare.com/dns/manage-dns-records/how-to/batch-record-changes/",
-        "tests": [
-          {
-            "path": "tests/cloudflare/dns/record/batch.test.ts",
-            "name": "a batch of 200 changes is accepted, and one of 201 is refused",
-            "verifiedAt": "2026-12-19"
-          }
-        ]
+      "claims": {
+        "maximum": {
+          "statement": "Changes in one batch cannot exceed 200 on a Free zone, and 3500 on other plans.",
+          "provider": ["S21"]
+        },
+        "free": {
+          "statement": "A batch of 200 passed the size check on the Free zone. A batch of 201 failed with code 1057.",
+          "tests": ["T47"]
+        }
       }
     },
     {
       "scope": "call",
       "measure": "Size of an imported zone file",
       "max": "32 MiB",
-      "proof": {
-        "source": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/import/"
+      "claims": {
+        "maximum": {
+          "statement": "Size of an imported zone file cannot exceed 32 MiB.",
+          "provider": ["S22"]
+        }
       }
     }
-  ]
+  ],
+  "sources": [
+    {
+      "url": "https://developers.cloudflare.com/api/resources/dns/subresources/records/",
+      "basis": "specification",
+      "locations": {
+        "S1": "settings.ipv4_only in the type variants",
+        "S2": "settings.ipv6_only in the type variants",
+        "S3": "settings.flatten_cname in the type variants",
+        "S4": "private_routing in the type variants",
+        "S5": "POST /zones/{zone_id}/dns_records",
+        "S6": "GET /zones/{zone_id}/dns_records/{dns_record_id}",
+        "S7": "GET /zones/{zone_id}/dns_records",
+        "S8": "PATCH /zones/{zone_id}/dns_records/{dns_record_id}",
+        "S9": "PUT /zones/{zone_id}/dns_records/{dns_record_id}",
+        "S10": "DELETE /zones/{zone_id}/dns_records/{dns_record_id}",
+        "S11": "POST /zones/{zone_id}/dns_records/batch",
+        "S13": "POST /zones/{zone_id}/dns_records/import",
+        "S14": "GET /zones/{zone_id}/dns_records/export",
+        "S15": "GET /zones/{zone_id}/dns_records/usage",
+        "S18": "GET /zones/{zone_id}/dns_records/scan/review",
+        "S19": "POST /zones/{zone_id}/dns_records/scan/review"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/dns/manage-dns-records/how-to/batch-record-changes/",
+      "basis": "specification",
+      "locations": {
+        "S12": "Propagation of batch changes across the distributed KV store",
+        "S21": "Changes in one batch"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/scan_trigger/",
+      "basis": "specification",
+      "locations": {
+        "S16": "POST /zones/{zone_id}/dns_records/scan/trigger",
+        "S17": "Trigger scan, asynchronous discovery"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/create/",
+      "basis": "specification",
+      "locations": {
+        "S20": "POST DNS records, NS record coexistence restriction"
+      }
+    },
+    {
+      "url": "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/import/",
+      "basis": "specification",
+      "locations": {
+        "S22": "Size of an imported zone file"
+      }
+    }
+  ],
+  "tests": {
+    "T1": {
+      "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+      "name": "a record with the type, name and content of another is refused, even with another TTL",
+      "verifiedAt": "2026-12-19"
+    },
+    "T2": {
+      "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+      "name": "MX, URI and SRV records of the same name and content coexist when their priorities differ",
+      "verifiedAt": "2026-12-19"
+    },
+    "T3": {
+      "path": "tests/cloudflare/dns/record/list.test.ts",
+      "name": "the list filters by name, type, content, proxied and comment, with all or any of them",
+      "verifiedAt": "2026-12-19"
+    },
+    "T4": {
+      "path": "tests/cloudflare/dns/record/batch.test.ts",
+      "name": "a batch deletes, patches, puts and posts in that order, and can change a record twice",
+      "verifiedAt": "2026-12-19"
+    },
+    "T5": {
+      "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+      "name": "a PATCH keeps what it omits, changes the name and the content, and clears the comment with null or an empty string",
+      "verifiedAt": "2026-12-19"
+    },
+    "T6": {
+      "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+      "name": "a PUT returns what it omits to the defaults, and needs the type, the name and the content",
+      "verifiedAt": "2026-12-19"
+    },
+    "T7": {
+      "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+      "name": "a PATCH and a PUT can change the type, and the response says that this is deprecated",
+      "verifiedAt": "2026-12-19"
+    },
+    "T8": {
+      "path": "tests/cloudflare/dns/record/data.test.ts",
+      "name": "a structured type is refused without its data, and data wins over content",
+      "verifiedAt": "2026-12-19"
+    },
+    "T9": {
+      "path": "tests/cloudflare/dns/record/updates.test.ts",
+      "name": "a PATCH and a PUT refuse the values that a create refuses, and change nothing",
+      "verifiedAt": "2026-12-19"
+    },
+    "T10": {
+      "path": "tests/cloudflare/dns/record/names.test.ts",
+      "name": "a missing name, a label over 63 characters and a space are refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T11": {
+      "path": "tests/cloudflare/dns/record/names.test.ts",
+      "name": "a name is stored whole, in lower case and Punycode, and a name outside the zone is put below it",
+      "verifiedAt": "2026-12-19"
+    },
+    "T12": {
+      "path": "tests/cloudflare/dns/record/content.test.ts",
+      "name": "a record without content is refused with the error of its type",
+      "verifiedAt": "2026-12-19"
+    },
+    "T13": {
+      "path": "tests/cloudflare/dns/record/content.test.ts",
+      "name": "the content of A, AAAA, CNAME, MX, PTR and TXT records is checked and normalised",
+      "verifiedAt": "2026-12-19"
+    },
+    "T14": {
+      "path": "tests/cloudflare/dns/record/content.test.ts",
+      "name": "a TXT record keeps its quotes as sent, and is refused when empty or over 4080 characters",
+      "verifiedAt": "2026-12-19"
+    },
+    "T15": {
+      "path": "tests/cloudflare/dns/record/proxied.test.ts",
+      "name": "only A, AAAA and CNAME records with a public target can be proxied",
+      "verifiedAt": "2026-12-19"
+    },
+    "T16": {
+      "path": "tests/cloudflare/dns/record/updates.test.ts",
+      "name": "a PATCH of a TXT record with an empty content is ignored",
+      "verifiedAt": "2026-12-19"
+    },
+    "T17": {
+      "path": "tests/cloudflare/dns/record/data.test.ts",
+      "name": "a DS record needs an NS record of its name, and a DNSKEY record has to be at the zone's apex",
+      "verifiedAt": "2026-12-19"
+    },
+    "T18": {
+      "path": "tests/cloudflare/dns/record/data.test.ts",
+      "name": "each structured type takes data and returns it with the content built from it",
+      "verifiedAt": "2026-12-19"
+    },
+    "T19": {
+      "path": "tests/cloudflare/dns/record/updates.test.ts",
+      "name": "a PATCH of a CAA record keeps the members of data that it omits and ignores content, and a PUT needs them all",
+      "verifiedAt": "2026-12-19"
+    },
+    "T20": {
+      "path": "tests/cloudflare/dns/record/data.test.ts",
+      "name": "an A record ignores data",
+      "verifiedAt": "2026-12-19"
+    },
+    "T21": {
+      "path": "tests/cloudflare/dns/record/content.test.ts",
+      "name": "MX and URI records need a priority, and an A record ignores it",
+      "verifiedAt": "2026-12-19"
+    },
+    "T22": {
+      "path": "tests/cloudflare/dns/record/ttl.test.ts",
+      "name": "the TTL is 1 or from 60 to 86400, and 0 is stored as 1",
+      "verifiedAt": "2026-12-19"
+    },
+    "T23": {
+      "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+      "name": "a create returns the record with its defaults, and the GET and the list return it at once",
+      "verifiedAt": "2026-12-19"
+    },
+    "T24": {
+      "path": "tests/cloudflare/dns/record/proxied.test.ts",
+      "name": "a proxied record has the TTL 1 whatever it sends, and keeps it when it stops being proxied",
+      "verifiedAt": "2026-12-19"
+    },
+    "T25": {
+      "path": "tests/cloudflare/dns/record/attributes.test.ts",
+      "name": "a comment has at most 100 graphic characters, and its time is returned only while it is set",
+      "verifiedAt": "2026-12-19"
+    },
+    "T26": {
+      "path": "tests/cloudflare/dns/record/attributes.test.ts",
+      "name": "tags, CNAME flattening, single address families and private routing are refused on a Free zone",
+      "verifiedAt": "2026-12-19"
+    },
+    "T27": {
+      "path": "tests/cloudflare/dns/record/managed.test.ts",
+      "name": "the record of a Workers custom domain can't be changed or deleted, and takes a TXT record beside it but no A record",
+      "verifiedAt": "2026-12-19"
+    },
+    "T28": {
+      "path": "tests/cloudflare/dns/record/managed.test.ts",
+      "name": "the records of a sending domain other than its DMARC record can't be changed or deleted",
+      "verifiedAt": "2026-12-19"
+    },
+    "T29": {
+      "path": "tests/cloudflare/dns/record/list.test.ts",
+      "name": "a record below an NS record is listed as shadowed by it",
+      "verifiedAt": "2026-12-19"
+    },
+    "T30": {
+      "path": "tests/cloudflare/dns/record/lifecycle.test.ts",
+      "name": "a DELETE returns the id, and every later call on the id is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T31": {
+      "path": "tests/cloudflare/dns/record/list.test.ts",
+      "name": "offset pages count every record, and a page past the end is empty",
+      "verifiedAt": "2026-12-19"
+    },
+    "T32": {
+      "path": "tests/cloudflare/dns/record/list.test.ts",
+      "name": "cursor pages give every record once, and a cursor with a page, other filters or an unknown value is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T33": {
+      "path": "tests/cloudflare/dns/record/import-export.test.ts",
+      "name": "an export gives a zone file of the matching records, with the SOA and NS records unless it leaves them out",
+      "verifiedAt": "2026-12-19"
+    },
+    "T34": {
+      "path": "tests/cloudflare/dns/record/batch.test.ts",
+      "name": "a batch with only deletes, patches, puts or posts is accepted",
+      "verifiedAt": "2026-12-19"
+    },
+    "T35": {
+      "path": "tests/cloudflare/dns/record/batch.test.ts",
+      "name": "a batch with one refused change changes nothing",
+      "verifiedAt": "2026-12-19"
+    },
+    "T36": {
+      "path": "tests/cloudflare/dns/record/batch.test.ts",
+      "name": "an empty batch, and one that deletes an unknown record, are refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T37": {
+      "path": "tests/cloudflare/dns/record/import-export.test.ts",
+      "name": "an import adds the records of a zone file with their comments, skips identical ones and reports them",
+      "verifiedAt": "2026-12-19"
+    },
+    "T38": {
+      "path": "tests/cloudflare/dns/record/import-export.test.ts",
+      "name": "an import without a file, or of a file with one bad line, is refused and adds nothing",
+      "verifiedAt": "2026-12-19"
+    },
+    "T39": {
+      "path": "tests/cloudflare/dns/record/list.test.ts",
+      "name": "the usage counts the zone's records against its quota",
+      "verifiedAt": "2026-12-19"
+    },
+    "T40": {
+      "path": "tests/cloudflare/dns/record/scan.test.ts",
+      "name": "the list of scanned records gives the records that wait for a review, and their number",
+      "verifiedAt": "2026-12-19"
+    },
+    "T41": {
+      "path": "tests/cloudflare/dns/record/scan.test.ts",
+      "name": "a review without a record, or of an unknown one, is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T42": {
+      "path": "tests/cloudflare/dns/record/serving.test.ts",
+      "name": "the zone's name server answers with a new record, and with its changed content, within two minutes",
+      "verifiedAt": "2026-12-19"
+    },
+    "T43": {
+      "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+      "name": "an NS record can share its name with an A record",
+      "verifiedAt": "2026-12-19"
+    },
+    "T44": {
+      "path": "tests/cloudflare/dns/zone.test.ts",
+      "name": "the calls of a zone that doesn't exist, or that the token can't reach, are refused as a missing permission",
+      "verifiedAt": "2026-12-19"
+    },
+    "T45": {
+      "path": "tests/cloudflare/dns/record/updates.test.ts",
+      "name": "an update that would make a record identical to another, or a CNAME beside an A record, is refused",
+      "verifiedAt": "2026-12-19"
+    },
+    "T46": {
+      "path": "tests/cloudflare/dns/record/conflicts.test.ts",
+      "name": "a CNAME record can't share its name with an A, AAAA or CNAME record",
+      "verifiedAt": "2026-12-19"
+    },
+    "T47": {
+      "path": "tests/cloudflare/dns/record/batch.test.ts",
+      "name": "a batch of 200 changes is accepted, and one of 201 is refused",
+      "verifiedAt": "2026-12-19"
+    }
+  }
 }
