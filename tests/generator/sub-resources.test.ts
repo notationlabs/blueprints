@@ -51,7 +51,7 @@ function withTags(
 
 test("CloudFront parents map their own ARN and each tag to the same blueprint", () => {
   const distribution = withTags(link("ARN"), "distribution");
-  for (const parent of [distribution, withTags(link("Arn"))]) {
+  for (const parent of [distribution, withTags(link("ARN"))]) {
     expect(schemaErrors(parent)).toEqual([]);
     expect(check(parent, tag)).toEqual([]);
   }
@@ -102,26 +102,26 @@ test("a policy can share the bucket's identity and map the document from a singl
 
 test("a link needs a blueprint ID and at least one pair of field paths", () => {
   for (const invalid of [
-    { ...link("Arn"), blueprintId: "tag" },
+    { ...link("ARN"), blueprintId: "tag" },
     { blueprintId: tag.id, mappings: [] },
-    { blueprintId: tag.id, mappings: [{ parent: "Arn" }] },
+    { blueprintId: tag.id, mappings: [{ parent: "ARN" }] },
   ]) {
     expect(schemaErrors(withTags(invalid)).join()).toContain("subResource");
   }
 });
 
 test("the link must resolve to a different blueprint", () => {
-  const parent = withTags(link("Arn"));
+  const parent = withTags(link("ARN"));
   expect(check(parent).join()).toContain(
     "unknown blueprint: aws/cloudfront/tag",
   );
   expect(
-    check(withTags({ ...link("Arn"), blueprintId: parent.id })).join(),
+    check(withTags({ ...link("ARN"), blueprintId: parent.id })).join(),
   ).toContain("itself");
 });
 
 test("the mapping must use the linked field and identify the child unambiguously", () => {
-  const invalid = link("ARN");
+  const invalid = link("Arn");
   invalid.mappings = [
     invalid.mappings[0],
     { parent: "Name", child: "Resource" },
@@ -129,7 +129,7 @@ test("the mapping must use the linked field and identify the child unambiguously
     { parent: "Name", child: "Unknown" },
   ];
   const errors = check(withTags(invalid), tag).join("\n");
-  expect(errors).toContain("unknown parent field: ARN");
+  expect(errors).toContain("unknown parent field: Arn");
   expect(errors).toContain("maps Resource more than once");
   expect(errors).toContain("mapKey requires");
   expect(errors).toContain("no field of aws/cloudfront/tag: Unknown");
@@ -154,7 +154,7 @@ test("a tag link belongs on Items, not the wrapper or a parallel collection", ()
 });
 
 test("the tag key must identify an entry, even if the value comes from the entry", () => {
-  const mapping = link("Arn");
+  const mapping = link("ARN");
   mapping.mappings[1] = { parent: "Name", child: "Key" };
   expect(check(withTags(mapping), tag).join()).toContain(
     "must identify each entry",
@@ -341,7 +341,7 @@ test("pok check reports a missing sub-resource blueprint", ({
   onTestFinished(() => {
     vi.restoreAllMocks();
   });
-  const parent = file(withTags(link("Arn")));
+  const parent = file(withTags(link("ARN")));
   vi.spyOn(files, "readBlueprints").mockReturnValue([parent]);
   vi.spyOn(files, "scopedFiles").mockReturnValue([parent.filePath]);
   expect(checkBlueprints(parent.blueprint.id)[0]!.errors.join()).toContain(
